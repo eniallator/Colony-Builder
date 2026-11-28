@@ -35,7 +35,7 @@ import {
 import { app } from "./index.ts";
 import type { State } from "./state.ts";
 import type { ClientSystem } from "./system.ts";
-import type { ClickDetails } from "./ui/clickable.ts";
+import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import {
   Keyboard,
   Mouse,
@@ -383,7 +383,7 @@ describe("app.animationFrame", () => {
       camera: { center: Vector.zero(2), zoom: 0 },
       world,
       playerId: createPlayer(world, playerPosition),
-      clickDetails: createStateful<ClickDetails | null>(null),
+      pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
       send: vi.fn(),
     };
   };
@@ -447,7 +447,7 @@ describe("app.animationFrame", () => {
         camera: { center: Vector.zero(2), zoom: 0 },
         world,
         playerId,
-        clickDetails: createStateful<ClickDetails | null>(null),
+        pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
         send: vi.fn(),
       };
     };

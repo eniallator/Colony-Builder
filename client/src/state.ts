@@ -6,7 +6,7 @@ import type {
 } from "@colony-builder/shared";
 
 import type { Camera } from "./ui/camera.ts";
-import type { ClickDetails } from "./ui/clickable.ts";
+import type { PointerDetails } from "./ui/clickable.ts";
 import type { Stateful } from "./ui/types.ts";
 
 export interface State {
@@ -15,6 +15,6 @@ export interface State {
   playerId?: EntityId;
   serverTime?: Time;
   inventoryId?: EntityId;
-  clickDetails: Stateful<ClickDetails | null>;
+  pointerDetails: Stateful<PointerDetails>;
   send: (message: ClientMessage) => void;
 }

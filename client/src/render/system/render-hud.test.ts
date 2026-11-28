@@ -25,7 +25,10 @@ import {
 } from "vitest";
 
 import type { ClientSystem } from "../../system.ts";
-import type { ClickableTarget, ClickDetails } from "../../ui/clickable.ts";
+import {
+  INITIAL_POINTER_DETAILS,
+  type ClickableTarget,
+} from "../../ui/clickable.ts";
 import { Keyboard } from "../../ui/keyboard.ts";
 import { Mouse } from "../../ui/mouse.ts";
 import { createStateful } from "../../ui/types.ts";
@@ -92,7 +95,7 @@ describe("renderHUD", () => {
   const showPopover = vi.fn();
   const send = vi.fn<(message: ClientMessage) => void>();
   const log = vi.spyOn(console, "log");
-  const clickDetails = createStateful<ClickDetails | null>(null);
+  const pointerDetails = createStateful(INITIAL_POINTER_DETAILS);
   const sizeSpies: { mockRestore: () => void }[] = [];
 
   let world: World;
@@ -132,14 +135,13 @@ describe("renderHUD", () => {
 
     // Centred on the structure, so it is in the middle of the canvas.
     camera = { center: targetPos.copy(), zoom: 0 };
-    clickDetails.setValue(null);
+    pointerDetails.setValue(INITIAL_POINTER_DETAILS);
   });
 
   afterEach(() => {
     for (const spy of sizeSpies.splice(0)) spy.mockRestore();
     // Clears any popover left on screen.
-    clickDetails.setValue(null);
-    run();
+    pressEscape();
   });
 
   const run = () => {
@@ -153,7 +155,7 @@ describe("renderHUD", () => {
       dt: 0.01,
       mouse: new Mouse(canvas),
       keyboard: new Keyboard(),
-      clickDetails,
+      pointerDetails,
       send,
     });
   };
@@ -175,9 +177,23 @@ describe("renderHUD", () => {
   const popover = () => popovers()[0] ?? raise(new Error("No popover shown"));
   const buttons = () => [...popover().querySelectorAll("button")];
 
-  const click = (clicked: ClickableTarget | null) => {
-    clickDetails.setValue({ target: clicked, worldPos: Vector.zero(2) });
+  /** A frame in which `clicked` was clicked. */
+  const click = (
+    clicked: ClickableTarget | null,
+    worldPos = Vector.zero(2)
+  ) => {
+    pointerDetails.setValue({ target: clicked, worldPos, clicked: true });
     run();
+  };
+  /** A frame without a click, with the mouse over `worldPos`. */
+  const nextFrame = (worldPos = Vector.zero(2)) => {
+    pointerDetails.setValue({ target: null, worldPos, clicked: false });
+    run();
+  };
+  const pressEscape = () => {
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { code: "Escape", bubbles: true })
+    );
   };
 
   it("throws for a target of a kind it does not know", () => {
@@ -187,21 +203,36 @@ describe("renderHUD", () => {
     }).toThrow("Value not exhausted");
   });
 
-  it("does nothing without click details", () => {
+  it("does nothing before the pointer is known", () => {
     run();
 
     expect(popovers()).toHaveLength(0);
     expect(log).not.toHaveBeenCalled();
-    expect(clickDetails.value).toBeNull();
   });
 
-  it("runs an entity's callback straight away and then clears the click", () => {
+  it("does nothing with a target that was not clicked", () => {
+    pointerDetails.setValue({ target, worldPos: targetPos, clicked: false });
+
+    run();
+
+    expect(popovers()).toHaveLength(0);
+  });
+
+  it("offers nothing for a click with no known position or target", () => {
+    pointerDetails.setValue({ target: null, worldPos: null, clicked: true });
+
+    run();
+
+    expect(popovers()).toHaveLength(0);
+  });
+
+  it("runs an entity's callback once, straight away", () => {
     const id = unsafeEntityId(42);
 
     click({ domain: "entity", type: entityType, id });
+    nextFrame();
 
     expect(log).toHaveBeenCalledExactlyOnceWith(entityType, id);
-    expect(clickDetails.value).toBeNull();
     expect(popovers()).toHaveLength(0);
   });
 
@@ -212,7 +243,6 @@ describe("renderHUD", () => {
     click(null);
 
     expect(popovers()).toHaveLength(0);
-    expect(clickDetails.value?.target).toBeNull();
   });
 
   describe("a click on terrain", () => {
@@ -230,8 +260,7 @@ describe("renderHUD", () => {
     });
 
     const clickOre = () => {
-      clickDetails.setValue({ target: null, worldPos: orePos });
-      run();
+      click(null, orePos);
     };
 
     it.each([
@@ -252,16 +281,42 @@ describe("renderHUD", () => {
       }
     );
 
-    it("sends a gatherTile message for the clicked position on Gather, then clears the click", () => {
+    it("sends a gatherTile message for the clicked position on Gather, then closes", () => {
       clickOre();
 
       buttons()[0]?.click();
+      nextFrame();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
         type: "gatherTile",
         position: orePos,
       });
-      expect(clickDetails.value).toBeNull();
+      expect(popovers()).toHaveLength(0);
+    });
+
+    it("offers nothing while the mouse is only over the deposit", () => {
+      nextFrame(orePos);
+
+      expect(popovers()).toHaveLength(0);
+    });
+
+    it("stays where it was clicked while the mouse moves away", () => {
+      clickOre();
+      const { left, top } = popover().style;
+
+      nextFrame(orePos.copy().add([3, 3]));
+
+      expect(popovers()).toHaveLength(1);
+      expect(popover().style.left).toBe(left);
+      expect(popover().style.top).toBe(top);
+    });
+
+    it("closes once the ground can no longer be mined", () => {
+      clickOre();
+
+      world.terrain.addTile(5, 5, tileToId(groundTile));
+      nextFrame();
+
       expect(popovers()).toHaveLength(0);
     });
 
@@ -276,7 +331,7 @@ describe("renderHUD", () => {
   });
 
   describe("a structure's select", () => {
-    it("opens a popover of its options, titled by its type, and keeps the click", () => {
+    it("opens a popover of its options, titled by its type", () => {
       click(target);
 
       expect(popovers()).toHaveLength(1);
@@ -285,7 +340,6 @@ describe("renderHUD", () => {
         structure.type
       );
       expect(buttons().map(button => button.textContent)).toEqual(["Gather"]);
-      expect(clickDetails.value?.target).toBe(target);
     });
 
     it("puts the popover at the structure's position on screen", () => {
@@ -366,7 +420,6 @@ describe("renderHUD", () => {
         click(target);
 
         expect(popovers()).toHaveLength(0);
-        expect(clickDetails.value).toBeNull();
       });
 
       it("goes by its base until the atlas has loaded", () => {
@@ -375,21 +428,20 @@ describe("renderHUD", () => {
         click(target);
 
         expect(popovers()).toHaveLength(0);
-        expect(clickDetails.value).toBeNull();
       });
     });
 
-    it("sends a gatherStructure message for the picked option and then clears the click", () => {
+    it("sends a gatherStructure message for the picked option and then closes", () => {
       click(target);
 
       buttons()[0]?.click();
+      nextFrame();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
         type: "gatherStructure",
         regionId: target.regionId,
         subRegionId: target.subRegionId,
       });
-      expect(clickDetails.value).toBeNull();
       expect(popovers()).toHaveLength(0);
     });
 
@@ -397,21 +449,25 @@ describe("renderHUD", () => {
       click(target);
 
       camera.center = targetPos.copy().sub([5, 0]);
-      run();
+      nextFrame();
 
       expect(popover().style.left).toBe(`${CANVAS_SIZE[0] / 2 + 5}px`);
       expect(popovers()).toHaveLength(1);
       expect(showPopover).toHaveBeenCalledOnce();
     });
 
-    it("dismisses when the structure moves off the screen", () => {
+    it("dismisses for good when the structure moves off the screen", () => {
       click(target);
 
       camera.center = targetPos.copy().add([1000, 0]);
-      run();
+      nextFrame();
 
       expect(popovers()).toHaveLength(0);
-      expect(clickDetails.value).toBeNull();
+
+      camera.center = targetPos.copy();
+      nextFrame();
+
+      expect(popovers()).toHaveLength(0);
     });
 
     it("dismisses when the structure no longer exists", () => {
@@ -420,36 +476,33 @@ describe("renderHUD", () => {
       click({ ...target, regionId, subRegionId });
 
       expect(popovers()).toHaveLength(0);
-      expect(clickDetails.value).toBeNull();
     });
 
-    it("dismisses on a pointer press outside the popover", () => {
+    it("dismisses for good on a pointer press outside the popover", () => {
       click(target);
 
       document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      nextFrame();
 
       expect(popovers()).toHaveLength(0);
-      expect(clickDetails.value).toBeNull();
     });
 
     it("stays open on a pointer press inside the popover", () => {
       click(target);
 
       popover().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      nextFrame();
 
       expect(popovers()).toHaveLength(1);
-      expect(clickDetails.value?.target).toBe(target);
     });
 
-    it("dismisses on Escape", () => {
+    it("dismisses for good on Escape", () => {
       click(target);
 
-      document.body.dispatchEvent(
-        new KeyboardEvent("keydown", { code: "Escape", bubbles: true })
-      );
+      pressEscape();
+      nextFrame();
 
       expect(popovers()).toHaveLength(0);
-      expect(clickDetails.value).toBeNull();
     });
 
     it("ignores other keys", () => {
@@ -474,10 +527,10 @@ describe("renderHUD", () => {
       expect(showPopover).toHaveBeenCalledTimes(2);
     });
 
-    it("keeps one popover while the same target stays clicked", () => {
+    it("keeps one popover across later frames", () => {
       click(target);
-      run();
-      run();
+      nextFrame();
+      nextFrame();
 
       expect(popovers()).toHaveLength(1);
       expect(showPopover).toHaveBeenCalledOnce();

@@ -15,14 +15,14 @@ import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
 import type { State } from "../state.ts";
-import type { ClickDetails } from "../ui/clickable.ts";
+import { INITIAL_POINTER_DETAILS } from "../ui/clickable.ts";
 import { createStateful } from "../ui/types.ts";
 import { messageHandler } from "./handler.ts";
 
 const createState = (): State => ({
   camera: { center: Vector.zero(2), zoom: 0 },
   world: new World(),
-  clickDetails: createStateful<ClickDetails | null>(null),
+  pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
   send: vi.fn(),
 });
 

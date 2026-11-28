@@ -12,7 +12,7 @@ import {
   clickableSelect,
   type AnyClickableSelect,
   type ClickableTarget,
-  type ClickDetails,
+  type PointerDetails,
 } from "../../ui/clickable.ts";
 import { paintUiTextures } from "../../ui/ui-textures.ts";
 import { getAtlas } from "../atlas.ts";
@@ -21,10 +21,8 @@ import { spriteRect } from "./painter.ts";
 
 interface Shown {
   /** The click this popover belongs to. */
-  details: ClickDetails;
+  details: PointerDetails;
   popover: HTMLElement;
-  /** Runs once the popover has been dismissed, whatever the reason. */
-  onFinished: () => void;
 }
 
 /** The popover on screen, if any. At most one exists at a time. */
@@ -35,13 +33,6 @@ const dismiss = () => {
   shown = null;
 };
 
-/** Dismisses the popover on screen and tells its owner the click is finished. */
-const finish = () => {
-  const onFinished = shown?.onFinished;
-  dismiss();
-  onFinished?.();
-};
-
 /**
  * Dismisses the popover on a pointer press anywhere outside it, or on Escape.
  * The popover is manual (not light-dismissing) so that the press which opened
@@ -50,10 +41,10 @@ const finish = () => {
  */
 const listenForDismissal = memoize(() => {
   addListener(document.body, "pointerdown", ({ target }) => {
-    if (!(target instanceof Node && shown?.popover.contains(target))) finish();
+    if (!(target instanceof Node && shown?.popover.contains(target))) dismiss();
   });
   addListener(document.body, "keydown", ({ code }) => {
-    if (code === "Escape") finish();
+    if (code === "Escape") dismiss();
   });
 });
 
@@ -89,7 +80,7 @@ const createPopover = (select: AnyClickableSelect): HTMLElement => {
     button.textContent = label;
     addListener(button, "click", () => {
       select.onSelect(value);
-      finish();
+      dismiss();
     });
     popover.append(button);
   }
@@ -97,16 +88,15 @@ const createPopover = (select: AnyClickableSelect): HTMLElement => {
 };
 
 const showPopover = (
-  details: ClickDetails,
-  select: AnyClickableSelect,
-  onFinished: () => void
+  details: PointerDetails,
+  select: AnyClickableSelect
 ): Shown => {
   listenForDismissal();
 
   const popover = createPopover(select);
   document.body.append(popover);
   popover.showPopover();
-  return { details, popover, onFinished };
+  return { details, popover };
 };
 
 /**
@@ -235,7 +225,7 @@ const targetRunFor = (
 export const renderHUD: ClientSystem = ({
   canvas,
   camera,
-  clickDetails,
+  pointerDetails,
   world,
   send,
 }) => {
@@ -243,13 +233,16 @@ export const renderHUD: ClientSystem = ({
   // arrives, not when the first popover opens.
   paintUiTextures();
 
-  const details = clickDetails.value;
+  // A new click takes over from the one whose popover is up.
+  const details = pointerDetails.value.clicked
+    ? pointerDetails.value
+    : shown?.details;
   const run =
-    details == null
-      ? null
-      : details.target != null
-        ? targetRunFor(details.target, send)
-        : terrainRunFor(details.worldPos, world, send);
+    details?.target != null
+      ? targetRunFor(details.target, send)
+      : details?.worldPos != null
+        ? terrainRunFor(details.worldPos, world, send)
+        : null;
 
   if (details == null || run == null) {
     dismiss();
@@ -259,7 +252,6 @@ export const renderHUD: ClientSystem = ({
   if (run.type !== "select") {
     dismiss();
     run.onClick();
-    clickDetails.setValue(null);
     return;
   }
 
@@ -272,16 +264,13 @@ export const renderHUD: ClientSystem = ({
     worldPos != null ? toCanvasCoords(canvas, camera, worldPos) : null;
   if (foot == null || !isOnScreen(canvas, camera, details.target, foot)) {
     dismiss();
-    clickDetails.setValue(null);
     return;
   }
 
   // Every click makes a new `details`, so this is one popover per click.
   if (shown?.details !== details) {
     dismiss();
-    shown = showPopover(details, run, () => {
-      clickDetails.setValue(null);
-    });
+    shown = showPopover(details, run);
   }
 
   const [left, top] = popoverPosOf(

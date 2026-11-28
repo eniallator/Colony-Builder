@@ -13,7 +13,7 @@ import {
 } from "vitest";
 
 import type { State } from "./state.ts";
-import type { ClickDetails } from "./ui/clickable.ts";
+import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import {
   createStateful,
   type AppContext,
@@ -43,7 +43,7 @@ const NOW_MS = 1_000_000;
 const createState = (): State => ({
   camera: { center: Vector.zero(2), zoom: 0 },
   world: new World(),
-  clickDetails: createStateful<ClickDetails | null>(null),
+  pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
   send: vi.fn(),
 });
 

@@ -87,6 +87,9 @@ describe("pickupSystem", () => {
   it("leaves items outside the pickup radius", () => {
     const world = new World();
     const player = createPlayer(world, here.copy());
+    const startingInventory = structuredClone(
+      world.entities.get(player, "inventory")
+    );
     const item = createItem(
       world,
       itemOf(1),
@@ -95,7 +98,7 @@ describe("pickupSystem", () => {
 
     runPickup(world);
 
-    expect(world.entities.get(player, "inventory")).toEqual({});
+    expect(world.entities.get(player, "inventory")).toEqual(startingInventory);
     expect(world.entities.optGet(item, "position")).toBeDefined();
   });
 

@@ -17,6 +17,7 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
 import { variantIndex } from "../sprite.ts";
 import { conveyorSpriteName } from "../structure-sprites.ts";
@@ -162,7 +163,7 @@ describe("renderAboveGround", () => {
 
     expect(context.drawImage).not.toHaveBeenCalled();
     expect(painted).toEqual([]);
-    expect(args.clickDetails.value).toBeNull();
+    expect(args.pointerDetails.value).toBe(INITIAL_POINTER_DETAILS);
   });
 
   describe("structures", () => {
@@ -504,15 +505,18 @@ describe("renderAboveGround", () => {
       world: World,
       centre: Vector<2>,
       click: [x: number, y: number]
-    ) => run(world, centre, { click }).args.clickDetails.value;
+    ) => run(world, centre, { click }).args.pointerDetails.value;
 
-    it("leaves the click details alone when nothing was clicked", () => {
+    it("says there was no click, and targets nothing, when the button was not pressed", () => {
       const world = new World();
       const { pos } = structureAt(world, 30, 40);
 
       const { args } = run(world, pos);
 
-      expect(args.clickDetails.value).toBeNull();
+      expect(args.pointerDetails.value).toMatchObject({
+        clicked: false,
+        target: null,
+      });
     });
 
     it("targets the structure clicked, and says where in the world", () => {
@@ -522,13 +526,14 @@ describe("renderAboveGround", () => {
       // The middle of the sprite, a tile above the ground line.
       const details = clickAt(world, pos, [middleX, middleY - PX_PER_TILE]);
 
-      expect(details?.target).toEqual({
+      expect(details.clicked).toBe(true);
+      expect(details.target).toEqual({
         domain: "structure",
         type: structure.type,
         regionId,
         subRegionId,
       });
-      expect(details?.worldPos.toArray()).toEqual([pos.x(), pos.y() - 1]);
+      expect(details.worldPos?.toArray()).toEqual([pos.x(), pos.y() - 1]);
     });
 
     it("targets nothing when the click is off every sprite, but still says where", () => {
@@ -537,8 +542,8 @@ describe("renderAboveGround", () => {
 
       const details = clickAt(world, pos, [1, 1]);
 
-      expect(details?.target).toBeNull();
-      expect(details?.worldPos.toArray()).toEqual([
+      expect(details.target).toBeNull();
+      expect(details.worldPos?.toArray()).toEqual([
         pos.x() + (1 - middleX) / PX_PER_TILE,
         pos.y() + (1 - middleY) / PX_PER_TILE,
       ]);
@@ -562,11 +567,11 @@ describe("renderAboveGround", () => {
         frontMiddle - PX_PER_TILE / 4,
       ]);
 
-      expect(nearBack?.target).toMatchObject({
+      expect(nearBack.target).toMatchObject({
         domain: "structure",
         subRegionId: back.subRegionId,
       });
-      expect(nearFront?.target).toMatchObject({
+      expect(nearFront.target).toMatchObject({
         domain: "structure",
         subRegionId: front.subRegionId,
       });
@@ -578,7 +583,7 @@ describe("renderAboveGround", () => {
 
       const details = clickAt(world, here, [middleX, middleY - 1]);
 
-      expect(details?.target).toEqual({ domain: "entity", type: "robot", id });
+      expect(details.target).toEqual({ domain: "entity", type: "robot", id });
     });
 
     it("targets a dropped item clicked", () => {
@@ -591,7 +596,7 @@ describe("renderAboveGround", () => {
 
       const details = clickAt(world, here, [middleX, middleY - 1]);
 
-      expect(details?.target).toEqual({ domain: "entity", type: "item", id });
+      expect(details.target).toEqual({ domain: "entity", type: "item", id });
     });
   });
 });

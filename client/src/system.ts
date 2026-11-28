@@ -12,7 +12,7 @@ import {
   renderTiles,
 } from "./render/system/index.ts";
 import type { Camera } from "./ui/camera.ts";
-import type { ClickDetails } from "./ui/clickable.ts";
+import type { PointerDetails } from "./ui/clickable.ts";
 import { renderInventoryDialog } from "./ui/inventory.ts";
 import type { Keyboard } from "./ui/keyboard.ts";
 import type { Mouse } from "./ui/mouse.ts";
@@ -24,7 +24,7 @@ export type ClientSystem = System<{
   canvas: HTMLCanvasElement;
   camera: Camera;
   inventoryId?: EntityId;
-  clickDetails: Stateful<ClickDetails | null>;
+  pointerDetails: Stateful<PointerDetails>;
   send: (message: ClientMessage) => void;
   mouse: Mouse;
   keyboard: Keyboard;

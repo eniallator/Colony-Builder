@@ -4,7 +4,7 @@ import { Vector } from "vectyped";
 import { vi, type Mock } from "vitest";
 
 import type { ClientSystem } from "../../system.ts";
-import type { ClickDetails } from "../../ui/clickable.ts";
+import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
 import { Keyboard } from "../../ui/keyboard.ts";
 import { Mouse } from "../../ui/mouse.ts";
 import { createStateful } from "../../ui/types.ts";
@@ -114,7 +114,7 @@ export const createSystemArgs = (
     dt: 0.01,
     mouse: new Mouse(canvas),
     keyboard: new Keyboard(),
-    clickDetails: createStateful<ClickDetails | null>(null),
+    pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
     send: vi.fn(),
     ...overrides,
   };

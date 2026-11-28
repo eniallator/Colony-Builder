@@ -1,5 +1,5 @@
 import {
-  createPlayer,
+  createItem,
   itemIds,
   unsafeEntityId,
   World,
@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { getAtlas, type Atlas, type AtlasSprite } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import type { ClickDetails } from "./clickable.ts";
+import { INITIAL_POINTER_DETAILS } from "./clickable.ts";
 import {
   createInventoryRow,
   itemLabels,
@@ -226,7 +226,7 @@ describe("renderInventoryDialog", () => {
       dt: 0.01,
       mouse: new Mouse(canvas),
       keyboard: new Keyboard(),
-      clickDetails: createStateful<ClickDetails | null>(null),
+      pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
       send: vi.fn(),
     });
   };
@@ -250,7 +250,12 @@ describe("renderInventoryDialog", () => {
 
   it("shows the inspected entity's live inventory while open", () => {
     const world = new World();
-    const id = createPlayer(world);
+    // A dropped item, so the inventory starts with only what is put in it here.
+    const id = createItem(
+      world,
+      { id: itemA, ...stackOf(bigCount) },
+      Vector.zero(2)
+    );
     dialog.open = true;
 
     run(id, world);

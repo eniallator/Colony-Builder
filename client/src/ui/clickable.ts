@@ -21,11 +21,18 @@ export type ClickableTarget =
       subRegionId: SubRegionId;
     };
 
-export interface ClickDetails {
+export interface PointerDetails {
   target: ClickableTarget | null;
-  worldPos: Vector<2>;
+  worldPos: Vector<2> | null;
   clicked: boolean;
 }
+
+/** What is known of the pointer before the first frame has looked at it. */
+export const INITIAL_POINTER_DETAILS: PointerDetails = {
+  target: null,
+  worldPos: null,
+  clicked: false,
+};
 
 export interface SelectOption<V> {
   label: string;

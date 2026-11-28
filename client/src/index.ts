@@ -16,7 +16,7 @@ import { messageHandler } from "./message/handler.ts";
 import type { State } from "./state.ts";
 import { clientSystems, type ClientSystem } from "./system.ts";
 import { connectLocal, connectWebSocket } from "./transport/index.ts";
-import type { ClickDetails } from "./ui/clickable.ts";
+import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import {
   appMethods,
   createStateful,
@@ -41,7 +41,7 @@ export const app = appMethods<State>({
     const state: State = {
       camera: { center: Vector.zero(2), zoom: 2 },
       world: new World({ trackChanges: false }),
-      clickDetails: createStateful<ClickDetails | null>(null),
+      pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
       send: message => {
         transport.send(encClientMessage.encode(message));
       },
@@ -75,7 +75,7 @@ export const app = appMethods<State>({
   },
 
   animationFrame: ({ getState, canvas, ctx, time, mouse, keyboard }) => {
-    const { playerId, inventoryId, world, camera, clickDetails, send } =
+    const { playerId, inventoryId, world, camera, pointerDetails, send } =
       getState();
     const dt = Math.min(time.delta, MAX_DT);
 
@@ -102,7 +102,7 @@ export const app = appMethods<State>({
       camera,
       playerId,
       inventoryId,
-      clickDetails,
+      pointerDetails,
       send,
       time,
       canvas,

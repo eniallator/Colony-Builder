@@ -46,7 +46,8 @@ const facings = new Map<EntityId, Facing>();
  * the later it is drawn, so it covers whatever is behind it. Each stands with
  * its feet on its world position.
  *
- * A left click picks the nearest sprite under the cursor as the `clickTarget`.
+ * Reports the pointer in `pointerDetails`. A left click also picks the nearest
+ * sprite under the cursor as its target.
  */
 export const renderAboveGround: ClientSystem = ({
   canvas,
@@ -55,7 +56,7 @@ export const renderAboveGround: ClientSystem = ({
   world,
   time,
   mouse,
-  clickDetails,
+  pointerDetails,
 }) => {
   const atlas = getAtlas();
   if (atlas == null) return;
@@ -228,7 +229,7 @@ export const renderAboveGround: ClientSystem = ({
   // Forget entities that no longer exist.
   for (const id of new Set(facings.keys()).difference(seen)) facings.delete(id);
 
-  clickDetails.setValue({
+  pointerDetails.setValue({
     target: clicked[1],
     worldPos: mouse.pos.copy().sub(origin).divide(pxPerTile),
     clicked: hasClicked,
