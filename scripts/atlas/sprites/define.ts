@@ -9,6 +9,8 @@
 //            opaque pixel unless given here (see pack.ts)
 //   raise    pixels the sprite stands above the ground, for surfaces things
 //            ride on (belts); the client lifts what rides on it by this much
+//   colour   flat `#rrggbb` drawn when zoomed out; the mean of the opaque
+//            pixels unless given here (see pack.ts)
 // Every sprite with more than one animation frame needs `frameSec` or `stepPx`.
 //
 // Naming contract with the game (checked by coverage.ts):
@@ -27,6 +29,7 @@ export interface SpriteMeta {
   stepPx?: number;
   ground?: number;
   raise?: number;
+  colour?: string;
 }
 
 export interface Sprite extends SpriteMeta {
@@ -49,7 +52,8 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 export const variants = <D>(
   name: string,
   designs: readonly D[],
-  draw: (rng: Rng, design: D) => Pixels
+  draw: (rng: Rng, design: D) => Pixels,
+  meta: SpriteMeta = {}
 ): Sprite => ({
   name,
   // Tells the client these are interchangeable looks (pick one per tile by
@@ -58,6 +62,7 @@ export const variants = <D>(
   frames: designs.map((design, i) =>
     draw(mulberry32(hash(`${name}:${i}`)), design)
   ),
+  ...meta,
 });
 
 /**

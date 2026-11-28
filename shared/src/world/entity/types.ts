@@ -1,10 +1,5 @@
 import { isOneOf } from "deep-guards";
-import {
-  tuple,
-  unsafeTag,
-  type Tagged,
-  type UnionToTuple,
-} from "niall-utils/core";
+import { tuple, type UnionToTuple } from "niall-utils/core";
 
 import {
   encMapOf,
@@ -12,17 +7,14 @@ import {
   encObjectOf,
   encOneOf,
   encOptional,
-  encTagged,
   encVec2,
   type EncodableType,
 } from "../../encoding/index.ts";
 import { encInventory } from "../../item/types.ts";
 import { encTaskList } from "../../task/types.ts";
+import { encEntityId } from "./id.ts";
 
-export type EntityId = Tagged<number, "EntityId">;
-export const unsafeEntityId = unsafeTag<EntityId>();
-
-export const encEntityId = encTagged<EntityId>(encNumber("u32"));
+export * from "./id.ts";
 
 export const allEntityTypes = tuple("player", "robot", "item");
 export const encEntityType = encOneOf(allEntityTypes);

@@ -16,7 +16,7 @@ import {
   type Tile,
 } from "../../shared/src/index.ts";
 import { hex } from "./core.ts";
-import { averageColour } from "./pack.ts";
+import { flatColour } from "./pack.ts";
 import type { Sprite } from "./sprites/define.ts";
 
 /** Something in the game and all the looks it can have. */
@@ -114,7 +114,7 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
  */
 export const checkContrast = (sprites: readonly Sprite[]): Clash[] => {
   const colours = new Map(
-    sprites.map(({ name, frames }) => [name, averageColour(frames)])
+    sprites.map(sprite => [sprite.name, flatColour(sprite)])
   );
 
   const clashes = neighbours([...colours.keys()]).flatMap(([a, b]) => {

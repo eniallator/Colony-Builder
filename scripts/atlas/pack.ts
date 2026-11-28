@@ -72,10 +72,9 @@ export const layout = (
 
 /**
  * Mean colour of a sprite's visible pixels across all its frames/variants, as
- * `#rrggbb`. The renderer draws this flat colour instead of the texture when a
- * tile is smaller than 8px on screen (zoomed far out). Averaged in sRGB, which
- * matches how a box-filter downscale looks; pixels are weighted by alpha so
- * transparent areas of items and entities don't dilute it.
+ * `#rrggbb`. Averaged in sRGB, which matches how a box-filter downscale looks;
+ * pixels are weighted by alpha so transparent areas of items and entities don't
+ * dilute it.
  */
 export const averageColour = (frames: readonly Pixels[]): string => {
   const sum: [r: number, g: number, b: number] = [0, 0, 0];
@@ -98,6 +97,13 @@ export const averageColour = (frames: readonly Pixels[]): string => {
     )
     .join("")}`;
 };
+
+/**
+ * The flat colour the renderer draws instead of the texture when a tile is
+ * smaller than 8px on screen (zoomed far out).
+ */
+export const flatColour = ({ colour, frames }: Sprite): string =>
+  colour ?? averageColour(frames);
 
 /**
  * The pixel line (counted down from the top of the sprite) just below its
@@ -138,7 +144,7 @@ const describe = (
   return {
     mode,
     cells,
-    colour: averageColour(frames),
+    colour: flatColour(sprite),
     ground: ground ?? lowestLine(frames),
     // Optional fields are left out rather than written as null.
     ...(tall > 1 && { rows: tall }),

@@ -105,4 +105,20 @@ export const PALETTE = {
 
   // --- Accents ---
   flower: "#e8d870",
+
+  // --- Zoomed-out colours ---
+  // Set by hand where a sprite's mean colour is too close to a neighbour's, and
+  // kept near that mean (see "Contrast when zoomed out" in the style guide).
+  flat: {
+    robot: "#7e5c3c",
+    player: "#4f5148",
+    conveyor: "#3e4046",
+    mushroom: "#7f595f",
+    item: {
+      robot: "#765d4c",
+      log: "#604631",
+      ironOre: "#535762",
+      cactus: "#4f6d51",
+    },
+  },
 } as const;

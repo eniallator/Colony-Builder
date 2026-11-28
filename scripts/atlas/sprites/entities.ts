@@ -16,7 +16,7 @@ import {
 } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { stamp } from "./compose.ts";
-import { directional, DIRS, type Sprite } from "./define.ts";
+import { directional, DIRS, type Sprite, type SpriteMeta } from "./define.ts";
 
 /** Draws an entity facing `dir`. */
 type Draw = (dir: Facing, frame: number) => Pixels;
@@ -215,7 +215,8 @@ const gatherSprites = (
   name: string,
   draw: Draw,
   grip: Point,
-  hand: string
+  hand: string,
+  meta: SpriteMeta
 ): Sprite[] =>
   DIRS.map(dir => ({
     name: `${name}_gather_${dir}`,
@@ -223,11 +224,16 @@ const gatherSprites = (
       gathering(draw, grip, hand)(dir, swing)
     ),
     ...GATHER,
+    ...meta,
   }));
 
+// Every sprite of an entity shares one zoomed-out colour.
+const ROBOT = { colour: PALETTE.flat.robot };
+const PLAYER = { colour: PALETTE.flat.player };
+
 export const entities = [
-  ...directional("robot", 2, robot, WALK),
-  ...directional("player", 2, player, WALK),
-  ...gatherSprites("robot", robot, [13, 9], PALETTE.robot.light),
-  ...gatherSprites("player", player, [12, 11], PALETTE.player.skin),
+  ...directional("robot", 2, robot, { ...WALK, ...ROBOT }),
+  ...directional("player", 2, player, { ...WALK, ...PLAYER }),
+  ...gatherSprites("robot", robot, [13, 9], PALETTE.robot.light, ROBOT),
+  ...gatherSprites("player", player, [12, 11], PALETTE.player.skin, PLAYER),
 ];

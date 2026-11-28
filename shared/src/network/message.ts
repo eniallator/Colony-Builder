@@ -52,6 +52,12 @@ export const encGatherTileMessage = encObjectOf({
 });
 export type GatherTileMessage = EncodableType<typeof encGatherTileMessage>;
 
+export const encGatherEntityMessage = encObjectOf({
+  type: encExact("gatherEntity"),
+  id: encEntityId,
+});
+export type GatherEntityMessage = EncodableType<typeof encGatherEntityMessage>;
+
 export const encGatherStructureMessage = encObjectOf({
   type: encExact("gatherStructure"),
   regionId: encRegionId,
@@ -67,6 +73,7 @@ export const encClientMessage = encUnionOf(
   encUnloadEntitiesMessage,
   encPlaceTileMessage,
   encGatherTileMessage,
+  encGatherEntityMessage,
   encGatherStructureMessage
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;

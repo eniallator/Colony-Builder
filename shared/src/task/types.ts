@@ -12,6 +12,7 @@ import {
   encVec2,
   type EncodableWritableType,
 } from "../encoding/index.ts";
+import { encEntityId } from "../world/entity/id.ts";
 import { encRegionId, encSubRegionId } from "../world/region.ts";
 
 // The time (see `Time`) the task finishes at, set once the entity starts it.
@@ -31,6 +32,13 @@ export const encGatherTile = encObjectOf({
 });
 export type GatherTile = EncodableWritableType<typeof encGatherTile>;
 
+export const encGatherEntity = encObjectOf({
+  type: encExact("gatherEntity"),
+  id: encEntityId,
+  endsAt: encEndsAt,
+});
+export type GatherEntity = EncodableWritableType<typeof encGatherEntity>;
+
 export const encGatherStructure = encObjectOf({
   type: encExact("gatherStructure"),
   regionId: encRegionId,
@@ -47,6 +55,7 @@ export type DropInventory = EncodableWritableType<typeof encDropInventory>;
 
 export const encTask = encUnionOf(
   encGatherTile,
+  encGatherEntity,
   encGatherStructure,
   encDropInventory
 );

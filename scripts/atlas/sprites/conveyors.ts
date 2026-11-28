@@ -394,6 +394,7 @@ const sprite = (
     }),
     stepPx: STEP_PX,
     raise: RAISE_PX,
+    colour: PALETTE.flat.conveyor,
   };
 };
 

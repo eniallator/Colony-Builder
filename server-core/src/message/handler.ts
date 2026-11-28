@@ -1,7 +1,23 @@
-import { type ClientMessage, type EntityId } from "@colony-builder/shared";
+import type {
+  ClientMessage,
+  EntityId,
+  Task,
+  World,
+} from "@colony-builder/shared";
 import { checkExhausted, raise } from "niall-utils/core";
 
 import type { State } from "../state.ts";
+import { isValidTask } from "../task/index.ts";
+
+/** Replaces the entity's tasks with `task`, unless it can't be carried out. */
+const orderTask = (world: World, id: EntityId, task: Task): void => {
+  if (!isValidTask(world, task)) return;
+
+  world.entities.add(id, "taskList", {
+    ...world.entities.get(id, "taskList"),
+    tasks: [task],
+  });
+};
 
 export const messageHandler = (
   state: State,
@@ -48,32 +64,29 @@ export const messageHandler = (
     }
 
     case "gatherTile": {
-      const taskList = state.world.entities.get(playerId, "taskList");
-      state.world.entities.add(playerId, "taskList", {
-        ...taskList,
-        tasks: [
-          {
-            type: "gatherTile",
-            target: message.position,
-            endsAt: undefined,
-          },
-        ],
+      orderTask(state.world, playerId, {
+        type: "gatherTile",
+        target: message.position,
+        endsAt: undefined,
+      });
+      break;
+    }
+
+    case "gatherEntity": {
+      orderTask(state.world, playerId, {
+        type: "gatherEntity",
+        id: message.id,
+        endsAt: undefined,
       });
       break;
     }
 
     case "gatherStructure": {
-      const taskList = state.world.entities.get(playerId, "taskList");
-      state.world.entities.add(playerId, "taskList", {
-        ...taskList,
-        tasks: [
-          {
-            type: "gatherStructure",
-            regionId: message.regionId,
-            subRegionId: message.subRegionId,
-            endsAt: undefined,
-          },
-        ],
+      orderTask(state.world, playerId, {
+        type: "gatherStructure",
+        regionId: message.regionId,
+        subRegionId: message.subRegionId,
+        endsAt: undefined,
       });
       break;
     }

@@ -1,5 +1,6 @@
 import {
   createPlayer,
+  createRobot,
   REGION_SIDE_LENGTH,
   regionPosToId,
   tiles,
@@ -9,6 +10,7 @@ import {
   worldPosToRegionIds,
   type EntityId,
   type RegionId,
+  type Task,
   type Time,
 } from "@colony-builder/shared";
 import { Vector } from "vectyped";
@@ -255,8 +257,20 @@ describe("messageHandler", () => {
   });
 
   describe("gatherTile", () => {
-    it("queues a gather task for the tile on the player's task list", () => {
+    // A world with something to gather wherever in the origin region is ordered.
+    const worldWithDeposit = () => {
       const world = new World();
+      world.terrain.add(
+        origin,
+        Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
+          tileToId("iron_deposit")
+        )
+      );
+      return world;
+    };
+
+    it("queues a gather task for the tile on the player's task list", () => {
+      const world = worldWithDeposit();
       const player = createPlayer(world);
 
       messageHandler(stateWith(world, [player, []]), player, {
@@ -270,7 +284,7 @@ describe("messageHandler", () => {
     });
 
     it("marks the player dirty, so the new task is sent", () => {
-      const world = new World();
+      const world = worldWithDeposit();
       const player = createPlayer(world);
       world.entities.flushDirtyEntities();
 
@@ -283,7 +297,7 @@ describe("messageHandler", () => {
     });
 
     it("only affects the given player", () => {
-      const world = new World();
+      const world = worldWithDeposit();
       const player = createPlayer(world);
       const other = createPlayer(world);
 
@@ -294,13 +308,68 @@ describe("messageHandler", () => {
 
       expect(world.entities.get(other, "taskList").tasks).toEqual([]);
     });
+
+    it("ignores an order with nothing to gather, keeping the current tasks", () => {
+      const world = new World();
+      const player = createPlayer(world);
+      const current: Task = {
+        type: "dropInventory",
+        target: Vector.create(1, 2),
+      };
+      world.entities.get(player, "taskList").tasks.push(current);
+      world.entities.flushDirtyEntities();
+
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "gatherTile",
+        position: Vector.create(3, 4),
+      });
+
+      expect(world.entities.get(player, "taskList").tasks).toEqual([current]);
+      expect(world.entities.flushDirtyEntities()).toEqual([]);
+    });
+  });
+
+  describe("gatherEntity", () => {
+    it("queues a gather task for the entity on the player's task list", () => {
+      const world = new World();
+      const player = createPlayer(world);
+      const id = createRobot(world);
+
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "gatherEntity",
+        id,
+      });
+
+      expect(world.entities.get(player, "taskList").tasks).toEqual([
+        { type: "gatherEntity", id, endsAt: undefined },
+      ]);
+    });
+
+    it("ignores an order for an entity that drops nothing", () => {
+      const world = new World();
+      const player = createPlayer(world);
+      const other = createPlayer(world);
+
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "gatherEntity",
+        id: other,
+      });
+
+      expect(world.entities.get(player, "taskList").tasks).toEqual([]);
+    });
   });
 
   describe("gatherStructure", () => {
     const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
 
-    it("queues a gather task for the structure on the player's task list", () => {
+    const worldWithStructure = () => {
       const world = new World();
+      world.structures.addStructureAt(30, 40, { type: "tree", data: true });
+      return world;
+    };
+
+    it("queues a gather task for the structure on the player's task list", () => {
+      const world = worldWithStructure();
       const player = createPlayer(world);
 
       messageHandler(stateWith(world, [player, []]), player, {
@@ -315,7 +384,7 @@ describe("messageHandler", () => {
     });
 
     it("only affects the given player", () => {
-      const world = new World();
+      const world = worldWithStructure();
       const player = createPlayer(world);
       const other = createPlayer(world);
 
@@ -326,6 +395,19 @@ describe("messageHandler", () => {
       });
 
       expect(world.entities.get(other, "taskList").tasks).toEqual([]);
+    });
+
+    it("ignores an order for a structure that is not there", () => {
+      const world = new World();
+      const player = createPlayer(world);
+
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "gatherStructure",
+        regionId,
+        subRegionId,
+      });
+
+      expect(world.entities.get(player, "taskList").tasks).toEqual([]);
     });
   });
 

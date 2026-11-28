@@ -37,7 +37,7 @@ natural world. Chunky, readable and warm, closer to a toy than to a blueprint.
 | Rendering         | Nearest-neighbour when magnified (zoom 4–5). At 8px per tile (exactly ½×) it is smoothed, which averages each 2×2 block.                 |
 | Camera            | Top-down, tilted slightly: we see the top plus a little front.                                                                           |
 | Zoom              | Integer steps (zoom 1–5 = 2, 4, 8, 16, 32 px per tile). Textures draw from 8px per tile (zoom 3) up.                                     |
-| Zoomed-out LOD    | Below 8px per tile (zoom 1–2) the renderer draws each sprite's flat `colour` from `atlas.json`: the mean of its visible pixels.          |
+| Zoomed-out LOD    | Below 8px per tile (zoom 1–2) the renderer draws each sprite's flat `colour` from `atlas.json`: usually the mean of its visible pixels.  |
 | Sprite modes      | `atlas.json` marks each sprite `variants` (interchangeable looks, picked per tile by position) or `frames` (an animation, or one frame). |
 | Transparency      | Fully opaque terrain; entities/items use 0 or 255 alpha.                                                                                 |
 | Soft alpha        | Only the shadow sprite uses partial alpha (~27% black).                                                                                  |
@@ -99,7 +99,12 @@ any ground it can be on, or beside another of those. When a pair is too close,
 move one of them in lightness first, then in hue.
 
 The colour is the mean of the sprite's visible pixels, so restyling the art
-updates it. The one exception is between **stone and the ore deposits**: they
+updates it. Where that mean is too close to a neighbour's and the art should
+stay as it is, set the sprite's `colour` by hand from `PALETTE.flat`, near the
+mean. A hand-set colour doesn't follow restyling, so revisit it when the art
+changes.
+
+The one exception to the minimum is between **stone and the ore deposits**: they
 share a ground and stay close in colour when zoomed out, needing only about as
 much contrast as iron deposits have from stone.
 
@@ -308,8 +313,8 @@ A tile is built in three layers, in this order:
 
 Anything the renderer needs to know about the art comes from `atlas.json`, never
 from constants in `client/src`. Sprite definitions (`scripts/atlas/sprites/`)
-can pass these as the last argument of `animated`, `directional` and `still`
-(or as fields on the sprite object); `pack.ts` writes them out:
+can pass these as the last argument of `variants`, `animated`, `directional` and
+`still` (or as fields on the sprite object); `pack.ts` writes them out:
 
 | Field      | Meaning                                                                                                                                                                          |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -317,6 +322,7 @@ can pass these as the last argument of `animated`, `directional` and `still`
 | `rows`     | How many tiles tall each frame is. Written by `pnpm atlas` when above 1 (trees are 2), so you never set it by hand. Tall sprites pack into their own rows after the 1-tile ones. |
 | `frameSec` | Time each animation frame shows, in seconds (water, walk cycles).                                                                                                                |
 | `stepPx`   | For animations that depict motion at a game speed (belts): pixels the art moves per frame. The client turns it into a frame time using the game's speed.                         |
+| `colour`   | Flat colour drawn when zoomed out. The mean of the visible pixels unless set by hand (see "Contrast when zoomed out").                                                           |
 
 A sprite with more than one animation frame must give `frameSec` or `stepPx`;
 `pnpm atlas` fails otherwise. If a new animation depicts motion at a game speed,

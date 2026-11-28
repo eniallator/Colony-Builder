@@ -1,6 +1,7 @@
 import {
   createPlayer,
   createRobot,
+  FACINGS,
   REGION_SIDE_LENGTH,
   regionIdsToWorldPos,
   regionPosToId,
@@ -11,10 +12,12 @@ import {
   World,
   worldPosToRegionIds,
   type EntityId,
+  type GatherEntity,
   type GatherStructure,
   type GatherTile,
   type Inventory,
   type ItemId,
+  type StructureData,
   type StructureType,
   type Task,
   type Tile,
@@ -24,7 +27,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { messageHandler } from "../message/handler.ts";
-import { taskSystem as serverTaskSystem } from "./system.ts";
+import { isValidTask, taskSystem as serverTaskSystem } from "./system.ts";
 
 // Only ever moves forwards, and tasks are relative to it, so tests share it.
 const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
@@ -85,6 +88,18 @@ const gather = (endsAt?: number): GatherTile => ({
 });
 
 const drop: Task = { type: "dropInventory", target: target.copy() };
+
+const gatherOf = (id: EntityId): GatherEntity => ({
+  type: "gatherEntity",
+  id,
+  endsAt: undefined,
+});
+
+// The one structure that drops nothing.
+const belt: StructureData = {
+  type: "conveyor",
+  data: { facing: FACINGS[0], length: 1 },
+};
 
 // Tasks act on the centre of their target tile.
 const centre = () => target.copy().add(0.5);
@@ -202,13 +217,129 @@ describe("taskSystem", () => {
       expect(world.entities.get(id, "taskList").tasks).toHaveLength(1);
     });
 
-    it("does not finish while the target terrain is unloaded", () => {
+    it("gathers nothing while the target terrain is unloaded", () => {
       const world = new World();
       const id = createRobot(world, nearTarget(), [gather(time.now)]);
 
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(id, "taskList").tasks).toHaveLength(1);
+      expect(world.entities.get(id, "inventory")).toEqual({});
+      expect(world.entities.get(id, "taskList").tasks).toEqual([gather()]);
+    });
+  });
+
+  describe("gatherEntity", () => {
+    // A robot at the target, and another ordered to gather it from `from`.
+    const gatherPair = (from: Vector<2>) => {
+      const world = new World();
+      const gatherer = createRobot(world, from);
+      const gathered = createRobot(world, target.copy());
+      world.entities.get(gatherer, "taskList").tasks.push(gatherOf(gathered));
+      return { world, gatherer, gathered };
+    };
+
+    it("sends the entity to within reach of the target's position", () => {
+      const { world, gatherer } = gatherPair(Vector.zero(2));
+
+      taskSystem({ world, dt: 1 });
+
+      const destination = world.entities.get(gatherer, "destination");
+      expect(destination.distTo(target)).toBeCloseTo(TASK_RADIUS, 2);
+      expect(destination.distTo(target)).toBeLessThan(TASK_RADIUS);
+    });
+
+    it("keeps its destination while the target stays put", () => {
+      const { world, gatherer } = gatherPair(Vector.zero(2));
+      taskSystem({ world, dt: 1 });
+      const destination = world.entities.get(gatherer, "destination");
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(gatherer, "destination")).toBe(destination);
+    });
+
+    it("follows the target once it moves out of reach of the destination", () => {
+      const { world, gatherer, gathered } = gatherPair(Vector.zero(2));
+      taskSystem({ world, dt: 1 });
+      const moved = Vector.create(20, 20);
+      world.entities.add(gathered, "position", moved);
+
+      taskSystem({ world, dt: 1 });
+
+      expect(
+        world.entities.get(gatherer, "destination").distTo(moved)
+      ).toBeLessThan(TASK_RADIUS);
+    });
+
+    it("starts the timer in reach without gathering early", () => {
+      const { world, gatherer, gathered } = gatherPair(target.copy());
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(gatherer, "taskList").tasks).toEqual([
+        { ...gatherOf(gathered), endsAt: time.now + TASK_DURATION },
+      ]);
+      expect(world.entities.get(gatherer, "inventory")).toEqual({});
+      expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
+    });
+
+    it("gathers the entity once the duration has elapsed, removing it", () => {
+      const { world, gatherer, gathered } = gatherPair(target.copy());
+
+      runGather(world);
+
+      expectOnlyGathered(world.entities.get(gatherer, "inventory"), "robot");
+      expect(world.entities.optGet(gathered, "position")).toBeUndefined();
+    });
+
+    // The gathered robot comes later in the same tick, and must stay gone.
+    it("skips an entity gathered earlier in the same tick", () => {
+      const { world, gathered } = gatherPair(target.copy());
+      world.entities.get(gathered, "taskList").tasks.push(drop);
+
+      runGather(world);
+
+      expect(world.entities.optGet(gathered, "taskList")).toBeUndefined();
+      expect(world.entities.optGet(gathered, "inventory")).toBeUndefined();
+    });
+
+    it("does not gather the same entity twice", () => {
+      const { world, gatherer } = gatherPair(target.copy());
+
+      runGather(world);
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(gatherer, "taskList").tasks).toEqual([]);
+      expect(world.entities.get(gatherer, "inventory").robot?.count).toBe(1);
+    });
+
+    it("drops the task for good when the target no longer exists", () => {
+      const { world, gatherer, gathered } = gatherPair(Vector.zero(2));
+      world.entities.despawn(gathered);
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(gatherer, "taskList").tasks).toEqual([]);
+      expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
+    });
+
+    it.each([
+      [
+        "a player",
+        (world: World) => createPlayer(world, target.copy()),
+      ] as const,
+      [
+        "something of no type",
+        (world: World) => world.entities.spawn({ position: target.copy() }),
+      ] as const,
+    ])("gathers nothing from %s", (_name, spawn) => {
+      const world = new World();
+      const gathered = spawn(world);
+      const id = createRobot(world, target.copy(), [gatherOf(gathered)]);
+
+      runGather(world);
+
+      expect(world.entities.get(id, "inventory")).toEqual({});
     });
   });
 
@@ -288,6 +419,17 @@ describe("taskSystem", () => {
         expectOnlyGathered(world.entities.get(id, "inventory"), item);
       }
     );
+
+    it("gathers nothing from a structure that drops nothing", () => {
+      const world = new World();
+      const { position, task } = structureOf(world, "tree");
+      world.structures.addStructureAt(30, 40, belt);
+      const id = createRobot(world, position.copy().add(0.5), [task()]);
+
+      runGather(world);
+
+      expect(world.entities.get(id, "inventory")).toEqual({});
+    });
 
     it("removes the structure once it has been gathered", () => {
       const world = new World();
@@ -490,10 +632,10 @@ describe("taskSystem", () => {
     });
 
     it("works on the latest order only, in place of the ones before", () => {
-      const world = new World();
+      const world = worldWithTile("iron_deposit");
       const id = createRobot(world, nearTarget());
+      const latest = Vector.create(1, 1);
       const state = { world, time, players: new Map() };
-      const latest = Vector.create(40, 40);
 
       for (const position of [target.copy(), latest.copy()]) {
         messageHandler(state, id, { type: "gatherTile", position });
@@ -610,5 +752,51 @@ describe("taskSystem", () => {
 
       expect(world.entities.optGet(id, "destination")).toBeUndefined();
     });
+  });
+});
+
+describe("isValidTask", () => {
+  it("allows gathering only a tile that drops something", () => {
+    expect(isValidTask(worldWithTile("iron_deposit"), gather())).toBe(true);
+    expect(isValidTask(worldWithTile(tiles[0]), gather())).toBe(false);
+    expect(isValidTask(new World(), gather())).toBe(false);
+  });
+
+  it("allows gathering only a structure that drops something", () => {
+    const world = new World();
+    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const task: GatherStructure = {
+      type: "gatherStructure",
+      regionId,
+      subRegionId,
+      endsAt: undefined,
+    };
+
+    expect(isValidTask(world, task)).toBe(false);
+    world.structures.addStructureAt(30, 40, belt);
+    expect(isValidTask(world, task)).toBe(false);
+    world.structures.addStructureAt(30, 40, { type: "tree", data: true });
+    expect(isValidTask(world, task)).toBe(true);
+  });
+
+  it("allows gathering only an entity that drops something", () => {
+    const world = new World();
+    const robot = createRobot(world);
+    const player = createPlayer(world);
+
+    expect(isValidTask(world, gatherOf(robot))).toBe(true);
+    expect(isValidTask(world, gatherOf(player))).toBe(false);
+    world.entities.despawn(robot);
+    expect(isValidTask(world, gatherOf(robot))).toBe(false);
+  });
+
+  it("always allows dropping the inventory", () => {
+    expect(isValidTask(new World(), drop)).toBe(true);
+  });
+
+  it("throws on a task it does not know", () => {
+    expect(() =>
+      isValidTask(new World(), { type: "unknown" } as never)
+    ).toThrow("Value not exhausted");
   });
 });

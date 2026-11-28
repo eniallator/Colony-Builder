@@ -8,7 +8,7 @@
 import { fromAscii, type Legend } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { compose } from "./compose.ts";
-import { still } from "./define.ts";
+import { still, type SpriteMeta } from "./define.ts";
 
 // Ore chunk shapes (no outline - `compose` adds it). Light comes from the top
 // left. Iron: l light edge, m glint, a body, d deep shade. Stone: p/q/s =
@@ -31,8 +31,13 @@ const BASE_MIXED = ["..p....", ".ppq.q.", "pqaalqs", "pqRaasq", ".qsdsq."];
 const BASE_IRON = ["...l...", ".llma.a", "lmaaRad", "laaraad", ".adddd."];
 const FRONT_STONE = ["..pp..", ".pqqqs", "pqaass"];
 
-const item = (id: string, rows: readonly string[], legend: Legend) =>
-  still(`item_${id}`, fromAscii(rows, { O: PALETTE.outline, ...legend }));
+const item = (
+  id: string,
+  rows: readonly string[],
+  legend: Legend,
+  meta?: SpriteMeta
+) =>
+  still(`item_${id}`, fromAscii(rows, { O: PALETTE.outline, ...legend }), meta);
 
 const orePile = (
   id: string,
@@ -46,7 +51,8 @@ const orePile = (
     deep: string;
     stain: string;
     stainDark: string;
-  }
+  },
+  meta?: SpriteMeta
 ) =>
   still(
     `item_${id}`,
@@ -75,16 +81,21 @@ const orePile = (
         s: PALETTE.stone[1],
       },
       PALETTE.outline
-    )
+    ),
+    meta
   );
 
 export const items = [
-  orePile("iron_ore", {
-    ore: PALETTE.ore,
-    deep: PALETTE.oreDark,
-    stain: PALETTE.rust,
-    stainDark: PALETTE.rustDark,
-  }),
+  orePile(
+    "iron_ore",
+    {
+      ore: PALETTE.ore,
+      deep: PALETTE.oreDark,
+      stain: PALETTE.rust,
+      stainDark: PALETTE.rustDark,
+    },
+    { colour: PALETTE.flat.item.ironOre }
+  ),
   orePile("copper_ore", {
     ore: PALETTE.copper,
     deep: PALETTE.copperDark,
@@ -117,7 +128,8 @@ export const items = [
       h: PALETTE.log.barkLight,
       B: PALETTE.log.bark,
       b: PALETTE.log.barkDark,
-    }
+    },
+    { colour: PALETTE.flat.item.log }
   ),
   // A cut cactus segment lying on its side: pale cut face on the left, ribs
   // running along the body with a groove between them, and a few spines.
@@ -149,7 +161,8 @@ export const items = [
       b: PALETTE.cactus[1],
       g: PALETTE.cactus[0],
       p: PALETTE.sand[3],
-    }
+    },
+    { colour: PALETTE.flat.item.cactus }
   ),
   // A picked toadstool, the same rose cap and pale stalk as the plant it came
   // from: a domed cap lit from the top left with a few cream spots, a dark
@@ -250,6 +263,7 @@ export const items = [
       // handle: lit / shaded metal
       q: PALETTE.stone[3],
       s: PALETTE.stone[2],
-    }
+    },
+    { colour: PALETTE.flat.item.robot }
   ),
 ];

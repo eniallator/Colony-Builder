@@ -379,6 +379,8 @@ const fernPlant = (_rng: Rng, rows: readonly string[]) => {
 export const structures = [
   variants("tree", TREE_LOOKS, tree),
   variants("cactus", CACTUS_LOOKS, cactusPlant),
-  variants("mushroom", MUSHROOM_LOOKS, mushroomPlant),
+  variants("mushroom", MUSHROOM_LOOKS, mushroomPlant, {
+    colour: PALETTE.flat.mushroom,
+  }),
   variants("fern", FERN_LOOKS, fernPlant),
 ];
