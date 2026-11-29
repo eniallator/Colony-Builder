@@ -7,6 +7,8 @@ import type {
 
 import type { Camera } from "./ui/camera.ts";
 import type { PointerDetails } from "./ui/clickable.ts";
+import type { Dialog } from "./ui/dialog.ts";
+import type { Picking } from "./ui/picking.ts";
 import type { Stateful } from "./ui/types.ts";
 
 export interface State {
@@ -14,7 +16,8 @@ export interface State {
   world: World;
   playerId?: EntityId;
   serverTime?: Time;
-  inventoryId?: EntityId;
+  dialog: Stateful<Dialog | null>;
+  picking: Stateful<Picking | null>;
   pointerDetails: Stateful<PointerDetails>;
   send: (message: ClientMessage) => void;
 }

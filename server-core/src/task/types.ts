@@ -15,8 +15,7 @@ export interface EntityParams {
 }
 
 // `changed`: the runner mutated its task, so the task list has to be re-added
-type TaskRunResult<S extends Task> =
-  { done: false; changed: boolean } | { done: true; cleanTask: S | null };
+type TaskRunResult = { done: false; changed: boolean } | { done: true };
 
 export interface TaskRunnerCtx<T extends Task> {
   entity: EntityParams;
@@ -27,7 +26,7 @@ export interface TaskRunnerCtx<T extends Task> {
 
 export type TaskRunner<T extends Task> = (
   ctx: TaskRunnerCtx<T>
-) => TaskRunResult<T>;
+) => TaskRunResult;
 
 type TaskRunnerInternal<T extends readonly Task[]> = T extends [
   infer T extends Task,

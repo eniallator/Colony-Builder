@@ -178,7 +178,6 @@ const PRECISION_CODECS: Record<Precision, BinaryCodec<number>> = {
 const precisionMax = (precision: Precision): number =>
   2 ** (8 * PRECISION_CODECS[precision].size(0)) - 1;
 
-/** Unsigned integer codec of the given precision that rejects overflowing values. */
 export const codUInt = (precision: Precision): BinaryCodec<number> => {
   const codec = PRECISION_CODECS[precision];
   const max = precisionMax(precision);

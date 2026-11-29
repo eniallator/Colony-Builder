@@ -37,6 +37,7 @@ export const createGame = (
     world: new World({ trackChanges: true }),
     time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
     players: new Map(),
+    lastPositions: new Map(),
   };
 
   return {

@@ -1,6 +1,12 @@
+import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { addItemToInventory, mergeInventories } from "./inventory.ts";
+import { World } from "../world/world.ts";
+import {
+  addItemToInventory,
+  dropInventory,
+  mergeInventories,
+} from "./inventory.ts";
 import { itemIds, type Inventory, type Item, type ItemData } from "./types.ts";
 
 const [idA, idB] = itemIds;
@@ -71,5 +77,27 @@ describe("mergeInventories", () => {
 
   it("leaves nothing remaining", () => {
     expect(mergeInventories({ [idA]: { count: 1, data } }, {})).toBeNull();
+  });
+
+  it("moves nothing from an emptied slot", () => {
+    const to: Inventory = {};
+
+    mergeInventories({ [idA]: undefined }, to);
+
+    expect(to).toStrictEqual({});
+  });
+});
+
+describe("dropInventory", () => {
+  it("drops nothing for an emptied slot", () => {
+    const world = new World();
+    const held = { count: 1, data };
+
+    dropInventory({ [idA]: undefined, [idB]: held }, Vector.zero(2), world);
+
+    const dropped = world.entities
+      .query("inventory")
+      .map(id => world.entities.get(id, "inventory"));
+    expect(dropped).toStrictEqual([{ [idB]: held }]);
   });
 });

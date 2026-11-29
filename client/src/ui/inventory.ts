@@ -1,7 +1,11 @@
 import {
+  itemIds,
+  placeables,
   TEXTURE_BASE_URL,
+  type EntityId,
   type Inventory,
   type ItemId,
+  type World,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
@@ -10,7 +14,8 @@ import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import { getAtlas } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import type { ClientSystem } from "../system.ts";
+import { openDialog, reconcileRows, setText, type Dialog } from "./dialog.ts";
+import type { Stateful } from "./types.ts";
 
 export const itemLabels: Record<ItemId, string> = {
   iron_ore: "Iron Ore",
@@ -22,12 +27,22 @@ export const itemLabels: Record<ItemId, string> = {
   robot: "Robot",
 };
 
+/**
+ * Every row is grouped with a button to place its item. It is disabled (and
+ * shown as a grey spot, which keeps the counts in line) when that isn't on
+ * offer; see `renderInventoryList`.
+ */
 export const createInventoryRow = (id: ItemId, count: number) =>
   toElement(
-    `<li class="item" data-item="${id}">
-      <span class="icon"></span>
-      <span class="label">${itemLabels[id]}</span>
-      <span class="count">${count.toLocaleString()}</span>
+    `<li class="item">
+      <div class="item-body">
+        <span class="icon"></span>
+        <span class="label">${itemLabels[id]}</span>
+        <span class="count">${count.toLocaleString()}</span>
+      </div>
+      <button type="button" class="place" title="Place" aria-label="Place ${itemLabels[id]}">
+        <span class="px-icon"></span>
+      </button>
     </li>`
   );
 
@@ -55,93 +70,91 @@ const paintInventoryIcon = (row: HTMLElement, id: ItemId) => {
   row.style.setProperty("--item-color", sprite.colour);
 };
 
-const updateInventoryRow = (row: HTMLElement, id: ItemId, count: number) => {
-  paintInventoryIcon(row, id);
-  const countEl = getElement(".count", row);
-  const text = count.toLocaleString();
-  if (countEl.textContent !== text) countEl.textContent = text;
-};
-
-/** Reconciles the list's rows with the inventory, mirroring `EntityStore.applySnapshot`. */
+/**
+ * Reconciles the list's rows with the inventory, mirroring
+ * `EntityStore.applySnapshot`. Nothing can be placed from a read only one.
+ */
 export const renderInventoryList = (
   list: HTMLUListElement,
   search: string,
-  inventory: Inventory = {}
+  inventory: Inventory = {},
+  readOnly: boolean = false
 ) => {
   const query = search.trim().toLowerCase();
-  const inventoryKeys = typedKeys(inventory);
-  const matches = mapFilter(inventoryKeys, id => {
+  const held = mapFilter(typedKeys(inventory), id => {
     const value = inventory[id];
-    return value != null && itemLabels[id].toLowerCase().includes(query)
-      ? tuple(id, value)
-      : null;
+    return value != null ? tuple(id, value) : null;
   });
-  const seen = new Set<string>(matches.map(([id]) => id));
+  const matches = held.filter(([id]) =>
+    itemLabels[id].toLowerCase().includes(query)
+  );
 
-  for (const row of list.querySelectorAll<HTMLElement>("li.item")) {
-    if (row.dataset["item"] == null || !seen.has(row.dataset["item"])) {
-      row.remove();
+  reconcileRows(
+    list,
+    matches,
+    held.length > 0 ? "No matching items" : "Empty",
+    (id, { count }) => createInventoryRow(id, count),
+    (row, id, { count }) => {
+      paintInventoryIcon(row, id);
+      setText(getElement(".count", row), count.toLocaleString());
+      // Rows outlast the inventory shown, so this is set every time.
+      getElement<HTMLButtonElement>(".place", row).disabled =
+        readOnly || placeables[id] == null;
     }
-  }
-
-  for (const [i, [id, item]] of matches.entries()) {
-    const row =
-      list.querySelector<HTMLElement>(`li.item[data-item="${id}"]`) ??
-      createInventoryRow(id, item.count);
-
-    updateInventoryRow(row, id, item.count);
-    if (list.children[i] !== row) {
-      list.insertBefore(row, list.children[i] ?? null);
-    }
-  }
-
-  const empty = list.querySelector<HTMLElement>("li.empty");
-  if (matches.length > 0) {
-    empty?.remove();
-  } else {
-    const text = inventoryKeys.length > 0 ? "No matching items" : "Empty";
-    if (empty == null) list.append(toElement(`<li class="empty">${text}</li>`));
-    else if (empty.textContent !== text) empty.textContent = text;
-  }
+  );
 };
 
 const getInventoryElements = () => {
-  const dialog = getElement<HTMLDialogElement>("#inventory-modal");
+  const section = getElement('#dialog [data-dialog="inventory"]');
   return {
-    dialog,
-    search: getElement<HTMLInputElement>(".search", dialog),
-    list: getElement<HTMLUListElement>("ul", dialog),
+    search: getElement<HTMLInputElement>(".search", section),
+    list: getElement<HTMLUListElement>("ul", section),
   };
 };
 
-/** Keeps the open inventory dialog in sync with the inspected entity's inventory. */
-export const renderInventoryDialog: ClientSystem = ({ inventoryId, world }) => {
-  const { dialog, search, list } = getInventoryElements();
-  if (dialog.open) {
-    renderInventoryList(
-      list,
-      search.value,
-      inventoryId != null
-        ? world.entities.optGet(inventoryId, "inventory")
-        : undefined
-    );
-  }
+/** Shows the entity's live inventory, filtered by the search. */
+export const renderInventoryDialog = (
+  world: World,
+  id: EntityId,
+  readOnly: boolean
+) => {
+  const { search, list } = getInventoryElements();
+  renderInventoryList(
+    list,
+    search.value,
+    world.entities.optGet(id, "inventory"),
+    readOnly
+  );
+};
+
+/** Opens the dialog on the entity's inventory, with a cleared search. */
+export const openInventory = (
+  dialog: Stateful<Dialog | null>,
+  entityId: EntityId
+) => {
+  getInventoryElements().search.value = "";
+  openDialog(dialog, { type: "inventory", entityId });
 };
 
 export const setupInventoryDialog = (
-  state: Pick<State, "playerId" | "inventoryId">
+  state: Pick<State, "playerId" | "dialog" | "picking">
 ) => {
-  const { dialog, search } = getInventoryElements();
+  const { list } = getInventoryElements();
 
   addListener(getElement("#inventory-btn"), "click", () => {
-    state.inventoryId = state.playerId;
-    search.value = "";
-    dialog.showModal();
+    if (state.playerId != null) openInventory(state.dialog, state.playerId);
   });
-  addListener(dialog, "click", evt => {
-    if (evt.target === dialog) dialog.close();
-  });
-  addListener(dialog, "close", () => {
-    delete state.inventoryId;
+
+  addListener(list, "click", ({ target }) => {
+    const button =
+      target instanceof Element ? target.closest(".place:enabled") : null;
+    const key = button?.closest("li")?.dataset["key"];
+    const itemId = itemIds.find(id => id === key);
+    const { playerId: entityId } = state;
+    if (itemId == null || entityId == null) return;
+
+    state.picking.setValue({ type: "placeItem", itemId, entityId });
+    // Out of the way, to show the world to place it in.
+    getElement<HTMLDialogElement>("#dialog").close();
   });
 };

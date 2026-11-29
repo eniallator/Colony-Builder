@@ -23,12 +23,13 @@ const box = ({ fill, hi, lo }: { fill: string; hi: string; lo: string }) => {
   return s;
 };
 
-const { panel, button, buttonHover } = PALETTE.ui;
+const { panel, button, buttonHover, buttonDisabled } = PALETTE.ui;
 
 const BLANK_ROW = ".".repeat(16);
 
-// Button glyphs. They sit in the middle 12px of the tile (the CSS crops to it),
-// so `centred` pads the rows to 16. O outline, t light, m shade.
+// Icons: button glyphs and checkboxes. They sit in the middle 12px of the tile
+// (the CSS crops to it), so `icon` pads the rows to 16. O outline, t light,
+// m shade, d dark; g, h and l are a button's fill and bevels.
 const blankRows = (count: number) =>
   Array.from({ length: count }, () => BLANK_ROW);
 const icon = (name: string, rows: readonly string[]) => {
@@ -37,7 +38,15 @@ const icon = (name: string, rows: readonly string[]) => {
     `ui_icon_${name}`,
     fromAscii(
       [...blankRows(top), ...rows, ...blankRows(16 - top - rows.length)],
-      { O: PALETTE.outline, t: PALETTE.ui.text, m: PALETTE.ui.panel.hi }
+      {
+        O: PALETTE.outline,
+        t: PALETTE.ui.text,
+        m: panel.hi,
+        d: panel.lo,
+        g: button.fill,
+        h: button.hi,
+        l: button.lo,
+      }
     )
   );
 };
@@ -80,9 +89,55 @@ export const ui = [
     "......t..t......",
     "......t..t......",
   ]),
+  // A sight: pick a spot.
+  icon("reticle", [
+    ".......tt.......",
+    ".....tttttt.....",
+    "....t..tt..t....",
+    "...t........t...",
+    "...t........t...",
+    "..ttt..tt..ttt..",
+    "..ttt..tt..ttt..",
+    "...t........t...",
+    "...t........t...",
+    "....t..tt..t....",
+    ".....tttttt.....",
+    ".......tt.......",
+  ]),
+  // An empty slot, sunk into the panel.
+  icon("checkbox", [
+    "..OOOOOOOOOOOO..",
+    "..OOOOOOOOOOmO..",
+    "..OOddddddddmO..",
+    "..OOddddddddmO..",
+    "..OOddddddddmO..",
+    "..OOddddddddmO..",
+    "..OOddddddddmO..",
+    "..OOddddddddmO..",
+    "..OOddddddddmO..",
+    "..OOddddddddmO..",
+    "..OmmmmmmmmmmO..",
+    "..OOOOOOOOOOOO..",
+  ]),
+  // Ticked: raised and green, like a button.
+  icon("checkbox_checked", [
+    "..OOOOOOOOOOOO..",
+    "..OhhhhhhhhhlO..",
+    "..OhgggggggglO..",
+    "..OhgggggggtlO..",
+    "..OhggggggttlO..",
+    "..OhgggggttllO..",
+    "..OhtgggttlglO..",
+    "..OhttgttlgglO..",
+    "..OhltttlggglO..",
+    "..OhgltlgggglO..",
+    "..OllllllllllO..",
+    "..OOOOOOOOOOOO..",
+  ]),
   still("ui_panel", box(panel)),
   still("ui_button", box(button)),
   still("ui_button_hover", box(buttonHover)),
+  still("ui_button_disabled", box(buttonDisabled)),
   // Pressed: the lighting is flipped so the button looks pushed in.
   still("ui_button_down", box({ ...button, hi: button.lo, lo: button.hi })),
 ];

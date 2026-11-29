@@ -98,14 +98,6 @@ input[type="color"] {
   height: 1em;
 }
 
-#parameter-config {
-  position: sticky;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-}
-
 button {
   cursor: pointer;
   font-size: inherit;
@@ -199,6 +191,7 @@ canvas {
   --px-button: #2e7344;
   --px-button-hover: #4a9552;
   --px-button-lo: #173f27;
+  --px-button-disabled: #5e5d66;
   --px-text: #f4ecd8;
   --px-font: "DotGothic16", monospace;
   /* CSS size of one art pixel. Set from the display scale by
@@ -208,7 +201,8 @@ canvas {
 }
 
 .click-popover,
-#inventory-modal {
+#alert,
+#dialog {
   border: var(--px-border) solid var(--px-panel-lo);
   border-image: var(--ui-panel) 3 fill / var(--px-border);
   border-radius: 0;
@@ -222,7 +216,7 @@ canvas {
 
 .click-popover button,
 .overlay-buttons > button,
-#inventory-modal button {
+#dialog button {
   padding: 0.25rem 0.5rem;
   border: var(--px-border) solid var(--px-button-lo);
   border-image: var(--ui-button) 3 fill / var(--px-border);
@@ -282,6 +276,35 @@ canvas {
 .click-popover-title {
   padding: 0 0.25rem;
   font-weight: 600;
+}
+
+/* Drops down from the button which opens it, its anchor. */
+.task-menu {
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block;
+}
+
+/* Says what the player is in the middle of, at the top of the screen. */
+#alert {
+  position: absolute;
+  top: 0.5rem;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  opacity: 0.8;
+  /* Clicks go through to the canvas beneath it. */
+  pointer-events: none;
+  --px-icon: var(--ui-icon-reticle);
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .config-item {
@@ -634,10 +657,78 @@ h1 {
   }
 }
 
-#inventory-modal {
+#dialog {
   h1 {
     border-bottom: 0;
     background-color: var(--px-panel);
+  }
+
+  /* The task list's settings, in two equal columns above it. */
+  .task-settings {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    margin: 0.75rem 1.5rem 0;
+
+    label {
+      display: flex;
+      align-items: center;
+      column-gap: 0.5rem;
+      cursor: pointer;
+    }
+  }
+
+  .task-controls {
+    display: flex;
+    margin: 0 1.5rem 1rem;
+  }
+
+  /* A pixel icon in place of the browser's own box. */
+  input[type="checkbox"] {
+    appearance: none;
+    margin: 0;
+    cursor: inherit;
+    --px-icon: var(--ui-icon-checkbox);
+
+    &:checked {
+      --px-icon: var(--ui-icon-checkbox-checked);
+    }
+
+    &:focus-visible {
+      outline: var(--art-px) solid var(--px-text);
+      outline-offset: var(--art-px);
+    }
+  }
+
+  ol {
+    max-height: min(20rem, calc(100vh - 16rem));
+    margin: 0;
+    padding: 0.75rem 1.5rem 1rem;
+    overflow-y: auto;
+    list-style-type: none;
+
+    li {
+      display: flex;
+      align-items: center;
+      column-gap: 0.75rem;
+      margin: 0.25rem 0;
+      padding: 0.25rem 0.75rem;
+      border: var(--art-px) solid var(--px-outline);
+      background-color: var(--px-panel-lo);
+    }
+
+    .empty {
+      justify-content: center;
+    }
+
+    .handle {
+      cursor: grab;
+    }
+
+    .label {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
   }
 
   input.search {
@@ -659,25 +750,33 @@ h1 {
     overflow-y: auto;
     list-style-type: none;
 
+    .item-body,
+    .empty {
+      display: flex;
+      align-items: center;
+      column-gap: 0.75rem;
+      padding: 0.25rem 0.75rem;
+      border: var(--art-px) solid var(--px-outline);
+      background-color: var(--px-panel-lo);
+    }
+
+    .empty {
+      justify-content: center;
+      margin: 0.25rem 0;
+    }
+
     .item {
       --item-color: #6c757d;
       display: flex;
-      flex-direction: row;
-      align-items: center;
-      column-gap: 0.75rem;
       margin: 0.25rem 0;
-      padding: 0.25rem 0.75rem;
-      border: var(--art-px) solid var(--px-outline);
-      border-radius: 0;
-      background-color: color-mix(
-        in srgb,
-        var(--item-color) 25%,
-        var(--px-panel-lo)
-      );
 
-      &.empty {
-        justify-content: center;
-        background-color: var(--px-panel-lo);
+      .item-body {
+        flex: 1;
+        background-color: color-mix(
+          in srgb,
+          var(--item-color) 25%,
+          var(--px-panel-lo)
+        );
       }
 
       .icon {
@@ -705,11 +804,77 @@ h1 {
       .count {
         font-variant-numeric: tabular-nums;
       }
+
+      /* Grouped with the row's body: as tall as it, with no gap between. */
+      .place {
+        position: relative;
+        flex: none;
+        justify-content: center;
+        width: calc(var(--art-px) * 12 + var(--px-border) * 2);
+        /* Over the body's edge, leaving a single line between them. */
+        margin-left: calc(var(--art-px) * -1);
+        padding: 0;
+        --px-icon: var(--ui-icon-reticle);
+
+        /* Out of the flow, so it can't make the row any taller. */
+        .px-icon {
+          position: absolute;
+        }
+
+        /* A grey spot, which keeps the counts in line. */
+        &:disabled {
+          border-image-source: var(--ui-button-disabled);
+          border-color: var(--px-button-disabled);
+          background-color: var(--px-button-disabled);
+          cursor: default;
+
+          .px-icon {
+            display: none;
+          }
+        }
+      }
     }
   }
 }
 
-#inventory-modal .dialog-actions {
+/* The lists' scrollbars: a button sliding along a sunken track. Setting
+   `scrollbar-color` or `scrollbar-width` as well would turn these off. */
+#dialog :is(ol, ul)::-webkit-scrollbar {
+  width: calc(var(--art-px) * 8);
+}
+
+#dialog :is(ol, ul)::-webkit-scrollbar-track {
+  border: var(--art-px) solid var(--px-outline);
+  background-color: var(--px-panel-lo);
+}
+
+#dialog :is(ol, ul)::-webkit-scrollbar-thumb {
+  /* Never too short for both of its corners. */
+  min-height: calc(var(--px-border) * 3);
+  border: var(--px-border) solid var(--px-button-lo);
+  border-image: var(--ui-button) 3 fill / var(--px-border);
+  background-color: var(--px-button);
+  image-rendering: pixelated;
+}
+
+#dialog :is(ol, ul)::-webkit-scrollbar-thumb:hover {
+  border-image-source: var(--ui-button-hover);
+  background-color: var(--px-button-hover);
+}
+
+#dialog :is(ol, ul)::-webkit-scrollbar-thumb:active {
+  border-image-source: var(--ui-button-down);
+  background-color: var(--px-button-lo);
+}
+
+/* Browsers without those (Firefox) can only take the colours. */
+@supports not selector(::-webkit-scrollbar) {
+  #dialog :is(ol, ul) {
+    scrollbar-color: var(--px-button) var(--px-panel-lo);
+  }
+}
+
+#dialog .dialog-actions {
   height: auto;
   border-top: var(--art-px) solid var(--px-outline);
   background-color: var(--px-panel);

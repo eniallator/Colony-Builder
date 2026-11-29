@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { REGION_SIDE_LENGTH } from "../constants.ts";
 import { itemIds, type ItemData } from "../item/types.ts";
+import { unsafeTaskId } from "../task/types.ts";
 import { encTime, type Time } from "../time.ts";
 import {
   regionPosToId,
@@ -36,6 +37,7 @@ const itemData: ItemData<typeof heldItem> = true;
 const player: Components = {
   type: "player",
   position: Vector.create(1.5, -2.25),
+  facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
   canPickup: undefined,
@@ -47,6 +49,7 @@ const player: Components = {
 const item: Components = {
   type: "item",
   position: Vector.create(0, 0),
+  facing: undefined,
   destination: undefined,
   speed: undefined,
   canPickup: true,
@@ -109,6 +112,36 @@ describe("encClientMessage", () => {
     expect(
       encClientMessage.decode(encClientMessage.encode(unloadEntities))
     ).toEqual(unloadEntities);
+  });
+
+  const taskMessages: ClientMessage[] = [
+    {
+      type: "addTasks",
+      id: unsafeEntityId(3),
+      tasks: [
+        { type: "dropInventory", target: Vector.create(1, 2) },
+        { type: "gatherEntity", id: unsafeEntityId(4), endsAt: undefined },
+      ],
+    },
+    {
+      type: "removeTasks",
+      id: unsafeEntityId(3),
+      ids: [unsafeTaskId(0), unsafeTaskId(65_535)],
+    },
+    {
+      type: "reorderTask",
+      id: unsafeEntityId(3),
+      taskId: unsafeTaskId(7),
+      index: 2,
+    },
+    { type: "repeatTasks", id: unsafeEntityId(3), repeat: false },
+    { type: "enableTasks", id: unsafeEntityId(3), enabled: false },
+  ];
+
+  it.each(taskMessages)("round-trips a $type message", message => {
+    expect(encClientMessage.decode(encClientMessage.encode(message))).toEqual(
+      message
+    );
   });
 
   it("distinguishes message kinds by their tag", () => {

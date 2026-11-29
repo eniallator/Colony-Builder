@@ -2,7 +2,6 @@ import {
   createItem,
   createPlayer,
   createRobot,
-  facingDirOf,
   FACINGS,
   ITEM_TILES,
   itemIds,
@@ -15,7 +14,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
@@ -117,12 +116,6 @@ describe("renderAboveGround", () => {
   beforeEach(() => {
     vi.mocked(getAtlas).mockReset();
     vi.mocked(getAtlas).mockReturnValue(atlas);
-  });
-
-  afterEach(() => {
-    // The system remembers which way each entity faced, so show it an empty
-    // world to make it forget.
-    renderAboveGround(createSystemArgs());
   });
 
   /** Runs the system on `world`, with the camera centred on `centre`. */
@@ -270,7 +263,7 @@ describe("renderAboveGround", () => {
 
   describe("players and robots", () => {
     it.each(["player", "robot"] as const)(
-      "stands a %s facing down when it has not moved",
+      "stands a new %s facing down",
       type => {
         const world = new World();
         (type === "player" ? createPlayer : createRobot)(world, here.copy());
@@ -283,59 +276,36 @@ describe("renderAboveGround", () => {
       }
     );
 
-    it.each(FACINGS)("faces %s when walking that way, animated", dir => {
+    it.each(FACINGS)("draws a player facing %s", dir => {
       const world = new World();
       const id = createPlayer(world, here.copy());
-      world.entities.add(
-        id,
-        "destination",
-        here.copy().add(facingDirOf[dir].copy().multiply(3))
-      );
+      world.entities.add(id, "facing", dir);
 
       const { context } = run(world, here);
 
-      expect(drawn(context)[1]).toEqual({ name: `player_${dir}`, frame: 1 });
+      expect(drawn(context)[1]).toEqual({ name: `player_${dir}`, frame: 0 });
     });
 
-    it("keeps the way it faced once it stops", () => {
+    it("animates a walking player, facing the way it says", () => {
       const world = new World();
       const id = createPlayer(world, here.copy());
+      world.entities.add(id, "facing", "left");
+      // Where it is going doesn't turn it.
       world.entities.add(id, "destination", here.copy().add([3, 0]));
-      run(world, here);
 
-      world.entities.delete(id, "destination");
       const { context } = run(world, here);
 
-      expect(drawn(context)[1]).toEqual({ name: "player_right", frame: 0 });
+      expect(drawn(context)[1]).toEqual({ name: "player_left", frame: 1 });
     });
 
-    it("keeps its facing while walking to where it already is", () => {
+    it("draws a player with no facing as facing down", () => {
       const world = new World();
       const id = createPlayer(world, here.copy());
-      world.entities.add(id, "destination", here.copy().add([3, 0]));
-      run(world, here);
+      world.entities.delete(id, "facing");
 
-      world.entities.add(id, "destination", here.copy());
       const { context } = run(world, here);
-
-      expect(drawn(context)[1]).toEqual({ name: "player_right", frame: 1 });
-    });
-
-    it("forgets the facing of an entity that is gone", () => {
-      const world = new World();
-      const id = createPlayer(world, here.copy());
-      world.entities.add(id, "destination", here.copy().add([3, 0]));
-      run(world, here);
-      // Nothing is left to remember it by.
-      run(new World(), here);
-
-      // A new entity may reuse the id.
-      const later = new World();
-      createPlayer(later, here.copy());
-      const { context } = run(later, here);
 
       expect(drawn(context)[1]).toEqual({ name: "player_down", frame: 0 });
-      expect(id).toBe(0);
     });
 
     describe("gathering", () => {
@@ -449,6 +419,20 @@ describe("renderAboveGround", () => {
         size,
         size,
       ]);
+    });
+
+    it("draws what is held, past an emptied slot", () => {
+      const world = new World();
+      const [, heldId] = itemIds;
+      const id = createItem(world, item, here.copy());
+      world.entities.add(id, "inventory", {
+        [itemId]: undefined,
+        [heldId]: { count: 1, data: true },
+      });
+
+      const { context } = run(world, here);
+
+      expect(drawnNames(context)).toEqual(["shadow_small", `item_${heldId}`]);
     });
 
     it("draws nothing for an item that holds nothing", () => {

@@ -425,31 +425,45 @@ describe("terrain", () => {
 
 describe("changed regions", () => {
   const origin = regionPosToId(0, 0);
-  const [baseTile, changedTile] = tiles;
-  const treeSub = subRegionPosToId(0, 0);
+  const northWest = regionPosToId(-1, -1);
+  // Sub-regions step in fractions of a tile, so this is a region's last tile.
+  const lastTile = (REGION_SIDE_LENGTH - 1) * REGION_SIDE_LENGTH;
+  // Players are equally far from `corner` of the origin region and `opposite` in
+  // the north west one, and from `east` and `south`.
+  const corner = subRegionPosToId(0, 0);
+  const east = subRegionPosToId(1, 0);
+  const south = subRegionPosToId(0, 1);
+  const opposite = subRegionPosToId(lastTile, lastTile);
+  const treeSubs = [corner, east, south, opposite];
 
-  /** Flat terrain with a tree in the corner of every region. */
+  /** Flat terrain with the same few trees in every region. */
   const treeGenerator: WorldGenerator = id => ({
     ...flatGenerator(id),
-    structures: new Map([[treeSub, { type: "tree", data: true }]]),
+    structures: new Map(
+      treeSubs.map(sub => [sub, { type: "tree", data: true }])
+    ),
   });
 
-  const requestPlace = (client: Client, position: [number, number]) => {
-    client.session.receive(
-      encClientMessage.encode({
-        type: "placeTile",
-        position: Vector.create(...position),
-        tile: tileToId(changedTile),
-      })
-    );
-  };
+  const createTreeGame = () => createGame(treeGenerator);
 
-  const requestGather = (client: Client) => {
+  /** Orders the client's player to gather a tree, which changes its region. */
+  const requestGather = (
+    client: Client,
+    regionId = origin,
+    subRegionId = corner
+  ) => {
     client.session.receive(
       encClientMessage.encode({
-        type: "gatherStructure",
-        regionId: origin,
-        subRegionId: treeSub,
+        type: "addTasks",
+        id: playerIdOf(client),
+        tasks: [
+          {
+            type: "gatherStructure",
+            regionId,
+            subRegionId,
+            endsAt: undefined,
+          },
+        ],
       })
     );
   };
@@ -458,86 +472,88 @@ describe("changed regions", () => {
   const startTicks = 5;
   const gatherTicks = startTicks + Math.ceil(TASK_DURATION * TPS) + 2;
 
+  const finishGathering = (game: Game) => {
+    for (let i = 0; i < gatherTicks; i++) tick(game);
+  };
+
   /** Every region sent after the first load, in the order they were sent. */
   const resent = (client: Client) =>
     terrainSnapshots(client)
       .slice(1)
       .flatMap(snapshot => [...snapshot.entries()]);
 
-  const tileIndex = (x: number, y: number) => y * REGION_SIDE_LENGTH + x;
+  /** Ticks until the client is next sent terrain, counting the ticks. */
+  const ticksUntilLoad = (game: Game, client: Client) => {
+    const loads = terrainSnapshots(client).length;
+    for (let ticks = 1; ticks <= gatherTicks; ticks++) {
+      tick(game);
+      if (terrainSnapshots(client).length > loads) return ticks;
+    }
+    return raise(new Error("No terrain was sent"));
+  };
 
-  it("resends a region to a player who has it when a tile is placed in it", () => {
-    const game = createTestGame();
+  it("resends a region to a player who has it, without the gathered structure", () => {
+    const game = createTreeGame();
     const client = connect(game);
     tick(game);
 
-    requestPlace(client, [3.5, 5.5]);
-    tick(game);
+    requestGather(client);
+    finishGathering(game);
 
     const sent = resent(client);
     expect(sent.map(([id]) => id)).toEqual([origin]);
-    expect(sent[0]?.[1].tiles[tileIndex(3, 5)]).toBe(tileToId(changedTile));
-    expect(sent[0]?.[1].tiles[tileIndex(5, 3)]).toBe(tileToId(baseTile));
+    expect([...(sent[0]?.[1].structures.keys() ?? [])]).not.toContain(corner);
+    expect(sent[0]?.[1].structures.size).toBe(treeSubs.length - 1);
   });
 
   it("resends the region on the same tick as the change", () => {
-    const game = createTestGame();
+    const game = createTreeGame();
     const client = connect(game);
     tick(game);
+    requestGather(client);
 
-    const before = received(client).length;
+    ticksUntilLoad(game, client);
 
-    requestPlace(client, [3.5, 5.5]);
-    tick(game);
-
-    expect(messageTypes(client).slice(before)).toEqual(["load"]);
-  });
-
-  it("resends only the region that changed", () => {
-    const game = createTestGame();
-    const client = connect(game);
-    tick(game);
-
-    requestPlace(client, [REGION_SIDE_LENGTH + 0.5, 0.5]);
-    tick(game);
-
-    expect(resent(client).map(([id]) => id)).toEqual([regionPosToId(1, 0)]);
+    // The task finishes as the structure goes.
+    const player = latestEntities(client).get(playerIdOf(client));
+    expect(player?.taskList?.tasks.size).toBe(0);
+    expect(messageTypes(client).slice(-2)).toEqual(["load", "entities"]);
   });
 
   it("resends a region once when it changed several times in a tick", () => {
-    const game = createTestGame();
-    const client = connect(game);
+    const game = createTreeGame();
+    const [first, second] = [connect(game), connect(game)];
     tick(game);
 
-    requestPlace(client, [1.5, 1.5]);
-    requestPlace(client, [2.5, 2.5]);
-    requestPlace(client, [3.5, 3.5]);
-    tick(game);
+    requestGather(first, origin, east);
+    requestGather(second, origin, south);
+    finishGathering(game);
 
-    expect(resent(client)).toHaveLength(1);
+    expect(resent(first).map(([id]) => id)).toEqual([origin]);
+    expect(resent(first)[0]?.[1].structures.size).toBe(treeSubs.length - 2);
   });
 
   it("resends each region that changed in a tick", () => {
-    const game = createTestGame();
-    const client = connect(game);
+    const game = createTreeGame();
+    const [first, second] = [connect(game), connect(game)];
     tick(game);
 
-    requestPlace(client, [0.5, 0.5]);
-    requestPlace(client, [-0.5, -0.5]);
-    tick(game);
+    requestGather(first, origin, corner);
+    requestGather(second, northWest, opposite);
+    ticksUntilLoad(game, first);
 
-    expect(new Set(resent(client).map(([id]) => id))).toEqual(
-      new Set([origin, regionPosToId(-1, -1)])
+    expect(new Set(resent(first).map(([id]) => id))).toEqual(
+      new Set([origin, northWest])
     );
   });
 
   it("does not resend a changed region again on the next tick", () => {
-    const game = createTestGame();
+    const game = createTreeGame();
     const client = connect(game);
     tick(game);
+    requestGather(client);
+    ticksUntilLoad(game, client);
 
-    requestPlace(client, [3.5, 5.5]);
-    tick(game);
     tick(game);
     tick(game);
 
@@ -545,81 +561,69 @@ describe("changed regions", () => {
   });
 
   it("resends the changed region to every player who has it", () => {
-    const game = createTestGame();
-    const [placer, watcher] = [connect(game), connect(game)];
+    const game = createTreeGame();
+    const [gatherer, watcher] = [connect(game), connect(game)];
     tick(game);
 
-    requestPlace(placer, [3.5, 5.5]);
-    tick(game);
+    requestGather(gatherer);
+    finishGathering(game);
 
-    expect(resent(placer).map(([id]) => id)).toEqual([origin]);
+    expect(resent(gatherer).map(([id]) => id)).toEqual([origin]);
     expect(resent(watcher).map(([id]) => id)).toEqual([origin]);
   });
 
   it("does not resend to a player who is too far away to have it", () => {
-    const game = createTestGame();
+    const game = createTreeGame();
     const [stayer, traveller] = [connect(game), connect(game)];
     requestDestination(traveller, [100_000, 0]);
     const outside = (LOADED_SIDE_LENGTH / 2 + 1) * REGION_SIDE_LENGTH;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
-    const loadsBefore = terrainSnapshots(traveller).length;
 
-    requestPlace(stayer, [3.5, 5.5]);
-    tick(game);
+    requestGather(stayer);
+    finishGathering(game);
 
     expect(resent(stayer).map(([id]) => id)).toEqual([origin]);
-    expect(terrainSnapshots(traveller)).toHaveLength(loadsBefore);
+    expect(resent(traveller).map(([id]) => id)).not.toContain(origin);
   });
 
   it("sends a player who comes back the region as it is now", () => {
-    const game = createTestGame();
+    const game = createTreeGame();
     const [stayer, traveller] = [connect(game), connect(game)];
     requestDestination(traveller, [100_000, 0]);
     const outside = (LOADED_SIDE_LENGTH / 2 + 1) * REGION_SIDE_LENGTH;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
-    requestPlace(stayer, [3.5, 5.5]);
-    tick(game);
+    requestGather(stayer);
+    finishGathering(game);
 
     requestDestination(traveller, [0, 0]);
-    for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
+    // Long enough to cover the extra distance walked while the stayer gathered.
+    for (let i = 0; i < ticksToTravel(outside) + gatherTicks; i++) tick(game);
 
     const latestOrigin = terrainSnapshots(traveller)
       .map(snapshot => snapshot.get(origin))
       .findLast(region => region != null);
-    expect(latestOrigin?.tiles[tileIndex(3, 5)]).toBe(tileToId(changedTile));
-  });
-
-  it("resends the region without a structure once it is gathered", () => {
-    const game = createGame(treeGenerator);
-    const client = connect(game);
-    tick(game);
-    expect(terrainSnapshots(client)[0]?.get(origin)?.structures.size).toBe(1);
-
-    requestGather(client);
-    for (let i = 0; i < gatherTicks; i++) tick(game);
-
-    const sent = resent(client);
-    expect(sent.map(([id]) => id)).toEqual([origin]);
-    expect(sent[0]?.[1].structures.size).toBe(0);
+    expect(latestOrigin?.structures.has(corner)).toBe(false);
   });
 
   it("sends the end time of a gather task once the player starts it", () => {
-    const game = createGame(treeGenerator);
+    const game = createTreeGame();
     const client = connect(game);
     tick(game);
 
     requestGather(client);
     for (let i = 0; i < startTicks; i++) tick(game);
 
-    const task = latestEntities(client).get(playerIdOf(client))?.taskList
-      ?.tasks[0];
+    const task = latestEntities(client)
+      .get(playerIdOf(client))
+      ?.taskList?.tasks.values()
+      .next().value;
     const endsAt = task?.type === "gatherStructure" ? task.endsAt : undefined;
     expect(endsAt).toBeGreaterThan(TASK_DURATION);
     expect(endsAt).toBeLessThanOrEqual(TASK_DURATION + startTicks * DT);
   });
 
   it("does not resend the player while it is gathering", () => {
-    const game = createGame(treeGenerator);
+    const game = createTreeGame();
     const client = connect(game);
     tick(game);
     requestGather(client);
@@ -632,15 +636,26 @@ describe("changed regions", () => {
   });
 
   it("resends a region once when it was unloaded and changed in the same tick", () => {
-    const game = createTestGame();
-    const client = connect(game);
-    tick(game);
+    /** A game in which a player has just been ordered to gather. */
+    const startGathering = () => {
+      const game = createTreeGame();
+      const client = connect(game);
+      tick(game);
+      requestGather(client);
+      return { game, client };
+    };
+    // The game is deterministic, so a rehearsal finds the tick of the change.
+    const rehearsal = startGathering();
+    const changeTick = ticksUntilLoad(rehearsal.game, rehearsal.client);
+    const { game, client } = startGathering();
+    for (let i = 1; i < changeTick; i++) tick(game);
 
     requestUnload(client, [origin]);
-    requestPlace(client, [3.5, 5.5]);
     tick(game);
 
-    expect(resent(client).map(([id]) => id)).toEqual([origin]);
+    const sent = resent(client);
+    expect(sent.map(([id]) => id)).toEqual([origin]);
+    expect(sent[0]?.[1].structures.has(corner)).toBe(false);
   });
 });
 

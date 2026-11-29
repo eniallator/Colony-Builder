@@ -10,8 +10,13 @@ export const CONVEYOR_CENTER_SNAP_DISTANCE = 0.08;
 
 export const TASK_DURATION = 3;
 export const TASK_RADIUS = 0.5;
+// The most the `u8`s in the messages which manage tasks can count.
+export const MAX_TASKS = 255;
 
 export const PICKUP_SQR_RADIUS = 1;
+
+// How near, in tiles, an entity must be to a spot to place an item there.
+export const PLACE_RADIUS = 5;
 
 export const ITEM_TILES = 0.5;
 

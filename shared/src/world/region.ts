@@ -60,7 +60,7 @@ export const regionsAround = (
     )
   );
 
-export type SubRegionId = Tagged<number, "RegionPos">;
+export type SubRegionId = Tagged<number, "SubRegionId">;
 export const encSubRegionId = encTagged<SubRegionId>(encNumber("u16"));
 
 export const subRegionIdToPos = (id: SubRegionId): [x: number, y: number] => [

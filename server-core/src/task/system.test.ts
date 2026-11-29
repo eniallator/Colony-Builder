@@ -1,7 +1,11 @@
 import {
+  addTasks,
   createPlayer,
   createRobot,
   FACINGS,
+  itemIds,
+  PLACE_RADIUS,
+  placeables,
   REGION_SIDE_LENGTH,
   regionIdsToWorldPos,
   regionPosToId,
@@ -17,20 +21,29 @@ import {
   type GatherTile,
   type Inventory,
   type ItemId,
+  type PlaceItem,
   type StructureData,
   type StructureType,
   type Task,
   type Tile,
   type Time,
 } from "@colony-builder/shared";
+import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { messageHandler } from "../message/handler.ts";
 import { isValidTask, taskSystem as serverTaskSystem } from "./system.ts";
 
 // Only ever moves forwards, and tasks are relative to it, so tests share it.
 const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
+
+const stateOf = (world: World) => ({
+  world,
+  time,
+  players: new Map(),
+  lastPositions: new Map(),
+});
 
 // The task system never reads the server state, so tests only supply the world.
 // Like the game, it moves the clock on by `dt` before running.
@@ -42,7 +55,7 @@ const taskSystem = ({ world, dt }: { world: World; dt: number }) => {
     world,
     dt,
     time,
-    state: { world, time, players: new Map() },
+    state: stateOf(world),
   });
 };
 
@@ -81,6 +94,15 @@ const stopRepeating = (world: World, id: EntityId): void => {
   });
 };
 
+const tasksOf = (world: World, id: EntityId) => [
+  ...world.entities.get(id, "taskList").tasks.values(),
+];
+
+/** Adds the task to the end of the entity's list. */
+const queue = (world: World, id: EntityId, task: Task): void => {
+  addTasks(world.entities.get(id, "taskList"), [task]);
+};
+
 const gather = (endsAt?: number): GatherTile => ({
   type: "gatherTile",
   target: target.copy(),
@@ -105,7 +127,39 @@ const belt: StructureData = {
 const centre = () => target.copy().add(0.5);
 const nearTarget = centre;
 
+const placeableId =
+  itemIds.find(id => placeables[id] != null) ??
+  raise(new Error("Nothing can be placed"));
+
+// Placing acts on the target itself, which is out of reach of the origin.
+const placing = (itemId: ItemId = placeableId): PlaceItem => ({
+  type: "placeItem",
+  itemId,
+  target: target.copy(),
+});
+
+/** Has every spot refuse the placeable, until the returned function is run. */
+const refuseEverywhere = () => {
+  const rules = placeables[placeableId]?.rules;
+  rules?.push(() => false);
+  return () => rules?.pop();
+};
+
 describe("taskSystem", () => {
+  it("works on none of the tasks of a list which is off", () => {
+    const world = worldWithTile("iron_deposit");
+    const id = createRobot(world, Vector.zero(2), [gather(), drop]);
+    world.entities.add(id, "taskList", {
+      ...world.entities.get(id, "taskList"),
+      enabled: false,
+    });
+
+    runGather(world);
+
+    expect(tasksOf(world, id)).toEqual([gather(), drop]);
+    expect(world.entities.optGet(id, "destination")).toBeUndefined();
+  });
+
   describe("gatherTile", () => {
     it("sends the entity to within reach of the target", () => {
       const world = worldWithTile("iron_deposit");
@@ -201,30 +255,30 @@ describe("taskSystem", () => {
       const gathered = world.entities.get(id, "inventory").iron_ore?.count;
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(id, "taskList").tasks).toHaveLength(0);
+      expect(tasksOf(world, id)).toEqual([]);
       expect(world.entities.get(id, "inventory").iron_ore?.count).toBe(
         gathered
       );
     });
 
-    it("gathers nothing from a tile with no tile", () => {
+    it("gathers nothing from a tile that drops nothing, and does not repeat", () => {
       const world = worldWithTile(tiles[0]);
       const id = createRobot(world, nearTarget(), [gather()]);
 
       runGather(world);
 
       expect(world.entities.get(id, "inventory")).toEqual({});
-      expect(world.entities.get(id, "taskList").tasks).toHaveLength(1);
+      expect(tasksOf(world, id)).toEqual([]);
     });
 
-    it("gathers nothing while the target terrain is unloaded", () => {
+    it("gathers nothing while the target terrain is unloaded, and does not repeat", () => {
       const world = new World();
       const id = createRobot(world, nearTarget(), [gather(time.now)]);
 
       taskSystem({ world, dt: 1 });
 
       expect(world.entities.get(id, "inventory")).toEqual({});
-      expect(world.entities.get(id, "taskList").tasks).toEqual([gather()]);
+      expect(tasksOf(world, id)).toEqual([]);
     });
   });
 
@@ -234,7 +288,7 @@ describe("taskSystem", () => {
       const world = new World();
       const gatherer = createRobot(world, from);
       const gathered = createRobot(world, target.copy());
-      world.entities.get(gatherer, "taskList").tasks.push(gatherOf(gathered));
+      queue(world, gatherer, gatherOf(gathered));
       return { world, gatherer, gathered };
     };
 
@@ -276,7 +330,7 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(gatherer, "taskList").tasks).toEqual([
+      expect(tasksOf(world, gatherer)).toEqual([
         { ...gatherOf(gathered), endsAt: time.now + TASK_DURATION },
       ]);
       expect(world.entities.get(gatherer, "inventory")).toEqual({});
@@ -295,7 +349,7 @@ describe("taskSystem", () => {
     // The gathered robot comes later in the same tick, and must stay gone.
     it("skips an entity gathered earlier in the same tick", () => {
       const { world, gathered } = gatherPair(target.copy());
-      world.entities.get(gathered, "taskList").tasks.push(drop);
+      queue(world, gathered, drop);
 
       runGather(world);
 
@@ -309,7 +363,7 @@ describe("taskSystem", () => {
       runGather(world);
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(gatherer, "taskList").tasks).toEqual([]);
+      expect(tasksOf(world, gatherer)).toEqual([]);
       expect(world.entities.get(gatherer, "inventory").robot?.count).toBe(1);
     });
 
@@ -319,7 +373,7 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(gatherer, "taskList").tasks).toEqual([]);
+      expect(tasksOf(world, gatherer)).toEqual([]);
       expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
     });
 
@@ -509,12 +563,12 @@ describe("taskSystem", () => {
       const world = new World();
       const { position, task } = structureOf(world, "tree");
       const id = createRobot(world, position.copy().add(0.5), [task()]);
-      const { tasks, repeat } = world.entities.get(id, "taskList");
+      const { repeat } = world.entities.get(id, "taskList");
 
       runGather(world);
 
       expect(repeat).toBe(true);
-      expect(tasks).toEqual([]);
+      expect(tasksOf(world, id)).toEqual([]);
     });
 
     it("drops the task for good when the structure no longer exists", () => {
@@ -524,7 +578,7 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(id, "taskList").tasks).toEqual([]);
+      expect(tasksOf(world, id)).toEqual([]);
       expect(world.entities.optGet(id, "destination")).toBeUndefined();
     });
   });
@@ -575,18 +629,146 @@ describe("taskSystem", () => {
     });
   });
 
+  describe("placeItem", () => {
+    let allow: (() => void) | undefined;
+
+    afterEach(() => {
+      allow?.();
+      allow = undefined;
+    });
+
+    const placer = (position: Vector<2>, count: number = 1) => {
+      const world = new World();
+      const task = placing();
+      const id = createRobot(world, position, [task]);
+      if (count > 0) {
+        world.entities.get(id, "inventory")[placeableId] = { count, data };
+      }
+      const held = () =>
+        world.entities.get(id, "inventory")[placeableId]?.count ?? 0;
+      const placed = () =>
+        world.entities.query("position").filter(other => other !== id);
+      return { world, id, task, held, placed };
+    };
+
+    it("sends the entity to within the place radius of the target", () => {
+      const { world, id, held, placed } = placer(Vector.zero(2));
+
+      taskSystem({ world, dt: 1 });
+
+      const distance = world.entities.get(id, "destination").distTo(target);
+      expect(distance).toBeCloseTo(PLACE_RADIUS, 2);
+      expect(distance).toBeLessThan(PLACE_RADIUS);
+      expect(placed()).toEqual([]);
+      expect(held()).toBe(1);
+    });
+
+    it("does not set a new destination while one is pending", () => {
+      const { world, id } = placer(Vector.zero(2));
+      const pending = Vector.create(1, 1);
+      world.entities.add(id, "destination", pending);
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(id, "destination")).toBe(pending);
+    });
+
+    it("places the item once it arrives at the destination it was sent to", () => {
+      const { world, id, placed } = placer(Vector.zero(2));
+
+      taskSystem({ world, dt: 1 });
+      world.entities.add(id, "position", world.entities.get(id, "destination"));
+      world.entities.delete(id, "destination");
+      taskSystem({ world, dt: 1 });
+
+      expect(placed()).toHaveLength(1);
+    });
+
+    it("places it on the target from anywhere within the radius", () => {
+      const from = target.copy().sub([PLACE_RADIUS, 0]);
+      const { world, id, task, placed } = placer(from);
+
+      taskSystem({ world, dt: 1 });
+
+      const [other] = placed();
+      const position = world.entities.get(other ?? id, "position");
+      expect(position).toEqual(task.target);
+      expect(position).not.toBe(task.target);
+      expect(world.entities.optGet(id, "destination")).toBeUndefined();
+    });
+
+    it("takes the last of the item out of the inventory", () => {
+      const { world, id } = placer(nearTarget());
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(id, "inventory")[placeableId]).toBeUndefined();
+    });
+
+    it("takes only one of the item", () => {
+      const { world, held } = placer(nearTarget(), 3);
+
+      taskSystem({ world, dt: 1 });
+
+      expect(held()).toBe(2);
+    });
+
+    it("does not repeat, having used up its spot", () => {
+      const { world, id, placed } = placer(nearTarget(), 2);
+      const { repeat } = world.entities.get(id, "taskList");
+
+      taskSystem({ world, dt: 1 });
+      taskSystem({ world, dt: 1 });
+
+      expect(repeat).toBe(true);
+      expect(tasksOf(world, id)).toEqual([]);
+      expect(placed()).toHaveLength(1);
+    });
+
+    it("drops the task when there is none of the item to place", () => {
+      const { world, id, placed } = placer(Vector.zero(2), 0);
+
+      taskSystem({ world, dt: 1 });
+
+      expect(tasksOf(world, id)).toEqual([]);
+      expect(placed()).toEqual([]);
+      expect(world.entities.optGet(id, "destination")).toBeUndefined();
+    });
+
+    it("drops the task when the spot refuses the item", () => {
+      const { world, id, held, placed } = placer(nearTarget());
+      allow = refuseEverywhere();
+
+      taskSystem({ world, dt: 1 });
+
+      expect(tasksOf(world, id)).toEqual([]);
+      expect(placed()).toEqual([]);
+      expect(held()).toBe(1);
+    });
+  });
+
   describe("task list", () => {
     it("moves a finished task to the back when repeating", () => {
       const world = new World();
       const id = createRobot(world, nearTarget(), [drop, gather()]);
-      const { tasks } = world.entities.get(id, "taskList");
 
       taskSystem({ world, dt: 1 });
 
-      expect(tasks.map(({ type }) => type)).toEqual([
+      expect(tasksOf(world, id).map(({ type }) => type)).toEqual([
         "gatherTile",
         "dropInventory",
       ]);
+    });
+
+    it("keeps the id of a repeated task", () => {
+      const world = new World();
+      const id = createRobot(world, nearTarget(), [drop, gather()]);
+      const { tasks } = world.entities.get(id, "taskList");
+      const [first, second] = tasks.keys();
+
+      taskSystem({ world, dt: 1 });
+
+      expect([...tasks.keys()]).toEqual([second, first]);
     });
 
     it("keeps a task at the front until it is finished", () => {
@@ -595,19 +777,19 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(
-        world.entities.get(id, "taskList").tasks.map(({ type }) => type)
-      ).toEqual(["dropInventory", "gatherTile"]);
+      expect(tasksOf(world, id).map(({ type }) => type)).toEqual([
+        "dropInventory",
+        "gatherTile",
+      ]);
     });
 
     it("clears the gather end time when a finished task is repeated", () => {
       const world = worldWithTile("iron_deposit");
       const id = createRobot(world, nearTarget(), [gather()]);
-      const { tasks } = world.entities.get(id, "taskList");
 
       runGather(world);
 
-      expect(tasks).toEqual([gather()]);
+      expect(tasksOf(world, id)).toEqual([gather()]);
     });
 
     it("gathers again on every lap of a repeating list", () => {
@@ -635,14 +817,18 @@ describe("taskSystem", () => {
       const world = worldWithTile("iron_deposit");
       const id = createRobot(world, nearTarget());
       const latest = Vector.create(1, 1);
-      const state = { world, time, players: new Map() };
+      const state = stateOf(world);
 
       for (const position of [target.copy(), latest.copy()]) {
-        messageHandler(state, id, { type: "gatherTile", position });
+        messageHandler(state, id, {
+          type: "addTasks",
+          id,
+          tasks: [{ ...gather(), target: position }],
+        });
       }
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(id, "taskList").tasks).toEqual([
+      expect(tasksOf(world, id)).toEqual([
         { type: "gatherTile", target: latest, endsAt: undefined },
       ]);
       // Off to the latest target, not gathering where it already stands.
@@ -658,9 +844,9 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(
-        world.entities.get(id, "taskList").tasks.map(({ type }) => type)
-      ).toEqual(["gatherTile"]);
+      expect(tasksOf(world, id).map(({ type }) => type)).toEqual([
+        "gatherTile",
+      ]);
     });
 
     it("does nothing for an empty task list", () => {
@@ -670,16 +856,13 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: 1 });
 
       expect(world.entities.optGet(id, "destination")).toBeUndefined();
-      expect(world.entities.get(id, "taskList").tasks).toEqual([]);
+      expect(tasksOf(world, id)).toEqual([]);
     });
 
     it("throws on a task it does not know", () => {
       const world = new World();
       const id = createRobot(world);
-      world.entities.add(id, "taskList", {
-        tasks: [{ type: "unknown" } as never],
-        repeat: true,
-      });
+      queue(world, id, { type: "unknown" } as never);
 
       expect(() => {
         taskSystem({ world, dt: 1 });
@@ -792,6 +975,18 @@ describe("isValidTask", () => {
 
   it("always allows dropping the inventory", () => {
     expect(isValidTask(new World(), drop)).toBe(true);
+  });
+
+  it("allows placing only a placeable item, where the spot allows it", () => {
+    const other =
+      itemIds.find(id => placeables[id] == null) ??
+      raise(new Error("Everything can be placed"));
+
+    expect(isValidTask(new World(), placing())).toBe(true);
+    expect(isValidTask(new World(), placing(other))).toBe(false);
+    const allow = refuseEverywhere();
+    expect(isValidTask(new World(), placing())).toBe(false);
+    allow();
   });
 
   it("throws on a task it does not know", () => {

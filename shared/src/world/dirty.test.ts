@@ -43,6 +43,14 @@ describe("DirtyTracker", () => {
     expect(tracker.flush()).toEqual([2]);
   });
 
+  it("can be looked at without being flushed", () => {
+    const tracker = new DirtyTracker<number>(true);
+    tracker.mark(2);
+
+    expect(tracker.peek()).toEqual([2]);
+    expect(tracker.flush()).toEqual([2]);
+  });
+
   it("remembers nothing when disabled", () => {
     const tracker = new DirtyTracker<number>(false);
 

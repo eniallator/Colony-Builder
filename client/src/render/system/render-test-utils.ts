@@ -5,8 +5,10 @@ import { vi, type Mock } from "vitest";
 
 import type { ClientSystem } from "../../system.ts";
 import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
+import type { Dialog } from "../../ui/dialog.ts";
 import { Keyboard } from "../../ui/keyboard.ts";
 import { Mouse } from "../../ui/mouse.ts";
+import type { Picking } from "../../ui/picking.ts";
 import { createStateful } from "../../ui/types.ts";
 import type { Atlas, AtlasSprite } from "../atlas.ts";
 
@@ -115,6 +117,8 @@ export const createSystemArgs = (
     mouse: new Mouse(canvas),
     keyboard: new Keyboard(),
     pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
+    dialog: createStateful<Dialog | null>(null),
+    picking: createStateful<Picking | null>(null),
     send: vi.fn(),
     ...overrides,
   };

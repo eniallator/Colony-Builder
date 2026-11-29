@@ -9,9 +9,13 @@ const UI_SPRITES = tuple(
   "button",
   "button_hover",
   "button_down",
+  "button_disabled",
   "icon_inventory",
   "icon_fullscreen",
-  "icon_windowed"
+  "icon_windowed",
+  "icon_reticle",
+  "icon_checkbox",
+  "icon_checkbox_checked"
 );
 
 let painted = false;

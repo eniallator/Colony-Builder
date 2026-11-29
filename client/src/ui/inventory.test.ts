@@ -1,19 +1,21 @@
 import {
   createItem,
   itemIds,
+  placeables,
   unsafeEntityId,
   World,
-  type EntityId,
   type Inventory,
+  type ItemId,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
-import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAtlas, type Atlas, type AtlasSprite } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import { INITIAL_POINTER_DETAILS } from "./clickable.ts";
+import { addTestDialog } from "./dialog-test-utils.ts";
+import type { Dialog } from "./dialog.ts";
 import {
   createInventoryRow,
   itemLabels,
@@ -21,8 +23,7 @@ import {
   renderInventoryList,
   setupInventoryDialog,
 } from "./inventory.ts";
-import { Keyboard } from "./keyboard.ts";
-import { Mouse } from "./mouse.ts";
+import type { Picking } from "./picking.ts";
 import { createStateful } from "./types.ts";
 
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
@@ -50,6 +51,10 @@ const fullList = [
   `${labelA} ${bigCount.toLocaleString()}`,
   `${labelB} ${smallCount}`,
 ];
+
+const itemWhich = (placeable: boolean): ItemId =>
+  itemIds.find(id => (placeables[id] != null) === placeable) ??
+  raise(new Error(`No item with placeable: ${placeable}`));
 
 const atlasWith = (sprites: Atlas["sprites"]): Atlas => ({
   tileSize: 16,
@@ -80,6 +85,39 @@ describe("createInventoryRow", () => {
     expect(row.querySelector(".count")?.textContent).toBe(
       bigCount.toLocaleString()
     );
+  });
+
+  it("ends with a place button", () => {
+    const row = createInventoryRow(itemA, smallCount);
+
+    expect(row.lastElementChild).toBe(getElement(".place", row));
+  });
+});
+
+describe("renderInventoryList place buttons", () => {
+  const list = toElement("<ul></ul>");
+  const button = () => getElement<HTMLButtonElement>(".place", list);
+
+  it.each([true, false])(
+    "can be used if the item is placeable: %s",
+    placeable => {
+      const itemId = itemWhich(placeable);
+
+      renderInventoryList(list, "", { [itemId]: stackOf(smallCount) });
+
+      expect(button().disabled).toBe(!placeable);
+    }
+  );
+
+  it("cannot be used while the inventory is read only", () => {
+    const held = { [itemWhich(true)]: stackOf(smallCount) };
+
+    renderInventoryList(list, "", held, true);
+    expect(button().disabled).toBe(true);
+
+    // The same row, now showing an inventory which can be used.
+    renderInventoryList(list, "", held);
+    expect(button().disabled).toBe(false);
   });
 });
 
@@ -170,6 +208,12 @@ describe("renderInventoryList", () => {
     expect(texts(list)).toEqual(["Empty"]);
   });
 
+  it("shows nothing for an emptied slot", () => {
+    renderInventoryList(list, "", { [itemA]: undefined });
+
+    expect(texts(list)).toEqual(["Empty"]);
+  });
+
   it("treats a missing inventory as empty", () => {
     renderInventoryList(list, "");
 
@@ -213,42 +257,14 @@ describe("renderInventoryList", () => {
 });
 
 describe("renderInventoryDialog", () => {
-  const canvas = toElement("<canvas></canvas>");
-
-  const run = (inventoryId?: EntityId, world = new World()) => {
-    renderInventoryDialog({
-      inventoryId,
-      world,
-      canvas,
-      ctx: canvas.getContext("2d") ?? raise(new Error("No 2d context")),
-      camera: { center: Vector.zero(2), zoom: 0 },
-      time: { now: 1, start: 0, lastFrame: 0.99, delta: 0.01 },
-      dt: 0.01,
-      mouse: new Mouse(canvas),
-      keyboard: new Keyboard(),
-      pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
-      send: vi.fn(),
-    });
-  };
-
-  let dialog: HTMLDialogElement;
+  let list: HTMLUListElement;
 
   beforeEach(() => {
-    document.body.replaceChildren(
-      toElement(
-        '<dialog id="inventory-modal"><input class="search" /><ul></ul></dialog>'
-      )
-    );
-    dialog = getElement<HTMLDialogElement>("#inventory-modal");
+    document.body.replaceChildren();
+    list = getElement<HTMLUListElement>("ul", addTestDialog());
   });
 
-  it("does nothing while the dialog is closed", () => {
-    run();
-
-    expect(getElement("ul", dialog).children).toHaveLength(0);
-  });
-
-  it("shows the inspected entity's live inventory while open", () => {
+  it("shows the entity's live inventory", () => {
     const world = new World();
     // A dropped item, so the inventory starts with only what is put in it here.
     const id = createItem(
@@ -256,77 +272,126 @@ describe("renderInventoryDialog", () => {
       { id: itemA, ...stackOf(bigCount) },
       Vector.zero(2)
     );
-    dialog.open = true;
 
-    run(id, world);
+    renderInventoryDialog(world, id, false);
     world.entities.get(id, "inventory")[itemA] = stackOf(smallCount);
-    run(id, world);
+    renderInventoryDialog(world, id, false);
 
-    expect(texts(getElement("ul", dialog))).toEqual([
-      `${labelA} ${smallCount}`,
-    ]);
+    expect(texts(list)).toEqual([`${labelA} ${smallCount}`]);
   });
 
-  it("is empty when no entity is being inspected", () => {
-    dialog.open = true;
+  it("is empty for an entity which is not there", () => {
+    renderInventoryDialog(new World(), unsafeEntityId(1), false);
 
-    run();
-
-    expect(texts(getElement("ul", dialog))).toEqual(["Empty"]);
+    expect(texts(list)).toEqual(["Empty"]);
   });
 });
 
 describe("setupInventoryDialog", () => {
-  let dialog: HTMLDialogElement;
-  let search: HTMLInputElement;
-  let showModal: Mock<() => void>;
-  let close: Mock<() => void>;
-  let state: Pick<State, "playerId" | "inventoryId">;
+  let element: HTMLDialogElement;
+  let state: Pick<State, "playerId" | "dialog" | "picking">;
 
   beforeEach(() => {
-    state = { playerId: unsafeEntityId(1) };
+    state = {
+      dialog: createStateful<Dialog | null>(null),
+      picking: createStateful<Picking | null>(null),
+    };
     document.body.replaceChildren(
-      toElement('<button id="inventory-btn"></button>'),
-      toElement(
-        '<dialog id="inventory-modal"><input class="search" /><ul></ul></dialog>'
-      )
+      toElement('<button id="inventory-btn"></button>')
     );
-    dialog = getElement<HTMLDialogElement>("#inventory-modal");
-    search = getElement<HTMLInputElement>(".search", dialog);
-    showModal = vi.fn();
-    close = vi.fn();
-    dialog.showModal = showModal;
-    dialog.close = close;
+    element = addTestDialog();
     setupInventoryDialog(state);
   });
 
-  it("opens with a cleared search, inspecting the player", () => {
+  it("opens the player's inventory with a cleared search", () => {
+    const playerId = unsafeEntityId(1);
+    state.playerId = playerId;
+    const search = getElement<HTMLInputElement>(".search", element);
     search.value = "stale";
 
     getElement("#inventory-btn").click();
 
     expect(search.value).toBe("");
-    expect(state.inventoryId).toBe(state.playerId);
-    expect(showModal).toHaveBeenCalledOnce();
+    expect(state.dialog.value).toEqual({
+      type: "inventory",
+      entityId: playerId,
+    });
+    expect(element.open).toBe(true);
   });
 
-  it("stops inspecting an entity once closed", () => {
+  it("does nothing before the player is known", () => {
     getElement("#inventory-btn").click();
 
-    dialog.dispatchEvent(new Event("close"));
-
-    expect(state.inventoryId).toBeUndefined();
+    expect(state.dialog.value).toBeNull();
+    expect(element.open).toBe(false);
   });
 
-  it("closes when the backdrop is clicked", () => {
-    dialog.click();
+  /** A row of the open dialog's list, holding `id`. */
+  const listed = (id: ItemId) => {
+    const list = getElement<HTMLUListElement>("ul", element);
+    renderInventoryList(list, "", { [id]: stackOf(smallCount) });
+    element.open = true;
+    return getElement("li", list);
+  };
+  const clickOn = (target: Element) => {
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  };
 
-    expect(close).toHaveBeenCalledOnce();
+  it("has the player pick where to place an item, closing the dialog", () => {
+    const entityId = unsafeEntityId(1);
+    state.playerId = entityId;
+    const itemId = itemWhich(true);
+
+    clickOn(getElement(".place .px-icon", listed(itemId)));
+
+    expect(state.picking.value).toEqual({
+      type: "placeItem",
+      itemId,
+      entityId,
+    });
+    expect(element.open).toBe(false);
   });
 
-  it("stays open when the content is clicked", () => {
-    search.click();
+  it("does not place before the player is known", () => {
+    clickOn(getElement(".place .px-icon", listed(itemWhich(true))));
 
-    expect(close).not.toHaveBeenCalled();
+    expect(state.picking.value).toBeNull();
+    expect(element.open).toBe(true);
+  });
+
+  it("does not place an item which can't be placed", () => {
+    state.playerId = unsafeEntityId(1);
+
+    clickOn(getElement(".place .px-icon", listed(itemWhich(false))));
+
+    expect(state.picking.value).toBeNull();
+    expect(element.open).toBe(true);
+  });
+
+  it("does not place from a read only inventory", () => {
+    state.playerId = unsafeEntityId(1);
+    const row = listed(itemWhich(true));
+    getElement<HTMLButtonElement>(".place", row).disabled = true;
+
+    clickOn(getElement(".place .px-icon", row));
+
+    expect(state.picking.value).toBeNull();
+    expect(element.open).toBe(true);
+  });
+
+  it("does not place from a click on bare text in the list", () => {
+    const text = document.createTextNode("text");
+    listed(itemWhich(true)).after(text);
+
+    text.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+    expect(state.picking.value).toBeNull();
+  });
+
+  it("does not place from a click elsewhere on a row", () => {
+    clickOn(getElement(".label", listed(itemWhich(true))));
+
+    expect(state.picking.value).toBeNull();
+    expect(element.open).toBe(true);
   });
 });

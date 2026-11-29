@@ -1,10 +1,7 @@
 import {
   conveyorFootprint,
-  facingOf,
   ITEM_TILES,
   REGION_SIDE_LENGTH,
-  type EntityId,
-  type Facing,
   type Task,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -36,9 +33,6 @@ interface AboveGround {
 const isGathering = (task: Task | undefined): boolean =>
   (task?.type === "gatherTile" || task?.type === "gatherStructure") &&
   task.endsAt != null;
-
-/** Last direction each entity faced, so it keeps facing that way when it stops. */
-const facings = new Map<EntityId, Facing>();
 
 /**
  * Draws everything above the ground (structures, players, robots, dropped
@@ -143,9 +137,7 @@ export const renderAboveGround: ClientSystem = ({
     return (raise ?? 0) / atlas.tileSize;
   };
 
-  const seen = new Set<EntityId>();
   for (const id of world.entities.query("type", "position")) {
-    seen.add(id);
     const entityType = world.entities.get(id, "type");
     const pos = world.entities.get(id, "position");
 
@@ -153,15 +145,10 @@ export const renderAboveGround: ClientSystem = ({
       case "player":
       case "robot": {
         const destination = world.entities.optGet(id, "destination");
-        const heading =
-          destination != null
-            ? facingOf(destination.copy().sub(pos))
-            : undefined;
-        const facing = heading ?? facings.get(id) ?? "down";
-        facings.set(id, facing);
+        const facing = world.entities.optGet(id, "facing") ?? "down";
 
         const swinging = isGathering(
-          world.entities.optGet(id, "taskList")?.tasks[0]
+          world.entities.optGet(id, "taskList")?.tasks.values().next().value
         );
         const spriteName = swinging
           ? `${entityType}_gather_${facing}`
@@ -191,7 +178,10 @@ export const renderAboveGround: ClientSystem = ({
 
       case "item": {
         const itemInv = world.entities.optGet(id, "inventory");
-        const itemId = itemInv != null ? typedKeys(itemInv)[0] : null;
+        const itemId =
+          itemInv != null
+            ? typedKeys(itemInv).find(key => itemInv[key] != null)
+            : null;
 
         if (itemId != null) {
           // Resting on a belt, it is held above the ground.
@@ -225,9 +215,6 @@ export const renderAboveGround: ClientSystem = ({
   for (const { paint } of aboveGround.sort((a, b) => a.depth - b.depth)) {
     paint();
   }
-
-  // Forget entities that no longer exist.
-  for (const id of new Set(facings.keys()).difference(seen)) facings.delete(id);
 
   pointerDetails.setValue({
     target: clicked[1],

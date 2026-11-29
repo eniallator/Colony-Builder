@@ -1,0 +1,434 @@
+import {
+  createRobot,
+  itemIds,
+  placeables,
+  REGION_SIDE_LENGTH,
+  regionPosToId,
+  tiles,
+  tileToId,
+  unsafeEntityId,
+  unsafeTaskId,
+  World,
+  worldPosToRegionIds,
+  type ClientMessage,
+  type Task,
+} from "@colony-builder/shared";
+import { raise } from "niall-utils/core";
+import { typedKeys } from "niall-utils/data";
+import { getElement } from "niall-utils/ui";
+import { Vector } from "vectyped";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { addTestDialog } from "./dialog-test-utils.ts";
+import type { Dialog } from "./dialog.ts";
+import { itemLabels } from "./inventory.ts";
+import type { Picking } from "./picking.ts";
+import { describeTask, renderRobotDialog, setupRobotDialog } from "./robot.ts";
+import { createStateful, type Stateful } from "./types.ts";
+
+const [tile] = tiles;
+
+const drop = (x: number): Task => ({
+  type: "dropInventory",
+  target: Vector.create(x, 0),
+});
+
+let element: HTMLDialogElement;
+
+beforeEach(() => {
+  document.body.replaceChildren();
+  element = addTestDialog();
+});
+
+const list = () => getElement("ol", element);
+const repeat = () => getElement<HTMLInputElement>(".repeat input", element);
+const enabledBox = () =>
+  getElement<HTMLInputElement>(".enabled input", element);
+const rows = () => [...list().querySelectorAll<HTMLElement>("li[data-key]")];
+const row = (i: number) => rows()[i] ?? raise(new Error(`No row ${i}`));
+
+describe("describeTask", () => {
+  const loaded = () => {
+    const world = new World();
+    world.terrain.add(
+      regionPosToId(0, 0),
+      Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile))
+    );
+    return world;
+  };
+  const gatherTile: Task = {
+    type: "gatherTile",
+    target: Vector.create(3.5, 4.5),
+    endsAt: undefined,
+  };
+
+  it("names the tile to gather and where it is", () => {
+    expect(describeTask(loaded(), gatherTile)).toEqual([
+      "Gather",
+      `${tile.replaceAll("_", " ")} at 3, 4`,
+    ]);
+  });
+
+  it("does without the name of a tile which is not loaded", () => {
+    expect(describeTask(new World(), gatherTile)).toEqual([
+      "Gather",
+      "tile at 3, 4",
+    ]);
+  });
+
+  it("names the entity to gather and where it is", () => {
+    const world = new World();
+    const id = createRobot(world, Vector.create(-1.5, 2));
+
+    expect(
+      describeTask(world, { type: "gatherEntity", id, endsAt: undefined })
+    ).toEqual(["Gather", "robot at -2, 2"]);
+  });
+
+  it("does without an entity which is not there", () => {
+    const id = unsafeEntityId(1);
+
+    expect(
+      describeTask(new World(), {
+        type: "gatherEntity",
+        id,
+        endsAt: undefined,
+      })
+    ).toEqual(["Gather", "entity"]);
+  });
+
+  const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+  const gatherStructure: Task = {
+    type: "gatherStructure",
+    regionId,
+    subRegionId,
+    endsAt: undefined,
+  };
+
+  it("names the structure to gather and where it is", () => {
+    const world = new World();
+    world.structures.addStructureAt(30, 40, { type: "tree", data: true });
+
+    expect(describeTask(world, gatherStructure)).toEqual([
+      "Gather",
+      "tree at 30, 40",
+    ]);
+  });
+
+  it("does without the name of a structure which is not there", () => {
+    expect(describeTask(new World(), gatherStructure)).toEqual([
+      "Gather",
+      "structure at 30, 40",
+    ]);
+  });
+
+  it("says where the inventory will be dropped", () => {
+    expect(describeTask(new World(), drop(7))).toEqual([
+      "Drop inventory",
+      "everything held at 7, 0",
+    ]);
+  });
+
+  it("says what will be placed, and where", () => {
+    const [itemId] = itemIds;
+
+    expect(
+      describeTask(new World(), {
+        type: "placeItem",
+        itemId,
+        target: Vector.create(7.5, 0),
+      })
+    ).toEqual(["Place", `${itemId.replaceAll("_", " ")} at 7, 0`]);
+  });
+
+  it("throws on a task it does not know", () => {
+    expect(() =>
+      describeTask(new World(), { type: "unknown" } as never)
+    ).toThrow("Value not exhausted");
+  });
+});
+
+describe("renderRobotDialog", () => {
+  const withRobot = (...tasks: Task[]) => {
+    const world = new World();
+    const id = createRobot(world, Vector.zero(2), tasks);
+    return { world, id };
+  };
+  const descriptions = () =>
+    rows().map(item => getElement(".description", item).textContent);
+
+  it("lists the robot's tasks in order", () => {
+    const { world, id } = withRobot(drop(1), drop(2));
+
+    renderRobotDialog(world, id);
+
+    expect(descriptions()).toEqual([
+      "everything held at 1, 0",
+      "everything held at 2, 0",
+    ]);
+    expect(getElement(".name", row(0)).textContent).toBe("Drop inventory");
+    expect(row(0).draggable).toBe(true);
+  });
+
+  it("moves a task's row along with the task", () => {
+    const { world, id } = withRobot(drop(1), drop(2));
+    renderRobotDialog(world, id);
+    const [first, second] = rows();
+    const { tasks } = world.entities.get(id, "taskList");
+    const [entry] = tasks;
+    const [taskId, task] = entry ?? raise(new Error("No task"));
+
+    tasks.delete(taskId);
+    tasks.set(taskId, task);
+    renderRobotDialog(world, id);
+
+    expect(rows()).toEqual([second, first]);
+  });
+
+  it("says when the robot has no tasks", () => {
+    const { world, id } = withRobot();
+
+    renderRobotDialog(world, id);
+
+    expect(list().textContent).toBe("No tasks");
+  });
+
+  it.each([true, false])("shows whether tasks repeat: %s", repeats => {
+    const { world, id } = withRobot();
+    world.entities.add(id, "taskList", {
+      ...world.entities.get(id, "taskList"),
+      repeat: repeats,
+    });
+    repeat().checked = !repeats;
+
+    renderRobotDialog(world, id);
+
+    expect(repeat().checked).toBe(repeats);
+  });
+
+  it.each([true, false])("shows whether the tasks are on: %s", enabled => {
+    const { world, id } = withRobot();
+    world.entities.add(id, "taskList", {
+      ...world.entities.get(id, "taskList"),
+      enabled,
+    });
+    enabledBox().checked = !enabled;
+
+    renderRobotDialog(world, id);
+
+    expect(enabledBox().checked).toBe(enabled);
+  });
+
+  it("closes the dialog once the robot has gone", () => {
+    element.open = true;
+
+    renderRobotDialog(new World(), unsafeEntityId(1));
+
+    expect(element.open).toBe(false);
+  });
+});
+
+describe("setupRobotDialog", () => {
+  const entityId = unsafeEntityId(5);
+
+  let picking: Stateful<Picking | null>;
+
+  const setup = (shown: Dialog | null = { type: "robot", entityId }) => {
+    const send = vi.fn<(message: ClientMessage) => void>();
+    const world = new World();
+    const id = createRobot(world, Vector.zero(2), [drop(1), drop(2), drop(3)]);
+    renderRobotDialog(world, id);
+    picking = createStateful<Picking | null>(null);
+    setupRobotDialog({
+      dialog: createStateful<Dialog | null>(shown),
+      picking,
+      send,
+    });
+    return send;
+  };
+
+  const options = () => [
+    ...element.querySelectorAll<HTMLButtonElement>(".task-menu button"),
+  ];
+  const choose = (label: string) => {
+    options()
+      .find(option => option.textContent === label)
+      ?.click();
+  };
+  const [placeableId] = typedKeys(placeables);
+  const placeLabel = `Place ${itemLabels[placeableId ?? itemIds[0]]}`;
+
+  it("offers each kind of new task, and each item to place", () => {
+    setup();
+
+    expect(options().map(option => option.textContent)).toEqual([
+      "Gather",
+      "Drop inventory",
+      ...typedKeys(placeables).map(id => `Place ${itemLabels[id]}`),
+    ]);
+    for (const option of options()) {
+      expect(option.getAttribute("popovertargetaction")).toBe("hide");
+    }
+  });
+
+  it.each([
+    ["Gather", { type: "gather" }],
+    ["Drop inventory", { type: "dropInventory" }],
+    [placeLabel, { type: "placeItem", itemId: placeableId }],
+  ])("has the player pick a target for %s", (label, task) => {
+    const send = setup();
+    element.open = true;
+
+    choose(label);
+
+    expect(picking.value).toEqual({ ...task, entityId });
+    expect(element.open).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  /** Just enough of the data a drag carries, which jsdom lacks. */
+  const dragData = () => {
+    const data = new Map<string, string>();
+    return {
+      get types() {
+        return [...data.keys()];
+      },
+      setData: (type: string, value: string) => {
+        data.set(type, value);
+      },
+      getData: (type: string) => data.get(type) ?? "",
+    };
+  };
+
+  const fire = (
+    type: string,
+    target: Element,
+    dataTransfer = dragData()
+  ): Event => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  const dragOnto = (from: Element, to: Element) => {
+    const data = dragData();
+    fire("dragstart", from, data);
+    fire("dragover", to, data);
+    return fire("drop", to, data);
+  };
+
+  it("sends the repeat setting when it is changed", () => {
+    const send = setup();
+    repeat().checked = false;
+
+    repeat().dispatchEvent(new Event("change"));
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: "repeatTasks",
+      id: entityId,
+      repeat: false,
+    });
+  });
+
+  it.each([true, false])("sends whether the tasks are on: %s", enabled => {
+    const send = setup();
+    enabledBox().checked = enabled;
+
+    enabledBox().dispatchEvent(new Event("change"));
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: "enableTasks",
+      id: entityId,
+      enabled,
+    });
+  });
+
+  it("removes the task whose remove button is clicked", () => {
+    const send = setup();
+
+    getElement(".remove", row(1)).click();
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: "removeTasks",
+      id: entityId,
+      ids: [unsafeTaskId(1)],
+    });
+  });
+
+  it("removes nothing on a click elsewhere", () => {
+    const send = setup();
+
+    getElement(".name", row(0)).click();
+    list().click();
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("moves a dragged task to the place of the one it is dropped on", () => {
+    const send = setup();
+
+    dragOnto(row(0), getElement(".name", row(2)));
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: "reorderTask",
+      id: entityId,
+      taskId: unsafeTaskId(0),
+      index: 2,
+    });
+  });
+
+  it("allows a dragged task to be dropped on a row", () => {
+    setup();
+    const data = dragData();
+    fire("dragstart", row(0), data);
+
+    expect(fire("dragover", row(1), data).defaultPrevented).toBe(true);
+    expect(fire("dragover", list(), data).defaultPrevented).toBe(false);
+  });
+
+  it("does not take drops of anything but a task", () => {
+    const send = setup();
+
+    expect(fire("dragover", row(1)).defaultPrevented).toBe(false);
+    fire("drop", row(1));
+    // A drag can carry no data at all.
+    row(1).dispatchEvent(new Event("drop", { bubbles: true }));
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when a task is dropped on itself", () => {
+    const send = setup();
+
+    dragOnto(row(1), row(1));
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("ignores a drag which starts or ends outside a row", () => {
+    const send = setup();
+
+    dragOnto(list(), row(1));
+    dragOnto(row(1), list());
+    // Dragging selected text comes from a text node, which is not an element.
+    const text = document.createTextNode("text");
+    list().append(text);
+    text.dispatchEvent(new Event("dragstart", { bubbles: true }));
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing while the dialog is not showing anything", () => {
+    const send = setup(null);
+
+    repeat().dispatchEvent(new Event("change"));
+    enabledBox().dispatchEvent(new Event("change"));
+    getElement(".remove", row(0)).click();
+    dragOnto(row(0), row(1));
+    choose("Gather");
+
+    expect(send).not.toHaveBeenCalled();
+    expect(picking.value).toBeNull();
+  });
+});

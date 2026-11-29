@@ -33,6 +33,23 @@ describe("Mouse", () => {
     expect(mouse.relativePos.y()).toBe(0.25);
   });
 
+  it("follows the pointer over the rest of the page, without moving on it", () => {
+    const element = createElementWithRect();
+    const onMove = vi.fn();
+    const mouse = new Mouse(element, { onMove });
+    const overlay = document.createElement("div");
+    document.body.append(overlay);
+
+    overlay.dispatchEvent(
+      new MouseEvent("mousemove", { clientX: 25, clientY: 50, bubbles: true })
+    );
+    overlay.remove();
+
+    expect(mouse.pos.toArray()).toEqual([25, 50]);
+    expect(mouse.relativePos.toArray()).toEqual([0.25, 0.25]);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
   it("calls onDown and marks down true on mouse down", () => {
     const element = createElementWithRect();
     const onDown = vi.fn();

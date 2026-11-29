@@ -17,7 +17,7 @@ export const mergeInventories = (
   to: Inventory
 ): Inventory | null => {
   for (const [id, value] of typedToEntries(from)) {
-    addItemToInventory(to, { id, ...value } as Item);
+    if (value != null) addItemToInventory(to, { id, ...value });
   }
 
   return null;
@@ -30,10 +30,11 @@ export const dropInventory = (
   jitterRadius: number = 0.4
 ): void => {
   for (const [id, value] of typedToEntries(inventory)) {
+    if (value == null) continue;
     const dropPos = Vector.create(Math.random(), Math.random())
       .multiply(jitterRadius)
       .add(position);
-    createItem(world, { id, ...value } as Item, dropPos);
+    createItem(world, { id, ...value }, dropPos);
     inventory[id] = undefined;
   }
 };

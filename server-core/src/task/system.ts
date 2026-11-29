@@ -1,6 +1,9 @@
 import {
   addItemToInventory,
+  cleanTask,
   dropInventory,
+  PLACE_RADIUS,
+  placeableAt,
   regionIdsToWorldPos,
   TASK_DURATION,
   TASK_RADIUS,
@@ -10,6 +13,7 @@ import {
   type GatherStructure,
   type GatherTile,
   type Item,
+  type PlaceItem,
   type StructureType,
   type Task,
   type Tile,
@@ -49,7 +53,10 @@ const entityDrops: Partial<Record<EntityType, () => Item>> = {
   robot: () => ({ id: "robot", count: 1, data: true }),
 };
 
-/** Whether `task` can be carried out: gathering needs a target that drops something. */
+/**
+ * Whether `task` can be carried out: gathering needs a target that drops
+ * something, and placing a spot which allows the item.
+ */
 export const isValidTask = (world: World, task: Task): boolean => {
   switch (task.type) {
     case "gatherTile": {
@@ -72,6 +79,9 @@ export const isValidTask = (world: World, task: Task): boolean => {
 
     case "dropInventory":
       return true;
+
+    case "placeItem":
+      return placeableAt(world, task.itemId, task.target) != null;
 
     default:
       return checkExhausted(task);
@@ -117,7 +127,7 @@ const gatherTileTask: TaskRunner<GatherTile> = ctx => {
     if (gatheredItem != null) {
       addItemToInventory(entity.inventory, gatheredItem());
     }
-    return { done: true, cleanTask: { ...task, endsAt: undefined } };
+    return { done: true };
   } else return { done: false, changed };
 };
 
@@ -125,7 +135,7 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   const { entity, task, world, time } = ctx;
   const srcDest = world.entities.optGet(entity.id, "destination");
   const targetPos = world.entities.optGet(task.id, "position");
-  if (targetPos == null) return { done: true, cleanTask: null };
+  if (targetPos == null) return { done: true };
 
   const inRange = isInRange(entity, targetPos);
   if (
@@ -148,7 +158,7 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
       addItemToInventory(entity.inventory, gatheredItem());
     }
     world.entities.despawn(task.id);
-    return { done: true, cleanTask: { ...task, endsAt: undefined } };
+    return { done: true };
   } else return { done: false, changed };
 };
 
@@ -158,7 +168,7 @@ const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
     task.regionId,
     task.subRegionId
   );
-  if (structure == null) return { done: true, cleanTask: null };
+  if (structure == null) return { done: true };
 
   const centre = centreOf(
     Vector.create(...regionIdsToWorldPos(task.regionId, task.subRegionId))
@@ -180,7 +190,7 @@ const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
       addItemToInventory(entity.inventory, gatheredItem());
     }
     world.structures.deleteStructure(task.regionId, task.subRegionId);
-    return { done: true, cleanTask: null };
+    return { done: true };
   } else return { done: false, changed };
 };
 
@@ -199,10 +209,34 @@ const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
     return { done: false, changed: false };
   }
 
-  if (Object.keys(entity.inventory).length > 0) {
-    dropInventory(entity.inventory, task.target, world);
+  dropInventory(entity.inventory, task.target, world);
+  return { done: true };
+};
+
+const placeItemTask: TaskRunner<PlaceItem> = ctx => {
+  const { entity, task, world } = ctx;
+  const { itemId, target } = task;
+  const held = entity.inventory[itemId];
+  const placeable = placeableAt(world, itemId, target);
+  // Nothing left to place, or the spot no longer allows it.
+  if (held == null || placeable == null) return { done: true };
+
+  if (!isInRange(entity, target, PLACE_RADIUS)) {
+    if (world.entities.optGet(entity.id, "destination") == null) {
+      world.entities.add(
+        entity.id,
+        "destination",
+        destinationFor(entity, target, PLACE_RADIUS)
+      );
+    }
+
+    return { done: false, changed: false };
   }
-  return { done: true, cleanTask: task };
+
+  if (held.count > 1) held.count--;
+  else entity.inventory[itemId] = undefined;
+  placeable.place(world, target.copy());
+  return { done: true };
 };
 
 const taskRunners: TaskRunners = {
@@ -210,33 +244,42 @@ const taskRunners: TaskRunners = {
   gatherEntity: gatherEntityTask,
   gatherStructure: gatherStructureTask,
   dropInventory: dropInventoryTask,
+  placeItem: placeItemTask,
 };
 
 export const taskSystem: ServerSystem = ({ world, time }) => {
   for (const id of world.entities.query("taskList", "inventory", "position")) {
     // Gone if another entity gathered it earlier in this tick.
     const taskList = world.entities.optGet(id, "taskList");
-    if (taskList == null) continue;
+    if (!taskList?.enabled) continue;
     const entity: EntityParams = {
       id,
       position: world.entities.get(id, "position"),
       inventory: world.entities.get(id, "inventory"),
     };
 
-    const first = taskList.tasks[0];
+    const [first] = taskList.tasks;
     if (first == null) continue;
-    const result = taskRunners[first.type]({
+    const [taskId, task] = first;
+    const result = taskRunners[task.type]({
       entity,
-      task: first as never,
+      task: task as never,
       world,
       time,
     });
 
     // Components are only tracked as changed when re-added
     if (result.done) {
-      taskList.tasks.shift();
-      if (taskList.repeat && result.cleanTask != null) {
-        taskList.tasks.push(result.cleanTask);
+      taskList.tasks.delete(taskId);
+      const repeated = cleanTask(task);
+      // Not if it used up its target, as placing does with its spot.
+      if (
+        taskList.repeat &&
+        task.type !== "placeItem" &&
+        isValidTask(world, repeated)
+      ) {
+        // To the back, under the same id.
+        taskList.tasks.set(taskId, repeated);
       }
       world.entities.add(id, "taskList", taskList);
       world.entities.add(id, "inventory", entity.inventory);

@@ -1,0 +1,119 @@
+import { placeables, type PlacedKind } from "@colony-builder/shared";
+import { checkExhausted } from "niall-utils/core";
+import { getElement } from "niall-utils/ui";
+
+import type { ClientSystem } from "../../system.ts";
+import { openDialog, setText } from "../../ui/dialog.ts";
+import { describePicking, pickedTask, type Picking } from "../../ui/picking.ts";
+import { getAtlas } from "../atlas.ts";
+import { usesTextures } from "../sprite.ts";
+import { paintWithShadow } from "./painter.ts";
+import { screenOrigin } from "./screen.ts";
+
+/** Seconds for the preview to fade out and back in. */
+export const FADE_SEC = 1.2;
+
+/** How see-through the preview is where the item can't go. */
+export const REFUSED_ALPHA = 0.2;
+
+/** The sprites which preview something of this kind: its shadow, then itself. */
+export const previewSpritesOf = (
+  kind: PlacedKind
+): [shadow: "shadow" | "shadow_small", sprite: string] => {
+  switch (kind.domain) {
+    case "entity":
+      return ["shadow", `${kind.type}_down`];
+
+    case "structure":
+      return ["shadow_small", kind.type];
+
+    default:
+      return checkExhausted(kind);
+  }
+};
+
+export const hidePickingHud = (): void => {
+  getElement("#alert").hidden = true;
+};
+
+/**
+ * Shows an alert saying what's being picked, and previews an item being placed
+ * under the pointer, fading in and out as it isn't there yet. A left click on
+ * something which will do adds the task to the list it's for, and Escape gives
+ * up.
+ */
+export const renderPickingHud = (
+  {
+    canvas,
+    ctx,
+    camera,
+    world,
+    time,
+    keyboard,
+    playerId,
+    dialog,
+    picking,
+    pointerDetails,
+    send,
+  }: Parameters<ClientSystem>[0],
+  picked: Picking
+): void => {
+  const stop = () => {
+    picking.setValue(null);
+    hidePickingHud();
+  };
+
+  const { entityId } = picked;
+  // The player has to hold what they place; a robot may yet gather it.
+  const outOfStock =
+    picked.type === "placeItem" &&
+    entityId === playerId &&
+    world.entities.optGet(entityId, "inventory")?.[picked.itemId] == null;
+  // Giving up, or the one the task is for has gone.
+  if (
+    keyboard.wasPressed("Escape") ||
+    world.entities.optGet(entityId, "taskList") == null ||
+    outOfStock
+  ) {
+    stop();
+    return;
+  }
+
+  const alert = getElement("#alert");
+  alert.hidden = false;
+  setText(getElement(".message", alert), describePicking(picked));
+
+  const { worldPos, clicked } = pointerDetails.value;
+  const task = pickedTask(picked, pointerDetails.value, world);
+
+  if (clicked && task != null) {
+    send({ type: "addTasks", id: entityId, tasks: [task] });
+    stop();
+    // Back to the robot's list, to see the task on it.
+    if (entityId !== playerId) {
+      openDialog(dialog, { type: "robot", entityId });
+    }
+    return;
+  }
+
+  const placeable =
+    picked.type === "placeItem" ? placeables[picked.itemId] : undefined;
+  const atlas = getAtlas();
+  if (placeable == null || worldPos == null || atlas == null) return;
+
+  const pxPerTile = 2 ** camera.zoom;
+  const foot = worldPos
+    .copy()
+    .multiply(pxPerTile)
+    .add(screenOrigin(canvas, camera));
+  const wave = Math.sin((2 * Math.PI * time.now) / FADE_SEC);
+
+  ctx.globalAlpha = task != null ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
+  paintWithShadow(
+    { ctx, atlas, textured: usesTextures(pxPerTile), now: time.now },
+    ...previewSpritesOf(placeable),
+    foot,
+    pxPerTile
+  );
+  ctx.globalAlpha = 1;
+};

@@ -49,7 +49,7 @@ export const encItem = encUnionOf<
 export type Item = EncodableType<typeof encItem>;
 
 export type Inventory = {
-  [Id in ItemId]?: Omit<Extract<Item, { id: Id }>, "id">;
+  [Id in ItemId]?: Omit<Extract<Item, { id: Id }>, "id"> | undefined;
 };
 export const encInventory = encObjectOf<Inventory>(
   mapObject(itemRegistry, ([key, encData]) => [

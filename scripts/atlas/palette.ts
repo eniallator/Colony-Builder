@@ -100,6 +100,7 @@ export const PALETTE = {
     panel: { fill: "#3a2f5e", hi: "#564a86", lo: "#251e42" },
     button: { fill: "#2e7344", hi: "#4a9552", lo: "#173f27" },
     buttonHover: { fill: "#4a9552", hi: "#6fb468", lo: "#22583a" },
+    buttonDisabled: { fill: "#5e5d66", hi: "#7a7984", lo: "#42414a" },
     text: "#f4ecd8",
   },
 

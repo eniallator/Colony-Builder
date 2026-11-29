@@ -1,0 +1,121 @@
+import {
+  placeableAt,
+  type EntityId,
+  type ItemId,
+  type Task,
+  type Tile,
+  type World,
+} from "@colony-builder/shared";
+import { checkExhausted } from "niall-utils/core";
+
+import type { PointerDetails } from "./clickable.ts";
+import { itemLabels } from "./inventory.ts";
+
+/** A kind of task whose target is picked in the world. */
+export type PickedTask =
+  | { type: "gather" }
+  | { type: "dropInventory" }
+  | { type: "placeItem"; itemId: ItemId };
+
+/** What the player is picking a target for, and whose task list it will join. */
+export type Picking = PickedTask & { entityId: EntityId };
+
+const depositTitles: Partial<Record<Tile, string>> = {
+  iron_deposit: "Iron Deposit",
+  copper_deposit: "Copper Deposit",
+};
+
+/** What can be gathered at the pointer, and the task which would gather it. */
+export const gatherableAt = (
+  { target, worldPos }: PointerDetails,
+  world: World
+): { title: string; task: Task } | null => {
+  if (target == null) {
+    if (worldPos == null) return null;
+    const tile = world.terrain.optTileAt(...worldPos.toArray());
+    const title = tile != null ? depositTitles[tile] : undefined;
+    return title != null
+      ? {
+          title,
+          task: { type: "gatherTile", target: worldPos, endsAt: undefined },
+        }
+      : null;
+  }
+
+  switch (target.domain) {
+    case "entity":
+      return target.type === "robot"
+        ? {
+            title: target.type,
+            task: { type: "gatherEntity", id: target.id, endsAt: undefined },
+          }
+        : null;
+
+    case "structure": {
+      const { type, regionId, subRegionId } = target;
+      return {
+        title: type,
+        task: {
+          type: "gatherStructure",
+          regionId,
+          subRegionId,
+          endsAt: undefined,
+        },
+      };
+    }
+
+    default:
+      return checkExhausted(target);
+  }
+};
+
+/** The task made by picking what's at the pointer, or null if that won't do. */
+export const pickedTask = (
+  picking: Picking,
+  details: PointerDetails,
+  world: World
+): Task | null => {
+  const { worldPos } = details;
+  switch (picking.type) {
+    case "gather": {
+      const task = gatherableAt(details, world)?.task ?? null;
+      // Nothing can gather itself.
+      return task?.type === "gatherEntity" && task.id === picking.entityId
+        ? null
+        : task;
+    }
+
+    case "dropInventory":
+      // This task's target is a tile.
+      return worldPos != null
+        ? { type: "dropInventory", target: worldPos.copy().floor() }
+        : null;
+
+    case "placeItem": {
+      const { itemId } = picking;
+      return worldPos != null && placeableAt(world, itemId, worldPos) != null
+        ? { type: "placeItem", itemId, target: worldPos }
+        : null;
+    }
+
+    default:
+      return checkExhausted(picking);
+  }
+};
+
+/** Says what is being picked. */
+export const describePicking = (picked: PickedTask): string => {
+  switch (picked.type) {
+    case "gather":
+      return "Picking what to gather";
+
+    case "dropInventory":
+      return "Picking where to drop";
+
+    case "placeItem":
+      return `Placing ${itemLabels[picked.itemId]}`;
+
+    default:
+      return checkExhausted(picked);
+  }
+};

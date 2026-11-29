@@ -16,6 +16,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { State } from "../state.ts";
 import { INITIAL_POINTER_DETAILS } from "../ui/clickable.ts";
+import type { Dialog } from "../ui/dialog.ts";
+import type { Picking } from "../ui/picking.ts";
 import { createStateful } from "../ui/types.ts";
 import { messageHandler } from "./handler.ts";
 
@@ -23,6 +25,8 @@ const createState = (): State => ({
   camera: { center: Vector.zero(2), zoom: 0 },
   world: new World(),
   pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
+  dialog: createStateful<Dialog | null>(null),
+  picking: createStateful<Picking | null>(null),
   send: vi.fn(),
 });
 

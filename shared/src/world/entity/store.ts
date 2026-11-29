@@ -104,6 +104,10 @@ export class EntityStore {
     }
   }
 
+  peekDirtyEntities(): EntityId[] {
+    return this.dirtyEntities.peek();
+  }
+
   flushDirtyEntities(): EntityId[] {
     return this.dirtyEntities.flush();
   }

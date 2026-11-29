@@ -1,6 +1,7 @@
 import {
   allEntityTypes,
   createPlayer,
+  createRobot,
   REGION_SIDE_LENGTH,
   regionPosToId,
   tiles,
@@ -9,10 +10,11 @@ import {
   World,
   worldPosToRegionIds,
   type ClientMessage,
+  type EntityId,
   type StructureData,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { toElement } from "niall-utils/ui";
+import { getElement, toElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
 import {
   afterEach,
@@ -29,8 +31,11 @@ import {
   INITIAL_POINTER_DETAILS,
   type ClickableTarget,
 } from "../../ui/clickable.ts";
+import { addTestDialog } from "../../ui/dialog-test-utils.ts";
+import type { Dialog } from "../../ui/dialog.ts";
 import { Keyboard } from "../../ui/keyboard.ts";
 import { Mouse } from "../../ui/mouse.ts";
+import type { Picking } from "../../ui/picking.ts";
 import { createStateful } from "../../ui/types.ts";
 import { getAtlas, type Atlas, type AtlasSprite } from "../atlas.ts";
 import { footPosOf, renderHUD } from "./render-hud.ts";
@@ -94,6 +99,9 @@ describe("renderHUD", () => {
 
   const showPopover = vi.fn();
   const send = vi.fn<(message: ClientMessage) => void>();
+  const playerId = unsafeEntityId(1);
+  const dialog = createStateful<Dialog | null>(null);
+  const picking = createStateful<Picking | null>(null);
   const log = vi.spyOn(console, "log");
   const pointerDetails = createStateful(INITIAL_POINTER_DETAILS);
   const sizeSpies: { mockRestore: () => void }[] = [];
@@ -136,6 +144,12 @@ describe("renderHUD", () => {
     // Centred on the structure, so it is in the middle of the canvas.
     camera = { center: targetPos.copy(), zoom: 0 };
     pointerDetails.setValue(INITIAL_POINTER_DETAILS);
+    picking.setValue(null);
+    document.body.append(
+      toElement(
+        '<output id="alert" hidden><span class="message"></span></output>'
+      )
+    );
   });
 
   afterEach(() => {
@@ -144,9 +158,10 @@ describe("renderHUD", () => {
     pressEscape();
   });
 
-  const run = () => {
+  const run = (args: Partial<Parameters<ClientSystem>[0]> = {}) => {
     const system: ClientSystem = renderHUD;
     system({
+      playerId,
       world,
       canvas,
       ctx: canvas.getContext("2d") ?? raise(new Error("No 2d context")),
@@ -156,7 +171,10 @@ describe("renderHUD", () => {
       mouse: new Mouse(canvas),
       keyboard: new Keyboard(),
       pointerDetails,
+      dialog,
+      picking,
       send,
+      ...args,
     });
   };
 
@@ -236,6 +254,108 @@ describe("renderHUD", () => {
     expect(popovers()).toHaveLength(0);
   });
 
+  describe("a click on a robot", () => {
+    let id: EntityId;
+
+    beforeEach(() => {
+      id = createRobot(world, targetPos.copy());
+      click({ domain: "entity", type: "robot", id });
+    });
+
+    const choose = (label: string) => {
+      buttons()
+        .find(button => button.textContent === label)
+        ?.click();
+      nextFrame();
+    };
+
+    it("offers to gather it, then to see its tasks and inventory", () => {
+      expect(buttons().map(button => button.textContent)).toEqual([
+        "Gather",
+        "Tasks",
+        "Inventory",
+      ]);
+      expect(send).not.toHaveBeenCalled();
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("orders the player to gather it on Gather, then closes", () => {
+      choose("Gather");
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "addTasks",
+        id: playerId,
+        tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+      });
+      expect(popovers()).toHaveLength(0);
+    });
+
+    it.each([
+      ["Tasks", "robot"],
+      ["Inventory", "inventory"],
+    ] as const)("opens its dialog on %s, then closes", (label, type) => {
+      const element = addTestDialog();
+
+      choose(label);
+
+      expect(dialog.value).toEqual({ type, entityId: id });
+      expect(element.open).toBe(true);
+      expect(popovers()).toHaveLength(0);
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("while there is a target to pick", () => {
+    let picked: Picking;
+
+    beforeEach(() => {
+      const id = createRobot(world, targetPos.copy());
+      picked = { type: "gather", entityId: id };
+    });
+
+    it("shows the picking HUD in place of the popover", () => {
+      click(target);
+
+      picking.setValue(picked);
+      nextFrame();
+
+      expect(popovers()).toHaveLength(0);
+      expect(getElement("#alert").hidden).toBe(false);
+    });
+
+    it("hides the picking HUD once picking is given up", () => {
+      picking.setValue(picked);
+      nextFrame();
+
+      picking.setValue(null);
+      nextFrame();
+
+      expect(getElement("#alert").hidden).toBe(true);
+    });
+
+    it("takes a click as picking, not as one which offers options", () => {
+      addTestDialog();
+      picking.setValue(picked);
+
+      click(target, targetPos);
+      nextFrame();
+
+      expect(popovers()).toHaveLength(0);
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "addTasks",
+        id: picked.entityId,
+        tasks: [
+          {
+            type: "gatherStructure",
+            regionId: target.regionId,
+            subRegionId: target.subRegionId,
+            endsAt: undefined,
+          },
+        ],
+      });
+    });
+  });
+
   it("dismisses an open popover when the click hit nothing", () => {
     click(target);
     expect(popovers()).toHaveLength(1);
@@ -281,17 +401,31 @@ describe("renderHUD", () => {
       }
     );
 
-    it("sends a gatherTile message for the clicked position on Gather, then closes", () => {
+    it("orders the player to gather the clicked position on Gather, then closes", () => {
       clickOre();
 
       buttons()[0]?.click();
       nextFrame();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "gatherTile",
-        position: orePos,
+        type: "addTasks",
+        id: playerId,
+        tasks: [{ type: "gatherTile", target: orePos, endsAt: undefined }],
       });
       expect(popovers()).toHaveLength(0);
+    });
+
+    it("orders nothing before the server has said who the player is", () => {
+      pointerDetails.setValue({
+        target: null,
+        worldPos: orePos,
+        clicked: true,
+      });
+      run({ playerId: undefined });
+
+      buttons()[0]?.click();
+
+      expect(send).not.toHaveBeenCalled();
     });
 
     it("offers nothing while the mouse is only over the deposit", () => {
@@ -431,16 +565,23 @@ describe("renderHUD", () => {
       });
     });
 
-    it("sends a gatherStructure message for the picked option and then closes", () => {
+    it("orders the player to gather the structure on Gather, then closes", () => {
       click(target);
 
       buttons()[0]?.click();
       nextFrame();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "gatherStructure",
-        regionId: target.regionId,
-        subRegionId: target.subRegionId,
+        type: "addTasks",
+        id: playerId,
+        tasks: [
+          {
+            type: "gatherStructure",
+            regionId: target.regionId,
+            subRegionId: target.subRegionId,
+            endsAt: undefined,
+          },
+        ],
       });
       expect(popovers()).toHaveLength(0);
     });

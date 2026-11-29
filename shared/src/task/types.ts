@@ -1,17 +1,21 @@
 import { isNumber } from "deep-guards";
+import { unsafeTag, type Tagged } from "niall-utils/core";
 
 import {
   binaryEncodable,
   codF32,
-  encArrayOf,
   encBoolean,
   encExact,
+  encMapOf,
+  encNumber,
   encObjectOf,
   encOptional,
+  encTagged,
   encUnionOf,
   encVec2,
   type EncodableWritableType,
 } from "../encoding/index.ts";
+import { encItemId } from "../item/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { encRegionId, encSubRegionId } from "../world/region.ts";
 
@@ -53,16 +57,33 @@ export const encDropInventory = encObjectOf({
 });
 export type DropInventory = EncodableWritableType<typeof encDropInventory>;
 
+export const encPlaceItem = encObjectOf({
+  type: encExact("placeItem"),
+  itemId: encItemId,
+  target: encVec2,
+});
+export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
+
 export const encTask = encUnionOf(
   encGatherTile,
   encGatherEntity,
   encGatherStructure,
-  encDropInventory
+  encDropInventory,
+  encPlaceItem
 );
 export type Task = EncodableWritableType<typeof encTask>;
 
+export type TaskId = Tagged<number, "TaskId">;
+export const unsafeTaskId = unsafeTag<TaskId>();
+export const encTaskId = encTagged<TaskId>(encNumber("u16"));
+
 export const encTaskList = encObjectOf({
-  tasks: encArrayOf(encTask),
+  // In the order they're worked through.
+  tasks: encMapOf(encTaskId, encTask),
+  // Where to look for the next task's id; see `addTasks`.
+  nextId: encTaskId,
   repeat: encBoolean,
+  // While off, none of the tasks are worked on.
+  enabled: encBoolean,
 });
 export type TaskList = EncodableWritableType<typeof encTaskList>;

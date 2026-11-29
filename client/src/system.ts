@@ -8,14 +8,16 @@ import {
 import {
   prepareRender,
   renderAboveGround,
+  renderDialog,
   renderHUD,
   renderTiles,
 } from "./render/system/index.ts";
 import type { Camera } from "./ui/camera.ts";
 import type { PointerDetails } from "./ui/clickable.ts";
-import { renderInventoryDialog } from "./ui/inventory.ts";
+import type { Dialog } from "./ui/dialog.ts";
 import type { Keyboard } from "./ui/keyboard.ts";
 import type { Mouse } from "./ui/mouse.ts";
+import type { Picking } from "./ui/picking.ts";
 import type { Stateful } from "./ui/types.ts";
 
 export type ClientSystem = System<{
@@ -23,7 +25,8 @@ export type ClientSystem = System<{
   ctx: CanvasRenderingContext2D;
   canvas: HTMLCanvasElement;
   camera: Camera;
-  inventoryId?: EntityId;
+  dialog: Stateful<Dialog | null>;
+  picking: Stateful<Picking | null>;
   pointerDetails: Stateful<PointerDetails>;
   send: (message: ClientMessage) => void;
   mouse: Mouse;
@@ -36,5 +39,5 @@ export const clientSystems: ClientSystem[] = [
   renderTiles,
   renderAboveGround,
   renderHUD,
-  renderInventoryDialog,
+  renderDialog,
 ];

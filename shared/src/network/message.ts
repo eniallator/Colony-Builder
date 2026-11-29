@@ -1,19 +1,20 @@
 import {
   encArrayOf,
+  encBoolean,
   encExact,
+  encNumber,
   encObjectOf,
   encSetOf,
   encUnionOf,
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
+import { encTask, encTaskId } from "../task/types.ts";
 import { encTime } from "../time.ts";
 import {
   encEntityId,
   encEntitySnapshot,
   encRegionId,
-  encSubRegionId,
-  encTileId,
   encWorldSnapshot,
 } from "../world/index.ts";
 
@@ -39,42 +40,51 @@ export type UnloadEntitiesMessage = EncodableType<
   typeof encUnloadEntitiesMessage
 >;
 
-export const encPlaceTileMessage = encObjectOf({
-  type: encExact("placeTile"),
-  tile: encTileId,
-  position: encVec2,
-});
-export type PlaceTileMessage = EncodableType<typeof encPlaceTileMessage>;
-
-export const encGatherTileMessage = encObjectOf({
-  type: encExact("gatherTile"),
-  position: encVec2,
-});
-export type GatherTileMessage = EncodableType<typeof encGatherTileMessage>;
-
-export const encGatherEntityMessage = encObjectOf({
-  type: encExact("gatherEntity"),
+export const encAddTasks = encObjectOf({
+  type: encExact("addTasks"),
   id: encEntityId,
+  tasks: encArrayOf(encTask),
 });
-export type GatherEntityMessage = EncodableType<typeof encGatherEntityMessage>;
+export type AddTasks = EncodableType<typeof encAddTasks>;
 
-export const encGatherStructureMessage = encObjectOf({
-  type: encExact("gatherStructure"),
-  regionId: encRegionId,
-  subRegionId: encSubRegionId,
+export const encRemoveTasks = encObjectOf({
+  type: encExact("removeTasks"),
+  id: encEntityId,
+  ids: encArrayOf(encTaskId, { lengthPrecision: "u8" }),
 });
-export type GatherStructureMessage = EncodableType<
-  typeof encGatherStructureMessage
->;
+export type RemoveTasks = EncodableType<typeof encRemoveTasks>;
+
+export const encReorderTask = encObjectOf({
+  type: encExact("reorderTask"),
+  id: encEntityId,
+  taskId: encTaskId,
+  index: encNumber("u8"),
+});
+export type ReorderTasks = EncodableType<typeof encReorderTask>;
+
+export const encRepeatTasks = encObjectOf({
+  type: encExact("repeatTasks"),
+  id: encEntityId,
+  repeat: encBoolean,
+});
+export type RepeatTasks = EncodableType<typeof encRepeatTasks>;
+
+export const encEnableTasks = encObjectOf({
+  type: encExact("enableTasks"),
+  id: encEntityId,
+  enabled: encBoolean,
+});
+export type EnableTasks = EncodableType<typeof encEnableTasks>;
 
 export const encClientMessage = encUnionOf(
   encMoveMessage,
   encUnloadMessage,
   encUnloadEntitiesMessage,
-  encPlaceTileMessage,
-  encGatherTileMessage,
-  encGatherEntityMessage,
-  encGatherStructureMessage
+  encAddTasks,
+  encRemoveTasks,
+  encReorderTask,
+  encRepeatTasks,
+  encEnableTasks
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;
 

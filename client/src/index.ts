@@ -21,7 +21,11 @@ import {
   appMethods,
   createStateful,
   fromCanvasCoords,
+  setupDialog,
   setupInventoryDialog,
+  setupRobotDialog,
+  type Dialog,
+  type Picking,
 } from "./ui/index.ts";
 import { setupUiScale } from "./ui/ui-textures.ts";
 
@@ -41,6 +45,8 @@ export const app = appMethods<State>({
     const state: State = {
       camera: { center: Vector.zero(2), zoom: 2 },
       world: new World({ trackChanges: false }),
+      dialog: createStateful<Dialog | null>(null),
+      picking: createStateful<Picking | null>(null),
       pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
       send: message => {
         transport.send(encClientMessage.encode(message));
@@ -52,7 +58,9 @@ export const app = appMethods<State>({
       if (message != null) messageHandler(state, message);
     });
 
+    setupDialog(state.dialog);
     setupInventoryDialog(state);
+    setupRobotDialog(state);
     setupUiScale();
 
     addListener(canvas, "contextmenu", evt => {
@@ -63,6 +71,8 @@ export const app = appMethods<State>({
       if (evt instanceof MouseEvent && button === "right") {
         const mouseWorldPos = fromCanvasCoords(canvas, state.camera, mouse.pos);
         state.send({ type: "move", position: mouseWorldPos });
+        // Moving off gives up on picking.
+        state.picking.setValue(null);
       }
     });
 
@@ -75,7 +85,7 @@ export const app = appMethods<State>({
   },
 
   animationFrame: ({ getState, canvas, ctx, time, mouse, keyboard }) => {
-    const { playerId, inventoryId, world, camera, pointerDetails, send } =
+    const { playerId, dialog, picking, world, camera, pointerDetails, send } =
       getState();
     const dt = Math.min(time.delta, MAX_DT);
 
@@ -101,7 +111,8 @@ export const app = appMethods<State>({
     const systemCtx: Parameters<ClientSystem>[0] = {
       camera,
       playerId,
-      inventoryId,
+      dialog,
+      picking,
       pointerDetails,
       send,
       time,

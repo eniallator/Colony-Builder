@@ -1,18 +1,18 @@
 import {
+  addTasks,
   createPlayer,
   createRobot,
-  REGION_SIDE_LENGTH,
   regionPosToId,
-  tiles,
-  tileToId,
   unsafeEntityId,
+  unsafeTaskId,
   World,
-  worldPosToRegionIds,
+  type ClientMessage,
   type EntityId,
   type RegionId,
   type Task,
   type Time,
 } from "@colony-builder/shared";
+import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,7 @@ const stateWith = (
       },
     ])
   ),
+  lastPositions: new Map(),
 });
 
 describe("messageHandler", () => {
@@ -209,205 +210,377 @@ describe("messageHandler", () => {
     });
   });
 
-  describe("place", () => {
-    const [existing, placed] = tiles;
-
-    const worldWithOrigin = () => {
-      const world = new World();
-      world.terrain.add(
-        origin,
-        Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
-          tileToId(existing)
-        )
-      );
-      return world;
+  describe("task messages", () => {
+    const drop = (x: number): Task => ({
+      type: "dropInventory",
+      target: Vector.create(x, 0),
+    });
+    const gatherEntity = (id: EntityId, endsAt?: number): Task => ({
+      type: "gatherEntity",
+      id,
+      endsAt,
+    });
+    // Nothing is there to gather in an empty world.
+    const impossible: Task = {
+      type: "gatherTile",
+      target: Vector.create(3, 4),
+      endsAt: undefined,
     };
 
-    it("places the tile in the world", () => {
-      const world = worldWithOrigin();
-      const player = createPlayer(world);
-
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "placeTile",
-        position: Vector.create(3, 4),
-        tile: tileToId(placed),
-      });
-
-      expect(world.terrain.optTileAt(3, 4)).toBe(placed);
-      expect(world.terrain.optTileAt(4, 4)).toBe(existing);
-    });
-
-    it("leaves what players have loaded to the dirty regions", () => {
-      const world = worldWithOrigin();
-      const player = createPlayer(world);
-      const state = stateWith(world, [player, [origin, east, north]]);
-
-      messageHandler(state, player, {
-        type: "placeTile",
-        position: Vector.create(3, 4),
-        tile: tileToId(placed),
-      });
-
-      expect([...(state.players.get(player)?.loadedRegions ?? [])]).toEqual([
-        origin,
-        east,
-        north,
-      ]);
-    });
-  });
-
-  describe("gatherTile", () => {
-    // A world with something to gather wherever in the origin region is ordered.
-    const worldWithDeposit = () => {
-      const world = new World();
-      world.terrain.add(
-        origin,
-        Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
-          tileToId("iron_deposit")
-        )
-      );
-      return world;
-    };
-
-    it("queues a gather task for the tile on the player's task list", () => {
-      const world = worldWithDeposit();
-      const player = createPlayer(world);
-
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "gatherTile",
-        position: Vector.create(3, 4),
-      });
-
-      expect(world.entities.get(player, "taskList").tasks).toEqual([
-        { type: "gatherTile", target: Vector.create(3, 4), endsAt: undefined },
-      ]);
-    });
-
-    it("marks the player dirty, so the new task is sent", () => {
-      const world = worldWithDeposit();
-      const player = createPlayer(world);
-      world.entities.flushDirtyEntities();
-
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "gatherTile",
-        position: Vector.create(3, 4),
-      });
-
-      expect(world.entities.flushDirtyEntities()).toEqual([player]);
-    });
-
-    it("only affects the given player", () => {
-      const world = worldWithDeposit();
-      const player = createPlayer(world);
-      const other = createPlayer(world);
-
-      messageHandler(stateWith(world, [player, []], [other, []]), player, {
-        type: "gatherTile",
-        position: Vector.create(3, 4),
-      });
-
-      expect(world.entities.get(other, "taskList").tasks).toEqual([]);
-    });
-
-    it("ignores an order with nothing to gather, keeping the current tasks", () => {
+    // A player and a robot, with a way for the player to send task messages.
+    const setup = () => {
       const world = new World();
       const player = createPlayer(world);
-      const current: Task = {
-        type: "dropInventory",
-        target: Vector.create(1, 2),
+      const robot = createRobot(world);
+
+      const listOf = (id: EntityId) => world.entities.get(id, "taskList");
+      const tasksOf = (id: EntityId) => [...listOf(id).tasks.values()];
+      const idsOf = (id: EntityId) => [...listOf(id).tasks.keys()];
+      const send = (message: ClientMessage) => {
+        messageHandler(stateWith(world, [player, []]), player, message);
       };
-      world.entities.get(player, "taskList").tasks.push(current);
-      world.entities.flushDirtyEntities();
+      const add = (id: EntityId, ...tasks: Task[]) => {
+        send({ type: "addTasks", id, tasks });
+      };
 
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "gatherTile",
-        position: Vector.create(3, 4),
-      });
+      /** Gives `id` the tasks as they are, and has it walking somewhere. */
+      const busy = (id: EntityId, ...tasks: Task[]) => {
+        addTasks(listOf(id), tasks);
+        const destination = Vector.create(1, 1);
+        world.entities.add(id, "destination", destination);
+        world.entities.flushDirtyEntities();
+        return destination;
+      };
 
-      expect(world.entities.get(player, "taskList").tasks).toEqual([current]);
-      expect(world.entities.flushDirtyEntities()).toEqual([]);
-    });
-  });
-
-  describe("gatherEntity", () => {
-    it("queues a gather task for the entity on the player's task list", () => {
-      const world = new World();
-      const player = createPlayer(world);
-      const id = createRobot(world);
-
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "gatherEntity",
-        id,
-      });
-
-      expect(world.entities.get(player, "taskList").tasks).toEqual([
-        { type: "gatherEntity", id, endsAt: undefined },
-      ]);
-    });
-
-    it("ignores an order for an entity that drops nothing", () => {
-      const world = new World();
-      const player = createPlayer(world);
-      const other = createPlayer(world);
-
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "gatherEntity",
-        id: other,
-      });
-
-      expect(world.entities.get(player, "taskList").tasks).toEqual([]);
-    });
-  });
-
-  describe("gatherStructure", () => {
-    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
-
-    const worldWithStructure = () => {
-      const world = new World();
-      world.structures.addStructureAt(30, 40, { type: "tree", data: true });
-      return world;
+      return { world, player, robot, tasksOf, idsOf, listOf, send, add, busy };
     };
 
-    it("queues a gather task for the structure on the player's task list", () => {
-      const world = worldWithStructure();
-      const player = createPlayer(world);
+    describe("addTasks", () => {
+      it("replaces the player's tasks", () => {
+        const { player, add, tasksOf } = setup();
+        add(player, drop(1));
 
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "gatherStructure",
-        regionId,
-        subRegionId,
+        add(player, drop(2), drop(3));
+
+        expect(tasksOf(player)).toEqual([drop(2), drop(3)]);
       });
 
-      expect(world.entities.get(player, "taskList").tasks).toEqual([
-        { type: "gatherStructure", regionId, subRegionId, endsAt: undefined },
-      ]);
+      it("adds to the end of a robot's tasks", () => {
+        const { player, robot, add, tasksOf } = setup();
+        add(robot, drop(1));
+
+        add(robot, drop(2), drop(3));
+
+        expect(tasksOf(robot)).toEqual([drop(1), drop(2), drop(3)]);
+        expect(tasksOf(player)).toEqual([]);
+      });
+
+      it("gives a replacement task a new id", () => {
+        const { player, add, idsOf } = setup();
+        add(player, drop(1));
+        const [before] = idsOf(player);
+
+        add(player, drop(1));
+
+        expect(idsOf(player)).not.toContain(before);
+      });
+
+      it("marks the entity dirty, so the change is sent", () => {
+        const { world, robot, add } = setup();
+        world.entities.flushDirtyEntities();
+
+        add(robot, drop(1));
+
+        expect(world.entities.flushDirtyEntities()).toEqual([robot]);
+      });
+
+      it("leaves out the tasks which cannot be carried out", () => {
+        const { player, add, tasksOf } = setup();
+
+        add(player, drop(1), impossible, drop(2));
+
+        expect(tasksOf(player)).toEqual([drop(1), drop(2)]);
+      });
+
+      it.each([
+        ["nothing which can be carried out", [impossible]],
+        ["no tasks", []],
+      ])("keeps the player's tasks on an order with %s", (_name, tasks) => {
+        const { player, add, busy, world, tasksOf } = setup();
+        const destination = busy(player, drop(1));
+
+        add(player, ...tasks);
+
+        expect(tasksOf(player)).toEqual([drop(1)]);
+        expect(world.entities.get(player, "destination")).toBe(destination);
+      });
+
+      it("queues gathering a robot", () => {
+        const { player, robot, add, tasksOf } = setup();
+
+        add(player, gatherEntity(robot));
+
+        expect(tasksOf(player)).toEqual([gatherEntity(robot)]);
+      });
+
+      it("does not let a player or a robot gather a player", () => {
+        const { world, player, robot, add, tasksOf } = setup();
+
+        add(player, gatherEntity(createPlayer(world)));
+        add(robot, gatherEntity(player));
+
+        expect(tasksOf(player)).toEqual([]);
+        expect(tasksOf(robot)).toEqual([]);
+      });
+
+      it("does not let a robot gather itself", () => {
+        const { robot, add, tasksOf } = setup();
+
+        add(robot, gatherEntity(robot));
+
+        expect(tasksOf(robot)).toEqual([]);
+      });
+
+      it("does not take the requested progress on trust", () => {
+        const { player, robot, add, tasksOf } = setup();
+
+        add(player, gatherEntity(robot, 0));
+
+        expect(tasksOf(player)).toEqual([gatherEntity(robot)]);
+      });
+
+      it("stops the player walking to the task it replaces", () => {
+        const { world, player, add, busy } = setup();
+        busy(player, drop(1));
+
+        add(player, drop(2));
+
+        expect(world.entities.optGet(player, "destination")).toBeUndefined();
+      });
+
+      it("lets an entity with no tasks finish walking where it was going", () => {
+        const { world, player, add, busy } = setup();
+        const destination = busy(player);
+
+        add(player, drop(1));
+
+        expect(world.entities.get(player, "destination")).toBe(destination);
+      });
     });
 
-    it("only affects the given player", () => {
-      const world = worldWithStructure();
-      const player = createPlayer(world);
-      const other = createPlayer(world);
+    describe("removeTasks", () => {
+      it("removes the tasks with the given ids", () => {
+        const { robot, send, busy, tasksOf, idsOf } = setup();
+        busy(robot, drop(1), drop(2), drop(3));
+        const [first, , third] = idsOf(robot);
 
-      messageHandler(stateWith(world, [player, []], [other, []]), player, {
-        type: "gatherStructure",
-        regionId,
-        subRegionId,
+        send({
+          type: "removeTasks",
+          id: robot,
+          ids: [first, third].filter(id => id != null),
+        });
+
+        expect(tasksOf(robot)).toEqual([drop(2)]);
       });
 
-      expect(world.entities.get(other, "taskList").tasks).toEqual([]);
+      it("ignores an id which is not in the list", () => {
+        const { robot, send, busy, tasksOf } = setup();
+        busy(robot, drop(1));
+
+        send({ type: "removeTasks", id: robot, ids: [unsafeTaskId(99)] });
+
+        expect(tasksOf(robot)).toEqual([drop(1)]);
+      });
+
+      it("stops the entity walking to a removed first task", () => {
+        const { world, robot, send, busy, idsOf } = setup();
+        busy(robot, drop(1), drop(2));
+
+        send({ type: "removeTasks", id: robot, ids: idsOf(robot).slice(0, 1) });
+
+        expect(world.entities.optGet(robot, "destination")).toBeUndefined();
+      });
+
+      it("keeps the first task going while others are removed", () => {
+        const { world, player, robot, send, busy, tasksOf, idsOf } = setup();
+        const destination = busy(robot, gatherEntity(player, 5), drop(1));
+
+        send({ type: "removeTasks", id: robot, ids: idsOf(robot).slice(1) });
+
+        expect(tasksOf(robot)).toEqual([gatherEntity(player, 5)]);
+        expect(world.entities.get(robot, "destination")).toBe(destination);
+      });
     });
 
-    it("ignores an order for a structure that is not there", () => {
-      const world = new World();
-      const player = createPlayer(world);
+    describe("reorderTask", () => {
+      const moveLast = (index: number) => {
+        const context = setup();
+        const { robot, send, busy, idsOf } = context;
+        busy(robot, drop(1), drop(2), drop(3));
+        const taskId = idsOf(robot).at(-1) ?? raise(new Error("No tasks"));
 
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "gatherStructure",
-        regionId,
-        subRegionId,
+        send({ type: "reorderTask", id: robot, taskId, index });
+
+        return context;
+      };
+
+      it("moves the task to the index, keeping its id", () => {
+        const { robot, tasksOf, listOf } = moveLast(1);
+
+        expect(tasksOf(robot)).toEqual([drop(1), drop(3), drop(2)]);
+        expect(listOf(robot).tasks.get(unsafeTaskId(2))).toEqual(drop(3));
       });
 
-      expect(world.entities.get(player, "taskList").tasks).toEqual([]);
+      it("moves a task to the end given an index past it", () => {
+        const { robot, send, busy, tasksOf, idsOf } = setup();
+        busy(robot, drop(1), drop(2));
+        const [taskId = unsafeTaskId(0)] = idsOf(robot);
+
+        send({ type: "reorderTask", id: robot, taskId, index: 99 });
+
+        expect(tasksOf(robot)).toEqual([drop(2), drop(1)]);
+      });
+
+      it("ignores an id which is not in the list", () => {
+        const { robot, send, busy, tasksOf } = setup();
+        busy(robot, drop(1), drop(2));
+
+        send({
+          type: "reorderTask",
+          id: robot,
+          taskId: unsafeTaskId(99),
+          index: 0,
+        });
+
+        expect(tasksOf(robot)).toEqual([drop(1), drop(2)]);
+      });
+
+      it("loses the progress and destination of a task moved from first", () => {
+        const { world, player, robot, send, busy, tasksOf, idsOf } = setup();
+        busy(robot, gatherEntity(player, 5), drop(1));
+        const [taskId = unsafeTaskId(0)] = idsOf(robot);
+
+        send({ type: "reorderTask", id: robot, taskId, index: 1 });
+
+        expect(tasksOf(robot)).toEqual([drop(1), gatherEntity(player)]);
+        expect(world.entities.optGet(robot, "destination")).toBeUndefined();
+      });
+    });
+
+    describe("repeatTasks", () => {
+      it.each([true, false])("sets whether tasks repeat to %s", repeat => {
+        const { world, robot, send, listOf } = setup();
+        world.entities.add(robot, "taskList", {
+          ...listOf(robot),
+          repeat: !repeat,
+        });
+
+        send({ type: "repeatTasks", id: robot, repeat });
+
+        expect(listOf(robot).repeat).toBe(repeat);
+      });
+
+      it("sets it on the player's own list", () => {
+        const { player, send, listOf } = setup();
+        const repeat = !listOf(player).repeat;
+
+        send({ type: "repeatTasks", id: player, repeat });
+
+        expect(listOf(player).repeat).toBe(repeat);
+      });
+
+      it("marks the entity dirty, so the change is sent", () => {
+        const { world, robot, send } = setup();
+        world.entities.flushDirtyEntities();
+
+        send({ type: "repeatTasks", id: robot, repeat: false });
+
+        expect(world.entities.flushDirtyEntities()).toEqual([robot]);
+      });
+
+      it("keeps the tasks, and the first one going", () => {
+        const { world, player, robot, send, busy, tasksOf } = setup();
+        const destination = busy(robot, gatherEntity(player, 5), drop(1));
+
+        send({ type: "repeatTasks", id: robot, repeat: false });
+
+        expect(tasksOf(robot)).toEqual([gatherEntity(player, 5), drop(1)]);
+        expect(world.entities.get(robot, "destination")).toBe(destination);
+      });
+    });
+
+    describe("enableTasks", () => {
+      it.each([true, false])("sets whether the tasks are on: %s", enabled => {
+        const { world, robot, send, listOf } = setup();
+        world.entities.add(robot, "taskList", {
+          ...listOf(robot),
+          enabled: !enabled,
+        });
+        world.entities.flushDirtyEntities();
+
+        send({ type: "enableTasks", id: robot, enabled });
+
+        expect(listOf(robot).enabled).toBe(enabled);
+        expect(world.entities.flushDirtyEntities()).toEqual([robot]);
+      });
+
+      it("loses the progress and destination of the first task", () => {
+        const { world, player, robot, send, busy, tasksOf } = setup();
+        busy(robot, gatherEntity(player, 5), drop(1));
+
+        send({ type: "enableTasks", id: robot, enabled: false });
+
+        expect(tasksOf(robot)).toEqual([gatherEntity(player), drop(1)]);
+        expect(world.entities.optGet(robot, "destination")).toBeUndefined();
+      });
+
+      it("leaves a list already off as it is", () => {
+        const { world, robot, send, busy } = setup();
+        send({ type: "enableTasks", id: robot, enabled: false });
+        const destination = busy(robot, drop(1));
+
+        send({ type: "enableTasks", id: robot, enabled: false });
+
+        expect(world.entities.get(robot, "destination")).toBe(destination);
+      });
+    });
+
+    it.each([
+      ["addTasks", { type: "addTasks", tasks: [drop(2)] }],
+      ["removeTasks", { type: "removeTasks", ids: [unsafeTaskId(0)] }],
+      [
+        "reorderTask",
+        { type: "reorderTask", taskId: unsafeTaskId(1), index: 0 },
+      ],
+      ["repeatTasks", { type: "repeatTasks", repeat: false }],
+      ["enableTasks", { type: "enableTasks", enabled: false }],
+    ] as const)(
+      "does not let %s touch another player's tasks",
+      (_name, message) => {
+        const { world, send, busy, listOf } = setup();
+        const other = createPlayer(world);
+        busy(other, drop(0), drop(1));
+        const { repeat, enabled } = listOf(other);
+        const tasks = [...listOf(other).tasks];
+
+        send({ ...message, id: other } as ClientMessage);
+
+        expect([...listOf(other).tasks]).toEqual(tasks);
+        expect(listOf(other).repeat).toBe(repeat);
+        expect(listOf(other).enabled).toBe(enabled);
+        expect(world.entities.flushDirtyEntities()).toEqual([]);
+      }
+    );
+
+    it("ignores an entity with no task list", () => {
+      const { world, add } = setup();
+      const id = world.entities.spawn({ type: "robot" });
+      world.entities.flushDirtyEntities();
+
+      add(id, drop(1));
+
+      expect(world.entities.optGet(id, "taskList")).toBeUndefined();
+      expect(world.entities.flushDirtyEntities()).toEqual([]);
     });
   });
 

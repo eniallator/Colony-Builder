@@ -11,8 +11,13 @@ export class DirtyTracker<Id> {
     if (this.enabled) this.dirty.add(id);
   }
 
+  /** The ids changed so far, which are still to be flushed. */
+  peek(): Id[] {
+    return [...this.dirty];
+  }
+
   flush(): Id[] {
-    const ids = [...this.dirty];
+    const ids = this.peek();
     this.dirty.clear();
     return ids;
   }

@@ -28,18 +28,22 @@
           <img src="./logo.webp" alt="cdrn.cc logo" width="50" height="32" />
         </a>
       </section>
-      <section id="parameter-config" aria-label="Parameter configuration menu">
-        <div class="overlay-buttons">
-          <button id="inventory-btn" class="secondary" title="Inventory">
-            <span class="px-icon"></span>
-          </button>
-          <button id="fullscreen-btn" class="secondary" title="Fullscreen">
-            <span class="px-icon"></span>
-          </button>
-        </div>
-        <dialog id="inventory-modal">
-          <form>
-            <h1>Inventory</h1>
+      <div class="overlay-buttons">
+        <button id="inventory-btn" class="secondary" title="Inventory">
+          <span class="px-icon"></span>
+        </button>
+        <button id="fullscreen-btn" class="secondary" title="Fullscreen">
+          <span class="px-icon"></span>
+        </button>
+      </div>
+      <output id="alert" hidden>
+        <span class="px-icon"></span>
+        <span class="message"></span>
+      </output>
+      <dialog id="dialog">
+        <form>
+          <h1>No Dialog Loaded</h1>
+          <section data-dialog="inventory">
             <input
               class="search"
               type="search"
@@ -48,12 +52,29 @@
               autocomplete="off"
             />
             <ul></ul>
-            <div class="dialog-actions">
-              <button class="secondary" formmethod="dialog">Close</button>
+          </section>
+          <section data-dialog="robot">
+            <div class="task-settings">
+              <label class="enabled">
+                <input type="checkbox" class="px-icon" />
+                Run tasks
+              </label>
+              <label class="repeat">
+                <input type="checkbox" class="px-icon" />
+                Repeat tasks
+              </label>
             </div>
-          </form>
-        </dialog>
-      </section>
+            <ol></ol>
+            <div class="task-controls">
+              <button type="button" popovertarget="task-menu">New task</button>
+              <div id="task-menu" class="click-popover task-menu" popover></div>
+            </div>
+          </section>
+          <div class="dialog-actions">
+            <button class="secondary" formmethod="dialog">Close</button>
+          </div>
+        </form>
+      </dialog>
     </main>
     <script src="bundle.js"></script>
   </body>

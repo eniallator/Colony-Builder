@@ -11,13 +11,6 @@ export interface Footprint {
   size: [width: number, height: number];
 }
 
-export const conveyorFootprint = (data: ConveyorData): Footprint =>
-  conveyorSpan(data.facing, 0, conveyorLengthToTiles(data.length));
-
-export const structureFootprints: {
-  [T in StructureType]?: (data: StructureDataByType[T]) => Footprint;
-} = { conveyor: conveyorFootprint };
-
 export const conveyorLengthToTiles = (length: number): number =>
   length / REGION_SIDE_LENGTH;
 
@@ -35,6 +28,13 @@ export const conveyorSpan = (
   const [fromY, height] = axisOf(stepY);
   return { from: [fromX, fromY], size: [width, height] };
 };
+
+export const conveyorFootprint = (data: ConveyorData): Footprint =>
+  conveyorSpan(data.facing, 0, conveyorLengthToTiles(data.length));
+
+export const structureFootprints: {
+  [T in StructureType]?: (data: StructureDataByType[T]) => Footprint;
+} = { conveyor: conveyorFootprint };
 
 export const splitConveyor = (
   anchor: [x: number, y: number],

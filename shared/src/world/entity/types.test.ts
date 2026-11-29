@@ -2,6 +2,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { itemIds, type ItemData } from "../../item/types.ts";
+import { unsafeTaskId } from "../../task/types.ts";
 import {
   allEntityTypes,
   encComponents,
@@ -19,6 +20,7 @@ const itemData: ItemData<typeof heldItem> = true;
 const player: Components = {
   type: "player",
   position: Vector.create(1.5, -2.25),
+  facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
   canPickup: undefined,
@@ -30,23 +32,33 @@ const player: Components = {
 const robot: Components = {
   type: "robot",
   position: Vector.create(2, 3),
+  facing: "up",
   destination: undefined,
   speed: 2,
   canPickup: undefined,
   conveyable: undefined,
   inventory: {},
   taskList: {
-    tasks: [
-      { type: "gatherTile", target: Vector.create(3, 4), endsAt: 0.5 },
-      { type: "dropInventory", target: Vector.create(-1, 2) },
-    ],
+    tasks: new Map([
+      [
+        unsafeTaskId(0),
+        { type: "gatherTile", target: Vector.create(3, 4), endsAt: 0.5 },
+      ],
+      [
+        unsafeTaskId(1),
+        { type: "dropInventory", target: Vector.create(-1, 2) },
+      ],
+    ]),
+    nextId: unsafeTaskId(2),
     repeat: true,
+    enabled: true,
   },
 };
 
 const item: Components = {
   type: "item",
   position: Vector.create(0, 0),
+  facing: undefined,
   destination: undefined,
   speed: undefined,
   canPickup: true,

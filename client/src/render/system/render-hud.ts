@@ -1,4 +1,4 @@
-import type { ClientMessage, World } from "@colony-builder/shared";
+import type { Task, World } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils";
 import { memoize } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
@@ -14,10 +14,15 @@ import {
   type ClickableTarget,
   type PointerDetails,
 } from "../../ui/clickable.ts";
+import { openDialog, type Dialog } from "../../ui/dialog.ts";
+import { openInventory } from "../../ui/inventory.ts";
+import { gatherableAt } from "../../ui/picking.ts";
+import type { Stateful } from "../../ui/types.ts";
 import { paintUiTextures } from "../../ui/ui-textures.ts";
 import { getAtlas } from "../atlas.ts";
 import { usesTextures } from "../sprite.ts";
 import { spriteRect } from "./painter.ts";
+import { hidePickingHud, renderPickingHud } from "./picking-hud.ts";
 
 interface Shown {
   /** The click this popover belongs to. */
@@ -160,89 +165,85 @@ const popoverPosOf = (
   ).round();
 };
 
-const terrainRunFor = (
-  worldPos: Vector<2>,
+const entityRunFor = (
+  target: Extract<ClickableTarget, { domain: "entity" }>,
+  order: (task: Task) => void,
+  dialog: Stateful<Dialog | null>
+) => {
+  if (target.type !== "robot") {
+    return clickableCallback(() => {
+      console.log(target.type, target.id);
+    });
+  }
+  return clickableSelect(
+    target.type,
+    [
+      {
+        label: "Gather",
+        value: () => {
+          order({ type: "gatherEntity", id: target.id, endsAt: undefined });
+        },
+      },
+      {
+        label: "Tasks",
+        value: () => {
+          openDialog(dialog, { type: "robot", entityId: target.id });
+        },
+      },
+      {
+        label: "Inventory",
+        value: () => {
+          openInventory(dialog, target.id);
+        },
+      },
+    ],
+    choose => {
+      choose();
+    }
+  );
+};
+
+/** What a click does: offers options, acts straight away, or nothing. */
+const runFor = (
+  details: PointerDetails,
   world: World,
-  send: (message: ClientMessage) => void
+  order: (task: Task) => void,
+  dialog: Stateful<Dialog | null>
 ) => {
-  const tile = world.terrain.optTileAt(worldPos.x(), worldPos.y());
-  if (tile == null) return null;
-
-  switch (tile) {
-    case "iron_deposit":
-    case "copper_deposit":
-      return clickableSelect(
-        tile === "iron_deposit" ? "Iron Deposit" : "Copper Deposit",
-        [{ label: "Gather", value: worldPos }],
-        position => {
-          send({ type: "gatherTile", position });
-        }
-      );
-
-    case "grass":
-    case "marsh":
-    case "moss":
-    case "water":
-    case "sand":
-    case "stone":
-    default:
-      return null;
+  if (details.target?.domain === "entity") {
+    return entityRunFor(details.target, order, dialog);
   }
+  const gatherable = gatherableAt(details, world);
+  return gatherable != null
+    ? clickableSelect(
+        gatherable.title,
+        [{ label: "Gather", value: gatherable.task }],
+        order
+      )
+    : null;
 };
 
-const targetRunFor = (
-  target: ClickableTarget,
-  send: (message: ClientMessage) => void
-) => {
-  switch (target.domain) {
-    case "entity":
-      return clickableCallback(() => {
-        console.log(target.type, target.id);
-      });
-
-    case "structure":
-      return clickableSelect(
-        target.type,
-        [
-          {
-            label: "Gather",
-            value: {
-              regionId: target.regionId,
-              subRegionId: target.subRegionId,
-            },
-          },
-        ],
-        value => {
-          send({ type: "gatherStructure", ...value });
-        }
-      );
-
-    default:
-      return checkExhausted(target);
-  }
-};
-
-export const renderHUD: ClientSystem = ({
+/** Acts on what was clicked, showing a popover where there are options. */
+const renderClickHud = ({
   canvas,
   camera,
   pointerDetails,
   world,
+  playerId,
+  dialog,
   send,
-}) => {
-  // The buttons and dialog use these too, so paint them as soon as the atlas
-  // arrives, not when the first popover opens.
-  paintUiTextures();
+}: Parameters<ClientSystem>[0]): void => {
+  const order = (task: Task) => {
+    if (playerId != null) {
+      send({ type: "addTasks", id: playerId, tasks: [task] });
+    }
+  };
 
   // A new click takes over from the one whose popover is up.
   const details = pointerDetails.value.clicked
     ? pointerDetails.value
     : shown?.details;
-  const run =
-    details?.target != null
-      ? targetRunFor(details.target, send)
-      : details?.worldPos != null
-        ? terrainRunFor(details.worldPos, world, send)
-        : null;
+  const run = details != null ? runFor(details, world, order, dialog) : null;
 
   if (details == null || run == null) {
     dismiss();
@@ -280,4 +281,21 @@ export const renderHUD: ClientSystem = ({
   ).toArray();
   shown.popover.style.left = `${left}px`;
   shown.popover.style.top = `${top}px`;
+};
+
+/**
+ * Shows the HUD for what the player is doing. Picking a target comes first,
+ * while there is one to pick; otherwise it's for what they clicked.
+ */
+export const renderHUD: ClientSystem = args => {
+  paintUiTextures();
+
+  const picked = args.picking.value;
+  if (picked == null) {
+    hidePickingHud();
+    renderClickHud(args);
+  } else {
+    dismiss();
+    renderPickingHud(args, picked);
+  }
 };

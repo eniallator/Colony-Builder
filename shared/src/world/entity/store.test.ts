@@ -36,6 +36,7 @@ const speed = 1;
 const component = (overrides: Partial<Components> = {}): Components => ({
   type: typeA,
   position: Vector.create(1, 2),
+  facing: undefined,
   destination: undefined,
   speed: undefined,
   canPickup: undefined,
@@ -194,6 +195,7 @@ describe("EntityStore", () => {
             {
               type: "player",
               position: Vector.create(1, 2),
+              facing: world.entities.get(player, "facing"),
               destination: undefined,
               speed: PLAYER_SPEED,
               canPickup: undefined,
@@ -208,6 +210,7 @@ describe("EntityStore", () => {
             {
               type: "item",
               position: Vector.create(3, 4),
+              facing: undefined,
               destination: undefined,
               speed: undefined,
               canPickup: true,

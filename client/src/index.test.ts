@@ -36,10 +36,13 @@ import { app } from "./index.ts";
 import type { State } from "./state.ts";
 import type { ClientSystem } from "./system.ts";
 import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
+import { addTestDialog } from "./ui/dialog-test-utils.ts";
+import type { Dialog } from "./ui/dialog.ts";
 import {
   Keyboard,
   Mouse,
   type AppContext,
+  type Picking,
   type StatefulAppContext,
 } from "./ui/index.ts";
 import { createStateful } from "./ui/types.ts";
@@ -86,11 +89,9 @@ const createAppContext = (): AppContext => {
   canvas.height = 50;
 
   document.body.replaceChildren(
-    toElement('<button id="inventory-btn"></button>'),
-    toElement(
-      '<dialog id="inventory-modal"><input class="search" /><ul></ul></dialog>'
-    )
+    toElement('<button id="inventory-btn"></button>')
   );
+  addTestDialog();
 
   return {
     canvas,
@@ -239,16 +240,17 @@ describe("app.init", () => {
   });
 
   describe("inventory dialog", () => {
-    it("opens from the inventory button", () => {
-      app.init(createAppContext());
-      const dialog = document.querySelector("dialog");
-      if (dialog == null) throw new Error("No dialog");
-      const showModal = vi.fn();
-      dialog.showModal = showModal;
+    it("opens from the inventory button once the player is known", () => {
+      const state = app.init(createAppContext());
+      const id = unsafeEntityId(1);
+      lastSocket().dispatchEvent(
+        serverMessage({ type: "init", id, time: serverTime })
+      );
 
       document.querySelector<HTMLButtonElement>("#inventory-btn")?.click();
 
-      expect(showModal).toHaveBeenCalledOnce();
+      expect(state.dialog.value).toEqual({ type: "inventory", entityId: id });
+      expect(document.querySelector("dialog")?.open).toBe(true);
     });
   });
 
@@ -286,6 +288,30 @@ describe("app.init", () => {
           position: Vector.create(105, 102.5),
         })
       );
+    });
+
+    const picking: Picking = { type: "gather", entityId: unsafeEntityId(1) };
+
+    it("gives up on picking, on moving", () => {
+      const ctx = createAppContext();
+      const state = app.init(ctx);
+      state.picking.setValue(picking);
+
+      ctx.canvas.onmousedown?.(
+        new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
+      );
+
+      expect(state.picking.value).toBeNull();
+    });
+
+    it("keeps picking on a click which does not move", () => {
+      const ctx = createAppContext();
+      const state = app.init(ctx);
+      state.picking.setValue(picking);
+
+      ctx.canvas.onmousedown?.(new MouseEvent("mousedown", { button: 0 }));
+
+      expect(state.picking.value).toBe(picking);
     });
 
     it.each([0, 1])("ignores mouse button %d", button => {
@@ -384,6 +410,8 @@ describe("app.animationFrame", () => {
       world,
       playerId: createPlayer(world, playerPosition),
       pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
+      dialog: createStateful<Dialog | null>(null),
+      picking: createStateful<Picking | null>(null),
       send: vi.fn(),
     };
   };
@@ -448,6 +476,8 @@ describe("app.animationFrame", () => {
         world,
         playerId,
         pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
+        dialog: createStateful<Dialog | null>(null),
+        picking: createStateful<Picking | null>(null),
         send: vi.fn(),
       };
     };

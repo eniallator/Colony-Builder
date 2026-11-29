@@ -10,6 +10,7 @@ import {
   encVec2,
   type EncodableType,
 } from "../../encoding/index.ts";
+import { encFacing } from "../../facing.ts";
 import { encInventory } from "../../item/types.ts";
 import { encTaskList } from "../../task/types.ts";
 import { encEntityId } from "./id.ts";
@@ -25,6 +26,8 @@ export const encComponents = encObjectOf({
   type: encEntityType,
   // World-space location of the entity.
   position: encVec2,
+  // Which way an entity is looking; the server turns it the way it last moved.
+  facing: encOptional(encFacing),
   // Point the entity is walking towards; selfMovementSystem removes it on arrival.
   destination: encOptional(encVec2),
   // Self-propelled movement speed towards the destination, scaled by dt each tick.
@@ -66,6 +69,7 @@ export type ComponentName = keyof Components;
 export const componentNames = tuple(
   "type",
   "position",
+  "facing",
   "destination",
   "speed",
   "canPickup",
@@ -78,6 +82,7 @@ type _ComponentNamesComplete = AssertTrue<
 >;
 
 export const optionalComponentNames = tuple(
+  "facing",
   "destination",
   "speed",
   "canPickup",

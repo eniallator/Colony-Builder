@@ -1,15 +1,18 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
+import { itemIds } from "../item/types.ts";
 import { regionPosToId, subRegionPosToId } from "../world/region.ts";
 import {
   encGatherStructure,
   encGatherTile,
   encTask,
   encTaskList,
+  unsafeTaskId,
   type GatherStructure,
   type GatherTile,
   type Task,
+  type TaskId,
   type TaskList,
 } from "./types.ts";
 
@@ -31,6 +34,12 @@ const dropInventory: Task = {
   target: Vector.create(3, 4),
 };
 
+const placeItem: Task = {
+  type: "placeItem",
+  itemId: itemIds[0],
+  target: Vector.create(5.5, 6),
+};
+
 const roundTrip = (task: Task) => encTask.decode(encTask.encode(task));
 
 describe("encTask", () => {
@@ -38,6 +47,7 @@ describe("encTask", () => {
     ["gatherTile", gatherTile],
     ["gatherStructure", gatherStructure],
     ["dropInventory", dropInventory],
+    ["placeItem", placeItem],
   ])("round-trips a %s task", (_, task) => {
     expect(roundTrip(task)).toEqual(task);
   });
@@ -63,17 +73,31 @@ describe("task end time", () => {
 });
 
 describe("encTaskList", () => {
-  it("round-trips a list of mixed tasks and whether it repeats", () => {
+  it("round-trips a list of mixed tasks, in order, and its settings", () => {
     const list: TaskList = {
-      tasks: [gatherTile, gatherStructure, dropInventory],
+      tasks: new Map<TaskId, Task>([
+        [unsafeTaskId(2), gatherTile],
+        [unsafeTaskId(0), gatherStructure],
+        [unsafeTaskId(1), dropInventory],
+      ]),
+      nextId: unsafeTaskId(3),
       repeat: true,
+      enabled: false,
     };
 
-    expect(encTaskList.decode(encTaskList.encode(list))).toEqual(list);
+    const decoded = encTaskList.decode(encTaskList.encode(list));
+
+    expect(decoded).toEqual(list);
+    expect([...(decoded?.tasks.keys() ?? [])]).toEqual([...list.tasks.keys()]);
   });
 
   it("round-trips an empty list", () => {
-    const list: TaskList = { tasks: [], repeat: false };
+    const list: TaskList = {
+      tasks: new Map(),
+      nextId: unsafeTaskId(0),
+      repeat: false,
+      enabled: true,
+    };
 
     expect(encTaskList.decode(encTaskList.encode(list))).toEqual(list);
   });

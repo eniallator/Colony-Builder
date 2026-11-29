@@ -1,0 +1,175 @@
+import {
+  itemIds,
+  placeables,
+  REGION_SIDE_LENGTH,
+  regionPosToId,
+  tiles,
+  tileToId,
+  unsafeEntityId,
+  World,
+  worldPosToRegionIds,
+} from "@colony-builder/shared";
+import { raise } from "niall-utils/core";
+import { Vector } from "vectyped";
+import { describe, expect, it } from "vitest";
+
+import type { ClickableTarget, PointerDetails } from "./clickable.ts";
+import { itemLabels } from "./inventory.ts";
+import {
+  describePicking,
+  gatherableAt,
+  pickedTask,
+  type PickedTask,
+} from "./picking.ts";
+
+const itemId =
+  itemIds.find(id => placeables[id] != null) ??
+  raise(new Error("Nothing can be placed"));
+const self = unsafeEntityId(1);
+const other = unsafeEntityId(2);
+const worldPos = Vector.create(5.5, 6.5);
+const deposit = "iron_deposit";
+
+const worldOf = (tile: (typeof tiles)[number]) => {
+  const world = new World();
+  world.terrain.add(
+    regionPosToId(0, 0),
+    Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile))
+  );
+  return world;
+};
+const at = (
+  target: ClickableTarget | null = null,
+  position: Vector<2> | null = worldPos
+): PointerDetails => ({ target, worldPos: position, clicked: true });
+const robot = (id = other): ClickableTarget => ({
+  domain: "entity",
+  type: "robot",
+  id,
+});
+const picked = (
+  task: PickedTask,
+  details: PointerDetails,
+  world = new World()
+) => pickedTask({ ...task, entityId: self }, details, world);
+
+describe("gatherableAt", () => {
+  it.each([
+    ["iron_deposit", "Iron Deposit"],
+    ["copper_deposit", "Copper Deposit"],
+  ] as const)("gathers from %s", (tile, title) => {
+    expect(gatherableAt(at(), worldOf(tile))).toEqual({
+      title,
+      task: { type: "gatherTile", target: worldPos, endsAt: undefined },
+    });
+  });
+
+  it("gathers nothing from other terrain", () => {
+    const barren =
+      tiles.find(tile => !tile.endsWith("_deposit")) ??
+      raise(new Error("Every tile is a deposit"));
+
+    expect(gatherableAt(at(), worldOf(barren))).toBeNull();
+    expect(gatherableAt(at(), new World())).toBeNull();
+    expect(gatherableAt(at(null, null), worldOf(deposit))).toBeNull();
+  });
+
+  it("gathers a robot", () => {
+    expect(gatherableAt(at(robot()), new World())).toEqual({
+      title: "robot",
+      task: { type: "gatherEntity", id: other, endsAt: undefined },
+    });
+  });
+
+  it("gathers no other entity", () => {
+    const target = { domain: "entity", type: "player", id: other } as const;
+
+    expect(gatherableAt(at(target), worldOf(deposit))).toBeNull();
+  });
+
+  it("gathers a structure", () => {
+    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const target = {
+      domain: "structure",
+      type: "tree",
+      regionId,
+      subRegionId,
+    } as const;
+
+    expect(gatherableAt(at(target), new World())).toEqual({
+      title: target.type,
+      task: {
+        type: "gatherStructure",
+        regionId,
+        subRegionId,
+        endsAt: undefined,
+      },
+    });
+  });
+
+  it("throws on a target it does not know", () => {
+    expect(() =>
+      gatherableAt(at({ domain: "unknown" } as never), new World())
+    ).toThrow("Value not exhausted");
+  });
+});
+
+describe("pickedTask", () => {
+  it("gathers what is picked", () => {
+    expect(picked({ type: "gather" }, at(robot()))).toEqual(
+      gatherableAt(at(robot()), new World())?.task
+    );
+    expect(picked({ type: "gather" }, at())).toBeNull();
+  });
+
+  it("does not have anything gather itself", () => {
+    expect(picked({ type: "gather" }, at(robot(self)))).toBeNull();
+  });
+
+  it("drops the inventory on the tile picked", () => {
+    expect(picked({ type: "dropInventory" }, at())).toEqual({
+      type: "dropInventory",
+      target: worldPos.copy().floor(),
+    });
+    expect(picked({ type: "dropInventory" }, at(null, null))).toBeNull();
+  });
+
+  it("places the item on the spot picked", () => {
+    expect(picked({ type: "placeItem", itemId }, at())).toEqual({
+      type: "placeItem",
+      itemId,
+      target: worldPos,
+    });
+    expect(picked({ type: "placeItem", itemId }, at(null, null))).toBeNull();
+  });
+
+  it("places nothing where it is not allowed", () => {
+    const unplaceable =
+      itemIds.find(id => placeables[id] == null) ??
+      raise(new Error("Everything can be placed"));
+
+    expect(picked({ type: "placeItem", itemId: unplaceable }, at())).toBeNull();
+  });
+
+  it("throws on a task it does not know", () => {
+    expect(() => picked({ type: "unknown" } as never, at())).toThrow(
+      "Value not exhausted"
+    );
+  });
+});
+
+describe("describePicking", () => {
+  it.each([
+    [{ type: "gather" }, "Picking what to gather"],
+    [{ type: "dropInventory" }, "Picking where to drop"],
+    [{ type: "placeItem", itemId }, `Placing ${itemLabels[itemId]}`],
+  ] as const)("says what is being picked for %o", (task, text) => {
+    expect(describePicking(task)).toBe(text);
+  });
+
+  it("throws on a task it does not know", () => {
+    expect(() => describePicking({ type: "unknown" } as never)).toThrow(
+      "Value not exhausted"
+    );
+  });
+});

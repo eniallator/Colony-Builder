@@ -41,15 +41,21 @@ export class Mouse {
   constructor(element: HTMLElement, listeners?: MouseListeners) {
     this.listeners = listeners ?? {};
 
-    const onChange = (cb: MouseCallback) => (evt: MouseEvent | TouchEvent) => {
+    const track = (evt: MouseEvent | TouchEvent) => {
       const evtPos = isMouseEvent(evt) ? evt : evt.touches[0];
       if (evtPos != null) this._pos.setHead(evtPos.clientX, evtPos.clientY);
 
       const { width, height } = element.getBoundingClientRect();
       this._relativePos.setHead(this._pos.x() / width, this._pos.y() / height);
-
+    };
+    const onChange = (cb: MouseCallback) => (evt: MouseEvent | TouchEvent) => {
+      track(evt);
       cb.call(this, evt);
     };
+
+    // The position is followed over whatever covers the element too, so it's
+    // already right once that goes away.
+    window.addEventListener("mousemove", track);
 
     element.onmousemove = element.ontouchmove = onChange(evt => {
       this.listeners.onMove?.call(this, evt);
