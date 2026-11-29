@@ -179,7 +179,7 @@ const entityRunFor = (
     target.type,
     [
       {
-        label: "Gather",
+        label: "Pick up",
         value: () => {
           order({ type: "gatherEntity", id: target.id, endsAt: undefined });
         },

@@ -76,13 +76,13 @@ describe("describeTask", () => {
     ]);
   });
 
-  it("names the entity to gather and where it is", () => {
+  it("names the entity to pick up and where it is", () => {
     const world = new World();
     const id = createRobot(world, Vector.create(-1.5, 2));
 
     expect(
       describeTask(world, { type: "gatherEntity", id, endsAt: undefined })
-    ).toEqual(["Gather", "robot at -2, 2"]);
+    ).toEqual(["Pick up", "robot at -2, 2"]);
   });
 
   it("does without an entity which is not there", () => {
@@ -94,7 +94,7 @@ describe("describeTask", () => {
         id,
         endsAt: undefined,
       })
-    ).toEqual(["Gather", "entity"]);
+    ).toEqual(["Pick up", "entity"]);
   });
 
   const [regionId, subRegionId] = worldPosToRegionIds(30, 40);

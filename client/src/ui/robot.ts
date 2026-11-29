@@ -50,7 +50,7 @@ export const describeTask = (
     case "gatherEntity": {
       const type = world.entities.optGet(task.id, "type");
       const position = world.entities.optGet(task.id, "position")?.toArray();
-      return ["Gather", placed(type ?? "entity", position)];
+      return ["Pick up", placed(type ?? "entity", position)];
     }
 
     case "gatherStructure": {

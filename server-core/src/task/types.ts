@@ -11,7 +11,7 @@ import type { Vector } from "vectyped";
 export interface EntityParams {
   id: EntityId;
   position: Vector<2>;
-  inventory: Inventory;
+  inventory: Inventory | undefined;
 }
 
 // `changed`: the runner mutated its task, so the task list has to be re-added

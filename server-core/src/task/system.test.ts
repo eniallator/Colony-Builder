@@ -111,6 +111,12 @@ const gather = (endsAt?: number): GatherTile => ({
 
 const drop: Task = { type: "dropInventory", target: target.copy() };
 
+/** What each item lying on the ground holds. */
+const droppedIn = (world: World) =>
+  world.entities
+    .query("canPickup")
+    .map(id => world.entities.get(id, "inventory"));
+
 const gatherOf = (id: EntityId): GatherEntity => ({
   type: "gatherEntity",
   id,
@@ -234,6 +240,19 @@ describe("taskSystem", () => {
       }
     );
 
+    it("drops what it gathers on the ground without an inventory", () => {
+      const world = worldWithTile("iron_deposit");
+      const id = createRobot(world, nearTarget(), [gather()]);
+      world.entities.delete(id, "inventory");
+
+      runGather(world);
+
+      const [dropped = {}, ...others] = droppedIn(world);
+      expect(others).toEqual([]);
+      expectOnlyGathered(dropped, "iron_ore");
+      expect(world.entities.optGet(id, "inventory")).toBeUndefined();
+    });
+
     it("restarts the timer when the entity leaves reach", () => {
       const world = worldWithTile("iron_deposit");
       const task = gather();
@@ -325,25 +344,15 @@ describe("taskSystem", () => {
       ).toBeLessThan(TASK_RADIUS);
     });
 
-    it("starts the timer in reach without gathering early", () => {
+    it("gathers the entity on the first tick in reach, removing it", () => {
       const { world, gatherer, gathered } = gatherPair(target.copy());
 
       taskSystem({ world, dt: 1 });
 
-      expect(tasksOf(world, gatherer)).toEqual([
-        { ...gatherOf(gathered), endsAt: time.now + TASK_DURATION },
-      ]);
-      expect(world.entities.get(gatherer, "inventory")).toEqual({});
-      expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
-    });
-
-    it("gathers the entity once the duration has elapsed, removing it", () => {
-      const { world, gatherer, gathered } = gatherPair(target.copy());
-
-      runGather(world);
-
       expectOnlyGathered(world.entities.get(gatherer, "inventory"), "robot");
       expect(world.entities.optGet(gathered, "position")).toBeUndefined();
+      expect(tasksOf(world, gatherer)).toEqual([]);
+      expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
     });
 
     // The gathered robot comes later in the same tick, and must stay gone.
@@ -351,16 +360,67 @@ describe("taskSystem", () => {
       const { world, gathered } = gatherPair(target.copy());
       queue(world, gathered, drop);
 
-      runGather(world);
+      taskSystem({ world, dt: 1 });
 
       expect(world.entities.optGet(gathered, "taskList")).toBeUndefined();
       expect(world.entities.optGet(gathered, "inventory")).toBeUndefined();
     });
 
+    // A pair in reach, the gathered robot holding more than the gatherer does.
+    const loadedPair = () => {
+      const pair = gatherPair(target.copy());
+      pair.world.entities.add(pair.gatherer, "inventory", {
+        log: { count: 1, data },
+      });
+      pair.world.entities.add(pair.gathered, "inventory", {
+        log: { count: 2, data },
+        robot: { count: 3, data },
+      });
+      return pair;
+    };
+
+    it("merges the gathered entity's inventory into the gatherer's", () => {
+      const { world, gatherer } = loadedPair();
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(gatherer, "inventory")).toEqual({
+        log: { count: 3, data },
+        robot: { count: 4, data },
+      });
+    });
+
+    it("gathers an entity which has no inventory", () => {
+      const { world, gatherer, gathered } = gatherPair(target.copy());
+      world.entities.delete(gathered, "inventory");
+
+      taskSystem({ world, dt: 1 });
+
+      expectOnlyGathered(world.entities.get(gatherer, "inventory"), "robot");
+    });
+
+    it("drops it all on the ground for a gatherer with no inventory", () => {
+      const { world, gatherer } = loadedPair();
+      world.entities.delete(gatherer, "inventory");
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.optGet(gatherer, "inventory")).toBeUndefined();
+      const dropped = droppedIn(world);
+      expect(dropped).toHaveLength(2);
+      expect(dropped).toEqual(
+        expect.arrayContaining([
+          { log: { count: 2, data } },
+          // The one picked up, along with the three it held.
+          { robot: { count: 4, data } },
+        ])
+      );
+    });
+
     it("does not gather the same entity twice", () => {
       const { world, gatherer } = gatherPair(target.copy());
 
-      runGather(world);
+      taskSystem({ world, dt: 1 });
       taskSystem({ world, dt: 1 });
 
       expect(tasksOf(world, gatherer)).toEqual([]);
@@ -391,7 +451,7 @@ describe("taskSystem", () => {
       const gathered = spawn(world);
       const id = createRobot(world, target.copy(), [gatherOf(gathered)]);
 
-      runGather(world);
+      taskSystem({ world, dt: 1 });
 
       expect(world.entities.get(id, "inventory")).toEqual({});
     });
@@ -613,6 +673,18 @@ describe("taskSystem", () => {
       expect(world.entities.get(id, "destination")).toBe(pending);
     });
 
+    it("finishes straight away without an inventory", () => {
+      const world = new World();
+      const id = robotHolding(world, Vector.zero(2));
+      world.entities.delete(id, "inventory");
+      stopRepeating(world, id);
+
+      taskSystem({ world, dt: 1 });
+
+      expect(tasksOf(world, id)).toEqual([]);
+      expect(world.entities.optGet(id, "destination")).toBeUndefined();
+    });
+
     it("drops everything as pickable items once in reach", () => {
       const world = new World();
       const id = robotHolding(world, nearTarget());
@@ -671,6 +743,16 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: 1 });
 
       expect(world.entities.get(id, "destination")).toBe(pending);
+    });
+
+    it("places nothing without an inventory", () => {
+      const { world, id, placed } = placer(nearTarget());
+      world.entities.delete(id, "inventory");
+
+      taskSystem({ world, dt: 1 });
+
+      expect(tasksOf(world, id)).toEqual([]);
+      expect(placed()).toEqual([]);
     });
 
     it("places the item once it arrives at the destination it was sent to", () => {

@@ -269,9 +269,9 @@ describe("renderHUD", () => {
       nextFrame();
     };
 
-    it("offers to gather it, then to see its tasks and inventory", () => {
+    it("offers to pick it up, then to see its tasks and inventory", () => {
       expect(buttons().map(button => button.textContent)).toEqual([
-        "Gather",
+        "Pick up",
         "Tasks",
         "Inventory",
       ]);
@@ -279,8 +279,8 @@ describe("renderHUD", () => {
       expect(log).not.toHaveBeenCalled();
     });
 
-    it("orders the player to gather it on Gather, then closes", () => {
-      choose("Gather");
+    it("orders the player to gather it on Pick up, then closes", () => {
+      choose("Pick up");
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
         type: "addTasks",
