@@ -28,25 +28,6 @@ export const itemLabels: Record<ItemId, string> = {
 };
 
 /**
- * Every row is grouped with a button to place its item. It is disabled (and
- * shown as a grey spot, which keeps the counts in line) when that isn't on
- * offer; see `renderInventoryList`.
- */
-export const createInventoryRow = (id: ItemId, count: number) =>
-  toElement(
-    `<li class="item">
-      <div class="item-body">
-        <span class="icon"></span>
-        <span class="label">${itemLabels[id]}</span>
-        <span class="count">${count.toLocaleString()}</span>
-      </div>
-      <button type="button" class="place" title="Place" aria-label="Place ${itemLabels[id]}">
-        <span class="px-icon"></span>
-      </button>
-    </li>`
-  );
-
-/**
  * Shows the item's atlas sprite by offsetting the sheet (the icon's CSS
  * background) to its cell, and tints the row with the sprite's colour. The
  * atlas loads lazily, so this is retried on every update until it succeeds.
@@ -72,7 +53,9 @@ const paintInventoryIcon = (row: HTMLElement, id: ItemId) => {
 
 /**
  * Reconciles the list's rows with the inventory, mirroring
- * `EntityStore.applySnapshot`. Nothing can be placed from a read only one.
+ * `EntityStore.applySnapshot`. Every row is grouped with a button to place its
+ * item. It is disabled (and shown as a grey spot, which keeps the counts in
+ * line) when that isn't on offer; nothing can be placed from a read only one.
  */
 export const renderInventoryList = (
   list: HTMLUListElement,
@@ -93,7 +76,19 @@ export const renderInventoryList = (
     list,
     matches,
     held.length > 0 ? "No matching items" : "Empty",
-    (id, { count }) => createInventoryRow(id, count),
+    id =>
+      toElement(
+        `<li class="item">
+          <div class="item-body">
+            <span class="icon"></span>
+            <span class="label">${itemLabels[id]}</span>
+            <span class="count"></span>
+          </div>
+          <button type="button" class="place" title="Place" aria-label="Place ${itemLabels[id]}">
+            <span class="px-icon"></span>
+          </button>
+        </li>`
+      ),
     (row, id, { count }) => {
       paintInventoryIcon(row, id);
       setText(getElement(".count", row), count.toLocaleString());

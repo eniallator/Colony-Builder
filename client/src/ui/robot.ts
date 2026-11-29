@@ -74,18 +74,6 @@ export const describeTask = (
   }
 };
 
-const createTaskRow = () =>
-  toElement(
-    `<li class="task" draggable="true">
-      <span class="handle" aria-hidden="true">≡</span>
-      <span class="label">
-        <span class="name"></span>
-        <small class="description"></small>
-      </span>
-      <button type="button" class="remove" title="Remove" aria-label="Remove task">✕</button>
-    </li>`
-  );
-
 const getRobotElements = () => {
   const section = getElement('#dialog [data-dialog="robot"]');
   return {
@@ -112,7 +100,17 @@ export const renderRobotDialog = (world: World, id: EntityId) => {
     list,
     [...taskList.tasks],
     "No tasks",
-    createTaskRow,
+    () =>
+      toElement(
+        `<li class="task" draggable="true">
+          <span class="handle" aria-hidden="true">≡</span>
+          <span class="label">
+            <span class="name"></span>
+            <small class="description"></small>
+          </span>
+          <button type="button" class="remove" title="Remove" aria-label="Remove task">✕</button>
+        </li>`
+      ),
     (row, _id, task) => {
       const [name, description] = describeTask(world, task);
       setText(getElement(".name", row), name);
@@ -138,10 +136,9 @@ export const setupRobotDialog = ({
   const { enabled, repeat, list, menu } = getRobotElements();
 
   for (const [label, task] of newTasks) {
-    const option = toElement(
-      '<button type="button" popovertarget="task-menu" popovertargetaction="hide"></button>'
-    );
-    option.textContent = label;
+    const option = toElement(`
+      <button type="button" popovertarget="task-menu" popovertargetaction="hide">${label}</button>
+    `);
     addListener(option, "click", () => {
       const entityId = dialog.value?.entityId;
       if (entityId == null) return;

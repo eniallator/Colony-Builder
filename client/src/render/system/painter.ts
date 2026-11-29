@@ -6,7 +6,7 @@ import {
 } from "@colony-builder/shared";
 import { Vector } from "vectyped";
 
-import type { Atlas, AtlasSprite, Cell } from "../atlas.ts";
+import type { Atlas, AtlasSprite } from "../atlas.ts";
 import { patternFor, variantIndex } from "../sprite.ts";
 import { conveyorSpriteName, type ConveyorBend } from "../structure-sprites.ts";
 import { frameOf } from "./frame.ts";
@@ -25,25 +25,6 @@ export interface PaintOptions {
   /** The tile whose position picks which look of a sprite made of variants to show. */
   variantTile?: readonly [x: number, y: number];
 }
-
-const drawCell = (
-  { ctx, atlas }: Painter,
-  [x, y]: Cell,
-  rows: number,
-  topLeft: Vector<2>,
-  size: number
-) => {
-  const { tileSize } = atlas;
-  ctx.drawImage(
-    atlas.sheet,
-    ...Vector.create(x, y).multiply(tileSize).toArray(),
-    tileSize,
-    tileSize * rows,
-    ...topLeft.toArray(),
-    size,
-    size * rows
-  );
-};
 
 /**
  * Where `sprite` is drawn on screen when standing on `foot`, `size` pixels
@@ -111,7 +92,17 @@ const paintSprite = (
         : sprite.cells.at(0);
   if (cell == null) return;
 
-  drawCell(painter, cell, sprite.rows ?? 1, topLeft, size);
+  const { tileSize, sheet } = atlas;
+  ctx.drawImage(
+    sheet,
+    ...Vector.create(...cell)
+      .multiply(tileSize)
+      .toArray(),
+    tileSize,
+    tileSize * (sprite.rows ?? 1),
+    ...topLeft.toArray(),
+    ...dimensions.toArray()
+  );
 };
 
 /**

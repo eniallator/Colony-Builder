@@ -5,7 +5,6 @@ import type {
   StructureType,
   SubRegionId,
 } from "@colony-builder/shared";
-import { typedToEntries } from "niall-utils/data";
 import type { Vector } from "vectyped";
 
 export type ClickableTarget =
@@ -64,12 +63,3 @@ export const clickableCallback = (onClick: () => void): ClickableCallback => ({
   type: "callback",
   onClick,
 });
-
-export const isSameTarget = (
-  a: ClickableTarget | null,
-  b: ClickableTarget | null
-): boolean =>
-  a === b ||
-  (a != null &&
-    b != null &&
-    typedToEntries(a).every(([key, value]) => value === b[key]));

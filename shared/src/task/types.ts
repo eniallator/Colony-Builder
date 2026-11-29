@@ -78,12 +78,9 @@ export const unsafeTaskId = unsafeTag<TaskId>();
 export const encTaskId = encTagged<TaskId>(encNumber("u16"));
 
 export const encTaskList = encObjectOf({
-  // In the order they're worked through.
   tasks: encMapOf(encTaskId, encTask),
-  // Where to look for the next task's id; see `addTasks`.
   nextId: encTaskId,
   repeat: encBoolean,
-  // While off, none of the tasks are worked on.
   enabled: encBoolean,
 });
 export type TaskList = EncodableWritableType<typeof encTaskList>;

@@ -2,7 +2,6 @@ import {
   conveyorFootprint,
   ITEM_TILES,
   REGION_SIDE_LENGTH,
-  type Task,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
@@ -28,11 +27,6 @@ interface AboveGround {
   depth: number;
   paint: () => void;
 }
-
-/** Whether `task` is a gather that has started: it has an end time. */
-const isGathering = (task: Task | undefined): boolean =>
-  (task?.type === "gatherTile" || task?.type === "gatherStructure") &&
-  task.endsAt != null;
 
 /**
  * Draws everything above the ground (structures, players, robots, dropped
@@ -73,15 +67,17 @@ export const renderAboveGround: ClientSystem = ({
     null,
   ];
   const hasClicked = mouse.clicked("left");
-  const clickDist = (
+  // Picks `target` if its sprite is the nearest yet under a click.
+  const considerTarget = (
+    target: ClickableTarget,
     name: string,
     pos: Vector<2>,
     size: number
-  ): number | null =>
-    hasClicked
-      ? sqrDistToSpriteMiddle(painter, name, footOf(pos), size, mouse.pos)
-      : null;
-  const considerTarget = (target: ClickableTarget, dist: number | null) => {
+  ) => {
+    if (!hasClicked) return;
+
+    const foot = footOf(pos);
+    const dist = sqrDistToSpriteMiddle(painter, name, foot, size, mouse.pos);
     if (dist != null && clicked[0] > dist) {
       clicked[0] = dist;
       clicked[1] = target;
@@ -123,19 +119,11 @@ export const renderAboveGround: ClientSystem = ({
 
     considerTarget(
       { domain: "structure", type, regionId, subRegionId: id },
-      clickDist(type, pos, pxPerTile)
+      type,
+      pos,
+      pxPerTile
     );
   }
-
-  // How far above the ground, in tiles, a belt under `pos` holds what rides it.
-  const raiseAt = (pos: Vector<2>): number => {
-    const belt = world.structures.structureAt("conveyor", pos.x(), pos.y());
-    const raise =
-      belt != null
-        ? atlas.sprites.get(conveyorSpriteName(belt.data.facing))?.raise
-        : undefined;
-    return (raise ?? 0) / atlas.tileSize;
-  };
 
   for (const id of world.entities.query("type", "position")) {
     const entityType = world.entities.get(id, "type");
@@ -147,16 +135,23 @@ export const renderAboveGround: ClientSystem = ({
         const destination = world.entities.optGet(id, "destination");
         const facing = world.entities.optGet(id, "facing") ?? "down";
 
-        const swinging = isGathering(
-          world.entities.optGet(id, "taskList")?.tasks.values().next().value
-        );
+        const task = world.entities
+          .optGet(id, "taskList")
+          ?.tasks.values()
+          .next().value;
+        // Swinging once a gather has started, which is when it has an end time.
+        const swinging =
+          (task?.type === "gatherTile" || task?.type === "gatherStructure") &&
+          task.endsAt != null;
         const spriteName = swinging
           ? `${entityType}_gather_${facing}`
           : `${entityType}_${facing}`;
 
         considerTarget(
           { domain: "entity", type: entityType, id },
-          clickDist(spriteName, pos, pxPerTile)
+          spriteName,
+          pos,
+          pxPerTile
         );
 
         aboveGround.push({
@@ -185,10 +180,20 @@ export const renderAboveGround: ClientSystem = ({
 
         if (itemId != null) {
           // Resting on a belt, it is held above the ground.
-          const raised = pos.copy().sub([0, raiseAt(pos)]);
+          const belt = world.structures.structureAt(
+            "conveyor",
+            ...pos.toArray()
+          );
+          const raise =
+            belt != null
+              ? atlas.sprites.get(conveyorSpriteName(belt.data.facing))?.raise
+              : undefined;
+          const raised = pos.copy().sub([0, (raise ?? 0) / atlas.tileSize]);
           considerTarget(
             { domain: "entity", type: entityType, id },
-            clickDist(`item_${itemId}`, raised, ITEM_TILES * pxPerTile)
+            `item_${itemId}`,
+            raised,
+            ITEM_TILES * pxPerTile
           );
           aboveGround.push({
             depth: pos.y(),

@@ -17,7 +17,6 @@ import type { State } from "../state.ts";
 import { addTestDialog } from "./dialog-test-utils.ts";
 import type { Dialog } from "./dialog.ts";
 import {
-  createInventoryRow,
   itemLabels,
   renderInventoryDialog,
   renderInventoryList,
@@ -75,9 +74,15 @@ const texts = (list: HTMLUListElement) =>
     child.textContent.trim().replace(/\s+/g, " ")
   );
 
-describe("createInventoryRow", () => {
+describe("renderInventoryList rows", () => {
+  const rowOf = (count: number) => {
+    const list = toElement("<ul></ul>");
+    renderInventoryList(list, "", { [itemA]: stackOf(count) });
+    return getElement("li", list);
+  };
+
   it("shows the icon, label and localised count", () => {
-    const row = createInventoryRow(itemA, bigCount);
+    const row = rowOf(bigCount);
 
     expect(row.classList.contains("item")).toBe(true);
     expect(row.querySelector(".icon")).not.toBeNull();
@@ -88,7 +93,7 @@ describe("createInventoryRow", () => {
   });
 
   it("ends with a place button", () => {
-    const row = createInventoryRow(itemA, smallCount);
+    const row = rowOf(smallCount);
 
     expect(row.lastElementChild).toBe(getElement(".place", row));
   });

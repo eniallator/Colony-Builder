@@ -75,30 +75,27 @@ export const footPosOf = (
   }
 };
 
-const createPopover = (select: AnyClickableSelect): HTMLElement => {
-  const popover = toElement(
-    `<div class="click-popover" popover="manual"><div class="click-popover-title">${select.title}</div></div>`
-  );
-
-  for (const { label, value } of select.options) {
-    const button = toElement('<button type="button"></button>');
-    button.textContent = label;
-    addListener(button, "click", () => {
-      select.onSelect(value);
-      dismiss();
-    });
-    popover.append(button);
-  }
-  return popover;
-};
-
 const showPopover = (
   details: PointerDetails,
   select: AnyClickableSelect
 ): Shown => {
   listenForDismissal();
 
-  const popover = createPopover(select);
+  const popover = toElement(`
+    <div class="click-popover" popover="manual">
+      <div class="click-popover-title">${select.title}</div>
+    </div>
+    `);
+
+  for (const { label, value } of select.options) {
+    const button = toElement(`<button type="button">${label}</button>`);
+    addListener(button, "click", () => {
+      select.onSelect(value);
+      dismiss();
+    });
+    popover.append(button);
+  }
+
   document.body.append(popover);
   popover.showPopover();
   return { details, popover };

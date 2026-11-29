@@ -15,10 +15,6 @@ interface PlacedConveyor {
   data: ConveyorData;
 }
 
-// The centre of a belt's upstream end.
-const upstreamEdge = ({ worldPos, data }: PlacedConveyor): Vector<2> =>
-  Vector.create(...worldPos).sub(facingDirOf[data.facing].copy().multiply(0.5));
-
 // Whether a belt facing `facing` covers `tile` and ends at its far side.
 const endsAt = (
   structures: StructureStore,
@@ -29,8 +25,8 @@ const endsAt = (
   if (belt?.data.facing !== facing) return false;
 
   const along = facingDirOf[facing];
-  const tail = upstreamEdge(belt).add(
-    along.copy().multiply(conveyorLengthToTiles(belt.data.length))
+  const tail = Vector.create(...belt.worldPos).add(
+    along.copy().multiply(conveyorLengthToTiles(belt.data.length) - 0.5)
   );
   const farSide = tile.copy().add(along.copy().multiply(0.5));
   return Math.abs(tail.sub(farSide).dot(along)) < 0.5;

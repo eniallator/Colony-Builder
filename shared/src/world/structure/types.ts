@@ -33,10 +33,10 @@ export type ConveyorData = EncodableType<typeof encConveyor>;
 
 export const structureRegistry = {
   cactus: encExact(true),
-  conveyor: encConveyor,
   tree: encExact(true),
   mushroom: encExact(true),
   fern: encExact(true),
+  conveyor: encConveyor,
 } as const satisfies Record<string, BinaryEncodable>;
 
 export const encStructureData = encRegistryValues(structureRegistry);

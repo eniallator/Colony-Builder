@@ -5,32 +5,12 @@ import { memoize } from "niall-utils/data";
 import { Vector } from "vectyped";
 
 import type { ClientSystem } from "../../system.ts";
-import { getAtlas, type Atlas, type AtlasSprite } from "../atlas.ts";
+import { getAtlas } from "../atlas.ts";
 import { patternFor, runsOf, usesTextures, variantIndex } from "../sprite.ts";
 import { frameOf } from "./frame.ts";
 import { screenOrigin } from "./screen.ts";
 
 type FillStyle = string | CanvasPattern;
-
-const tileFillStyles = (
-  ctx: CanvasRenderingContext2D,
-  atlas: Atlas,
-  sprite: AtlasSprite,
-  tile: Tile,
-  textured: boolean,
-  now: number
-): FillStyle[] =>
-  !textured
-    ? [sprite.colour]
-    : sprite.mode === "variants"
-      ? sprite.frames.map(frame => patternFor(ctx, frame))
-      : [
-          patternFor(
-            ctx,
-            frameOf(sprite, sprite.frames, atlas.tileSize, now) ??
-              raise(new Error(`Sprite "${tile}" has no frames`))
-          ),
-        ];
 
 export const renderTiles: ClientSystem = ({
   canvas,
@@ -48,11 +28,18 @@ export const renderTiles: ClientSystem = ({
   const origin = screenOrigin(canvas, camera);
 
   const stylesFor = memoize(
-    (tile: Tile) => {
+    (tile: Tile): FillStyle[] | undefined => {
       const sprite = atlas.sprites.get(tile);
-      return sprite != null
-        ? tileFillStyles(ctx, atlas, sprite, tile, textured, time.now)
-        : undefined;
+      if (sprite == null) return undefined;
+      if (!textured) return [sprite.colour];
+      if (sprite.mode === "variants") {
+        return sprite.frames.map(frame => patternFor(ctx, frame));
+      }
+
+      const frame =
+        frameOf(sprite, sprite.frames, atlas.tileSize, time.now) ??
+        raise(new Error(`Sprite "${tile}" has no frames`));
+      return [patternFor(ctx, frame)];
     },
     tile => tile
   );

@@ -11,7 +11,6 @@ export const renderDialog: ClientSystem = ({ dialog, world, playerId }) => {
   const { type, entityId } = dialog.value;
   switch (type) {
     case "inventory":
-      // The player's own is the only one they may use.
       renderInventoryDialog(world, entityId, entityId !== playerId);
       break;
 

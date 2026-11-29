@@ -112,7 +112,6 @@ button {
 
   &:focus {
     border-width: 0;
-    box-shadow: 0;
   }
 
   &.primary {
@@ -344,7 +343,6 @@ canvas {
 
     &:focus {
       border-width: 0;
-      box-shadow: 0;
 
       outline: #5a6268 solid 2px;
     }
@@ -517,7 +515,6 @@ canvas {
 
       &:focus {
         border-width: 0;
-        box-shadow: 0;
         outline: #5a6268 solid 2px;
       }
 
@@ -541,7 +538,6 @@ canvas {
 
       &:focus {
         border-width: 0;
-        box-shadow: 0;
         outline: #117a8b solid 2px;
       }
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  frameAt,
   MIN_TEXTURE_PX_PER_TILE,
   patternFor,
   runsOf,
@@ -118,27 +117,6 @@ describe("runsOf", () => {
       ["x", -2, 0],
       ["y", 0, 1],
     ]);
-  });
-});
-
-describe("frameAt", () => {
-  const frames = ["a", "b", "c"];
-
-  it("steps through the frames over time and loops", () => {
-    const at = (sec: number) => frameAt(frames, 1, sec).frame;
-    expect([0, 0.99, 1, 2.5, 3, 5.5, 6.5].map(at)).toEqual([
-      "a",
-      "a",
-      "b",
-      "c",
-      "a",
-      "c",
-      "a",
-    ]);
-  });
-
-  it("reports the frame's index too", () => {
-    expect(frameAt(frames, 1, 1.5).index).toBe(1);
   });
 });
 

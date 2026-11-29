@@ -1,7 +1,7 @@
 import { raise } from "niall-utils/core";
+import { sequence } from "niall-utils/ui";
 
 import type { AtlasSprite } from "../atlas.ts";
-import { frameAt } from "../sprite.ts";
 
 /**
  * The one of `items` (one per animation frame of `sprite`) showing at `now` (seconds).
@@ -22,5 +22,5 @@ export const frameOf = <T>(
     (sprite.stepPx != null && tilesPerSecond != null
       ? sprite.stepPx / tileSize / tilesPerSecond
       : raise(new Error("Animated sprite has no frame timing in the atlas")));
-  return frameAt(items, frameSec, now).frame;
+  return sequence(items, frameSec)(now).frame;
 };

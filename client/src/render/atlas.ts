@@ -69,24 +69,19 @@ const fetchOk = async (url: string): Promise<Response> => {
     : raise(new Error(`Failed to load ${url} (${response.status})`));
 };
 
-const fetchJson = async (url: string): Promise<unknown> =>
-  (await fetchOk(url)).json();
-
-const fetchBitmap = async (url: string): Promise<ImageBitmap> =>
-  createImageBitmap(await (await fetchOk(url)).blob(), {
-    colorSpaceConversion: "none",
-  });
-
 export const loadAtlas = async (): Promise<Atlas> => {
+  const jsonUrl = `${TEXTURE_BASE_URL}atlas.json`;
   const [json, sheet] = await Promise.all([
-    fetchJson(`${TEXTURE_BASE_URL}atlas.json`),
-    fetchBitmap(`${TEXTURE_BASE_URL}atlas.png`),
+    fetchOk(jsonUrl).then((response): Promise<unknown> => response.json()),
+    fetchOk(`${TEXTURE_BASE_URL}atlas.png`).then(async response =>
+      createImageBitmap(await response.blob(), {
+        colorSpaceConversion: "none",
+      })
+    ),
   ]);
   const { tileSize, sprites } = isAtlasJson(json)
     ? json
-    : raise(
-        new Error(`${TEXTURE_BASE_URL}atlas.json is not a valid texture atlas`)
-      );
+    : raise(new Error(`${jsonUrl} is not a valid texture atlas`));
 
   const entries = await Promise.all(
     typedToEntries(sprites).map(
