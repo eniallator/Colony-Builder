@@ -3,6 +3,7 @@ import {
   createPlayer,
   createRobot,
   regionPosToId,
+  TASK_MODES,
   unsafeEntityId,
   unsafeTaskId,
   World,
@@ -467,79 +468,54 @@ describe("messageHandler", () => {
       });
     });
 
-    describe("repeatTasks", () => {
-      it.each([true, false])("sets whether tasks repeat to %s", repeat => {
+    describe("setTaskMode", () => {
+      it.each(TASK_MODES)("sets the mode to %s, and sends it", mode => {
         const { world, robot, send, listOf } = setup();
-        world.entities.add(robot, "taskList", {
-          ...listOf(robot),
-          repeat: !repeat,
-        });
+        world.entities.flushDirtyEntities();
 
-        send({ type: "repeatTasks", id: robot, repeat });
+        send({ type: "setTaskMode", id: robot, mode });
 
-        expect(listOf(robot).repeat).toBe(repeat);
+        expect(listOf(robot).mode).toBe(mode);
+        expect(world.entities.flushDirtyEntities()).toEqual([robot]);
       });
 
       it("sets it on the player's own list", () => {
         const { player, send, listOf } = setup();
-        const repeat = !listOf(player).repeat;
 
-        send({ type: "repeatTasks", id: player, repeat });
+        send({ type: "setTaskMode", id: player, mode: "once" });
 
-        expect(listOf(player).repeat).toBe(repeat);
+        expect(listOf(player).mode).toBe("once");
       });
 
-      it("marks the entity dirty, so the change is sent", () => {
-        const { world, robot, send } = setup();
-        world.entities.flushDirtyEntities();
+      it.each(["once", "loop"] as const)(
+        "keeps the tasks, and the first one going, on %s",
+        mode => {
+          const { world, player, robot, send, busy, tasksOf } = setup();
+          const destination = busy(robot, gatherEntity(player, 5), drop(1));
 
-        send({ type: "repeatTasks", id: robot, repeat: false });
+          send({ type: "setTaskMode", id: robot, mode });
 
-        expect(world.entities.flushDirtyEntities()).toEqual([robot]);
-      });
+          expect(tasksOf(robot)).toEqual([gatherEntity(player, 5), drop(1)]);
+          expect(world.entities.get(robot, "destination")).toBe(destination);
+        }
+      );
 
-      it("keeps the tasks, and the first one going", () => {
-        const { world, player, robot, send, busy, tasksOf } = setup();
-        const destination = busy(robot, gatherEntity(player, 5), drop(1));
-
-        send({ type: "repeatTasks", id: robot, repeat: false });
-
-        expect(tasksOf(robot)).toEqual([gatherEntity(player, 5), drop(1)]);
-        expect(world.entities.get(robot, "destination")).toBe(destination);
-      });
-    });
-
-    describe("enableTasks", () => {
-      it.each([true, false])("sets whether the tasks are on: %s", enabled => {
-        const { world, robot, send, listOf } = setup();
-        world.entities.add(robot, "taskList", {
-          ...listOf(robot),
-          enabled: !enabled,
-        });
-        world.entities.flushDirtyEntities();
-
-        send({ type: "enableTasks", id: robot, enabled });
-
-        expect(listOf(robot).enabled).toBe(enabled);
-        expect(world.entities.flushDirtyEntities()).toEqual([robot]);
-      });
-
-      it("loses the progress and destination of the first task", () => {
+      it("loses the progress and destination of the first task on rest", () => {
         const { world, player, robot, send, busy, tasksOf } = setup();
         busy(robot, gatherEntity(player, 5), drop(1));
 
-        send({ type: "enableTasks", id: robot, enabled: false });
+        send({ type: "setTaskMode", id: robot, mode: "rest" });
 
         expect(tasksOf(robot)).toEqual([gatherEntity(player), drop(1)]);
         expect(world.entities.optGet(robot, "destination")).toBeUndefined();
       });
 
-      it("leaves a list already off as it is", () => {
+      it("leaves a list already resting as it is", () => {
         const { world, robot, send, busy } = setup();
-        send({ type: "enableTasks", id: robot, enabled: false });
+        send({ type: "setTaskMode", id: robot, mode: "rest" });
         const destination = busy(robot, drop(1));
 
-        send({ type: "enableTasks", id: robot, enabled: false });
+        send({ type: "setTaskMode", id: robot, mode: "rest" });
 
         expect(world.entities.get(robot, "destination")).toBe(destination);
       });
@@ -552,22 +528,20 @@ describe("messageHandler", () => {
         "reorderTask",
         { type: "reorderTask", taskId: unsafeTaskId(1), index: 0 },
       ],
-      ["repeatTasks", { type: "repeatTasks", repeat: false }],
-      ["enableTasks", { type: "enableTasks", enabled: false }],
+      ["setTaskMode", { type: "setTaskMode", mode: "rest" }],
     ] as const)(
       "does not let %s touch another player's tasks",
       (_name, message) => {
         const { world, send, busy, listOf } = setup();
         const other = createPlayer(world);
         busy(other, drop(0), drop(1));
-        const { repeat, enabled } = listOf(other);
+        const { mode } = listOf(other);
         const tasks = [...listOf(other).tasks];
 
         send({ ...message, id: other } as ClientMessage);
 
         expect([...listOf(other).tasks]).toEqual(tasks);
-        expect(listOf(other).repeat).toBe(repeat);
-        expect(listOf(other).enabled).toBe(enabled);
+        expect(listOf(other).mode).toBe(mode);
         expect(world.entities.flushDirtyEntities()).toEqual([]);
       }
     );

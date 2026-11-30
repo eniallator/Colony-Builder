@@ -1,6 +1,5 @@
 import {
   encArrayOf,
-  encBoolean,
   encExact,
   encNumber,
   encObjectOf,
@@ -9,7 +8,7 @@ import {
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
-import { encTask, encTaskId } from "../task/types.ts";
+import { encTask, encTaskId, encTaskMode } from "../task/types.ts";
 import { encTime } from "../time.ts";
 import {
   encEntityId,
@@ -62,19 +61,12 @@ export const encReorderTask = encObjectOf({
 });
 export type ReorderTasks = EncodableType<typeof encReorderTask>;
 
-export const encRepeatTasks = encObjectOf({
-  type: encExact("repeatTasks"),
+export const encSetTaskMode = encObjectOf({
+  type: encExact("setTaskMode"),
   id: encEntityId,
-  repeat: encBoolean,
+  mode: encTaskMode,
 });
-export type RepeatTasks = EncodableType<typeof encRepeatTasks>;
-
-export const encEnableTasks = encObjectOf({
-  type: encExact("enableTasks"),
-  id: encEntityId,
-  enabled: encBoolean,
-});
-export type EnableTasks = EncodableType<typeof encEnableTasks>;
+export type SetTaskMode = EncodableType<typeof encSetTaskMode>;
 
 export const encClientMessage = encUnionOf(
   encMoveMessage,
@@ -83,8 +75,7 @@ export const encClientMessage = encUnionOf(
   encAddTasks,
   encRemoveTasks,
   encReorderTask,
-  encRepeatTasks,
-  encEnableTasks
+  encSetTaskMode
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;
 

@@ -1,12 +1,14 @@
 import {
   placeables,
   regionIdsToWorldPos,
+  TASK_MODES,
   unsafeTaskId,
   type EntityId,
   type Task,
+  type TaskMode,
   type World,
 } from "@colony-builder/shared";
-import { checkExhausted } from "niall-utils/core";
+import { checkExhausted, tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
@@ -27,6 +29,13 @@ const newTasks: [label: string, task: PickedTask][] = [
     { type: "placeItem", itemId },
   ]),
 ];
+
+/** What each task mode has the robot do. */
+const modeDetails: Record<TaskMode, string> = {
+  rest: "The robot waits. Its tasks are kept.",
+  once: "Works through the list, then stops.",
+  loop: "Works through the list again and again.",
+};
 
 /** `what` and the tile it is on, if that's known. */
 const placed = (what: string, position: [number, number] | undefined) => {
@@ -75,16 +84,18 @@ export const describeTask = (
 };
 
 const getRobotElements = () => {
-  const section = getElement('#dialog [data-dialog="robot"]');
+  const section = getElement('#dialog section[data-tab="tasks"]');
   return {
-    enabled: getElement<HTMLInputElement>(".enabled input", section),
-    repeat: getElement<HTMLInputElement>(".repeat input", section),
+    modes: TASK_MODES.map(mode =>
+      tuple(mode, getElement(`[data-mode="${mode}"]`, section))
+    ),
+    detail: getElement(".mode-detail", section),
     list: getElement<HTMLOListElement>("ol", section),
     menu: getElement(".task-menu", section),
   };
 };
 
-/** Shows the robot's live task list. */
+/** Shows the robot's live task mode and list. */
 export const renderRobotDialog = (world: World, id: EntityId) => {
   const taskList = world.entities.optGet(id, "taskList");
   // The robot has gone, for instance by being gathered.
@@ -93,9 +104,12 @@ export const renderRobotDialog = (world: World, id: EntityId) => {
     return;
   }
 
-  const { enabled, repeat, list } = getRobotElements();
-  enabled.checked = taskList.enabled;
-  repeat.checked = taskList.repeat;
+  const { modes, detail, list } = getRobotElements();
+  for (const [mode, button] of modes) {
+    button.setAttribute("aria-pressed", `${mode === taskList.mode}`);
+  }
+  setText(detail, modeDetails[taskList.mode]);
+  list.classList.toggle("resting", taskList.mode === "rest");
   reconcileRows(
     list,
     [...taskList.tasks],
@@ -133,7 +147,7 @@ export const setupRobotDialog = ({
   picking,
   send,
 }: Pick<State, "dialog" | "picking" | "send">): void => {
-  const { enabled, repeat, list, menu } = getRobotElements();
+  const { modes, list, menu } = getRobotElements();
 
   for (const [label, task] of newTasks) {
     const option = toElement(`
@@ -149,17 +163,12 @@ export const setupRobotDialog = ({
     menu.append(option);
   }
 
-  addListener(enabled, "change", () => {
-    const id = dialog.value?.entityId;
-    if (id != null) {
-      send({ type: "enableTasks", id, enabled: enabled.checked });
-    }
-  });
-
-  addListener(repeat, "change", () => {
-    const id = dialog.value?.entityId;
-    if (id != null) send({ type: "repeatTasks", id, repeat: repeat.checked });
-  });
+  for (const [mode, button] of modes) {
+    addListener(button, "click", () => {
+      const id = dialog.value?.entityId;
+      if (id != null) send({ type: "setTaskMode", id, mode });
+    });
+  }
 
   addListener(list, "click", ({ target }) => {
     const id = dialog.value?.entityId;

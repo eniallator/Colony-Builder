@@ -14,8 +14,9 @@ const UI_SPRITES = tuple(
   "icon_fullscreen",
   "icon_windowed",
   "icon_reticle",
-  "icon_checkbox",
-  "icon_checkbox_checked"
+  "icon_rest",
+  "icon_once",
+  "icon_loop"
 );
 
 let painted = false;

@@ -285,10 +285,14 @@ A tile is built in three layers, in this order:
 - Sprites: `ui_panel`, `ui_button`, `ui_button_hover`, `ui_button_down`
   (pressed: the bevel is flipped) and `ui_button_disabled` (grey). They are
   not game content, so `pnpm atlas:check` doesn't require them.
-- Checkboxes are drawn whole, as 12×12 icons: `ui_icon_checkbox` (an empty
-  slot, sunk into the panel) and `ui_icon_checkbox_checked` (raised and green
-  like a button, with a tick). Don't use the browser's own.
+- A choice between a few settings is a row of buttons in a sunken tray, each
+  with an icon and a name: the chosen one is `ui_button_down`, the rest are
+  `ui_panel` boxes (a robot's task modes, with `ui_icon_rest`, `ui_icon_once`
+  and `ui_icon_loop`). Don't use the browser's own checkboxes or radios.
 - Scrollbars reuse the button boxes: the thumb is one, in a sunken track.
+- A dialog's tabs take the place of a title. They are flat rather than button
+  boxes: the selected one is the panel's fill (`ui.panel.fill`), so it runs into
+  the body, and the others are darker (`ui.panel.lo`).
 - The client cuts them out of the atlas (`client/src/ui/ui-textures.ts`) and
   CSS draws them with `border-image` at 2× with `image-rendering: pixelated`,
   so a UI pixel is two screen pixels. Don't use radius, blur or gradients on UI.

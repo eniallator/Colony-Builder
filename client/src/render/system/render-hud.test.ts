@@ -269,11 +269,10 @@ describe("renderHUD", () => {
       nextFrame();
     };
 
-    it("offers to pick it up, then to see its tasks and inventory", () => {
+    it("offers to pick it up, then to see its details", () => {
       expect(buttons().map(button => button.textContent)).toEqual([
         "Pick up",
-        "Tasks",
-        "Inventory",
+        "Details",
       ]);
       expect(send).not.toHaveBeenCalled();
       expect(log).not.toHaveBeenCalled();
@@ -290,15 +289,12 @@ describe("renderHUD", () => {
       expect(popovers()).toHaveLength(0);
     });
 
-    it.each([
-      ["Tasks", "robot"],
-      ["Inventory", "inventory"],
-    ] as const)("opens its dialog on %s, then closes", (label, type) => {
+    it("opens its dialog on Details, then closes", () => {
       const element = addTestDialog();
 
-      choose(label);
+      choose("Details");
 
-      expect(dialog.value).toEqual({ type, entityId: id });
+      expect(dialog.value).toEqual({ type: "robot", entityId: id });
       expect(element.open).toBe(true);
       expect(popovers()).toHaveLength(0);
       expect(send).not.toHaveBeenCalled();

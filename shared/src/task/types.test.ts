@@ -8,6 +8,7 @@ import {
   encGatherTile,
   encTask,
   encTaskList,
+  TASK_MODES,
   unsafeTaskId,
   type GatherStructure,
   type GatherTile,
@@ -81,8 +82,7 @@ describe("encTaskList", () => {
         [unsafeTaskId(1), dropInventory],
       ]),
       nextId: unsafeTaskId(3),
-      repeat: true,
-      enabled: false,
+      mode: "once",
     };
 
     const decoded = encTaskList.decode(encTaskList.encode(list));
@@ -91,12 +91,11 @@ describe("encTaskList", () => {
     expect([...(decoded?.tasks.keys() ?? [])]).toEqual([...list.tasks.keys()]);
   });
 
-  it("round-trips an empty list", () => {
+  it.each(TASK_MODES)("round-trips an empty list in the %s mode", mode => {
     const list: TaskList = {
       tasks: new Map(),
       nextId: unsafeTaskId(0),
-      repeat: false,
-      enabled: true,
+      mode,
     };
 
     expect(encTaskList.decode(encTaskList.encode(list))).toEqual(list);

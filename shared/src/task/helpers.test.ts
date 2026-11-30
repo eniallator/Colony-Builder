@@ -30,8 +30,7 @@ describe("addTasks", () => {
   const listFrom = (nextId: number): TaskList => ({
     tasks: new Map(),
     nextId: unsafeTaskId(nextId),
-    repeat: true,
-    enabled: true,
+    mode: "loop",
   });
   const copies = (count: number) => Array.from({ length: count }, () => task);
 

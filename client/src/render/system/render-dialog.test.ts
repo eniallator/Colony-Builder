@@ -45,12 +45,12 @@ describe("renderDialog", () => {
   });
 
   it.each([
-    ["inventory", "ul"],
-    ["robot", "ol"],
-  ] as const)("keeps only the %s dialog up to date", (type, list) => {
+    ["inventory", ["ul"]],
+    ["robot", ["ul", "ol"]],
+  ] as const)("keeps every tab of the %s dialog up to date", (type, lists) => {
     run(type);
 
-    expect(filled()).toEqual([list]);
+    expect(filled()).toEqual(lists);
   });
 
   it.each([true, false])(

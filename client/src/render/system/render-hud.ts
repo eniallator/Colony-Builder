@@ -15,7 +15,6 @@ import {
   type PointerDetails,
 } from "../../ui/clickable.ts";
 import { openDialog, type Dialog } from "../../ui/dialog.ts";
-import { openInventory } from "../../ui/inventory.ts";
 import { gatherableAt } from "../../ui/picking.ts";
 import type { Stateful } from "../../ui/types.ts";
 import { paintUiTextures } from "../../ui/ui-textures.ts";
@@ -182,15 +181,9 @@ const entityRunFor = (
         },
       },
       {
-        label: "Tasks",
+        label: "Details",
         value: () => {
           openDialog(dialog, { type: "robot", entityId: target.id });
-        },
-      },
-      {
-        label: "Inventory",
-        value: () => {
-          openInventory(dialog, target.id);
         },
       },
     ],

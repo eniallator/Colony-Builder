@@ -50,8 +50,7 @@ const robot: Components = {
       ],
     ]),
     nextId: unsafeTaskId(2),
-    repeat: true,
-    enabled: true,
+    mode: "loop",
   },
 };
 

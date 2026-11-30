@@ -27,9 +27,8 @@ const { panel, button, buttonHover, buttonDisabled } = PALETTE.ui;
 
 const BLANK_ROW = ".".repeat(16);
 
-// Icons: button glyphs and checkboxes. They sit in the middle 12px of the tile
-// (the CSS crops to it), so `icon` pads the rows to 16. O outline, t light,
-// m shade, d dark; g, h and l are a button's fill and bevels.
+// Icons: button glyphs. They sit in the middle 12px of the tile (the CSS crops
+// to it), so `icon` pads the rows to 16. O outline, t light, m shade.
 const blankRows = (count: number) =>
   Array.from({ length: count }, () => BLANK_ROW);
 const icon = (name: string, rows: readonly string[]) => {
@@ -42,10 +41,6 @@ const icon = (name: string, rows: readonly string[]) => {
         O: PALETTE.outline,
         t: PALETTE.ui.text,
         m: panel.hi,
-        d: panel.lo,
-        g: button.fill,
-        h: button.hi,
-        l: button.lo,
       }
     )
   );
@@ -104,35 +99,46 @@ export const ui = [
     ".....tttttt.....",
     ".......tt.......",
   ]),
-  // An empty slot, sunk into the panel.
-  icon("checkbox", [
-    "..OOOOOOOOOOOO..",
-    "..OOOOOOOOOOmO..",
-    "..OOddddddddmO..",
-    "..OOddddddddmO..",
-    "..OOddddddddmO..",
-    "..OOddddddddmO..",
-    "..OOddddddddmO..",
-    "..OOddddddddmO..",
-    "..OOddddddddmO..",
-    "..OOddddddddmO..",
-    "..OmmmmmmmmmmO..",
-    "..OOOOOOOOOOOO..",
+  // A robot's task modes. Rest, a pause:
+  icon("rest", [
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
   ]),
-  // Ticked: raised and green, like a button.
-  icon("checkbox_checked", [
-    "..OOOOOOOOOOOO..",
-    "..OhhhhhhhhhlO..",
-    "..OhgggggggglO..",
-    "..OhgggggggtlO..",
-    "..OhggggggttlO..",
-    "..OhgggggttllO..",
-    "..OhtgggttlglO..",
-    "..OhttgttlgglO..",
-    "..OhltttlggglO..",
-    "..OhgltlgggglO..",
-    "..OllllllllllO..",
-    "..OOOOOOOOOOOO..",
+  // Once, on to an end:
+  icon("once", [
+    "...t.......tt...",
+    "...tt......tt...",
+    "...ttt.....tt...",
+    "...tttt....tt...",
+    "...ttttt...tt...",
+    "...ttttt...tt...",
+    "...tttt....tt...",
+    "...ttt.....tt...",
+    "...tt......tt...",
+    "...t.......tt...",
+  ]),
+  // Loop, round and round:
+  icon("loop", [
+    "........t.......",
+    "........tt......",
+    "....ttttttt.....",
+    "...tttttttt.t...",
+    "..tt....tt..tt..",
+    "..tt....t...tt..",
+    "..tt...t....tt..",
+    "..tt..tt....tt..",
+    "...t.tttttttt...",
+    ".....ttttttt....",
+    "......tt........",
+    ".......t........",
   ]),
   still("ui_panel", box(panel)),
   still("ui_button", box(button)),

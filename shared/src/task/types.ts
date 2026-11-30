@@ -1,14 +1,14 @@
 import { isNumber } from "deep-guards";
-import { unsafeTag, type Tagged } from "niall-utils/core";
+import { tuple, unsafeTag, type Tagged } from "niall-utils/core";
 
 import {
   binaryEncodable,
   codF32,
-  encBoolean,
   encExact,
   encMapOf,
   encNumber,
   encObjectOf,
+  encOneOf,
   encOptional,
   encTagged,
   encUnionOf,
@@ -77,10 +77,18 @@ export type TaskId = Tagged<number, "TaskId">;
 export const unsafeTaskId = unsafeTag<TaskId>();
 export const encTaskId = encTagged<TaskId>(encNumber("u16"));
 
+/**
+ * What an entity does with its task list: leaves it be, works through it once,
+ * or goes round it again and again.
+ */
+export const TASK_MODES = tuple("rest", "once", "loop");
+export type TaskMode = (typeof TASK_MODES)[number];
+
+export const encTaskMode = encOneOf(TASK_MODES);
+
 export const encTaskList = encObjectOf({
   tasks: encMapOf(encTaskId, encTask),
   nextId: encTaskId,
-  repeat: encBoolean,
-  enabled: encBoolean,
+  mode: encTaskMode,
 });
 export type TaskList = EncodableWritableType<typeof encTaskList>;

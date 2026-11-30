@@ -19,7 +19,6 @@ export const createRobot = (
     taskList: {
       tasks: new Map(tasks.map((task, i) => [unsafeTaskId(i), task])),
       nextId: unsafeTaskId(tasks.length),
-      repeat: true,
-      enabled: true,
+      mode: "loop",
     },
   });

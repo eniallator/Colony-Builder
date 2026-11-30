@@ -281,7 +281,7 @@ export const taskSystem: ServerSystem = ({ world, time }) => {
   for (const id of world.entities.query("taskList", "position")) {
     // Gone if another entity gathered it earlier in this tick.
     const taskList = world.entities.optGet(id, "taskList");
-    if (!taskList?.enabled) continue;
+    if (taskList == null || taskList.mode === "rest") continue;
     const entity: EntityParams = {
       id,
       position: world.entities.get(id, "position"),
@@ -304,7 +304,7 @@ export const taskSystem: ServerSystem = ({ world, time }) => {
       const repeated = cleanTask(task);
       // Not if it used up its target, as placing does with its spot.
       if (
-        taskList.repeat &&
+        taskList.mode === "loop" &&
         task.type !== "placeItem" &&
         isValidTask(world, repeated)
       ) {

@@ -90,7 +90,7 @@ const worldWithTile = (tile: Tile) => {
 const stopRepeating = (world: World, id: EntityId): void => {
   world.entities.add(id, "taskList", {
     ...world.entities.get(id, "taskList"),
-    repeat: false,
+    mode: "once",
   });
 };
 
@@ -152,12 +152,12 @@ const refuseEverywhere = () => {
 };
 
 describe("taskSystem", () => {
-  it("works on none of the tasks of a list which is off", () => {
+  it("works on none of the tasks of a resting list", () => {
     const world = worldWithTile("iron_deposit");
     const id = createRobot(world, Vector.zero(2), [gather(), drop]);
     world.entities.add(id, "taskList", {
       ...world.entities.get(id, "taskList"),
-      enabled: false,
+      mode: "rest",
     });
 
     runGather(world);
@@ -623,11 +623,11 @@ describe("taskSystem", () => {
       const world = new World();
       const { position, task } = structureOf(world, "tree");
       const id = createRobot(world, position.copy().add(0.5), [task()]);
-      const { repeat } = world.entities.get(id, "taskList");
+      const { mode } = world.entities.get(id, "taskList");
 
       runGather(world);
 
-      expect(repeat).toBe(true);
+      expect(mode).toBe("loop");
       expect(tasksOf(world, id)).toEqual([]);
     });
 
@@ -797,12 +797,12 @@ describe("taskSystem", () => {
 
     it("does not repeat, having used up its spot", () => {
       const { world, id, placed } = placer(nearTarget(), 2);
-      const { repeat } = world.entities.get(id, "taskList");
+      const { mode } = world.entities.get(id, "taskList");
 
       taskSystem({ world, dt: 1 });
       taskSystem({ world, dt: 1 });
 
-      expect(repeat).toBe(true);
+      expect(mode).toBe("loop");
       expect(tasksOf(world, id)).toEqual([]);
       expect(placed()).toHaveLength(1);
     });

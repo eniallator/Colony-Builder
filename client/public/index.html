@@ -42,28 +42,39 @@
       </output>
       <dialog id="dialog">
         <form>
-          <h1>No Dialog Loaded</h1>
-          <section data-dialog="inventory">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" data-tab="tasks">Tasks</button>
+            <button type="button" role="tab" data-tab="inventory">
+              Inventory
+            </button>
+          </div>
+          <section role="tabpanel" data-tab="inventory">
             <input
               class="search"
               type="search"
               placeholder="Search items"
               aria-label="Search items"
               autocomplete="off"
+              autofocus
             />
             <ul></ul>
           </section>
-          <section data-dialog="robot">
-            <div class="task-settings">
-              <label class="enabled">
-                <input type="checkbox" class="px-icon" />
-                Run tasks
-              </label>
-              <label class="repeat">
-                <input type="checkbox" class="px-icon" />
-                Repeat tasks
-              </label>
-            </div>
+          <section role="tabpanel" data-tab="tasks">
+            <fieldset class="task-modes" aria-label="Task mode">
+              <button type="button" data-mode="rest">
+                <span class="px-icon"></span>
+                Rest
+              </button>
+              <button type="button" data-mode="once">
+                <span class="px-icon"></span>
+                Once
+              </button>
+              <button type="button" data-mode="loop">
+                <span class="px-icon"></span>
+                Loop
+              </button>
+            </fieldset>
+            <p class="mode-detail"></p>
             <ol></ol>
             <div class="task-controls">
               <button type="button" popovertarget="task-menu">New task</button>

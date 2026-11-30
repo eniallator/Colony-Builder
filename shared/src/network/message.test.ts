@@ -134,8 +134,7 @@ describe("encClientMessage", () => {
       taskId: unsafeTaskId(7),
       index: 2,
     },
-    { type: "repeatTasks", id: unsafeEntityId(3), repeat: false },
-    { type: "enableTasks", id: unsafeEntityId(3), enabled: false },
+    { type: "setTaskMode", id: unsafeEntityId(3), mode: "once" },
   ];
 
   it.each(taskMessages)("round-trips a $type message", message => {

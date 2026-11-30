@@ -14,6 +14,7 @@ import {
   unsafeEntityId,
   type EntityId,
   type RegionId,
+  type ServerMessage,
   type WorldGenerator,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -30,6 +31,7 @@ import {
 
 interface Client {
   sent: Mock<Connection["send"]>;
+  received: ServerMessage[];
   session: PlayerSession;
 }
 
@@ -50,8 +52,16 @@ const tick = (game: Game) => {
 };
 
 const connect = (game: Game): Client => {
-  const sent = vi.fn<Connection["send"]>();
-  return { sent, session: game.connect({ send: sent }) };
+  const received: ServerMessage[] = [];
+  // Decoded just once, as it arrives: decoding a load is slow, and some tests
+  // look through the messages after every tick.
+  const sent = vi.fn<Connection["send"]>(bytes => {
+    received.push(
+      encServerMessage.decode(bytes) ??
+        raise(new Error("Could not decode a message"))
+    );
+  });
+  return { sent, received, session: game.connect({ send: sent }) };
 };
 
 const requestDestination = (client: Client, position: [number, number]) => {
@@ -73,31 +83,27 @@ const requestUnloadEntities = (client: Client, ids: EntityId[]) => {
   );
 };
 
-const received = ({ sent }: Client) =>
-  sent.mock.calls.map(([bytes]) => encServerMessage.decode(bytes));
+const playerIdOf = ({ received }: Client) =>
+  mapFind(received, message => (message.type === "init" ? message.id : null)) ??
+  raise(new Error("No init message was sent"));
 
-const playerIdOf = (client: Client) =>
-  mapFind(received(client), message =>
-    message?.type === "init" ? message.id : null
-  ) ?? raise(new Error("No init message was sent"));
-
-const snapshots = (client: Client) =>
-  mapFilter(received(client), message =>
-    message?.type === "entities" ? message.snapshot : null
+const snapshots = ({ received }: Client) =>
+  mapFilter(received, message =>
+    message.type === "entities" ? message.snapshot : null
   );
 
-const despawnedIds = (client: Client) =>
-  received(client).flatMap(message =>
-    message?.type === "entities" ? [...message.despawned] : []
+const despawnedIds = ({ received }: Client) =>
+  received.flatMap(message =>
+    message.type === "entities" ? [...message.despawned] : []
   );
 
-const terrainSnapshots = (client: Client) =>
-  mapFilter(received(client), message =>
-    message?.type === "load" ? message.snapshot : null
+const terrainSnapshots = ({ received }: Client) =>
+  mapFilter(received, message =>
+    message.type === "load" ? message.snapshot : null
   );
 
-const messageTypes = (client: Client) =>
-  received(client).map(message => message?.type);
+const messageTypes = ({ received }: Client) =>
+  received.map(message => message.type);
 
 const latestEntities = (client: Client) =>
   snapshots(client).at(-1) ?? raise(new Error("No snapshot was sent"));
@@ -109,7 +115,7 @@ describe("connections", () => {
   it("tells a new player their id", () => {
     const client = connect(createTestGame());
 
-    expect(received(client)).toEqual([
+    expect(client.received).toEqual([
       {
         type: "init",
         id: playerIdOf(client),
@@ -123,7 +129,7 @@ describe("connections", () => {
     tick(game);
     tick(game);
 
-    const [init] = received(connect(game));
+    const [init] = connect(game).received;
 
     expect(init?.type === "init" && init.time.now).toBeCloseTo(2 * DT);
   });

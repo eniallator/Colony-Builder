@@ -49,11 +49,24 @@ const WARP: FbmOptions = {
   persistence: 0.7,
 };
 
-const MAX_CACHED_CELLS = 4096;
+/**
+ * Tiles are grouped into square blocks, which share the work of ruling sites
+ * out. It divides `BIOME_CELL_SIZE`, so each block lies within one cell.
+ */
+const BLOCK_SIZE = 15;
+
+const MAX_CACHED = 4096;
 
 interface Site {
-  centre: [number, number];
+  centre: Vector<2>;
   biome: Biome;
+}
+
+interface Block {
+  /** The sites which could be nearest to one of the block's warped tiles. */
+  sites: Site[];
+  /** The biome those sites share, if they do: then every tile has it. */
+  biome: Biome | undefined;
 }
 
 const OFFSETS = [-2, -1, 0, 1, 2];
@@ -76,40 +89,80 @@ export const createBiomeAt = (
   const moisture = seededNoise(seed, "moisture");
   const fertility = seededNoise(seed, "fertility");
 
-  const cellCentre = (cx: number, cy: number): [number, number] => {
-    const random = alea(`${seed}:cell:${cx},${cy}`);
-    return tuple(
-      (cx + random()) * BIOME_CELL_SIZE,
-      (cy + random()) * BIOME_CELL_SIZE
-    );
-  };
-
-  const neighbourhood = memoize(
-    (cx: number, cy: number): Site[] =>
-      NEIGHBOURS.map(([dx, dy]) => {
-        const centre = cellCentre(cx + dx, cy + dy);
-        return {
-          centre,
-          biome: nearestBiome(
-            fbm(moisture, ...centre, CLIMATE),
-            fbm(fertility, ...centre, CLIMATE)
-          ),
-        };
-      }),
+  const siteAt = memoize(
+    (cx: number, cy: number): Site => {
+      const random = alea(`${seed}:cell:${cx},${cy}`);
+      const centre = tuple(
+        (cx + random()) * BIOME_CELL_SIZE,
+        (cy + random()) * BIOME_CELL_SIZE
+      );
+      return {
+        centre: Vector.create(...centre),
+        biome: nearestBiome(
+          fbm(moisture, ...centre, CLIMATE),
+          fbm(fertility, ...centre, CLIMATE)
+        ),
+      };
+    },
     (cx, cy) => `${cx},${cy}`,
-    MAX_CACHED_CELLS
+    MAX_CACHED
+  );
+
+  const blockAt = memoize(
+    (bx: number, by: number): Block => {
+      // The bounds of everywhere the warp can move the block's tiles to.
+      const low = Vector.create(bx, by).multiply(BLOCK_SIZE).sub(WARP_STRENGTH);
+      const high = low.copy().add(BLOCK_SIZE + 2 * WARP_STRENGTH);
+      const corners = [
+        low,
+        high,
+        Vector.create(low.x(), high.y()),
+        Vector.create(high.x(), low.y()),
+      ];
+
+      const cx = Math.floor((bx * BLOCK_SIZE) / BIOME_CELL_SIZE);
+      const cy = Math.floor((by * BLOCK_SIZE) / BIOME_CELL_SIZE);
+      const around = NEIGHBOURS.map(([dx, dy]) => siteAt(cx + dx, cy + dy));
+      // Every point in the bounds has some site at least this near, so one
+      // whose closest approach to them is further is never the nearest.
+      const reach = Math.min(
+        ...around.map(({ centre }) =>
+          Math.max(...corners.map(corner => centre.sqrDistTo(corner)))
+        )
+      );
+      const sites = around.filter(
+        ({ centre }) =>
+          centre.sqrDistTo(centre.copy().clamp(low, high)) <= reach
+      );
+
+      const shared = sites[0]?.biome;
+      return {
+        sites,
+        biome: sites.every(({ biome }) => biome === shared)
+          ? shared
+          : undefined,
+      };
+    },
+    (bx, by) => `${bx},${by}`,
+    MAX_CACHED
   );
 
   return (x, y) => {
-    const wx = x + fbm(warpX, x, y, WARP) * WARP_STRENGTH;
-    const wy = y + fbm(warpY, x, y, WARP) * WARP_STRENGTH;
-    const point = Vector.create(wx, wy);
+    const block = blockAt(
+      Math.floor(x / BLOCK_SIZE),
+      Math.floor(y / BLOCK_SIZE)
+    );
+    // Well inside a biome, so there is no need to warp or search.
+    if (block.biome != null) return block.biome;
 
-    return neighbourhood(
-      Math.floor(wx / BIOME_CELL_SIZE),
-      Math.floor(wy / BIOME_CELL_SIZE)
-    ).reduce((best, site) =>
-      point.sqrDistTo(site.centre) < point.sqrDistTo(best.centre) ? site : best
-    ).biome;
+    const point = Vector.create(
+      x + fbm(warpX, x, y, WARP) * WARP_STRENGTH,
+      y + fbm(warpY, x, y, WARP) * WARP_STRENGTH
+    );
+
+    // Each distance is worked out once, as this runs for many tiles.
+    return block.sites
+      .map(({ centre, biome }) => tuple(point.sqrDistTo(centre), biome))
+      .reduce((best, site) => (site[0] < best[0] ? site : best))[1];
   };
 };

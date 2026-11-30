@@ -21,12 +21,22 @@ beforeEach(() => {
   element = addTestDialog();
 });
 
-describe("openDialog", () => {
-  const visible = () =>
-    [...element.querySelectorAll<HTMLElement>("[data-dialog]")]
-      .filter(section => !section.hidden)
-      .map(section => section.dataset["dialog"]);
+/** The tabs of the elements matching `selector` which `include` accepts. */
+const tabsWhere = (selector: string, include: (part: HTMLElement) => boolean) =>
+  [...element.querySelectorAll<HTMLElement>(selector)]
+    .filter(include)
+    .map(part => part.dataset["tab"]);
+const offered = () => tabsWhere('[role="tab"]', button => !button.hidden);
+const selected = () =>
+  tabsWhere(
+    '[role="tab"]',
+    button => button.getAttribute("aria-selected") === "true"
+  );
+const visible = () => tabsWhere("section", section => !section.hidden);
+const tabButton = (tab: string) =>
+  getElement(`[role="tab"][data-tab="${tab}"]`, element);
 
+describe("openDialog", () => {
   it("remembers what it shows, and opens the dialog", () => {
     const dialog = createStateful<Dialog | null>(null);
 
@@ -37,13 +47,37 @@ describe("openDialog", () => {
   });
 
   it.each([
-    ["inventory", "Inventory"],
-    ["robot", "Robot"],
-  ] as const)("shows only the %s section, with its title", (type, title) => {
-    openDialog(createStateful<Dialog | null>(null), { ...shown, type });
+    ["inventory", ["inventory"]],
+    ["robot", ["tasks", "inventory"]],
+  ] as const)(
+    "offers the %s dialog's tabs, on the first of them",
+    (type, tabs) => {
+      openDialog(createStateful<Dialog | null>(null), { ...shown, type });
 
-    expect(visible()).toEqual([type]);
-    expect(getElement("h1", element).textContent).toBe(title);
+      expect(offered()).toEqual(tabs);
+      expect(selected()).toEqual([tabs[0]]);
+      expect(visible()).toEqual([tabs[0]]);
+    }
+  );
+
+  it("goes back to the first tab when opened again", () => {
+    const dialog = createStateful<Dialog | null>(null);
+    setupDialog(dialog);
+    openDialog(dialog, shown);
+    tabButton("inventory").click();
+
+    openDialog(dialog, shown);
+
+    expect(visible()).toEqual(["tasks"]);
+  });
+
+  it("clears the search", () => {
+    const search = getElement<HTMLInputElement>(".search", element);
+    search.value = "stale";
+
+    openDialog(createStateful<Dialog | null>(null), shown);
+
+    expect(search.value).toBe("");
   });
 });
 
@@ -75,8 +109,18 @@ describe("setupDialog", () => {
     setup();
     element.open = true;
 
-    getElement("h1", element).click();
+    getElement("section", element).click();
 
+    expect(element.open).toBe(true);
+  });
+
+  it("switches to the tab whose button is clicked", () => {
+    openDialog(setup(), shown);
+
+    tabButton("inventory").click();
+
+    expect(selected()).toEqual(["inventory"]);
+    expect(visible()).toEqual(["inventory"]);
     expect(element.open).toBe(true);
   });
 });

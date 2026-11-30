@@ -14,8 +14,10 @@ export const renderDialog: ClientSystem = ({ dialog, world, playerId }) => {
       renderInventoryDialog(world, entityId, entityId !== playerId);
       break;
 
+    // Every tab, so each is up to date as soon as it is shown.
     case "robot":
       renderRobotDialog(world, entityId);
+      renderInventoryDialog(world, entityId, entityId !== playerId);
       break;
 
     default:

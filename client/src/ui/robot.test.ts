@@ -4,6 +4,7 @@ import {
   placeables,
   REGION_SIDE_LENGTH,
   regionPosToId,
+  TASK_MODES,
   tiles,
   tileToId,
   unsafeEntityId,
@@ -12,6 +13,7 @@ import {
   worldPosToRegionIds,
   type ClientMessage,
   type Task,
+  type TaskMode,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
@@ -41,9 +43,8 @@ beforeEach(() => {
 });
 
 const list = () => getElement("ol", element);
-const repeat = () => getElement<HTMLInputElement>(".repeat input", element);
-const enabledBox = () =>
-  getElement<HTMLInputElement>(".enabled input", element);
+const modeButton = (mode: TaskMode) =>
+  getElement(`[data-mode="${mode}"]`, element);
 const rows = () => [...list().querySelectorAll<HTMLElement>("li[data-key]")];
 const row = (i: number) => rows()[i] ?? raise(new Error(`No row ${i}`));
 
@@ -193,30 +194,41 @@ describe("renderRobotDialog", () => {
     expect(list().textContent).toBe("No tasks");
   });
 
-  it.each([true, false])("shows whether tasks repeat: %s", repeats => {
+  /** Renders a robot whose task list is in `mode`. */
+  const renderIn = (mode: TaskMode) => {
     const { world, id } = withRobot();
     world.entities.add(id, "taskList", {
       ...world.entities.get(id, "taskList"),
-      repeat: repeats,
+      mode,
     });
-    repeat().checked = !repeats;
-
     renderRobotDialog(world, id);
+  };
+  const pressed = () =>
+    TASK_MODES.filter(
+      mode => modeButton(mode).getAttribute("aria-pressed") === "true"
+    );
+  const detail = () => getElement(".mode-detail", element).textContent;
 
-    expect(repeat().checked).toBe(repeats);
+  it.each(TASK_MODES)("presses the button of the %s mode only", mode => {
+    renderIn(mode);
+
+    expect(pressed()).toEqual([mode]);
   });
 
-  it.each([true, false])("shows whether the tasks are on: %s", enabled => {
-    const { world, id } = withRobot();
-    world.entities.add(id, "taskList", {
-      ...world.entities.get(id, "taskList"),
-      enabled,
+  it.each(TASK_MODES)("dims the list only while resting: %s", mode => {
+    renderIn(mode);
+
+    expect(list().classList.contains("resting")).toBe(mode === "rest");
+  });
+
+  it("describes each mode differently", () => {
+    const details = TASK_MODES.map(mode => {
+      renderIn(mode);
+      return detail();
     });
-    enabledBox().checked = !enabled;
 
-    renderRobotDialog(world, id);
-
-    expect(enabledBox().checked).toBe(enabled);
+    expect(details).not.toContain("");
+    expect(new Set(details).size).toBe(TASK_MODES.length);
   });
 
   it("closes the dialog once the robot has gone", () => {
@@ -318,29 +330,15 @@ describe("setupRobotDialog", () => {
     return fire("drop", to, data);
   };
 
-  it("sends the repeat setting when it is changed", () => {
+  it.each(TASK_MODES)("sends the %s mode when its button is clicked", mode => {
     const send = setup();
-    repeat().checked = false;
 
-    repeat().dispatchEvent(new Event("change"));
+    modeButton(mode).click();
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "repeatTasks",
+      type: "setTaskMode",
       id: entityId,
-      repeat: false,
-    });
-  });
-
-  it.each([true, false])("sends whether the tasks are on: %s", enabled => {
-    const send = setup();
-    enabledBox().checked = enabled;
-
-    enabledBox().dispatchEvent(new Event("change"));
-
-    expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "enableTasks",
-      id: entityId,
-      enabled,
+      mode,
     });
   });
 
@@ -422,8 +420,7 @@ describe("setupRobotDialog", () => {
   it("sends nothing while the dialog is not showing anything", () => {
     const send = setup(null);
 
-    repeat().dispatchEvent(new Event("change"));
-    enabledBox().dispatchEvent(new Event("change"));
+    modeButton(TASK_MODES[0]).click();
     getElement(".remove", row(0)).click();
     dragOnto(row(0), row(1));
     choose("Gather");

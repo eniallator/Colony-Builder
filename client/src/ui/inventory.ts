@@ -14,8 +14,7 @@ import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import { getAtlas } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import { openDialog, reconcileRows, setText, type Dialog } from "./dialog.ts";
-import type { Stateful } from "./types.ts";
+import { openDialog, reconcileRows, setText } from "./dialog.ts";
 
 export const itemLabels: Record<ItemId, string> = {
   iron_ore: "Iron Ore",
@@ -100,7 +99,7 @@ export const renderInventoryList = (
 };
 
 const getInventoryElements = () => {
-  const section = getElement('#dialog [data-dialog="inventory"]');
+  const section = getElement('#dialog section[data-tab="inventory"]');
   return {
     search: getElement<HTMLInputElement>(".search", section),
     list: getElement<HTMLUListElement>("ul", section),
@@ -122,22 +121,16 @@ export const renderInventoryDialog = (
   );
 };
 
-/** Opens the dialog on the entity's inventory, with a cleared search. */
-export const openInventory = (
-  dialog: Stateful<Dialog | null>,
-  entityId: EntityId
-) => {
-  getInventoryElements().search.value = "";
-  openDialog(dialog, { type: "inventory", entityId });
-};
-
 export const setupInventoryDialog = (
   state: Pick<State, "playerId" | "dialog" | "picking">
 ) => {
   const { list } = getInventoryElements();
 
   addListener(getElement("#inventory-btn"), "click", () => {
-    if (state.playerId != null) openInventory(state.dialog, state.playerId);
+    const { playerId: entityId } = state;
+    if (entityId != null) {
+      openDialog(state.dialog, { type: "inventory", entityId });
+    }
   });
 
   addListener(list, "click", ({ target }) => {

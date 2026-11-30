@@ -13,9 +13,9 @@ import type { State } from "../state.ts";
 import { isValidTask } from "../task/index.ts";
 
 /** The id of the task being worked on, if any. */
-const activeTaskId = ({ enabled, tasks }: TaskList): TaskId | undefined => {
+const activeTaskId = ({ mode, tasks }: TaskList): TaskId | undefined => {
   const [first] = tasks.keys();
-  return enabled ? first : undefined;
+  return mode !== "rest" ? first : undefined;
 };
 
 /**
@@ -119,16 +119,9 @@ export const messageHandler = (
       break;
     }
 
-    case "repeatTasks": {
+    case "setTaskMode": {
       editTasks(state.world, playerId, message.id, taskList => {
-        taskList.repeat = message.repeat;
-      });
-      break;
-    }
-
-    case "enableTasks": {
-      editTasks(state.world, playerId, message.id, taskList => {
-        taskList.enabled = message.enabled;
+        taskList.mode = message.mode;
       });
       break;
     }

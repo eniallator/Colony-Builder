@@ -3,33 +3,60 @@ import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { Stateful } from "./types.ts";
 
-const DIALOG_TITLES = { inventory: "Inventory", robot: "Robot" };
+/** The tabs each type of dialog has, starting with the one it opens on. */
+const DIALOG_TABS = {
+  inventory: ["inventory"],
+  robot: ["tasks", "inventory"],
+} satisfies Record<string, [string, ...string[]]>;
 
 /** What the dialog is showing. */
 export interface Dialog {
-  type: keyof typeof DIALOG_TITLES;
+  type: keyof typeof DIALOG_TABS;
   entityId: EntityId;
 }
 
-/** Opens the dialog on the section for its type. */
+const tabButtons = (element: Element) =>
+  element.querySelectorAll<HTMLElement>('[role="tab"]');
+
+/** Shows the tab's section, and marks its button as the selected one. */
+const selectTab = (element: Element, tab: string | undefined): void => {
+  for (const button of tabButtons(element)) {
+    button.setAttribute("aria-selected", `${button.dataset["tab"] === tab}`);
+  }
+  for (const section of element.querySelectorAll<HTMLElement>(
+    "section[data-tab]"
+  )) {
+    section.hidden = section.dataset["tab"] !== tab;
+  }
+};
+
+/** Opens the dialog on the first tab for its type, with a cleared search. */
 export const openDialog = (
   dialog: Stateful<Dialog | null>,
   next: Dialog
 ): void => {
   const element = getElement<HTMLDialogElement>("#dialog");
+  const tabs: (string | undefined)[] = DIALOG_TABS[next.type];
   dialog.setValue(next);
-  setText(getElement("h1", element), DIALOG_TITLES[next.type]);
-  for (const section of element.querySelectorAll<HTMLElement>(
-    "[data-dialog]"
-  )) {
-    section.hidden = section.dataset["dialog"] !== next.type;
+  for (const button of tabButtons(element)) {
+    button.hidden = !tabs.includes(button.dataset["tab"]);
   }
+  selectTab(element, tabs[0]);
+  getElement<HTMLInputElement>(".search", element).value = "";
   element.showModal();
 };
 
-/** Closes the dialog on a click on its backdrop, and forgets it once closed. */
+/**
+ * Switches tabs on a click on one, closes the dialog on a click on its
+ * backdrop, and forgets it once closed.
+ */
 export const setupDialog = (dialog: Stateful<Dialog | null>): void => {
   const element = getElement<HTMLDialogElement>("#dialog");
+  for (const button of tabButtons(element)) {
+    addListener(button, "click", () => {
+      selectTab(element, button.dataset["tab"]);
+    });
+  }
   addListener(element, "click", evt => {
     if (evt.target === element) element.close();
   });

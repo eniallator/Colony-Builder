@@ -18,7 +18,6 @@ export const createPlayer = (
     taskList: {
       tasks: new Map(),
       nextId: unsafeTaskId(0),
-      repeat: true,
-      enabled: true,
+      mode: "loop",
     },
   });
