@@ -423,7 +423,9 @@ describe("renderAboveGround", () => {
 
     it("draws what is held, past an emptied slot", () => {
       const world = new World();
-      const [, heldId] = itemIds;
+      const heldId =
+        itemIds.find(id => id !== itemId) ??
+        raise(new Error("There is only one item"));
       const id = createItem(world, item, here.copy());
       world.entities.add(id, "inventory", {
         [itemId]: undefined,

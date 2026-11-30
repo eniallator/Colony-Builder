@@ -23,6 +23,7 @@ export type Picking = PickedTask & { entityId: EntityId };
 const depositTitles: Partial<Record<Tile, string>> = {
   iron_deposit: "Iron Deposit",
   copper_deposit: "Copper Deposit",
+  stone: "Stone",
 };
 
 /** What can be gathered at the pointer, and the task which would gather it. */

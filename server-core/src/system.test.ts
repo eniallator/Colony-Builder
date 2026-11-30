@@ -12,6 +12,7 @@ import {
   type Inventory,
   type Item,
 } from "@colony-builder/shared";
+import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
@@ -158,7 +159,14 @@ describe("facingSystem", () => {
 });
 
 describe("pickupSystem", () => {
-  const [itemId] = itemIds;
+  const newPlayerInventory = (() => {
+    const world = new World();
+    return world.entities.get(createPlayer(world), "inventory");
+  })();
+  // New players don't start with it, so all they hold is what a test gives them.
+  const itemId =
+    itemIds.find(id => newPlayerInventory[id] == null) ??
+    raise(new Error("New players hold every item"));
   const here = Vector.create(5, 5);
   const data = true;
   const itemOf = (count: number): Item => ({ id: itemId, count, data });

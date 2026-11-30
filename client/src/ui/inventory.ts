@@ -24,6 +24,11 @@ export const itemLabels: Record<ItemId, string> = {
   mushroom: "Mushroom",
   fibre: "Fibre",
   robot: "Robot",
+  rock: "Rock",
+  twine: "Twine",
+  split_logs: "Split Logs",
+  planks: "Planks",
+  mallet: "Mallet",
 };
 
 /**

@@ -12,13 +12,18 @@ import {
 } from "../encoding/index.ts";
 
 export const itemRegistry = {
+  robot: encExact(true),
   iron_ore: encExact(true),
   copper_ore: encExact(true),
   log: encExact(true),
   cactus: encExact(true),
   mushroom: encExact(true),
   fibre: encExact(true),
-  robot: encExact(true),
+  rock: encExact(true),
+  twine: encExact(true),
+  split_logs: encExact(true),
+  mallet: encExact(true),
+  planks: encExact(true),
 } as const satisfies Record<string, BinaryEncodable>;
 
 type ItemRegistry = typeof itemRegistry;

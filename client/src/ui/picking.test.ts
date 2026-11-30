@@ -29,6 +29,12 @@ const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
 const worldPos = Vector.create(5.5, 6.5);
 const deposit = "iron_deposit";
+/** The tiles which can be gathered from, and what each is titled. */
+const deposits = [
+  [deposit, "Iron Deposit"],
+  ["copper_deposit", "Copper Deposit"],
+  ["stone", "Stone"],
+] as const;
 
 const worldOf = (tile: (typeof tiles)[number]) => {
   const world = new World();
@@ -54,10 +60,7 @@ const picked = (
 ) => pickedTask({ ...task, entityId: self }, details, world);
 
 describe("gatherableAt", () => {
-  it.each([
-    ["iron_deposit", "Iron Deposit"],
-    ["copper_deposit", "Copper Deposit"],
-  ] as const)("gathers from %s", (tile, title) => {
+  it.each(deposits)("gathers from %s", (tile, title) => {
     expect(gatherableAt(at(), worldOf(tile))).toEqual({
       title,
       task: { type: "gatherTile", target: worldPos, endsAt: undefined },
@@ -66,8 +69,8 @@ describe("gatherableAt", () => {
 
   it("gathers nothing from other terrain", () => {
     const barren =
-      tiles.find(tile => !tile.endsWith("_deposit")) ??
-      raise(new Error("Every tile is a deposit"));
+      tiles.find(tile => deposits.every(([gathered]) => gathered !== tile)) ??
+      raise(new Error("Every tile can be gathered from"));
 
     expect(gatherableAt(at(), worldOf(barren))).toBeNull();
     expect(gatherableAt(at(), new World())).toBeNull();

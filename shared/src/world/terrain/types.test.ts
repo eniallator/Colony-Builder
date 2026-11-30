@@ -13,22 +13,22 @@ import {
 
 describe("tiles", () => {
   it("lists every tile", () => {
-    expect(tiles).toEqual([
+    expect(tiles.toSorted()).toEqual([
+      "copper_deposit",
       "grass",
+      "iron_deposit",
       "marsh",
       "moss",
-      "water",
       "sand",
       "stone",
-      "iron_deposit",
-      "copper_deposit",
+      "water",
     ]);
   });
 });
 
 describe("tileToId / idToTile", () => {
-  it("numbers the tiles in order", () => {
-    expect(tiles.map(tileToId)).toEqual(tiles.map((_, idx) => idx));
+  it("gives every tile its own id", () => {
+    expect(new Set(tiles.map(tileToId)).size).toBe(tiles.length);
   });
 
   it.each(tiles)("round-trips %s", tile => {
@@ -43,10 +43,10 @@ describe("encTileId", () => {
     expect(encTileId.decode(encTileId.encode(id))).toBe(id);
   });
 
-  it("encodes as a single byte", () => {
-    expect(encTileId.encode(tileToId("sand"))).toEqual(
-      Uint8Array.of(tiles.indexOf("sand"))
-    );
+  it.each(tiles)("encodes %s as a single byte holding its id", tile => {
+    const id = tileToId(tile);
+
+    expect(encTileId.encode(id)).toEqual(Uint8Array.of(id));
   });
 
   it("accepts only whole numbers that are a tile's index", () => {
@@ -85,7 +85,7 @@ describe("encRegionTiles", () => {
   it("run-length encodes runs of the same tile", () => {
     // The fixedrle mode, then 256 uniform tiles as a run of 255 and a run of 1.
     expect(encRegionTiles.encode(uniform)).toEqual(
-      Uint8Array.of(3, 255, 0, 1, 0)
+      Uint8Array.of(3, 255, firstTile, 1, firstTile)
     );
   });
 

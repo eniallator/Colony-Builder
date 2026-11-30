@@ -45,6 +45,8 @@ export const PALETTE = {
     skin: "#d9b27c",
     ring: "#b58a55",
   },
+  // Dried fern fibre: an olive straw, clear of the logistics amber.
+  twine: ["#6e6a38", "#a29a56", "#d2ca86"],
 
   // --- Structures (grown on the terrain) ---
   // Foliage is much deeper and bluer than grass, so trees stand out on it, even
@@ -120,6 +122,11 @@ export const PALETTE = {
       log: "#604631",
       ironOre: "#535762",
       cactus: "#4f6d51",
+      rock: "#4e6363",
+      mallet: "#69695d",
+      splitLogs: "#7b6c4b",
+      planks: "#5d5d42",
+      twine: "#45452a",
     },
   },
 } as const;

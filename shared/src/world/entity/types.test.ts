@@ -89,7 +89,7 @@ describe("encEntityId", () => {
 
 describe("encEntityType", () => {
   it("lists every entity type", () => {
-    expect(allEntityTypes).toEqual(["player", "robot", "item"]);
+    expect(allEntityTypes.toSorted()).toEqual(["item", "player", "robot"]);
   });
 
   it.each(allEntityTypes)("round-trips %s", type => {

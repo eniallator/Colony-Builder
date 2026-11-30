@@ -71,6 +71,17 @@ const target = Vector.create(5.5, 5.5);
 // What every item carries: the data its registry entry allows.
 const data = true;
 
+/** The tiles which can be gathered from, and what each drops. */
+const tileYields = [
+  ["iron_deposit", "iron_ore"],
+  ["copper_deposit", "copper_ore"],
+  ["stone", "rock"],
+] as const;
+
+const barrenTile =
+  tiles.find(tile => tileYields.every(([yielding]) => yielding !== tile)) ??
+  raise(new Error("Every tile drops something"));
+
 // Checks that only `item` was gathered. How many is random, but never none.
 const expectOnlyGathered = (inventory: Inventory, item: ItemId) => {
   expect(Object.keys(inventory)).toEqual([item]);
@@ -225,10 +236,7 @@ describe("taskSystem", () => {
       expect(world.entities.get(id, "inventory")).toEqual({});
     });
 
-    it.each([
-      ["iron_deposit", "iron_ore"],
-      ["copper_deposit", "copper_ore"],
-    ] as const)(
+    it.each(tileYields)(
       "gathers from %s once the duration has elapsed",
       (tile, item) => {
         const world = worldWithTile(tile);
@@ -281,7 +289,7 @@ describe("taskSystem", () => {
     });
 
     it("gathers nothing from a tile that drops nothing, and does not repeat", () => {
-      const world = worldWithTile(tiles[0]);
+      const world = worldWithTile(barrenTile);
       const id = createRobot(world, nearTarget(), [gather()]);
 
       runGather(world);
@@ -1023,7 +1031,7 @@ describe("taskSystem", () => {
 describe("isValidTask", () => {
   it("allows gathering only a tile that drops something", () => {
     expect(isValidTask(worldWithTile("iron_deposit"), gather())).toBe(true);
-    expect(isValidTask(worldWithTile(tiles[0]), gather())).toBe(false);
+    expect(isValidTask(worldWithTile(barrenTile), gather())).toBe(false);
     expect(isValidTask(new World(), gather())).toBe(false);
   });
 

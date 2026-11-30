@@ -67,6 +67,7 @@ Ramps run **dark → light** (index 0 → 3).
 | ore       | `#6c7f93` `#9fb4c8` `#cbd9e5` (+ deep `#46556a`)      | Iron: deposits and items   |
 | rust      | `#a8654a` (+ dark stain `#6e3f2e`)                    | Staining on iron           |
 | copper    | `#8e4a3c` `#c8704f` `#ec9f7c` (+ deep `#5c2f2c`)      | Copper: deposits and items |
+| twine     | `#6e6a38` `#a29a56` `#d2ca86`                         | Twine, and lashings of it  |
 | verdigris | `#4fae94` (+ dark stain `#2f6f62`)                    | Staining on copper         |
 | robot     | `#8a4e22` `#d98a3a` `#f0b866` (+ visor/code/glow/led) | Robots (orange)            |
 | player    | teal tunic ramp, skin `#f0c8a0`, hair `#5a3a22`       | Player characters (teal)   |

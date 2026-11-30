@@ -53,8 +53,20 @@ const POPOVER_GAP = 8;
 const structure: StructureData = { type: "tree", data: true };
 const otherStructure: StructureData = { type: "cactus", data: true };
 
-const [entityType] = allEntityTypes;
-const [groundTile] = tiles;
+/** An entity type which offers no options when clicked. */
+const entityType =
+  allEntityTypes.find(type => type !== "robot") ??
+  raise(new Error("Every entity type is a robot"));
+
+/** The tiles which can be gathered from, and what each is titled. */
+const deposits = [
+  ["iron_deposit", "Iron Deposit"],
+  ["copper_deposit", "Copper Deposit"],
+  ["stone", "Stone"],
+] as const;
+const groundTile =
+  tiles.find(tile => deposits.every(([deposit]) => deposit !== tile)) ??
+  raise(new Error("Every tile can be gathered from"));
 
 /** The structure is two tiles tall and rests on its 30th pixel row (of 32). */
 const structureSprite = {
@@ -379,10 +391,7 @@ describe("renderHUD", () => {
       click(null, orePos);
     };
 
-    it.each([
-      ["iron_deposit", "Iron Deposit"],
-      ["copper_deposit", "Copper Deposit"],
-    ] as const)(
+    it.each(deposits)(
       "offers to gather from %s, titled by its name",
       (deposit, title) => {
         world.terrain.addTile(5, 5, tileToId(deposit));

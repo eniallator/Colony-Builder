@@ -8,6 +8,7 @@ Colony builder. TypeScript, webpack, pnpm.
 
 ## Code style
 
+- Never couple code or tests to an ordering unless that ordering is explicit and intentional. Reordering anything else must not change behaviour or break a test.
 - Prettier: double quotes, `arrowParens: avoid`, `trailingComma: es5`, sorted imports. Run `pnpm format` rather than hand-formatting.
 - Relative imports include the `.ts` extension.
 - Oxlint is type-aware and strict: no `any`, no non-null `!`, `consistent-type-imports` (use `import type`), no unnecessary conditions. Prefix intentionally unused args with `_`.
@@ -77,6 +78,7 @@ Lightweight profiling of methods and functions. Use it when asked about performa
 ## Tooling
 
 - Tests: vitest with jsdom. Put `*.test.ts` next to the code.
-- Tests hardcode a specific value (a tile, structure type, item id, constant, number) only when that value is what the test is about. Otherwise use the least-coupled value that makes the test work, e.g. `tiles[0]` or a key of a registry instead of `"grass"`, an exported constant instead of its number, so changing game content doesn't break unrelated tests. Prefer dummy data and structures built for the test over real game content.
+- Tests hardcode a specific value (a tile, structure type, item id, constant, number) only when that value is what the test is about. Otherwise use the least-coupled value that makes the test work, e.g. an exported constant instead of its number, so changing game content doesn't break unrelated tests. Prefer dummy data and structures built for the test over real game content.
+- Where a test needs a value with some property, select it by that property, never by its position, so that any match is valid.
 - Build: webpack + babel (`@babel/preset-typescript`), terser for minification, browser-sync for `pnpm watch`.
 - Node >= 25.4 (TypeScript 7, native type stripping for `node src/...ts`).

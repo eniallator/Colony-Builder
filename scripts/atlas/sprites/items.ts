@@ -31,6 +31,30 @@ const BASE_MIXED = ["..p....", ".ppq.q.", "pqaalqs", "pqRaasq", ".qsdsq."];
 const BASE_IRON = ["...l...", ".llma.a", "lmaaRad", "laaraad", ".adddd."];
 const FRONT_STONE = ["..pp..", ".pqqqs", "pqaass"];
 
+// Loose rock: bare stone broken into fewer, blunter chunks than ore. p/q/s/d =
+// light/mid/shade/deep.
+const ROCK_PEAK = [
+  "..pp...",
+  ".pppqq.",
+  "pppqqqs",
+  "ppqqqss",
+  "pqqqsds",
+  ".qssdd.",
+];
+const ROCK_LEFT = [".pp..", "ppqqs", "pqqsd", ".sdd."];
+const ROCK_RIGHT = ["...p.", ".ppqs", "pqqsd", "qssd."];
+const ROCK_FRONT = [".pp.", "pqqs", ".sd."];
+
+// Half a log, cleft along its length: the flat pale face is on top, with rounded
+// bark and a half moon of end grain below.
+const HALF_LOG = [
+  "ssssssssssss",
+  "ssrrrssssrrs",
+  "ksrskhhhhhhh",
+  ".ksrkBBBBBBB",
+  "..kkkbbbbbb.",
+];
+
 const item = (
   id: string,
   rows: readonly string[],
@@ -265,5 +289,140 @@ export const items = [
       s: PALETTE.stone[2],
     },
     { colour: PALETTE.flat.item.robot }
+  ),
+  still(
+    "item_rock",
+    compose(
+      [
+        [ROCK_PEAK, 5, 3],
+        [ROCK_LEFT, 1, 7],
+        [ROCK_RIGHT, 10, 7],
+        [ROCK_FRONT, 5, 10],
+      ],
+      {
+        p: PALETTE.stone[3],
+        q: PALETTE.stone[2],
+        s: PALETTE.stone[1],
+        d: PALETTE.stone[0],
+      },
+      PALETTE.outline
+    ),
+    { colour: PALETTE.flat.item.rock }
+  ),
+  // A coil of cord, its windings catching the light, with one end left loose.
+  item(
+    "twine",
+    [
+      "................",
+      "................",
+      "................",
+      ".....OOOOOO.....",
+      "...OOllblllOO...",
+      "..OlblaaabaaaO..",
+      ".OllaOOOOOOabaO.",
+      ".OlbO......OaaO.",
+      ".OlaaOOOOOOabbO.",
+      "..ObaaabaaabbO..",
+      "...OObbbbbbOOaO.",
+      ".....OOOOOO.OaO.",
+      "..............O.",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      // cord: light / body / shade
+      l: PALETTE.twine[2],
+      a: PALETTE.twine[1],
+      b: PALETTE.twine[0],
+    },
+    { colour: PALETTE.flat.item.twine }
+  ),
+  // Two halves of a cleft log, stacked askew.
+  still(
+    "item_split_logs",
+    compose(
+      [
+        [HALF_LOG, 3, 3],
+        [HALF_LOG, 1, 8],
+      ],
+      {
+        // split face and end grain: wood / grain
+        s: PALETTE.log.skin,
+        r: PALETTE.log.ring,
+        // bark: light / body / shade, and the edge of the end grain
+        h: PALETTE.log.barkLight,
+        B: PALETTE.log.bark,
+        b: PALETTE.log.barkDark,
+        k: PALETTE.outline,
+      },
+      PALETTE.outline
+    ),
+    { colour: PALETTE.flat.item.splitLogs }
+  ),
+  // Three sawn boards, stacked a little askew, with their end grain showing.
+  item(
+    "planks",
+    [
+      "................",
+      "................",
+      "................",
+      "..OOOOOOOOOOOOO.",
+      "..OeesssssssssO.",
+      "..OeerrrrrrrrrO.",
+      ".OOOOOOOOOOOOOO.",
+      ".OeesssssssssO..",
+      ".OeerrrrrrrrrO..",
+      ".OOOOOOOOOOOOOO.",
+      "..OeesssssssssO.",
+      "..OeerrrrrrrrrO.",
+      "..OOOOOOOOOOOOO.",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      // board: top / front edge, then the end grain
+      s: PALETTE.log.skin,
+      r: PALETTE.log.ring,
+      e: PALETTE.log.barkLight,
+    },
+    { colour: PALETTE.flat.item.planks }
+  ),
+  // A rock for a head, lashed to a log handle with twine.
+  item(
+    "mallet",
+    [
+      "................",
+      "................",
+      "..OOOOOOOOOOO...",
+      ".OlllTlllTmmmO..",
+      ".OllmmTmTmmmsO..",
+      ".OlmmmmTmmmssO..",
+      ".OmmmmtmtmsssO..",
+      ".OsssTsssTsddO..",
+      "..OOOOOhbOOOO...",
+      "......OhbO......",
+      "......OTtO......",
+      "......OTtO......",
+      "......OhbO......",
+      "......OOOO......",
+      "................",
+      "................",
+    ],
+    {
+      // head: light / mid / shade / deep
+      l: PALETTE.stone[3],
+      m: PALETTE.stone[2],
+      s: PALETTE.stone[1],
+      d: PALETTE.stone[0],
+      // twine, crossed over the head and wound round the grip: lit / shaded
+      T: PALETTE.twine[2],
+      t: PALETTE.twine[1],
+      // handle: lit / shaded
+      h: PALETTE.log.barkLight,
+      b: PALETTE.log.barkDark,
+    },
+    { colour: PALETTE.flat.item.mallet }
   ),
 ];

@@ -144,8 +144,9 @@ describe("encClientMessage", () => {
   });
 
   it("distinguishes message kinds by their tag", () => {
-    expect(encClientMessage.encode(move)[0]).toBe(0);
-    expect(encClientMessage.encode(unload)[0]).toBe(1);
+    expect(encClientMessage.encode(move)[0]).not.toBe(
+      encClientMessage.encode(unload)[0]
+    );
   });
 
   it("encodes a move as a tag and two f32 coordinates", () => {
@@ -154,9 +155,8 @@ describe("encClientMessage", () => {
   });
 
   it("encodes distinct unloaded ids as a dynamic array of i32 pairs", () => {
-    expect(encClientMessage.encode(unload)).toEqual(
+    expect(encUnloadMessage.encode(unload)).toEqual(
       Uint8Array.of(
-        ...[1], // tag
         ...[0], // dynamic array
         ...[2, 0, 0, 0], // two ids
         ...[0, 0, 0, 0, 0, 0, 0, 0], // id 0,0
@@ -221,14 +221,16 @@ describe("encServerMessage", () => {
   });
 
   it("distinguishes message kinds by their tag", () => {
-    expect(encServerMessage.encode(init)[0]).toBe(0);
-    expect(encServerMessage.encode(entitiesMessage)[0]).toBe(1);
-    expect(encServerMessage.encode(terrainMessage)[0]).toBe(2);
+    const tags = [init, entitiesMessage, terrainMessage].map(
+      message => encServerMessage.encode(message)[0]
+    );
+
+    expect(new Set(tags).size).toBe(tags.length);
   });
 
   it("encodes an init message as a tag, a u32 id and the time", () => {
-    expect(encServerMessage.encode(init)).toEqual(
-      Uint8Array.of(0, 7, 0, 0, 0, ...encTime.encode(time))
+    expect(encServerMessage.encode(init).slice(1)).toEqual(
+      Uint8Array.of(7, 0, 0, 0, ...encTime.encode(time))
     );
     expect(encInitMessage.guard(init)).toBe(true);
   });

@@ -42,6 +42,11 @@ const tileDrops: Partial<Record<Tile, () => Item>> = {
     count: randIntRange(1, 3),
     data: true,
   }),
+  stone: () => ({
+    id: "rock",
+    count: randIntRange(1, 3),
+    data: true,
+  }),
 };
 
 const structureDrops: Partial<Record<StructureType, () => Item>> = {

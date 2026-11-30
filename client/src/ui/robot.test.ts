@@ -267,17 +267,23 @@ describe("setupRobotDialog", () => {
       .find(option => option.textContent === label)
       ?.click();
   };
-  const [placeableId] = typedKeys(placeables);
-  const placeLabel = `Place ${itemLabels[placeableId ?? itemIds[0]]}`;
+  const placeableId =
+    itemIds.find(id => placeables[id] != null) ??
+    raise(new Error("Nothing can be placed"));
+  const placeLabel = `Place ${itemLabels[placeableId]}`;
 
   it("offers each kind of new task, and each item to place", () => {
     setup();
 
-    expect(options().map(option => option.textContent)).toEqual([
-      "Gather",
-      "Drop inventory",
-      ...typedKeys(placeables).map(id => `Place ${itemLabels[id]}`),
-    ]);
+    const [gather, dropInventory, ...place] = options().map(
+      option => option.textContent
+    );
+    expect([gather, dropInventory]).toEqual(["Gather", "Drop inventory"]);
+    expect(place.toSorted()).toEqual(
+      typedKeys(placeables)
+        .map(id => `Place ${itemLabels[id]}`)
+        .toSorted()
+    );
     for (const option of options()) {
       expect(option.getAttribute("popovertargetaction")).toBe("hide");
     }

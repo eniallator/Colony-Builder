@@ -84,7 +84,7 @@ const showPopover = (
     <div class="click-popover" popover="manual">
       <div class="click-popover-title">${select.title}</div>
     </div>
-    `);
+  `);
 
   for (const { label, value } of select.options) {
     const button = toElement(`<button type="button">${label}</button>`);

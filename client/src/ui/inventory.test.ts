@@ -27,9 +27,14 @@ import { createStateful } from "./types.ts";
 
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const [itemA, itemB] = itemIds;
-const labelA = itemLabels[itemA];
+const [itemB] = itemIds;
 const labelB = itemLabels[itemB];
+// Searching for B's label mustn't find A as well.
+const itemA =
+  itemIds.find(
+    id => !itemLabels[id].toLowerCase().includes(labelB.toLowerCase())
+  ) ?? raise(new Error("Every label contains the one searched for"));
+const labelA = itemLabels[itemA];
 
 // A count big enough to need a thousands separator, so localising shows.
 const bigCount = 1234;
