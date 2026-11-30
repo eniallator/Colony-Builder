@@ -66,7 +66,7 @@ export const spriteRect = (
  * that `variantTile` picks (the first without it), as tiles do. Zoomed out, it
  * becomes a flat square of the sprite's colour sitting on `foot`.
  */
-const paintSprite = (
+export const paintSprite = (
   painter: Painter,
   name: string,
   foot: Vector<2>,

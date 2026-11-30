@@ -1,4 +1,4 @@
-import type { Task, World } from "@colony-builder/shared";
+import { canPlacePile, type Task, type World } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils";
 import { memoize } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
@@ -13,9 +13,10 @@ import {
   type AnyClickableSelect,
   type ClickableTarget,
   type PointerDetails,
+  type SelectOption,
 } from "../../ui/clickable.ts";
 import { openDialog, type Dialog } from "../../ui/dialog.ts";
-import { gatherableAt } from "../../ui/picking.ts";
+import { gatherableAt, tileTitles } from "../../ui/picking.ts";
 import type { Stateful } from "../../ui/types.ts";
 import { paintUiTextures } from "../../ui/ui-textures.ts";
 import { getAtlas } from "../atlas.ts";
@@ -26,6 +27,8 @@ import { hidePickingHud, renderPickingHud } from "./picking-hud.ts";
 interface Shown {
   /** The click this popover belongs to. */
   details: PointerDetails;
+  /** The labels of the options it offers. */
+  labels: string;
   popover: HTMLElement;
 }
 
@@ -74,6 +77,9 @@ export const footPosOf = (
   }
 };
 
+const labelsOf = ({ options }: AnyClickableSelect) =>
+  options.map(({ label }) => label).join();
+
 const showPopover = (
   details: PointerDetails,
   select: AnyClickableSelect
@@ -97,7 +103,7 @@ const showPopover = (
 
   document.body.append(popover);
   popover.showPopover();
-  return { details, popover };
+  return { details, labels: labelsOf(select), popover };
 };
 
 /**
@@ -166,31 +172,30 @@ const entityRunFor = (
   order: (task: Task) => void,
   dialog: Stateful<Dialog | null>
 ) => {
-  if (target.type !== "robot") {
+  if (target.type !== "robot" && target.type !== "pile") {
     return clickableCallback(() => {
       console.log(target.type, target.id);
     });
   }
-  return clickableSelect(
-    target.type,
-    [
-      {
-        label: "Pick up",
-        value: () => {
-          order({ type: "gatherEntity", id: target.id, endsAt: undefined });
-        },
+  const options: SelectOption<() => void>[] = [
+    {
+      label: "Pick up",
+      value: () => {
+        order({ type: "gatherEntity", id: target.id, endsAt: undefined });
       },
-      {
-        label: "Details",
-        value: () => {
-          openDialog(dialog, { type: "robot", entityId: target.id });
-        },
+    },
+  ];
+  if (target.type === "robot") {
+    options.push({
+      label: "Details",
+      value: () => {
+        openDialog(dialog, { type: "robot", entityId: target.id });
       },
-    ],
-    choose => {
-      choose();
-    }
-  );
+    });
+  }
+  return clickableSelect(target.type, options, choose => {
+    choose();
+  });
 };
 
 /** What a click does: offers options, acts straight away, or nothing. */
@@ -200,16 +205,28 @@ const runFor = (
   order: (task: Task) => void,
   dialog: Stateful<Dialog | null>
 ) => {
-  if (details.target?.domain === "entity") {
-    return entityRunFor(details.target, order, dialog);
+  const { target, worldPos } = details;
+  if (target?.domain === "entity") {
+    return entityRunFor(target, order, dialog);
   }
+
   const gatherable = gatherableAt(details, world);
-  return gatherable != null
-    ? clickableSelect(
-        gatherable.title,
-        [{ label: "Gather", value: gatherable.task }],
-        order
-      )
+  const options: SelectOption<Task>[] =
+    gatherable != null ? [{ label: "Gather", value: gatherable.task }] : [];
+  // The ground, if that's what was clicked, may take a pile too.
+  const ground = target == null ? worldPos : null;
+  if (ground != null && canPlacePile(world, ground)) {
+    options.push({
+      label: "Place pile",
+      value: { type: "placePile", target: ground.copy().floor() },
+    });
+  }
+
+  const tile =
+    ground != null ? world.terrain.optTileAt(...ground.toArray()) : undefined;
+  const title = tile != null ? tileTitles[tile] : gatherable?.title;
+  return title != null && options.length > 0
+    ? clickableSelect(title, options, order)
     : null;
 };
 
@@ -258,8 +275,9 @@ const renderClickHud = ({
     return;
   }
 
-  // Every click makes a new `details`, so this is one popover per click.
-  if (shown?.details !== details) {
+  // Every click makes a new `details`, so this is one popover per click, made
+  // afresh if what it can offer changes.
+  if (shown?.details !== details || shown.labels !== labelsOf(run)) {
     dismiss();
     shown = showPopover(details, run);
   }

@@ -17,7 +17,7 @@ import { encEntityId } from "./id.ts";
 
 export * from "./id.ts";
 
-export const allEntityTypes = tuple("player", "robot", "item");
+export const allEntityTypes = tuple("player", "robot", "item", "pile");
 export const encEntityType = encOneOf(allEntityTypes);
 export type EntityType = EncodableType<typeof encEntityType>;
 

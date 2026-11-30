@@ -7,6 +7,7 @@ import type { Sprite } from "./define.ts";
 import { effects } from "./effects.ts";
 import { entities } from "./entities.ts";
 import { items } from "./items.ts";
+import { piles } from "./piles.ts";
 import { structures } from "./structures.ts";
 import { terrain } from "./terrain.ts";
 import { ui } from "./ui.ts";
@@ -15,6 +16,7 @@ export const SPRITES: Sprite[] = [
   ...terrain,
   ...effects,
   ...items,
+  ...piles,
   ...conveyors,
   ...entities,
   ...structures,

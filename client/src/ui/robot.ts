@@ -78,6 +78,9 @@ export const describeTask = (
     case "placeItem":
       return ["Place", placed(task.itemId, task.target.toArray())];
 
+    case "placePile":
+      return ["Place", placed("pile", task.target.toArray())];
+
     default:
       return checkExhausted(task);
   }

@@ -1,21 +1,22 @@
 import {
   addItemToInventory,
+  canPlacePile,
   cleanTask,
+  createPile,
   dropInventory,
   mergeInventories,
   PLACE_RADIUS,
   placeableAt,
   regionIdsToWorldPos,
-  TASK_DURATION,
   TASK_RADIUS,
   type DropInventory,
   type EntityType,
   type GatherEntity,
   type GatherStructure,
   type GatherTile,
-  type Inventory,
   type Item,
   type PlaceItem,
+  type PlacePile,
   type StructureType,
   type Task,
   type Tile,
@@ -25,11 +26,16 @@ import { checkExhausted } from "niall-utils/core";
 import { Vector } from "vectyped";
 
 import type { ServerSystem } from "../system.ts";
-import { centreOf, destinationFor, isInRange } from "./helpers.ts";
+import {
+  approach,
+  centreOf,
+  collect,
+  destinationFor,
+  isInRange,
+  randIntRange,
+  tickTimer,
+} from "./helpers.ts";
 import type { EntityParams, TaskRunner, TaskRunners } from "./types.ts";
-
-const randIntRange = (start: number, end: number, exp: number = 1) =>
-  Math.round(start + Math.random() ** exp * (end - start));
 
 const tileDrops: Partial<Record<Tile, () => Item>> = {
   iron_deposit: () => ({
@@ -56,13 +62,16 @@ const structureDrops: Partial<Record<StructureType, () => Item>> = {
   fern: () => ({ id: "fibre", count: randIntRange(1, 3), data: true }),
 };
 
-const entityDrops: Partial<Record<EntityType, () => Item>> = {
+/** What picking an entity up gives, besides whatever it holds. */
+const entityDrops: Partial<Record<EntityType, () => Item | undefined>> = {
   robot: () => ({ id: "robot", count: 1, data: true }),
+  // A pile is made of nothing.
+  pile: () => undefined,
 };
 
 /**
  * Whether `task` can be carried out: gathering needs a target that drops
- * something, and placing a spot which allows the item.
+ * something, and placing a spot which allows what's placed.
  */
 export const isValidTask = (world: World, task: Task): boolean => {
   switch (task.type) {
@@ -90,52 +99,19 @@ export const isValidTask = (world: World, task: Task): boolean => {
     case "placeItem":
       return placeableAt(world, task.itemId, task.target) != null;
 
+    case "placePile":
+      return canPlacePile(world, task.target);
+
     default:
       return checkExhausted(task);
   }
 };
 
-const tickTimer = (
-  task: { endsAt: number | undefined },
-  inRange: boolean,
-  now: number,
-  duration: number = TASK_DURATION
-): { done: boolean; changed: boolean } => {
-  if (!inRange) {
-    const changed = task.endsAt != null;
-    task.endsAt = undefined;
-    return { done: false, changed };
-  }
-
-  const changed = task.endsAt == null;
-  task.endsAt ??= now + duration;
-
-  // With no duration, it is done on the tick which starts it.
-  return { done: now >= task.endsAt, changed };
-};
-
-const collect = (
-  { inventory }: EntityParams,
-  position: Vector<2>,
-  world: World,
-  fill: (into: Inventory) => void
-): void => {
-  const into = inventory ?? {};
-  fill(into);
-  if (inventory == null) dropInventory(into, position, world);
-};
-
 const gatherTileTask: TaskRunner<GatherTile> = ctx => {
   const { entity, task, world, time } = ctx;
-  const centre = centreOf(task.target);
-  const inRange = isInRange(entity, centre);
-  if (!inRange && world.entities.optGet(entity.id, "destination") == null) {
-    world.entities.add(
-      entity.id,
-      "destination",
-      destinationFor(entity, centre)
-    );
-  }
+  // The target is wherever the tile was clicked.
+  const centre = centreOf(task.target.copy().floor());
+  const inRange = approach(world, entity, centre);
 
   const { done, changed } = tickTimer(task, inRange, time.now);
   const targetTile = world.terrain.optTileAt(task.target.x(), task.target.y());
@@ -177,7 +153,8 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   if (done) {
     if (gatheredItem != null) {
       collect(entity, targetPos, world, into => {
-        addItemToInventory(into, gatheredItem());
+        const item = gatheredItem();
+        if (item != null) addItemToInventory(into, item);
         // Whatever it was holding comes with it.
         const held = world.entities.optGet(task.id, "inventory");
         if (held != null) mergeInventories(held, into);
@@ -196,24 +173,18 @@ const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
   );
   if (structure == null) return { done: true };
 
-  const centre = centreOf(
-    Vector.create(...regionIdsToWorldPos(task.regionId, task.subRegionId))
+  // A structure stands on its position, which can be anywhere within a tile.
+  const position = Vector.create(
+    ...regionIdsToWorldPos(task.regionId, task.subRegionId)
   );
-  const inRange = isInRange(entity, centre);
-  if (!inRange && world.entities.optGet(entity.id, "destination") == null) {
-    world.entities.add(
-      entity.id,
-      "destination",
-      destinationFor(entity, centre)
-    );
-  }
+  const inRange = approach(world, entity, position);
 
   const { done, changed } = tickTimer(task, inRange, time.now);
   const gatheredItem = structureDrops[structure.type];
 
   if (done) {
     if (gatheredItem != null) {
-      collect(entity, centre, world, into => {
+      collect(entity, position, world, into => {
         addItemToInventory(into, gatheredItem());
       });
     }
@@ -228,16 +199,7 @@ const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
   // Nothing to drop.
   if (inventory == null) return { done: true };
 
-  const centre = centreOf(task.target);
-  if (!isInRange(entity, centre)) {
-    if (world.entities.optGet(entity.id, "destination") == null) {
-      world.entities.add(
-        entity.id,
-        "destination",
-        destinationFor(entity, centre)
-      );
-    }
-
+  if (!approach(world, entity, centreOf(task.target))) {
     return { done: false, changed: false };
   }
 
@@ -256,15 +218,7 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
     return { done: true };
   }
 
-  if (!isInRange(entity, target, PLACE_RADIUS)) {
-    if (world.entities.optGet(entity.id, "destination") == null) {
-      world.entities.add(
-        entity.id,
-        "destination",
-        destinationFor(entity, target, PLACE_RADIUS)
-      );
-    }
-
+  if (!approach(world, entity, target, PLACE_RADIUS)) {
     return { done: false, changed: false };
   }
 
@@ -274,12 +228,26 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   return { done: true };
 };
 
+const placePileTask: TaskRunner<PlacePile> = ctx => {
+  const { entity, task, world } = ctx;
+  // The tile may have been taken since this was ordered.
+  if (!canPlacePile(world, task.target)) return { done: true };
+
+  if (!approach(world, entity, centreOf(task.target.copy().floor()))) {
+    return { done: false, changed: false };
+  }
+
+  createPile(world, task.target);
+  return { done: true };
+};
+
 const taskRunners: TaskRunners = {
   gatherTile: gatherTileTask,
   gatherEntity: gatherEntityTask,
   gatherStructure: gatherStructureTask,
   dropInventory: dropInventoryTask,
   placeItem: placeItemTask,
+  placePile: placePileTask,
 };
 
 export const taskSystem: ServerSystem = ({ world, time }) => {

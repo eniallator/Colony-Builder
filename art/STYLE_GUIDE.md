@@ -72,6 +72,7 @@ Ramps run **dark → light** (index 0 → 3).
 | robot     | `#8a4e22` `#d98a3a` `#f0b866` (+ visor/code/glow/led) | Robots (orange)            |
 | player    | teal tunic ramp, skin `#f0c8a0`, hair `#5a3a22`       | Player characters (teal)   |
 | belt      | dark steel rails and bed, amber arrows                | Conveyors                  |
+| pile      | earth ramp, and a cream, slate, clay and sage mix     | Piles                      |
 
 **Colour roles.** These carry meaning across the whole game, so keep them
 consistent as content grows:
@@ -243,6 +244,26 @@ A tile is built in three layers, in this order:
   pixel, so the `ground` line and the shadow match the walking sprites. The
   client shows it while the entity's front task is a gather that has an end
   time.
+- **Processing** is a 4-frame animation in every facing
+  (`<entityType>_process_<facing>`), for working on a pile or in a building.
+  Both hands, each an outlined 2×2 block, strike in turn in front of the
+  entity, whose body dips as one lands. Nothing flies off the blows, as a loose
+  pixel reads as a stray one. The hands stay clear of the face and no lower than
+  the `ground` line. A hand beyond the body is drawn behind it: both facing
+  away, where they peek out at the sides, and the far one side-on. No task shows
+  it yet.
+
+### Piles
+
+- A pile needs nothing to make, so it is drawn with no material of its own: a
+  ragged patch of ground cleared to bare earth, flat and without an outline,
+  reaching to about 1px inside the tile so the ground shows round it. It casts
+  no shadow, and entities stand on top of it.
+- `pile` is the patch alone. `pile_filled` adds a heap of 4 outlined shapes
+  (a shard, a block, a ball and a bar), each in its own muted colour. The heap
+  is general: it never shows which items the pile holds.
+- Zoomed out, the client draws its flat square at half a tile, so the ground
+  shows round it.
 
 ### Structures
 
@@ -312,7 +333,8 @@ A tile is built in three layers, in this order:
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Terrain `Tile` id `x`      | `x` (variants/frames in `atlas.json`)                                                                                                                                                                       |
 | `ItemId` `x`               | `item_x`                                                                                                                                                                                                    |
-| Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; gatherers (robot, player) also `x_gather_up`, `x_gather_down`, `x_gather_left`, `x_gather_right`                                                                     |
+| Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; workers (robot, player) also `x_gather_<facing>` and `x_process_<facing>`                                                                                            |
+| Entity type `pile`         | `pile` and `pile_filled`, as `client/src/render/pile-sprites.ts` lists                                                                                                                                      |
 | Structure id `x`           | the sprites `structureSprites[x]` lists: `tree`, `cactus`, `mushroom` and `fern` one named after them, `conveyor` the `conveyor_<facing>` and `conveyor_<facing>_turning_<clockwise\|anticlockwise>` family |
 | Renderer helper            | `shadow`, `shadow_small`                                                                                                                                                                                    |
 

@@ -3,6 +3,7 @@
 //
 // Imports the game's own registries, so there is no second list to keep in sync.
 
+import { PILE_SPRITES } from "../../client/src/render/pile-sprites.ts";
 import { structureSprites } from "../../client/src/render/structure-sprites.ts";
 import { allEntityTypes, itemRegistry, tiles } from "../../shared/src/index.ts";
 
@@ -21,14 +22,15 @@ const REQUIRED_SPRITES: Requirement[] = [
     id,
     sprite: `item_${id}`,
   })),
-  // "item" entities render the item's own icon, so they need no sprite.
+  // "item" entities render the item's own icon, so they need no sprite. Piles
+  // don't face any way.
   ...allEntityTypes
     .filter(type => type !== "item")
-    .map(type => ({
-      kind: "entity" as const,
-      id: type,
-      sprite: `${type}_down`,
-    })),
+    .flatMap(type =>
+      (type === "pile" ? Object.values(PILE_SPRITES) : [`${type}_down`]).map(
+        sprite => ({ kind: "entity" as const, id: type, sprite })
+      )
+    ),
   ...Object.entries(structureSprites).flatMap(([id, sprites]) =>
     sprites.map(sprite => ({ kind: "structure" as const, id, sprite }))
   ),

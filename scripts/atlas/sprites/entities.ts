@@ -15,6 +15,7 @@ import {
   type Point,
 } from "../core.ts";
 import { PALETTE } from "../palette.ts";
+import { blit } from "../png.ts";
 import { stamp } from "./compose.ts";
 import { directional, DIRS, type Sprite, type SpriteMeta } from "./define.ts";
 
@@ -227,6 +228,149 @@ const gatherSprites = (
     ...meta,
   }));
 
+// Processing: both hands working at something in front, striking in turn, 4
+// frames. The body dips (`lift` 0) as a hand lands and rises (1) between.
+// Hands are placed relative to where the left one lands facing the viewer, or
+// the near one lands side-on, as if facing right. The hands stay clear of the
+// face.
+interface Beat {
+  lift: number;
+  /** Hands in front of the body. */
+  near: readonly Point[];
+  /** Hands beyond the body, which hides them where they overlap. */
+  far: readonly Point[];
+}
+
+const BEATS: Record<"side" | "toward" | "away", readonly Beat[]> = {
+  side: [
+    { lift: 0, near: [[-1, 0]], far: [[-1, -3]] },
+    { lift: 1, near: [[-1, -2]], far: [[-1, -1]] },
+    { lift: 0, near: [[-1, -3]], far: [[-1, 0]] },
+    { lift: 1, near: [[-1, -1]], far: [[-1, -2]] },
+  ],
+  toward: [
+    {
+      lift: 0,
+      near: [
+        [0, 0],
+        [9, -2],
+      ],
+      far: [],
+    },
+    {
+      lift: 1,
+      near: [
+        [0, -1],
+        [9, -1],
+      ],
+      far: [],
+    },
+    {
+      lift: 0,
+      near: [
+        [0, -2],
+        [9, 0],
+      ],
+      far: [],
+    },
+    {
+      lift: 1,
+      near: [
+        [0, -1],
+        [9, -1],
+      ],
+      far: [],
+    },
+  ],
+  // Facing away, the work is hidden: both hands pump from behind the sides.
+  away: [
+    {
+      lift: 0,
+      near: [],
+      far: [
+        [0, -1],
+        [10, -4],
+      ],
+    },
+    {
+      lift: 1,
+      near: [],
+      far: [
+        [0, -3],
+        [10, -2],
+      ],
+    },
+    {
+      lift: 0,
+      near: [],
+      far: [
+        [0, -4],
+        [10, -1],
+      ],
+    },
+    {
+      lift: 1,
+      near: [],
+      far: [
+        [0, -2],
+        [10, -3],
+      ],
+    },
+  ],
+};
+const PROCESS = { frameSec: 0.12 };
+
+/** A 2x2 hand with its top left corner at `x`, `y`. */
+const handPixels = ([x, y]: Point, colour: string): Dot[] => [
+  [x, y, colour],
+  [x + 1, y, colour],
+  [x, y + 1, colour],
+  [x + 1, y + 1, colour],
+];
+
+/**
+ * An entity's processing frames in every facing. `anchors` says where the
+ * beat's hands are measured from: side-on (facing right), and otherwise.
+ * Facing away, each hand comes in by `tuck`, for a body too narrow to hide part
+ * of it where the beat has it.
+ */
+const processSprites = (
+  name: string,
+  draw: Draw,
+  anchors: { side: Point; front: Point; tuck: number },
+  hand: string,
+  meta: SpriteMeta
+): Sprite[] =>
+  DIRS.map(dir => ({
+    name: `${name}_process_${dir}`,
+    frames: BEATS[SWING_OF[dir]].map(({ lift, near, far }) => {
+      const [ax, ay] = SWING_OF[dir] === "side" ? anchors.side : anchors.front;
+      // Facing left mirrors facing right; a hand is 2px wide.
+      const place = ([dx, dy]: Point): Point => [
+        dir === "left" ? TILE - 2 - (ax + dx) : ax + dx,
+        ay + dy,
+      ];
+      const handsAt = (at: readonly Point[]) =>
+        at.flatMap(point => handPixels(place(point), hand));
+      // The left hand comes in rightwards, and the right one leftwards.
+      const tucked =
+        dir === "up"
+          ? far.map(([dx, dy]): Point => [
+              dx + (dx > 0 ? -anchors.tuck : anchors.tuck),
+              dy,
+            ])
+          : far;
+      // Back to front: the far hands, the body over them, then the rest.
+      const s = blank();
+      drawOutlined(s, handsAt(tucked));
+      blit(s, TILE, draw(dir, lift), 0, 0);
+      drawOutlined(s, handsAt(near));
+      return s;
+    }),
+    ...PROCESS,
+    ...meta,
+  }));
+
 // Every sprite of an entity shares one zoomed-out colour.
 const ROBOT = { colour: PALETTE.flat.robot };
 const PLAYER = { colour: PALETTE.flat.player };
@@ -236,4 +380,18 @@ export const entities = [
   ...directional("player", 2, player, { ...WALK, ...PLAYER }),
   ...gatherSprites("robot", robot, [13, 9], PALETTE.robot.light, ROBOT),
   ...gatherSprites("player", player, [12, 11], PALETTE.player.skin, PLAYER),
+  ...processSprites(
+    "robot",
+    robot,
+    { side: [13, 11], front: [2, 11], tuck: 0 },
+    PALETTE.robot.light,
+    ROBOT
+  ),
+  ...processSprites(
+    "player",
+    player,
+    { side: [12, 12], front: [2, 12], tuck: 1 },
+    PALETTE.player.skin,
+    PLAYER
+  ),
 ];

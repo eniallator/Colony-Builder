@@ -432,14 +432,14 @@ describe("terrain", () => {
 describe("changed regions", () => {
   const origin = regionPosToId(0, 0);
   const northWest = regionPosToId(-1, -1);
-  // Sub-regions step in fractions of a tile, so this is a region's last tile.
-  const lastTile = (REGION_SIDE_LENGTH - 1) * REGION_SIDE_LENGTH;
-  // Players are equally far from `corner` of the origin region and `opposite` in
-  // the north west one, and from `east` and `south`.
-  const corner = subRegionPosToId(0, 0);
+  // Sub-regions step in fractions of a tile, and this is a region's last step.
+  const lastStep = REGION_SIDE_LENGTH ** 2 - 1;
+  // Players start at the world's origin, equally far from `corner` of the origin
+  // region and `opposite` in the north west one, and from `east` and `south`.
+  const corner = subRegionPosToId(1, 1);
   const east = subRegionPosToId(1, 0);
   const south = subRegionPosToId(0, 1);
-  const opposite = subRegionPosToId(lastTile, lastTile);
+  const opposite = subRegionPosToId(lastStep, lastStep);
   const treeSubs = [corner, east, south, opposite];
 
   /** Flat terrain with the same few trees in every region. */

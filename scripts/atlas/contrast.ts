@@ -83,7 +83,9 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
       .filter(type => type !== "item")
       .map(id => ({
         id,
-        sprites: spriteNames.filter(name => name.startsWith(`${id}_`)),
+        sprites: spriteNames.filter(
+          name => name === id || name.startsWith(`${id}_`)
+        ),
         grounds: tiles,
       })),
     ...Object.keys(itemRegistry).map(id => ({

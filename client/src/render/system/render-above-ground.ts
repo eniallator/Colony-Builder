@@ -2,6 +2,7 @@ import {
   conveyorFootprint,
   ITEM_TILES,
   REGION_SIDE_LENGTH,
+  type EntityId,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
@@ -10,16 +11,21 @@ import { Vector } from "vectyped";
 import type { ClientSystem } from "../../system.ts";
 import type { ClickableTarget } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
+import { PILE_SPRITES } from "../pile-sprites.ts";
 import { usesTextures } from "../sprite.ts";
 import { conveyorSpriteName } from "../structure-sprites.ts";
 import { conveyorBend } from "./conveyor-bend.ts";
 import {
   paintConveyor,
+  paintSprite,
   paintWithShadow,
   sqrDistToSpriteMiddle,
   type Painter,
 } from "./painter.ts";
 import { screenOrigin } from "./screen.ts";
+
+/** How many tiles wide a pile's flat square is, zoomed out. */
+const FLAT_PILE_TILES = 0.5;
 
 /** Something above the ground, to be painted in depth order. */
 interface AboveGround {
@@ -60,6 +66,13 @@ export const renderAboveGround: ClientSystem = ({
   ctx.imageSmoothingEnabled = pxPerTile < atlas.tileSize;
 
   const footOf = (pos: Vector<2>) => pos.copy().multiply(pxPerTile).add(origin);
+  /** One of the items an entity holds, if it holds any. */
+  const heldBy = (id: EntityId) => {
+    const inventory = world.entities.optGet(id, "inventory");
+    return inventory != null
+      ? typedKeys(inventory).find(key => inventory[key] != null)
+      : undefined;
+  };
   const aboveGround: AboveGround[] = [];
 
   const clicked: [dist: number, target: ClickableTarget | null] = [
@@ -172,11 +185,7 @@ export const renderAboveGround: ClientSystem = ({
       }
 
       case "item": {
-        const itemInv = world.entities.optGet(id, "inventory");
-        const itemId =
-          itemInv != null
-            ? typedKeys(itemInv).find(key => itemInv[key] != null)
-            : null;
+        const itemId = heldBy(id);
 
         if (itemId != null) {
           // Resting on a belt, it is held above the ground.
@@ -208,6 +217,31 @@ export const renderAboveGround: ClientSystem = ({
             },
           });
         }
+        break;
+      }
+
+      case "pile": {
+        const name =
+          heldBy(id) != null ? PILE_SPRITES.filled : PILE_SPRITES.empty;
+        // Its art covers its tile. Zoomed out it's an opaque square, so a
+        // smaller one, leaving the ground in view round it.
+        const tiles = painter.textured ? 1 : FLAT_PILE_TILES;
+        // Centred on the tile, so standing on its own bottom edge.
+        const bottom = pos.copy().add([0, tiles / 2]);
+
+        considerTarget(
+          { domain: "entity", type: entityType, id },
+          name,
+          bottom,
+          tiles * pxPerTile
+        );
+        aboveGround.push({
+          // The tile's top edge, so everything standing on it is drawn after it.
+          depth: pos.y() - 0.5,
+          paint: () => {
+            paintSprite(painter, name, footOf(bottom), tiles * pxPerTile);
+          },
+        });
         break;
       }
 

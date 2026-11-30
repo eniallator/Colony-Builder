@@ -1,5 +1,6 @@
 import {
   createItem,
+  createPile,
   createPlayer,
   createRobot,
   FACINGS,
@@ -18,6 +19,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
+import { PILE_SPRITES } from "../pile-sprites.ts";
 import { variantIndex } from "../sprite.ts";
 import { conveyorSpriteName } from "../structure-sprites.ts";
 import { renderAboveGround } from "./render-above-ground.ts";
@@ -59,6 +61,7 @@ const spriteNames = [
   ...FACINGS.map(dir => conveyorSpriteName(dir)),
   ...entitySprites,
   ...itemIds.map(id => `item_${id}`),
+  ...Object.values(PILE_SPRITES),
 ];
 const FRAMES = 2;
 
@@ -483,6 +486,94 @@ describe("renderAboveGround", () => {
           itemY({ type: "conveyor", data: { ...beltData, facing: flat } })
         ).toBe(itemY(undefined));
       });
+    });
+  });
+
+  describe("piles", () => {
+    // The middle of the tile, which the camera is centred on.
+    const middle = here.copy().add(0.5);
+    const tileOnScreen = [
+      middleX - PX_PER_TILE / 2,
+      middleY - PX_PER_TILE / 2,
+      PX_PER_TILE,
+      PX_PER_TILE,
+    ];
+
+    const withPile = (held: boolean) => {
+      const world = new World();
+      const id = createPile(world, here.copy());
+      if (held) {
+        world.entities.add(id, "inventory", {
+          [itemId]: { count: 1, data: true },
+        });
+      }
+      return { world, id };
+    };
+
+    it.each([
+      [false, PILE_SPRITES.empty],
+      [true, PILE_SPRITES.filled],
+    ])(
+      "covers its tile, with no shadow, when it holds something: %s",
+      (held, name) => {
+        const { world } = withPile(held);
+
+        const { context } = run(world, middle);
+
+        expect(drawnNames(context)).toEqual([name]);
+        expect(context.drawImage.mock.calls[0]?.slice(5)).toEqual(tileOnScreen);
+      }
+    );
+
+    it("looks empty once its slots are emptied", () => {
+      const { world, id } = withPile(false);
+      world.entities.add(id, "inventory", { [itemId]: undefined });
+
+      const { context } = run(world, middle);
+
+      expect(drawnNames(context)).toEqual([PILE_SPRITES.empty]);
+    });
+
+    it("is drawn before whatever stands on its tile", () => {
+      const { world } = withPile(false);
+      // Near the top of the tile, higher up than the pile's own position.
+      createRobot(world, here.copy().add([0.5, 0.1]));
+
+      const { context } = run(world, middle);
+
+      expect(drawnNames(context)).toEqual([
+        PILE_SPRITES.empty,
+        "shadow",
+        "robot_down",
+      ]);
+    });
+
+    it("is a smaller square when zoomed out, leaving the ground in view", () => {
+      const { world } = withPile(false);
+      // Still zoomed out, with the flat square on whole pixels.
+      const zoom = 2;
+      const side = 2 ** zoom / 2;
+
+      const { context } = run(world, middle, {
+        camera: { center: middle.copy(), zoom },
+      });
+
+      expect(context.fillRect).toHaveBeenCalledExactlyOnceWith(
+        middleX - side / 2,
+        middleY - side / 2,
+        side,
+        side
+      );
+    });
+
+    it("is targeted by a click on its tile", () => {
+      const { world, id } = withPile(false);
+
+      const details = run(world, middle, {
+        click: [middleX - PX_PER_TILE / 4, middleY - PX_PER_TILE / 4],
+      }).args.pointerDetails.value;
+
+      expect(details.target).toEqual({ domain: "entity", type: "pile", id });
     });
   });
 

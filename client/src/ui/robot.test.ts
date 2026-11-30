@@ -142,6 +142,15 @@ describe("describeTask", () => {
     ).toEqual(["Place", `${itemId.replaceAll("_", " ")} at 7, 0`]);
   });
 
+  it("says where a pile will be placed", () => {
+    expect(
+      describeTask(new World(), {
+        type: "placePile",
+        target: Vector.create(7.5, 0),
+      })
+    ).toEqual(["Place", "pile at 7, 0"]);
+  });
+
   it("throws on a task it does not know", () => {
     expect(() =>
       describeTask(new World(), { type: "unknown" } as never)

@@ -1,9 +1,13 @@
 import {
   addTasks,
+  createPile,
   createPlayer,
   createRobot,
+  REGION_SIDE_LENGTH,
   regionPosToId,
   TASK_MODES,
+  tiles,
+  tileToId,
   unsafeEntityId,
   unsafeTaskId,
   World,
@@ -339,6 +343,38 @@ describe("messageHandler", () => {
 
         add(robot, gatherEntity(robot));
 
+        expect(tasksOf(robot)).toEqual([]);
+      });
+
+      it("lets a player, but not a robot, place a pile", () => {
+        const { world, player, robot, add, tasksOf } = setup();
+        // Any ground which isn't water will do.
+        const ground =
+          tiles.find(tile => tile !== "water") ??
+          raise(new Error("Every tile is water"));
+        world.terrain.add(
+          origin,
+          Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
+            tileToId(ground)
+          )
+        );
+        const place: Task = { type: "placePile", target: Vector.create(3, 4) };
+
+        add(player, place);
+        add(robot, place);
+
+        expect(tasksOf(player)).toEqual([place]);
+        expect(tasksOf(robot)).toEqual([]);
+      });
+
+      it("lets a player, but not a robot, pick a pile up", () => {
+        const { world, player, robot, add, tasksOf } = setup();
+        const pile = createPile(world, Vector.create(3, 4));
+
+        add(player, gatherEntity(pile));
+        add(robot, gatherEntity(pile));
+
+        expect(tasksOf(player)).toEqual([gatherEntity(pile)]);
         expect(tasksOf(robot)).toEqual([]);
       });
 

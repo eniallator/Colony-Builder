@@ -3,6 +3,7 @@ import {
   cleanTask,
   type ClientMessage,
   type EntityId,
+  type Task,
   type TaskId,
   type TaskList,
   type World,
@@ -44,6 +45,12 @@ const editTasks = (
   }
   world.entities.add(id, "taskList", taskList);
 };
+
+/** Whether `task` uses a pile, which only players can do. */
+const usesPile = (world: World, task: Task): boolean =>
+  task.type === "placePile" ||
+  (task.type === "gatherEntity" &&
+    world.entities.optGet(task.id, "type") === "pile");
 
 export const messageHandler = (
   state: State,
@@ -87,7 +94,9 @@ export const messageHandler = (
           .filter(
             task =>
               isValidTask(state.world, task) &&
-              !(task.type === "gatherEntity" && task.id === message.id)
+              !(task.type === "gatherEntity" && task.id === message.id) &&
+              // The only others whose tasks can be edited are robots.
+              (message.id === playerId || !usesPile(state.world, task))
           )
           .map(cleanTask);
         // A player only works on their latest order.

@@ -1,5 +1,6 @@
 import {
   addTasks,
+  createPile,
   createPlayer,
   createRobot,
   FACINGS,
@@ -120,7 +121,8 @@ const gather = (endsAt?: number): GatherTile => ({
   endsAt,
 });
 
-const drop: Task = { type: "dropInventory", target: target.copy() };
+// Ordered on a tile, as the client does it.
+const drop: Task = { type: "dropInventory", target: target.copy().floor() };
 
 /** What each item lying on the ground holds. */
 const droppedIn = (world: World) =>
@@ -141,7 +143,7 @@ const belt: StructureData = {
 };
 
 // Tasks act on the centre of their target tile.
-const centre = () => target.copy().add(0.5);
+const centre = () => target.copy().floor().add(0.5);
 const nearTarget = centre;
 
 const placeableId =
@@ -178,16 +180,27 @@ describe("taskSystem", () => {
   });
 
   describe("gatherTile", () => {
-    it("sends the entity to within reach of the target", () => {
-      const world = worldWithTile("iron_deposit");
-      const id = createRobot(world, Vector.zero(2), [gather()]);
+    // Points across the tile `target` is on.
+    it.each([
+      [5, 5],
+      [5.5, 5.5],
+      [5.9, 5.1],
+    ])(
+      "sends the entity to within reach of the tile's middle, clicked at %s, %s",
+      (x, y) => {
+        const world = worldWithTile("iron_deposit");
+        const task = { ...gather(), target: Vector.create(x, y) };
+        const id = createRobot(world, Vector.zero(2), [task]);
 
-      taskSystem({ world, dt: 1 });
+        taskSystem({ world, dt: 1 });
 
-      const destination = world.entities.get(id, "destination");
-      expect(destination.distTo(centre())).toBeCloseTo(TASK_RADIUS, 2);
-      expect(destination.distTo(centre())).toBeLessThan(TASK_RADIUS);
-    });
+        const destination = world.entities.get(id, "destination");
+        expect(destination.distTo(centre())).toBeCloseTo(TASK_RADIUS, 2);
+        expect(destination.distTo(centre())).toBeLessThan(TASK_RADIUS);
+        // The task still says where was clicked.
+        expect(task.target.toArray()).toEqual([x, y]);
+      }
+    );
 
     it("starts gathering once it arrives at the destination it was sent to", () => {
       const world = worldWithTile("iron_deposit");
@@ -445,6 +458,24 @@ describe("taskSystem", () => {
       expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
     });
 
+    it.each<[string, Inventory]>([
+      ["a loaded", { log: { count: 2, data } }],
+      ["an empty", {}],
+    ])("takes everything out of %s pile, removing it", (_name, held) => {
+      const world = new World();
+      const pile = createPile(world, target.copy());
+      world.entities.add(pile, "inventory", structuredClone(held));
+      const gatherer = createPlayer(world, target.copy());
+      world.entities.add(gatherer, "inventory", {});
+      queue(world, gatherer, gatherOf(pile));
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(gatherer, "inventory")).toEqual(held);
+      expect(world.entities.optGet(pile, "position")).toBeUndefined();
+      expect(tasksOf(world, gatherer)).toEqual([]);
+    });
+
     it.each([
       [
         "a player",
@@ -469,10 +500,11 @@ describe("taskSystem", () => {
     // A structure on a world position, plus the task that gathers it.
     const structureOf = (
       world: World,
-      type: Exclude<StructureType, "conveyor">
+      type: Exclude<StructureType, "conveyor">,
+      [x, y]: [number, number] = [30, 40]
     ) => {
-      world.structures.addStructureAt(30, 40, { type, data: true });
-      const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+      world.structures.addStructureAt(x, y, { type, data: true });
+      const [regionId, subRegionId] = worldPosToRegionIds(x, y);
       return {
         regionId,
         subRegionId,
@@ -486,18 +518,28 @@ describe("taskSystem", () => {
       };
     };
 
-    it("sends the entity to within reach of the structure", () => {
-      const world = new World();
-      const { position, task } = structureOf(world, "tree");
-      const id = createRobot(world, Vector.zero(2), [task()]);
+    it.each<[number, number]>([
+      [30, 40],
+      [30.5, 40.5],
+      [30.9375, 40.0625],
+    ])(
+      "sends the entity to within reach of a structure standing at %s, %s",
+      (x, y) => {
+        const world = new World();
+        const { task } = structureOf(world, "tree", [x, y]);
+        const start = Vector.zero(2);
+        const id = createRobot(world, start.copy(), [task()]);
 
-      taskSystem({ world, dt: 1 });
+        taskSystem({ world, dt: 1 });
 
-      const destination = world.entities.get(id, "destination");
-      expect(destination.distTo(position.copy().add(0.5))).toBeLessThan(
-        TASK_RADIUS
-      );
-    });
+        // As far as it need go: just in reach, on the straight line there.
+        const stands = Vector.create(x, y);
+        const destination = world.entities.get(id, "destination");
+        expect(destination.distTo(stands)).toBeCloseTo(TASK_RADIUS, 2);
+        expect(destination.distTo(stands)).toBeLessThan(TASK_RADIUS);
+        expect(destination.distTo(start)).toBeLessThan(stands.distTo(start));
+      }
+    );
 
     it("does not set a new destination while one is pending", () => {
       const world = new World();
@@ -515,7 +557,7 @@ describe("taskSystem", () => {
       const world = new World();
       const { position, task } = structureOf(world, "tree");
       const gathering = task();
-      const id = createRobot(world, position.copy().add(0.5), [gathering]);
+      const id = createRobot(world, position.copy(), [gathering]);
 
       taskSystem({ world, dt: 1 });
 
@@ -534,7 +576,7 @@ describe("taskSystem", () => {
       (type, item) => {
         const world = new World();
         const { position, task } = structureOf(world, type);
-        const id = createRobot(world, position.copy().add(0.5), [task()]);
+        const id = createRobot(world, position.copy(), [task()]);
 
         runGather(world);
 
@@ -546,7 +588,7 @@ describe("taskSystem", () => {
       const world = new World();
       const { position, task } = structureOf(world, "tree");
       world.structures.addStructureAt(30, 40, belt);
-      const id = createRobot(world, position.copy().add(0.5), [task()]);
+      const id = createRobot(world, position.copy(), [task()]);
 
       runGather(world);
 
@@ -559,7 +601,7 @@ describe("taskSystem", () => {
         world,
         "tree"
       );
-      createRobot(world, position.copy().add(0.5), [task()]);
+      createRobot(world, position.copy(), [task()]);
 
       runGather(world);
 
@@ -574,7 +616,7 @@ describe("taskSystem", () => {
         world,
         "tree"
       );
-      createRobot(world, position.copy().add(0.5), [task()]);
+      createRobot(world, position.copy(), [task()]);
 
       taskSystem({ world, dt: 0 });
       taskSystem({ world, dt: TASK_DURATION / 2 });
@@ -592,7 +634,7 @@ describe("taskSystem", () => {
           type: "cactus",
           data: true,
         });
-        createRobot(world, position.copy().add(0.5), [task()]);
+        createRobot(world, position.copy(), [task()]);
         world.flushAllDirtyRegions();
 
         runGather(world);
@@ -603,7 +645,7 @@ describe("taskSystem", () => {
       it("leaves the region clean until the structure has been gathered", () => {
         const world = new World();
         const { position, task } = structureOf(world, "tree");
-        createRobot(world, position.copy().add(0.5), [task()]);
+        createRobot(world, position.copy(), [task()]);
         world.flushAllDirtyRegions();
 
         taskSystem({ world, dt: TASK_DURATION / 2 });
@@ -617,7 +659,7 @@ describe("taskSystem", () => {
           world,
           "tree"
         );
-        createRobot(world, position.copy().add(0.5), [task()]);
+        createRobot(world, position.copy(), [task()]);
         world.structures.deleteStructure(regionId, subRegionId);
         world.flushAllDirtyRegions();
 
@@ -630,7 +672,7 @@ describe("taskSystem", () => {
     it("does not repeat the task once the structure has been gathered", () => {
       const world = new World();
       const { position, task } = structureOf(world, "tree");
-      const id = createRobot(world, position.copy().add(0.5), [task()]);
+      const id = createRobot(world, position.copy(), [task()]);
       const { mode } = world.entities.get(id, "taskList");
 
       runGather(world);
@@ -837,6 +879,53 @@ describe("taskSystem", () => {
     });
   });
 
+  describe("placePile", () => {
+    // `target` is the middle of its tile, where the pile goes.
+    const ordered = (from: Vector<2>) => {
+      const world = worldWithTile("iron_deposit");
+      const task: Task = { type: "placePile", target: target.copy().add(0.4) };
+      const id = createRobot(world, from, [task]);
+      const piles = () =>
+        world.entities
+          .query("type")
+          .filter(pile => world.entities.get(pile, "type") === "pile")
+          .map(pile => world.entities.get(pile, "position"));
+      return { world, id, task, piles };
+    };
+
+    it("sends the entity to within reach of the tile's middle", () => {
+      const { world, id, task, piles } = ordered(Vector.zero(2));
+
+      taskSystem({ world, dt: 1 });
+
+      const destination = world.entities.get(id, "destination");
+      expect(destination.distTo(target)).toBeCloseTo(TASK_RADIUS, 2);
+      expect(destination.distTo(target)).toBeLessThan(TASK_RADIUS);
+      expect(tasksOf(world, id)).toEqual([task]);
+      expect(piles()).toEqual([]);
+    });
+
+    it("places a pile on the tile once in reach, and does not repeat", () => {
+      const { world, id, piles } = ordered(target.copy());
+
+      taskSystem({ world, dt: 1 });
+
+      expect(piles()).toEqual([target]);
+      expect(tasksOf(world, id)).toEqual([]);
+    });
+
+    it("is dropped, without going there, once the tile is taken", () => {
+      const { world, id, piles } = ordered(Vector.zero(2));
+      createPile(world, target.copy());
+
+      taskSystem({ world, dt: 1 });
+
+      expect(piles()).toHaveLength(1);
+      expect(tasksOf(world, id)).toEqual([]);
+      expect(world.entities.optGet(id, "destination")).toBeUndefined();
+    });
+  });
+
   describe("task list", () => {
     it("moves a finished task to the back when repeating", () => {
       const world = new World();
@@ -1029,6 +1118,16 @@ describe("taskSystem", () => {
 });
 
 describe("isValidTask", () => {
+  it("allows a pile only on a tile which can take one", () => {
+    const world = worldWithTile("iron_deposit");
+    const task: Task = { type: "placePile", target: target.copy() };
+    expect(isValidTask(world, task)).toBe(true);
+
+    createPile(world, target.copy());
+
+    expect(isValidTask(world, task)).toBe(false);
+  });
+
   it("allows gathering only a tile that drops something", () => {
     expect(isValidTask(worldWithTile("iron_deposit"), gather())).toBe(true);
     expect(isValidTask(worldWithTile(barrenTile), gather())).toBe(false);
@@ -1059,6 +1158,8 @@ describe("isValidTask", () => {
 
     expect(isValidTask(world, gatherOf(robot))).toBe(true);
     expect(isValidTask(world, gatherOf(player))).toBe(false);
+    const pile = createPile(world, target.copy());
+    expect(isValidTask(world, gatherOf(pile))).toBe(true);
     world.entities.despawn(robot);
     expect(isValidTask(world, gatherOf(robot))).toBe(false);
   });

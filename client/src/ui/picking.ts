@@ -20,11 +20,22 @@ export type PickedTask =
 /** What the player is picking a target for, and whose task list it will join. */
 export type Picking = PickedTask & { entityId: EntityId };
 
-const depositTitles: Partial<Record<Tile, string>> = {
+export const tileTitles: Record<Tile, string> = {
+  grass: "Grass",
+  marsh: "Marsh",
+  moss: "Moss",
+  water: "Water",
+  sand: "Sand",
+  stone: "Stone",
   iron_deposit: "Iron Deposit",
   copper_deposit: "Copper Deposit",
-  stone: "Stone",
 };
+
+const gatherableTiles: ReadonlySet<Tile> = new Set([
+  "iron_deposit",
+  "copper_deposit",
+  "stone",
+] satisfies Tile[]);
 
 /** What can be gathered at the pointer, and the task which would gather it. */
 export const gatherableAt = (
@@ -34,10 +45,9 @@ export const gatherableAt = (
   if (target == null) {
     if (worldPos == null) return null;
     const tile = world.terrain.optTileAt(...worldPos.toArray());
-    const title = tile != null ? depositTitles[tile] : undefined;
-    return title != null
+    return tile != null && gatherableTiles.has(tile)
       ? {
-          title,
+          title: tileTitles[tile],
           task: { type: "gatherTile", target: worldPos, endsAt: undefined },
         }
       : null;
