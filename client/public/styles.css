@@ -841,15 +841,15 @@ dialog {
       }
 
       /* Grouped with the row's body: as tall as it, with no gap between. */
-      .place {
+      .place,
+      .drop {
         position: relative;
         flex: none;
         justify-content: center;
         width: calc(var(--art-px) * 12 + var(--px-border) * 2);
-        /* Over the body's edge, leaving a single line between them. */
+        /* Over its neighbour's edge, leaving a single line between them. */
         margin-left: calc(var(--art-px) * -1);
         padding: 0;
-        --px-icon: var(--ui-icon-reticle);
 
         /* Out of the flow, so it can't make the row any taller. */
         .px-icon {
@@ -863,10 +863,19 @@ dialog {
           background-color: var(--px-button-disabled);
           cursor: default;
 
-          .px-icon {
+          /* One which only needs more of the item keeps its reticle. */
+          &:not(.short) .px-icon {
             display: none;
           }
         }
+      }
+
+      .place {
+        --px-icon: var(--ui-icon-reticle);
+      }
+
+      .drop {
+        --px-icon: var(--ui-icon-drop);
       }
     }
   }

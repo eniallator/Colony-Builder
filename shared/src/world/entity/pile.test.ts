@@ -8,7 +8,7 @@ import { World } from "../index.ts";
 import { worldPosToRegionIds } from "../region.ts";
 import { tiles, tileToId, type Tile } from "../terrain/types.ts";
 import { createItem } from "./item.ts";
-import { canPlacePile, createPile } from "./pile.ts";
+import { canPlacePile, createPile, pileAt } from "./pile.ts";
 
 const ground =
   tiles.find(tile => tile !== "water") ??
@@ -92,6 +92,27 @@ describe("canPlacePile", () => {
     createItem(world, { id: itemId, count: 1, data: true }, centre.copy());
 
     expect(canPlacePile(world, spot)).toBe(true);
+  });
+});
+
+describe("pileAt", () => {
+  it.each([
+    [20, 6],
+    [20.9, 6.9],
+  ])("finds the pile over a tile from %s, %s", (x, y) => {
+    const world = new World();
+    const id = createPile(world, spot);
+
+    expect(pileAt(world, Vector.create(x, y))).toBe(id);
+  });
+
+  it("finds no pile beside one, nor in whatever else lies there", () => {
+    const world = new World();
+    createPile(world, spot.copy().add([1, 0]));
+    const [itemId] = itemIds;
+    createItem(world, { id: itemId, count: 1, data: true }, centre.copy());
+
+    expect(pileAt(world, spot)).toBeUndefined();
   });
 });
 

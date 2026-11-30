@@ -24,6 +24,7 @@ const player: Components = {
   destination: Vector.create(4, 8),
   speed: 3,
   canPickup: undefined,
+  pickupDenied: undefined,
   conveyable: undefined,
   inventory: { [heldItem]: { data: itemData, count: 5 } },
   taskList: undefined,
@@ -36,6 +37,7 @@ const robot: Components = {
   destination: undefined,
   speed: 2,
   canPickup: undefined,
+  pickupDenied: undefined,
   conveyable: undefined,
   inventory: {},
   taskList: {
@@ -61,6 +63,7 @@ const item: Components = {
   destination: undefined,
   speed: undefined,
   canPickup: true,
+  pickupDenied: unsafeEntityId(1),
   conveyable: true,
   inventory: undefined,
   taskList: undefined,

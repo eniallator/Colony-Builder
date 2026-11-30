@@ -1,6 +1,7 @@
 import type { Vector } from "vectyped";
 
 import type { ItemId } from "../item/types.ts";
+import { canPlacePile, createPile, PILE_ROCK } from "./entity/pile.ts";
 import { createRobot } from "./entity/robot.ts";
 import type { EntityType } from "./entity/types.ts";
 import type { World } from "./index.ts";
@@ -15,6 +16,8 @@ export type PlacedKind =
   | { domain: "structure"; type: StructureType };
 
 export type Placeable = PlacedKind & {
+  /** How many of the item placing it uses up. */
+  cost: number;
   /** Puts it into the world. */
   place: (world: World, position: Vector<2>) => void;
   /** All of these must allow the spot. */
@@ -23,7 +26,20 @@ export type Placeable = PlacedKind & {
 
 /** The items which can be placed. */
 export const placeables: Partial<Record<ItemId, Placeable>> = {
-  robot: { domain: "entity", type: "robot", place: createRobot, rules: [] },
+  robot: {
+    domain: "entity",
+    type: "robot",
+    cost: 1,
+    place: createRobot,
+    rules: [],
+  },
+  rock: {
+    domain: "entity",
+    type: "pile",
+    cost: PILE_ROCK,
+    place: createPile,
+    rules: [canPlacePile],
+  },
 };
 
 /** What placing `itemId` at `position` would put there, if that's allowed. */

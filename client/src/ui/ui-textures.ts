@@ -14,6 +14,7 @@ const UI_SPRITES = tuple(
   "icon_fullscreen",
   "icon_windowed",
   "icon_reticle",
+  "icon_drop",
   "icon_rest",
   "icon_once",
   "icon_loop"

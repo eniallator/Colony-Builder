@@ -64,19 +64,12 @@ export const encPlaceItem = encObjectOf({
 });
 export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
 
-export const encPlacePile = encObjectOf({
-  type: encExact("placePile"),
-  target: encVec2,
-});
-export type PlacePile = EncodableWritableType<typeof encPlacePile>;
-
 export const encTask = encUnionOf(
   encGatherTile,
   encGatherEntity,
   encGatherStructure,
   encDropInventory,
-  encPlaceItem,
-  encPlacePile
+  encPlaceItem
 );
 export type Task = EncodableWritableType<typeof encTask>;
 

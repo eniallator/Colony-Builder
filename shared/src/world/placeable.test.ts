@@ -6,11 +6,13 @@ import { itemIds } from "../item/types.ts";
 import { placeableAt, placeables, type PlacementRule } from "./placeable.ts";
 import { World } from "./world.ts";
 
+// One with no rules of its own, so only those a test adds apply.
 const itemId =
-  itemIds.find(id => placeables[id] != null) ??
-  raise(new Error("Nothing can be placed"));
+  itemIds.find(id => placeables[id]?.rules.length === 0) ??
+  raise(new Error("Nothing can be placed anywhere"));
 const placeable = placeables[itemId] ?? raise(new Error("Not placeable"));
-const position = Vector.create(3, 4);
+// A tile's middle, which is where whatever covers a tile goes.
+const position = Vector.create(3.5, 4.5);
 
 describe("placeables", () => {
   it.each(Object.entries(placeables))(

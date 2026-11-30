@@ -1,4 +1,4 @@
-import { canPlacePile, type Task, type World } from "@colony-builder/shared";
+import type { Task, World } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils";
 import { memoize } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
@@ -16,7 +16,7 @@ import {
   type SelectOption,
 } from "../../ui/clickable.ts";
 import { openDialog, type Dialog } from "../../ui/dialog.ts";
-import { gatherableAt, tileTitles } from "../../ui/picking.ts";
+import { gatherableAt } from "../../ui/picking.ts";
 import type { Stateful } from "../../ui/types.ts";
 import { paintUiTextures } from "../../ui/ui-textures.ts";
 import { getAtlas } from "../atlas.ts";
@@ -27,8 +27,6 @@ import { hidePickingHud, renderPickingHud } from "./picking-hud.ts";
 interface Shown {
   /** The click this popover belongs to. */
   details: PointerDetails;
-  /** The labels of the options it offers. */
-  labels: string;
   popover: HTMLElement;
 }
 
@@ -77,9 +75,6 @@ export const footPosOf = (
   }
 };
 
-const labelsOf = ({ options }: AnyClickableSelect) =>
-  options.map(({ label }) => label).join();
-
 const showPopover = (
   details: PointerDetails,
   select: AnyClickableSelect
@@ -103,7 +98,7 @@ const showPopover = (
 
   document.body.append(popover);
   popover.showPopover();
-  return { details, labels: labelsOf(select), popover };
+  return { details, popover };
 };
 
 /**
@@ -205,28 +200,16 @@ const runFor = (
   order: (task: Task) => void,
   dialog: Stateful<Dialog | null>
 ) => {
-  const { target, worldPos } = details;
-  if (target?.domain === "entity") {
-    return entityRunFor(target, order, dialog);
+  if (details.target?.domain === "entity") {
+    return entityRunFor(details.target, order, dialog);
   }
-
   const gatherable = gatherableAt(details, world);
-  const options: SelectOption<Task>[] =
-    gatherable != null ? [{ label: "Gather", value: gatherable.task }] : [];
-  // The ground, if that's what was clicked, may take a pile too.
-  const ground = target == null ? worldPos : null;
-  if (ground != null && canPlacePile(world, ground)) {
-    options.push({
-      label: "Place pile",
-      value: { type: "placePile", target: ground.copy().floor() },
-    });
-  }
-
-  const tile =
-    ground != null ? world.terrain.optTileAt(...ground.toArray()) : undefined;
-  const title = tile != null ? tileTitles[tile] : gatherable?.title;
-  return title != null && options.length > 0
-    ? clickableSelect(title, options, order)
+  return gatherable != null
+    ? clickableSelect(
+        gatherable.title,
+        [{ label: "Gather", value: gatherable.task }],
+        order
+      )
     : null;
 };
 
@@ -275,9 +258,8 @@ const renderClickHud = ({
     return;
   }
 
-  // Every click makes a new `details`, so this is one popover per click, made
-  // afresh if what it can offer changes.
-  if (shown?.details !== details || shown.labels !== labelsOf(run)) {
+  // Every click makes a new `details`, so this is one popover per click.
+  if (shown?.details !== details) {
     dismiss();
     shown = showPopover(details, run);
   }

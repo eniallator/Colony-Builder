@@ -24,6 +24,21 @@ describe("createItem", () => {
     expect(world.entities.optGet(id, "speed")).toBeUndefined();
   });
 
+  it("denies nobody picking it up unless somebody dropped it", () => {
+    const world = new World();
+    const id = createItem(world, item, Vector.zero(2));
+
+    expect(world.entities.optGet(id, "pickupDenied")).toBeUndefined();
+  });
+
+  it("denies whoever dropped it", () => {
+    const world = new World();
+    const droppedBy = world.entities.spawn();
+    const id = createItem(world, item, Vector.zero(2), droppedBy);
+
+    expect(world.entities.get(id, "pickupDenied")).toBe(droppedBy);
+  });
+
   it("spawns at the given position", () => {
     const world = new World();
     const id = createItem(world, item, Vector.create(-1, 2));

@@ -88,12 +88,12 @@ export const tickTimer = (
  * without one drops it all at `position` instead.
  */
 export const collect = (
-  { inventory }: EntityParams,
+  { id, inventory }: EntityParams,
   position: Vector<2>,
   world: World,
   fill: (into: Inventory) => void
 ): void => {
   const into = inventory ?? {};
   fill(into);
-  if (inventory == null) dropInventory(into, position, world);
+  if (inventory == null) dropInventory(into, position, world, id);
 };

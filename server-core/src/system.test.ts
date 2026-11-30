@@ -221,6 +221,65 @@ describe("pickupSystem", () => {
     expect(world.entities.optGet(item, "position")).toBeDefined();
   });
 
+  describe("of a dropped item", () => {
+    const away = Vector.create(Math.sqrt(PICKUP_SQR_RADIUS) + 0.5, 0);
+
+    /** A player standing on an item they dropped. */
+    const dropper = () => {
+      const world = new World();
+      const player = createPlayer(world, here.copy());
+      const item = createItem(world, itemOf(1), here.copy(), player);
+      const standAt = (position: Vector<2>) => {
+        world.entities.add(player, "position", position);
+        runPickup(world);
+      };
+      const held = (id = player) => world.entities.get(id, "inventory")[itemId];
+      return { world, player, item, standAt, held };
+    };
+
+    it("leaves it be while whoever dropped it stays by it", () => {
+      const { world, player, item, held } = dropper();
+
+      runPickup(world);
+
+      expect(held()).toBeUndefined();
+      expect(world.entities.get(item, "pickupDenied")).toBe(player);
+    });
+
+    it("is picked up once they've left it and come back", () => {
+      const { world, item, standAt, held } = dropper();
+
+      standAt(here.copy().add(away));
+
+      expect(world.entities.optGet(item, "pickupDenied")).toBeUndefined();
+      expect(held()).toBeUndefined();
+
+      standAt(here.copy());
+
+      expect(held()).toEqual(contentsOf(1));
+      expect(world.entities.optGet(item, "position")).toBeUndefined();
+    });
+
+    it("can be picked up by another player straight away", () => {
+      const { world, held } = dropper();
+      const other = createPlayer(world, here.copy());
+
+      runPickup(world);
+
+      expect(held(other)).toEqual(contentsOf(1));
+      expect(held()).toBeUndefined();
+    });
+
+    it("is released once whoever dropped it has gone", () => {
+      const { world, player, item } = dropper();
+      world.entities.despawn(player);
+
+      runPickup(world);
+
+      expect(world.entities.optGet(item, "pickupDenied")).toBeUndefined();
+    });
+  });
+
   it("ignores non-player entities with an inventory", () => {
     const world = new World();
     const heldCount = 1;

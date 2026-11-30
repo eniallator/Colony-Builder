@@ -8,6 +8,7 @@ import {
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
+import { encItemId } from "../item/types.ts";
 import { encTask, encTaskId, encTaskMode } from "../task/types.ts";
 import { encTime } from "../time.ts";
 import {
@@ -68,6 +69,13 @@ export const encSetTaskMode = encObjectOf({
 });
 export type SetTaskMode = EncodableType<typeof encSetTaskMode>;
 
+// Has the player drop one of an item at their feet.
+export const encDropItemMessage = encObjectOf({
+  type: encExact("dropItem"),
+  itemId: encItemId,
+});
+export type DropItemMessage = EncodableType<typeof encDropItemMessage>;
+
 export const encClientMessage = encUnionOf(
   encMoveMessage,
   encUnloadMessage,
@@ -75,7 +83,8 @@ export const encClientMessage = encUnionOf(
   encAddTasks,
   encRemoveTasks,
   encReorderTask,
-  encSetTaskMode
+  encSetTaskMode,
+  encDropItemMessage
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;
 

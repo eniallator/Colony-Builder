@@ -36,7 +36,7 @@ import { addTestDialog } from "../../ui/dialog-test-utils.ts";
 import type { Dialog } from "../../ui/dialog.ts";
 import { Keyboard } from "../../ui/keyboard.ts";
 import { Mouse } from "../../ui/mouse.ts";
-import { tileTitles, type Picking } from "../../ui/picking.ts";
+import type { Picking } from "../../ui/picking.ts";
 import { createStateful } from "../../ui/types.ts";
 import { getAtlas, type Atlas, type AtlasSprite } from "../atlas.ts";
 import { footPosOf, renderHUD } from "./render-hud.ts";
@@ -65,11 +65,9 @@ const deposits = [
   ["copper_deposit", "Copper Deposit"],
   ["stone", "Stone"],
 ] as const;
-/** Ground a pile can go on, but which can't be gathered from. */
 const groundTile =
-  tiles.find(
-    tile => tile !== "water" && deposits.every(([deposit]) => deposit !== tile)
-  ) ?? raise(new Error("Every tile can be gathered from, or is water"));
+  tiles.find(tile => deposits.every(([deposit]) => deposit !== tile)) ??
+  raise(new Error("Every tile can be gathered from"));
 
 /** The structure is two tiles tall and rests on its 30th pixel row (of 32). */
 const structureSprite = {
@@ -408,57 +406,21 @@ describe("renderHUD", () => {
     const clickOre = () => {
       click(null, orePos);
     };
-    const title = () =>
-      popover().querySelector(".click-popover-title")?.textContent;
-    const offered = () => buttons().map(button => button.textContent);
 
     it.each(deposits)(
-      "offers to gather from %s or put a pile on it, titled by its name",
-      (deposit, name) => {
+      "offers to gather from %s, titled by its name",
+      (deposit, title) => {
         world.terrain.addTile(5, 5, tileToId(deposit));
 
         clickOre();
 
-        expect(title()).toBe(name);
-        expect(offered()).toEqual(["Gather", "Place pile"]);
+        expect(
+          popover().querySelector(".click-popover-title")?.textContent
+        ).toBe(title);
+        expect(buttons().map(button => button.textContent)).toEqual(["Gather"]);
         expect(send).not.toHaveBeenCalled();
       }
     );
-
-    it("offers only a pile on ground that cannot be gathered from", () => {
-      world.terrain.addTile(5, 5, tileToId(groundTile));
-
-      clickOre();
-
-      expect(title()).toBe(tileTitles[groundTile]);
-      expect(offered()).toEqual(["Place pile"]);
-    });
-
-    it("orders the player to put a pile on the clicked tile, then closes", () => {
-      click(null, orePos.copy().add(0.75));
-
-      buttons()
-        .find(button => button.textContent === "Place pile")
-        ?.click();
-      nextFrame();
-
-      expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "addTasks",
-        id: playerId,
-        tasks: [{ type: "placePile", target: orePos }],
-      });
-      expect(popovers()).toHaveLength(0);
-    });
-
-    it("stops offering a pile once the tile has one", () => {
-      clickOre();
-
-      createPile(world, orePos.copy());
-      nextFrame();
-
-      expect(popovers()).toHaveLength(1);
-      expect(offered()).toEqual(["Gather"]);
-    });
 
     it("orders the player to gather the clicked position on Gather, then closes", () => {
       clickOre();
@@ -504,29 +466,22 @@ describe("renderHUD", () => {
       expect(popover().style.top).toBe(top);
     });
 
-    it("closes once there is nothing left to offer", () => {
-      world.terrain.addTile(5, 5, tileToId(groundTile));
+    it("closes once the ground can no longer be mined", () => {
       clickOre();
 
-      createPile(world, orePos.copy());
+      world.terrain.addTile(5, 5, tileToId(groundTile));
       nextFrame();
 
       expect(popovers()).toHaveLength(0);
     });
 
-    it("offers nothing on water", () => {
-      world.terrain.addTile(5, 5, tileToId("water"));
+    it("offers nothing on ground that cannot be mined", () => {
+      world.terrain.addTile(5, 5, tileToId(groundTile));
 
       clickOre();
 
       expect(popovers()).toHaveLength(0);
       expect(send).not.toHaveBeenCalled();
-    });
-
-    it("offers nothing on terrain which isn't loaded", () => {
-      click(null, Vector.create(-500, -500));
-
-      expect(popovers()).toHaveLength(0);
     });
   });
 

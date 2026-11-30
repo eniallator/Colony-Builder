@@ -1,13 +1,15 @@
 import { placeables, type PlacedKind } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
+import type { Vector } from "vectyped";
 
 import type { ClientSystem } from "../../system.ts";
 import { openDialog, setText } from "../../ui/dialog.ts";
 import { describePicking, pickedTask, type Picking } from "../../ui/picking.ts";
 import { getAtlas } from "../atlas.ts";
+import { PILE_SPRITES, pileStance } from "../pile-sprites.ts";
 import { usesTextures } from "../sprite.ts";
-import { paintWithShadow } from "./painter.ts";
+import { paintSprite, paintWithShadow, type Painter } from "./painter.ts";
 import { screenOrigin } from "./screen.ts";
 
 /** Seconds for the preview to fade out and back in. */
@@ -64,11 +66,14 @@ export const renderPickingHud = (
   };
 
   const { entityId } = picked;
-  // The player has to hold what they place; a robot may yet gather it.
+  const placeable =
+    picked.type === "placeItem" ? placeables[picked.itemId] : undefined;
+  // The player has to hold enough to place it; a robot may yet gather it.
   const outOfStock =
     picked.type === "placeItem" &&
     entityId === playerId &&
-    world.entities.optGet(entityId, "inventory")?.[picked.itemId] == null;
+    (world.entities.optGet(entityId, "inventory")?.[picked.itemId]?.count ??
+      0) < (placeable?.cost ?? 1);
   // Giving up, or the one the task is for has gone.
   if (
     keyboard.wasPressed("Escape") ||
@@ -96,24 +101,33 @@ export const renderPickingHud = (
     return;
   }
 
-  const placeable =
-    picked.type === "placeItem" ? placeables[picked.itemId] : undefined;
   const atlas = getAtlas();
   if (placeable == null || worldPos == null || atlas == null) return;
 
   const pxPerTile = 2 ** camera.zoom;
-  const foot = worldPos
-    .copy()
-    .multiply(pxPerTile)
-    .add(screenOrigin(canvas, camera));
+  const footOf = (pos: Vector<2>) =>
+    pos.copy().multiply(pxPerTile).add(screenOrigin(canvas, camera));
+  const painter: Painter = {
+    ctx,
+    atlas,
+    textured: usesTextures(pxPerTile),
+    now: time.now,
+  };
   const wave = Math.sin((2 * Math.PI * time.now) / FADE_SEC);
 
   ctx.globalAlpha = task != null ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
-  paintWithShadow(
-    { ctx, atlas, textured: usesTextures(pxPerTile), now: time.now },
-    ...previewSpritesOf(placeable),
-    foot,
-    pxPerTile
-  );
+  if (placeable.type === "pile") {
+    // It covers the whole of the tile under the pointer, and casts no shadow.
+    const centre = worldPos.copy().floor().add(0.5);
+    const { foot, tiles } = pileStance(centre, painter.textured);
+    paintSprite(painter, PILE_SPRITES.empty, footOf(foot), tiles * pxPerTile);
+  } else {
+    paintWithShadow(
+      painter,
+      ...previewSpritesOf(placeable),
+      footOf(worldPos),
+      pxPerTile
+    );
+  }
   ctx.globalAlpha = 1;
 };

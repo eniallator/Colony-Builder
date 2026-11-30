@@ -48,11 +48,10 @@ export const PALETTE = {
   // Dried fern fibre: an olive straw, clear of the logistics amber.
   twine: ["#6e6a38", "#a29a56", "#d2ca86"],
 
-  // A pile: the bare earth of its patch, and the muted mix of its heap.
+  // The muted mix of a pile's heap. Its slab is stone.
   pile: {
-    earth: ["#7a5c38", "#9a7a4e", "#b8976a"],
+    tan: ["#7a5c38", "#9a7a4e", "#b8976a"],
     cream: ["#a08c68", "#cdbb92", "#eee0bc"],
-    slate: ["#46485a", "#686b80", "#9598ac"],
     clay: ["#6e3438", "#9c4e50", "#c4767a"],
     sage: ["#3f5648", "#637f68", "#93ad90"],
   },
@@ -126,7 +125,7 @@ export const PALETTE = {
     player: "#4f5148",
     conveyor: "#3e4046",
     mushroom: "#7f595f",
-    pile: { empty: "#9a7a4e", filled: "#887868" },
+    pile: { empty: "#889090", filled: "#908880" },
     item: {
       robot: "#765d4c",
       log: "#604631",

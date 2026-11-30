@@ -3,6 +3,10 @@ import {
   createRobot,
   itemIds,
   placeables,
+  REGION_SIDE_LENGTH,
+  regionPosToId,
+  tiles,
+  tileToId,
   World,
   type ClientMessage,
 } from "@colony-builder/shared";
@@ -21,6 +25,7 @@ import { Keyboard } from "../../ui/keyboard.ts";
 import type { PickedTask, Picking } from "../../ui/picking.ts";
 import { createStateful } from "../../ui/types.ts";
 import { getAtlas } from "../atlas.ts";
+import { PILE_SPRITES } from "../pile-sprites.ts";
 import {
   FADE_SEC,
   previewSpritesOf,
@@ -39,12 +44,24 @@ import {
 
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
+// One which goes anywhere, and is previewed where the pointer is.
 const itemId =
-  itemIds.find(id => placeables[id] != null) ??
-  raise(new Error("Nothing can be placed"));
+  itemIds.find(
+    id => placeables[id]?.rules.length === 0 && placeables[id].type !== "pile"
+  ) ?? raise(new Error("Nothing can be placed anywhere"));
 const placeable = placeables[itemId] ?? raise(new Error("Not placeable"));
 const [, sprite] = previewSpritesOf(placeable);
 const placing: PickedTask = { type: "placeItem", itemId };
+
+/** The item which goes down as a pile, and what placing it takes. */
+const pileItem =
+  itemIds.find(id => placeables[id]?.type === "pile") ??
+  raise(new Error("Nothing places a pile"));
+const pileCost =
+  placeables[pileItem]?.cost ?? raise(new Error("Not placeable"));
+const unplaceable =
+  itemIds.find(id => placeables[id] == null) ??
+  raise(new Error("Everything can be placed"));
 
 describe("previewSpritesOf", () => {
   it("shows an entity facing the viewer", () => {
@@ -99,7 +116,7 @@ describe("renderPickingHud", () => {
     const world = new World();
     const playerId = createPlayer(world);
     world.entities.add(playerId, "inventory", {
-      [itemId]: { count: 1, data: true },
+      [itemId]: { count: placeable.cost, data: true },
     });
     const entityId = forRobot ? createRobot(world) : playerId;
     const picking: Picking = { ...picked, entityId };
@@ -263,6 +280,67 @@ describe("renderPickingHud", () => {
     picking.args.world.entities.add(picking.playerId, "inventory", {});
 
     expectStopped(picking);
+  });
+
+  it("stops for an item which can't be placed at all", () => {
+    expectStopped(setup({ type: "placeItem", itemId: unplaceable }));
+  });
+
+  describe("placing a pile", () => {
+    const pile: PickedTask = { type: "placeItem", itemId: pileItem };
+
+    /** The player picking where to put a pile, holding `count` of its item. */
+    const holding = (count: number, zoom: number = 4) => {
+      vi.mocked(getAtlas).mockReturnValue(
+        atlasOf({ [PILE_SPRITES.empty]: spriteOf({ ground: TILE_SIZE }) })
+      );
+      const picking = setup(pile, { camera: { center: Vector.zero(2), zoom } });
+      const { world } = picking.args;
+      // Ground which can take it, under the pointer.
+      const ground =
+        tiles.find(tile => tile !== "water") ??
+        raise(new Error("Every tile is water"));
+      world.terrain.add(
+        regionPosToId(0, 0),
+        Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(ground))
+      );
+      world.entities.add(picking.playerId, "inventory", {
+        [pileItem]: { count, data: true },
+      });
+      return picking;
+    };
+
+    it("previews it over the whole of the tile under the pointer", () => {
+      const { args, run, context } = holding(pileCost);
+      args.pointerDetails.setValue({
+        target: null,
+        worldPos: Vector.create(0.75, 0.25),
+        clicked: false,
+      });
+
+      run();
+
+      // The tile whose top left corner is in the middle of the canvas.
+      const [, , , , , x, y, width] = context.drawImage.mock.calls[0] ?? [];
+      expect([x, y, width]).toEqual([
+        CANVAS_SIZE[0] / 2,
+        CANVAS_SIZE[1] / 2,
+        TILE_SIZE,
+      ]);
+    });
+
+    it("previews the smaller square it draws as, zoomed out", () => {
+      const { run, context } = holding(pileCost, 2);
+
+      run();
+
+      const [, , width] = context.fillRect.mock.calls[0] ?? [];
+      expect(width).toBe(2 ** 2 / 2);
+    });
+
+    it("stops once the player holds too little to make one", () => {
+      expectStopped(holding(pileCost - 1));
+    });
   });
 
   it("lets a robot be told to place what it does not hold yet", () => {

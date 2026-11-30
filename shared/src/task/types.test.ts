@@ -41,11 +41,6 @@ const placeItem: Task = {
   target: Vector.create(5.5, 6),
 };
 
-const placePile: Task = {
-  type: "placePile",
-  target: Vector.create(7, 8),
-};
-
 const roundTrip = (task: Task) => encTask.decode(encTask.encode(task));
 
 describe("encTask", () => {
@@ -54,7 +49,6 @@ describe("encTask", () => {
     ["gatherStructure", gatherStructure],
     ["dropInventory", dropInventory],
     ["placeItem", placeItem],
-    ["placePile", placePile],
   ])("round-trips a %s task", (_, task) => {
     expect(roundTrip(task)).toEqual(task);
   });

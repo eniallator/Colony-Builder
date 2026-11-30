@@ -40,6 +40,7 @@ const component = (overrides: Partial<Components> = {}): Components => ({
   destination: undefined,
   speed: undefined,
   canPickup: undefined,
+  pickupDenied: undefined,
   conveyable: undefined,
   inventory: undefined,
   taskList: undefined,
@@ -199,6 +200,7 @@ describe("EntityStore", () => {
               destination: undefined,
               speed: PLAYER_SPEED,
               canPickup: undefined,
+              pickupDenied: undefined,
               conveyable: undefined,
               // Starting inventory contents are temporary
               inventory: world.entities.get(player, "inventory"),
@@ -214,6 +216,7 @@ describe("EntityStore", () => {
               destination: undefined,
               speed: undefined,
               canPickup: true,
+              pickupDenied: undefined,
               conveyable: true,
               inventory: { [itemId]: sampleContents },
               taskList: undefined,

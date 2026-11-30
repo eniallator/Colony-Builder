@@ -1,13 +1,13 @@
 import {
   addItemToInventory,
-  canPlacePile,
   cleanTask,
-  createPile,
   dropInventory,
   mergeInventories,
+  PILE_ROCK,
   PLACE_RADIUS,
   placeableAt,
   regionIdsToWorldPos,
+  takeFromInventory,
   TASK_RADIUS,
   type DropInventory,
   type EntityType,
@@ -16,7 +16,6 @@ import {
   type GatherTile,
   type Item,
   type PlaceItem,
-  type PlacePile,
   type StructureType,
   type Task,
   type Tile,
@@ -63,10 +62,9 @@ const structureDrops: Partial<Record<StructureType, () => Item>> = {
 };
 
 /** What picking an entity up gives, besides whatever it holds. */
-const entityDrops: Partial<Record<EntityType, () => Item | undefined>> = {
+const entityDrops: Partial<Record<EntityType, () => Item>> = {
   robot: () => ({ id: "robot", count: 1, data: true }),
-  // A pile is made of nothing.
-  pile: () => undefined,
+  pile: () => ({ id: "rock", count: PILE_ROCK, data: true }),
 };
 
 /**
@@ -98,9 +96,6 @@ export const isValidTask = (world: World, task: Task): boolean => {
 
     case "placeItem":
       return placeableAt(world, task.itemId, task.target) != null;
-
-    case "placePile":
-      return canPlacePile(world, task.target);
 
     default:
       return checkExhausted(task);
@@ -153,8 +148,7 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   if (done) {
     if (gatheredItem != null) {
       collect(entity, targetPos, world, into => {
-        const item = gatheredItem();
-        if (item != null) addItemToInventory(into, item);
+        addItemToInventory(into, gatheredItem());
         // Whatever it was holding comes with it.
         const held = world.entities.optGet(task.id, "inventory");
         if (held != null) mergeInventories(held, into);
@@ -203,7 +197,7 @@ const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
     return { done: false, changed: false };
   }
 
-  dropInventory(inventory, task.target, world);
+  dropInventory(inventory, task.target, world, entity.id);
   return { done: true };
 };
 
@@ -213,8 +207,13 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   const { inventory } = entity;
   const held = inventory?.[itemId];
   const placeable = placeableAt(world, itemId, target);
-  // Nothing left to place, or the spot no longer allows it.
-  if (inventory == null || held == null || placeable == null) {
+  // Not enough left to place, or the spot no longer allows it.
+  if (
+    inventory == null ||
+    held == null ||
+    placeable == null ||
+    held.count < placeable.cost
+  ) {
     return { done: true };
   }
 
@@ -222,22 +221,8 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
     return { done: false, changed: false };
   }
 
-  if (held.count > 1) held.count--;
-  else inventory[itemId] = undefined;
+  takeFromInventory(inventory, itemId, placeable.cost);
   placeable.place(world, target.copy());
-  return { done: true };
-};
-
-const placePileTask: TaskRunner<PlacePile> = ctx => {
-  const { entity, task, world } = ctx;
-  // The tile may have been taken since this was ordered.
-  if (!canPlacePile(world, task.target)) return { done: true };
-
-  if (!approach(world, entity, centreOf(task.target.copy().floor()))) {
-    return { done: false, changed: false };
-  }
-
-  createPile(world, task.target);
   return { done: true };
 };
 
@@ -247,7 +232,6 @@ const taskRunners: TaskRunners = {
   gatherStructure: gatherStructureTask,
   dropInventory: dropInventoryTask,
   placeItem: placeItemTask,
-  placePile: placePileTask,
 };
 
 export const taskSystem: ServerSystem = ({ world, time }) => {

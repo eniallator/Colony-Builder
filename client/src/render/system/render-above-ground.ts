@@ -11,7 +11,7 @@ import { Vector } from "vectyped";
 import type { ClientSystem } from "../../system.ts";
 import type { ClickableTarget } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
-import { PILE_SPRITES } from "../pile-sprites.ts";
+import { PILE_SPRITES, pileStance } from "../pile-sprites.ts";
 import { usesTextures } from "../sprite.ts";
 import { conveyorSpriteName } from "../structure-sprites.ts";
 import { conveyorBend } from "./conveyor-bend.ts";
@@ -23,9 +23,6 @@ import {
   type Painter,
 } from "./painter.ts";
 import { screenOrigin } from "./screen.ts";
-
-/** How many tiles wide a pile's flat square is, zoomed out. */
-const FLAT_PILE_TILES = 0.5;
 
 /** Something above the ground, to be painted in depth order. */
 interface AboveGround {
@@ -223,23 +220,19 @@ export const renderAboveGround: ClientSystem = ({
       case "pile": {
         const name =
           heldBy(id) != null ? PILE_SPRITES.filled : PILE_SPRITES.empty;
-        // Its art covers its tile. Zoomed out it's an opaque square, so a
-        // smaller one, leaving the ground in view round it.
-        const tiles = painter.textured ? 1 : FLAT_PILE_TILES;
-        // Centred on the tile, so standing on its own bottom edge.
-        const bottom = pos.copy().add([0, tiles / 2]);
+        const { foot, tiles } = pileStance(pos, painter.textured);
 
         considerTarget(
           { domain: "entity", type: entityType, id },
           name,
-          bottom,
+          foot,
           tiles * pxPerTile
         );
         aboveGround.push({
           // The tile's top edge, so everything standing on it is drawn after it.
           depth: pos.y() - 0.5,
           paint: () => {
-            paintSprite(painter, name, footOf(bottom), tiles * pxPerTile);
+            paintSprite(painter, name, footOf(foot), tiles * pxPerTile);
           },
         });
         break;

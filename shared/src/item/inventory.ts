@@ -1,8 +1,8 @@
 import { typedToEntries } from "niall-utils";
 import { Vector } from "vectyped";
 
-import { createItem, type World } from "../world/index.ts";
-import type { Inventory, Item } from "./types.ts";
+import { createItem, type EntityId, type World } from "../world/index.ts";
+import type { Inventory, Item, ItemId } from "./types.ts";
 
 export const addItemToInventory = (inventory: Inventory, item: Item) => {
   const { id, ...value } = item;
@@ -23,18 +23,47 @@ export const mergeInventories = (
   return null;
 };
 
+/**
+ * Takes up to `count` of an item out of `inventory`, returning what was taken,
+ * or `null` if none is held.
+ */
+export const takeFromInventory = (
+  inventory: Inventory,
+  id: ItemId,
+  count: number
+): Item | null => {
+  const held = inventory[id];
+  if (held == null) return null;
+
+  const taken = { id, ...held, count: Math.min(held.count, count) };
+  if (held.count > taken.count) held.count -= taken.count;
+  else inventory[id] = undefined;
+  return taken;
+};
+
+/** Drops `item` on the ground, scattered a little from `position`. */
+export const dropItem = (
+  item: Item,
+  position: Vector<2>,
+  world: World,
+  droppedBy: EntityId,
+  jitterRadius: number = 0.4
+): void => {
+  const dropPos = Vector.create(Math.random(), Math.random())
+    .multiply(jitterRadius)
+    .add(position);
+  createItem(world, item, dropPos, droppedBy);
+};
+
 export const dropInventory = (
   inventory: Inventory,
   position: Vector<2>,
   world: World,
-  jitterRadius: number = 0.4
+  droppedBy: EntityId
 ): void => {
   for (const [id, value] of typedToEntries(inventory)) {
     if (value == null) continue;
-    const dropPos = Vector.create(Math.random(), Math.random())
-      .multiply(jitterRadius)
-      .add(position);
-    createItem(world, { id, ...value }, dropPos);
+    dropItem({ id, ...value }, position, world, droppedBy);
     inventory[id] = undefined;
   }
 };

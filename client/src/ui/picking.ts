@@ -1,5 +1,6 @@
 import {
   placeableAt,
+  placeables,
   type EntityId,
   type ItemId,
   type Task,
@@ -20,22 +21,11 @@ export type PickedTask =
 /** What the player is picking a target for, and whose task list it will join. */
 export type Picking = PickedTask & { entityId: EntityId };
 
-export const tileTitles: Record<Tile, string> = {
-  grass: "Grass",
-  marsh: "Marsh",
-  moss: "Moss",
-  water: "Water",
-  sand: "Sand",
-  stone: "Stone",
+const depositTitles: Partial<Record<Tile, string>> = {
   iron_deposit: "Iron Deposit",
   copper_deposit: "Copper Deposit",
+  stone: "Stone",
 };
-
-const gatherableTiles: ReadonlySet<Tile> = new Set([
-  "iron_deposit",
-  "copper_deposit",
-  "stone",
-] satisfies Tile[]);
 
 /** What can be gathered at the pointer, and the task which would gather it. */
 export const gatherableAt = (
@@ -45,9 +35,10 @@ export const gatherableAt = (
   if (target == null) {
     if (worldPos == null) return null;
     const tile = world.terrain.optTileAt(...worldPos.toArray());
-    return tile != null && gatherableTiles.has(tile)
+    const title = tile != null ? depositTitles[tile] : undefined;
+    return title != null
       ? {
-          title: tileTitles[tile],
+          title,
           task: { type: "gatherTile", target: worldPos, endsAt: undefined },
         }
       : null;
@@ -55,7 +46,7 @@ export const gatherableAt = (
 
   switch (target.domain) {
     case "entity":
-      return target.type === "robot"
+      return target.type === "robot" || target.type === "pile"
         ? {
             title: target.type,
             task: { type: "gatherEntity", id: target.id, endsAt: undefined },
@@ -123,8 +114,13 @@ export const describePicking = (picked: PickedTask): string => {
     case "dropInventory":
       return "Picking where to drop";
 
-    case "placeItem":
-      return `Placing ${itemLabels[picked.itemId]}`;
+    case "placeItem": {
+      const { itemId } = picked;
+      // Rock goes down as a pile, so that's what's being placed.
+      return placeables[itemId]?.type === "pile"
+        ? "Placing Pile"
+        : `Placing ${itemLabels[itemId]}`;
+    }
 
     default:
       return checkExhausted(picked);

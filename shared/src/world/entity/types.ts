@@ -34,6 +34,8 @@ export const encComponents = encObjectOf({
   speed: encOptional(encNumber("f32")),
   // Marks an item entity that a nearby player can pick up into their inventory.
   canPickup: encOptional(encOneOf([true])),
+  // Who dropped an item entity: they can't pick it up until they've left it.
+  pickupDenied: encOptional(encEntityId),
   // Marks an entity that gets carried along by conveyor belts it stands on.
   conveyable: encOptional(encOneOf([true])),
   // Items held by the entity (a player's bag, or the contents of a pickup).
@@ -73,6 +75,7 @@ export const componentNames = tuple(
   "destination",
   "speed",
   "canPickup",
+  "pickupDenied",
   "conveyable",
   "inventory",
   "taskList"
@@ -86,6 +89,7 @@ export const optionalComponentNames = tuple(
   "destination",
   "speed",
   "canPickup",
+  "pickupDenied",
   "conveyable",
   "inventory",
   "taskList"

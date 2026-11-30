@@ -60,6 +60,9 @@ const itemWhich = (placeable: boolean): ItemId =>
   itemIds.find(id => (placeables[id] != null) === placeable) ??
   raise(new Error(`No item with placeable: ${placeable}`));
 
+/** A stack of `id` big enough to place one, if it can be placed. */
+const enoughOf = (id: ItemId) => stackOf(placeables[id]?.cost ?? smallCount);
+
 const atlasWith = (sprites: Atlas["sprites"]): Atlas => ({
   tileSize: 16,
   sheet: { width: 64, height: 32 } as ImageBitmap,
@@ -97,10 +100,38 @@ describe("renderInventoryList rows", () => {
     );
   });
 
-  it("ends with a place button", () => {
+  it("ends with a place button, then a drop button", () => {
     const row = rowOf(smallCount);
 
-    expect(row.lastElementChild).toBe(getElement(".place", row));
+    expect([...row.children].slice(-2)).toEqual([
+      getElement(".place", row),
+      getElement(".drop", row),
+    ]);
+  });
+});
+
+describe("renderInventoryList drop buttons", () => {
+  const list = toElement("<ul></ul>");
+  const button = () => getElement<HTMLButtonElement>(".drop", list);
+
+  it.each([true, false])(
+    "can be used whether or not the item is placeable: %s",
+    placeable => {
+      renderInventoryList(list, "", {
+        [itemWhich(placeable)]: stackOf(smallCount),
+      });
+
+      expect(button().disabled).toBe(false);
+    }
+  );
+
+  it("cannot be used while the inventory is read only", () => {
+    renderInventoryList(list, "", inventory, true);
+    expect(button().disabled).toBe(true);
+
+    // The same row, now showing an inventory which can be used.
+    renderInventoryList(list, "", inventory);
+    expect(button().disabled).toBe(false);
   });
 });
 
@@ -113,14 +144,46 @@ describe("renderInventoryList place buttons", () => {
     placeable => {
       const itemId = itemWhich(placeable);
 
-      renderInventoryList(list, "", { [itemId]: stackOf(smallCount) });
+      renderInventoryList(list, "", { [itemId]: enoughOf(itemId) });
 
       expect(button().disabled).toBe(!placeable);
+      expect(button().classList.contains("short")).toBe(false);
     }
   );
 
+  // An item which takes more than one to place.
+  const costly =
+    itemIds.find(id => (placeables[id]?.cost ?? 0) > 1) ??
+    raise(new Error("Nothing takes more than one to place"));
+  const { cost, type } =
+    placeables[costly] ?? raise(new Error("Not placeable"));
+
+  it("says how many more are needed, until there are enough", () => {
+    renderInventoryList(list, "", { [costly]: stackOf(cost - 1) });
+
+    expect(button().disabled).toBe(true);
+    expect(button().classList.contains("short")).toBe(true);
+    expect(button().title).toBe(
+      `Need 1 more ${itemLabels[costly]} to place a ${type}`
+    );
+
+    renderInventoryList(list, "", { [costly]: stackOf(cost) });
+
+    expect(button().disabled).toBe(false);
+    expect(button().classList.contains("short")).toBe(false);
+    expect(button().title).toBe(`Place ${type}`);
+  });
+
+  it("says nothing is missing from a read only inventory", () => {
+    renderInventoryList(list, "", { [costly]: stackOf(cost - 1) }, true);
+
+    expect(button().classList.contains("short")).toBe(false);
+    expect(button().title).toBe("Place");
+  });
+
   it("cannot be used while the inventory is read only", () => {
-    const held = { [itemWhich(true)]: stackOf(smallCount) };
+    const itemId = itemWhich(true);
+    const held = { [itemId]: enoughOf(itemId) };
 
     renderInventoryList(list, "", held, true);
     expect(button().disabled).toBe(true);
@@ -299,12 +362,13 @@ describe("renderInventoryDialog", () => {
 
 describe("setupInventoryDialog", () => {
   let element: HTMLDialogElement;
-  let state: Pick<State, "playerId" | "dialog" | "picking">;
+  let state: Pick<State, "playerId" | "dialog" | "picking" | "send">;
 
   beforeEach(() => {
     state = {
       dialog: createStateful<Dialog | null>(null),
       picking: createStateful<Picking | null>(null),
+      send: vi.fn(),
     };
     document.body.replaceChildren(
       toElement('<button id="inventory-btn"></button>')
@@ -339,7 +403,7 @@ describe("setupInventoryDialog", () => {
   /** A row of the open dialog's list, holding `id`. */
   const listed = (id: ItemId) => {
     const list = getElement<HTMLUListElement>("ul", element);
-    renderInventoryList(list, "", { [id]: stackOf(smallCount) });
+    renderInventoryList(list, "", { [id]: enoughOf(id) });
     element.open = true;
     return getElement("li", list);
   };
@@ -387,6 +451,36 @@ describe("setupInventoryDialog", () => {
 
     expect(state.picking.value).toBeNull();
     expect(element.open).toBe(true);
+  });
+
+  it("has the player drop an item, keeping the dialog open", () => {
+    state.playerId = unsafeEntityId(1);
+    const itemId = itemWhich(false);
+
+    clickOn(getElement(".drop .px-icon", listed(itemId)));
+
+    expect(state.send).toHaveBeenCalledExactlyOnceWith({
+      type: "dropItem",
+      itemId,
+    });
+    expect(state.picking.value).toBeNull();
+    expect(element.open).toBe(true);
+  });
+
+  it("does not drop before the player is known", () => {
+    clickOn(getElement(".drop .px-icon", listed(itemWhich(false))));
+
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("does not drop from a read only inventory", () => {
+    state.playerId = unsafeEntityId(1);
+    const row = listed(itemWhich(false));
+    getElement<HTMLButtonElement>(".drop", row).disabled = true;
+
+    clickOn(getElement(".drop .px-icon", row));
+
+    expect(state.send).not.toHaveBeenCalled();
   });
 
   it("does not place from a click on bare text in the list", () => {

@@ -5,6 +5,7 @@ import {
   createRobot,
   FACINGS,
   itemIds,
+  PILE_ROCK,
   PLACE_RADIUS,
   placeables,
   REGION_SIDE_LENGTH,
@@ -146,9 +147,16 @@ const belt: StructureData = {
 const centre = () => target.copy().floor().add(0.5);
 const nearTarget = centre;
 
+// One which goes anywhere, and takes just one of the item.
 const placeableId =
-  itemIds.find(id => placeables[id] != null) ??
-  raise(new Error("Nothing can be placed"));
+  itemIds.find(
+    id => placeables[id]?.cost === 1 && placeables[id].rules.length === 0
+  ) ?? raise(new Error("Nothing can be placed anywhere for one item"));
+
+/** The item which goes down as a pile. */
+const pileItem =
+  itemIds.find(id => placeables[id]?.type === "pile") ??
+  raise(new Error("Nothing places a pile"));
 
 // Placing acts on the target itself, which is out of reach of the origin.
 const placing = (itemId: ItemId = placeableId): PlaceItem => ({
@@ -461,7 +469,7 @@ describe("taskSystem", () => {
     it.each<[string, Inventory]>([
       ["a loaded", { log: { count: 2, data } }],
       ["an empty", {}],
-    ])("takes everything out of %s pile, removing it", (_name, held) => {
+    ])("takes %s pile back, along with all it held", (_name, held) => {
       const world = new World();
       const pile = createPile(world, target.copy());
       world.entities.add(pile, "inventory", structuredClone(held));
@@ -471,7 +479,10 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(gatherer, "inventory")).toEqual(held);
+      expect(world.entities.get(gatherer, "inventory")).toEqual({
+        ...held,
+        rock: { count: PILE_ROCK, data },
+      });
       expect(world.entities.optGet(pile, "position")).toBeUndefined();
       expect(tasksOf(world, gatherer)).toEqual([]);
     });
@@ -748,6 +759,7 @@ describe("taskSystem", () => {
       expect(world.entities.get(item ?? id, "inventory")).toEqual({
         log: { count: 2, data },
       });
+      expect(world.entities.get(item ?? id, "pickupDenied")).toBe(id);
     });
   });
 
@@ -879,50 +891,40 @@ describe("taskSystem", () => {
     });
   });
 
-  describe("placePile", () => {
-    // `target` is the middle of its tile, where the pile goes.
-    const ordered = (from: Vector<2>) => {
+  describe("placing a pile", () => {
+    // A player in reach of a free tile, holding `count` of what piles are made
+    // of, and ordered to put one down on it.
+    const builder = (count: number) => {
       const world = worldWithTile("iron_deposit");
-      const task: Task = { type: "placePile", target: target.copy().add(0.4) };
-      const id = createRobot(world, from, [task]);
+      const id = createPlayer(world, target.copy());
+      world.entities.add(id, "inventory", { [pileItem]: { count, data } });
+      queue(world, id, placing(pileItem));
+      const held = () =>
+        world.entities.get(id, "inventory")[pileItem]?.count ?? 0;
       const piles = () =>
         world.entities
           .query("type")
-          .filter(pile => world.entities.get(pile, "type") === "pile")
-          .map(pile => world.entities.get(pile, "position"));
-      return { world, id, task, piles };
+          .filter(pile => world.entities.get(pile, "type") === "pile");
+      return { world, id, held, piles };
     };
 
-    it("sends the entity to within reach of the tile's middle", () => {
-      const { world, id, task, piles } = ordered(Vector.zero(2));
-
-      taskSystem({ world, dt: 1 });
-
-      const destination = world.entities.get(id, "destination");
-      expect(destination.distTo(target)).toBeCloseTo(TASK_RADIUS, 2);
-      expect(destination.distTo(target)).toBeLessThan(TASK_RADIUS);
-      expect(tasksOf(world, id)).toEqual([task]);
-      expect(piles()).toEqual([]);
-    });
-
-    it("places a pile on the tile once in reach, and does not repeat", () => {
-      const { world, id, piles } = ordered(target.copy());
-
-      taskSystem({ world, dt: 1 });
-
-      expect(piles()).toEqual([target]);
-      expect(tasksOf(world, id)).toEqual([]);
-    });
-
-    it("is dropped, without going there, once the tile is taken", () => {
-      const { world, id, piles } = ordered(Vector.zero(2));
-      createPile(world, target.copy());
+    it.each([0, 3])("uses up its cost, leaving the %s spare", spare => {
+      const { world, held, piles } = builder(PILE_ROCK + spare);
 
       taskSystem({ world, dt: 1 });
 
       expect(piles()).toHaveLength(1);
+      expect(held()).toBe(spare);
+    });
+
+    it("is dropped, using nothing, with too little to make one", () => {
+      const { world, id, held, piles } = builder(PILE_ROCK - 1);
+
+      taskSystem({ world, dt: 1 });
+
+      expect(piles()).toEqual([]);
+      expect(held()).toBe(PILE_ROCK - 1);
       expect(tasksOf(world, id)).toEqual([]);
-      expect(world.entities.optGet(id, "destination")).toBeUndefined();
     });
   });
 
@@ -1120,12 +1122,11 @@ describe("taskSystem", () => {
 describe("isValidTask", () => {
   it("allows a pile only on a tile which can take one", () => {
     const world = worldWithTile("iron_deposit");
-    const task: Task = { type: "placePile", target: target.copy() };
-    expect(isValidTask(world, task)).toBe(true);
+    expect(isValidTask(world, placing(pileItem))).toBe(true);
 
     createPile(world, target.copy());
 
-    expect(isValidTask(world, task)).toBe(false);
+    expect(isValidTask(world, placing(pileItem))).toBe(false);
   });
 
   it("allows gathering only a tile that drops something", () => {

@@ -84,6 +84,19 @@ export const ui = [
     "......t..t......",
     "......t..t......",
   ]),
+  // An arrow down onto the ground: drop an item.
+  icon("drop", [
+    ".......tt.......",
+    ".......tt.......",
+    ".......tt.......",
+    "...tttttttttt...",
+    "....tttttttt....",
+    ".....tttttt.....",
+    "......tttt......",
+    ".......tt.......",
+    "................",
+    "...tttttttttt...",
+  ]),
   // A sight: pick a spot.
   icon("reticle", [
     ".......tt.......",

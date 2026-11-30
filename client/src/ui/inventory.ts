@@ -56,10 +56,34 @@ const paintInventoryIcon = (row: HTMLElement, id: ItemId) => {
 };
 
 /**
+ * Sets up a row's button for placing its item, `count` of which are held. It is
+ * disabled when that isn't on offer, and marked `short` (keeping its reticle,
+ * and saying what's missing) when all it needs is more of the item.
+ */
+const updatePlaceButton = (
+  button: HTMLButtonElement,
+  id: ItemId,
+  count: number,
+  readOnly: boolean
+) => {
+  const offered = readOnly ? undefined : placeables[id];
+  const missing = offered != null ? Math.max(0, offered.cost - count) : 0;
+
+  button.disabled = offered == null || missing > 0;
+  button.classList.toggle("short", missing > 0);
+  button.title =
+    offered == null
+      ? "Place"
+      : missing > 0
+        ? `Need ${missing} more ${itemLabels[id]} to place a ${offered.type}`
+        : `Place ${offered.type}`;
+};
+
+/**
  * Reconciles the list's rows with the inventory, mirroring
- * `EntityStore.applySnapshot`. Every row is grouped with a button to place its
- * item. It is disabled (and shown as a grey spot, which keeps the counts in
- * line) when that isn't on offer; nothing can be placed from a read only one.
+ * `EntityStore.applySnapshot`. Every row is grouped with buttons to place and to
+ * drop its item. Where one isn't on offer it shows as a grey spot, which keeps
+ * the counts in line; nothing can be placed or dropped from a read only one.
  */
 export const renderInventoryList = (
   list: HTMLUListElement,
@@ -88,7 +112,10 @@ export const renderInventoryList = (
             <span class="label">${itemLabels[id]}</span>
             <span class="count"></span>
           </div>
-          <button type="button" class="place" title="Place" aria-label="Place ${itemLabels[id]}">
+          <button type="button" class="place" aria-label="Place ${itemLabels[id]}">
+            <span class="px-icon"></span>
+          </button>
+          <button type="button" class="drop" title="Drop one" aria-label="Drop ${itemLabels[id]}">
             <span class="px-icon"></span>
           </button>
         </li>`
@@ -97,8 +124,13 @@ export const renderInventoryList = (
       paintInventoryIcon(row, id);
       setText(getElement(".count", row), count.toLocaleString());
       // Rows outlast the inventory shown, so this is set every time.
-      getElement<HTMLButtonElement>(".place", row).disabled =
-        readOnly || placeables[id] == null;
+      updatePlaceButton(
+        getElement<HTMLButtonElement>(".place", row),
+        id,
+        count,
+        readOnly
+      );
+      getElement<HTMLButtonElement>(".drop", row).disabled = readOnly;
     }
   );
 };
@@ -127,7 +159,7 @@ export const renderInventoryDialog = (
 };
 
 export const setupInventoryDialog = (
-  state: Pick<State, "playerId" | "dialog" | "picking">
+  state: Pick<State, "playerId" | "dialog" | "picking" | "send">
 ) => {
   const { list } = getInventoryElements();
 
@@ -140,11 +172,17 @@ export const setupInventoryDialog = (
 
   addListener(list, "click", ({ target }) => {
     const button =
-      target instanceof Element ? target.closest(".place:enabled") : null;
+      target instanceof Element ? target.closest("button:enabled") : null;
     const key = button?.closest("li")?.dataset["key"];
     const itemId = itemIds.find(id => id === key);
     const { playerId: entityId } = state;
     if (itemId == null || entityId == null) return;
+
+    // Dropped at the player's feet, so the dialog can stay open for more.
+    if (button?.matches(".drop") === true) {
+      state.send({ type: "dropItem", itemId });
+      return;
+    }
 
     state.picking.setValue({ type: "placeItem", itemId, entityId });
     // Out of the way, to show the world to place it in.

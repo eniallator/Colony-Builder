@@ -24,10 +24,13 @@ const TASK_DRAG_TYPE = "application/x-task-id";
 const newTasks: [label: string, task: PickedTask][] = [
   ["Gather", { type: "gather" }],
   ["Drop inventory", { type: "dropInventory" }],
-  ...typedKeys(placeables).map((itemId): [string, PickedTask] => [
-    `Place ${itemLabels[itemId]}`,
-    { type: "placeItem", itemId },
-  ]),
+  // Putting down piles is for the player, so robots aren't offered it.
+  ...typedKeys(placeables)
+    .filter(itemId => placeables[itemId]?.type !== "pile")
+    .map((itemId): [string, PickedTask] => [
+      `Place ${itemLabels[itemId]}`,
+      { type: "placeItem", itemId },
+    ]),
 ];
 
 /** What each task mode has the robot do. */
@@ -77,9 +80,6 @@ export const describeTask = (
 
     case "placeItem":
       return ["Place", placed(task.itemId, task.target.toArray())];
-
-    case "placePile":
-      return ["Place", placed("pile", task.target.toArray())];
 
     default:
       return checkExhausted(task);

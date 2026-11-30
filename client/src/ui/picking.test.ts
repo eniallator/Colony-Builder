@@ -9,7 +9,7 @@ import {
   World,
   worldPosToRegionIds,
 } from "@colony-builder/shared";
-import { raise } from "niall-utils/core";
+import { raise, tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
@@ -22,9 +22,15 @@ import {
   type PickedTask,
 } from "./picking.ts";
 
+// One which goes anywhere.
 const itemId =
-  itemIds.find(id => placeables[id] != null) ??
-  raise(new Error("Nothing can be placed"));
+  itemIds.find(
+    id => placeables[id]?.rules.length === 0 && placeables[id].type !== "pile"
+  ) ?? raise(new Error("Nothing can be placed anywhere"));
+/** The item which goes down as a pile. */
+const pileItem =
+  itemIds.find(id => placeables[id]?.type === "pile") ??
+  raise(new Error("Nothing places a pile"));
 const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
 const worldPos = Vector.create(5.5, 6.5);
@@ -77,9 +83,11 @@ describe("gatherableAt", () => {
     expect(gatherableAt(at(null, null), worldOf(deposit))).toBeNull();
   });
 
-  it("gathers a robot", () => {
-    expect(gatherableAt(at(robot()), new World())).toEqual({
-      title: "robot",
+  it.each(tuple("robot", "pile"))("gathers a %s", type => {
+    const target = { domain: "entity", type, id: other } as const;
+
+    expect(gatherableAt(at(target), new World())).toEqual({
+      title: type,
       task: { type: "gatherEntity", id: other, endsAt: undefined },
     });
   });
@@ -166,6 +174,7 @@ describe("describePicking", () => {
     [{ type: "gather" }, "Picking what to gather"],
     [{ type: "dropInventory" }, "Picking where to drop"],
     [{ type: "placeItem", itemId }, `Placing ${itemLabels[itemId]}`],
+    [{ type: "placeItem", itemId: pileItem }, "Placing Pile"],
   ] as const)("says what is being picked for %o", (task, text) => {
     expect(describePicking(task)).toBe(text);
   });

@@ -72,7 +72,7 @@ Ramps run **dark → light** (index 0 → 3).
 | robot     | `#8a4e22` `#d98a3a` `#f0b866` (+ visor/code/glow/led) | Robots (orange)            |
 | player    | teal tunic ramp, skin `#f0c8a0`, hair `#5a3a22`       | Player characters (teal)   |
 | belt      | dark steel rails and bed, amber arrows                | Conveyors                  |
-| pile      | earth ramp, and a cream, slate, clay and sage mix     | Piles                      |
+| pile      | a tan, cream, clay and sage mix                       | A pile's heap              |
 
 **Colour roles.** These carry meaning across the whole game, so keep them
 consistent as content grows:
@@ -237,13 +237,14 @@ A tile is built in three layers, in this order:
 - **Gathering** is a 4-frame tool swing in every facing
   (`<entityType>_gather_up|down|left|right`), from the same body drawing plus
   an outlined pick held just outside the body's right edge (the left edge when
-  facing left or away). Side-on, the handle turns a step per frame, raised to
-  striking. Facing the viewer it shortens as it comes down, then reaches out
-  below the hand; facing away it dips behind the top edge. The body sits up
-  1px while the tool is raised. The tool never reaches below the body's lowest
-  pixel, so the `ground` line and the shadow match the walking sprites. The
-  client shows it while the entity's front task is a gather that has an end
-  time.
+  facing left or away). It is in front of the body only when facing the viewer;
+  side-on and facing away, the body hides whatever it overlaps. Side-on, the
+  handle turns a step per frame, raised to striking. Facing the viewer it
+  shortens as it comes down, then reaches out below the hand; facing away it
+  dips behind the top edge. The body sits up 1px while the tool is raised. The
+  tool never reaches below the body's lowest pixel, so the `ground` line and the
+  shadow match the walking sprites. The client shows it while the entity's front
+  task is a gather that has an end time.
 - **Processing** is a 4-frame animation in every facing
   (`<entityType>_process_<facing>`), for working on a pile or in a building.
   Both hands, each an outlined 2×2 block, strike in turn in front of the
@@ -255,13 +256,13 @@ A tile is built in three layers, in this order:
 
 ### Piles
 
-- A pile needs nothing to make, so it is drawn with no material of its own: a
-  ragged patch of ground cleared to bare earth, flat and without an outline,
-  reaching to about 1px inside the tile so the ground shows round it. It casts
-  no shadow, and entities stand on top of it.
-- `pile` is the patch alone. `pile_filled` adds a heap of 4 outlined shapes
-  (a shard, a block, a ball and a bar), each in its own muted colour. The heap
-  is general: it never shows which items the pile holds.
+- A pile is somewhere to build on: a flat stone slab, outlined, showing its top
+  and its thick front edge, with the ground in view round its corners. It casts
+  no shadow on the ground, and entities stand on top of it.
+- `pile` is the slab alone. `pile_filled` adds a heap of 4 shapes (a shard, a
+  block, a ball and a bar), each in its own muted colour. The shapes have no
+  outline, which would run together at this size; each casts a shadow on the
+  slab instead. The heap is general: it never shows which items the pile holds.
 - Zoomed out, the client draws its flat square at half a tile, so the ground
   shows round it.
 
@@ -311,6 +312,8 @@ A tile is built in three layers, in this order:
   with an icon and a name: the chosen one is `ui_button_down`, the rest are
   `ui_panel` boxes (a robot's task modes, with `ui_icon_rest`, `ui_icon_once`
   and `ui_icon_loop`). Don't use the browser's own checkboxes or radios.
+- An inventory row ends in square icon buttons: `ui_icon_reticle` (place), then
+  `ui_icon_drop` (drop one), which is always furthest right.
 - Scrollbars reuse the button boxes: the thumb is one, in a sunken track.
 - A dialog's tabs take the place of a title. They are flat rather than button
   boxes: the selected one is the panel's fill (`ui.panel.fill`), so it runs into

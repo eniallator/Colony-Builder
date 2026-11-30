@@ -12,6 +12,19 @@ import { taskSystem } from "./task/index.ts";
 export type ServerSystem = System<{ state: State }>;
 
 export const pickupSystem: ServerSystem = ({ world }) => {
+  // Whoever dropped an item can pick it up again once they've left it.
+  for (const id of world.entities.query("pickupDenied", "position")) {
+    const dropper = world.entities.optGet(
+      world.entities.get(id, "pickupDenied"),
+      "position"
+    );
+    const position = world.entities.get(id, "position");
+    // A dropper who has gone altogether counts as having left.
+    if (dropper == null || dropper.sqrDistTo(position) > PICKUP_SQR_RADIUS) {
+      world.entities.delete(id, "pickupDenied");
+    }
+  }
+
   for (const id of world.entities.query("inventory", "type", "position")) {
     if (world.entities.optGet(id, "type") !== "player") continue;
 
@@ -24,6 +37,8 @@ export const pickupSystem: ServerSystem = ({ world }) => {
     ]);
 
     for (const pickupId of nearbyPickups) {
+      if (world.entities.optGet(pickupId, "pickupDenied") === id) continue;
+
       const pickupPos = world.entities.get(pickupId, "position");
       const pickupInventory = world.entities.get(pickupId, "inventory");
 

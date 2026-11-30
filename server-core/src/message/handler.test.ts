@@ -3,11 +3,10 @@ import {
   createPile,
   createPlayer,
   createRobot,
-  REGION_SIDE_LENGTH,
+  itemIds,
+  PICKUP_SQR_RADIUS,
   regionPosToId,
   TASK_MODES,
-  tiles,
-  tileToId,
   unsafeEntityId,
   unsafeTaskId,
   World,
@@ -346,28 +345,7 @@ describe("messageHandler", () => {
         expect(tasksOf(robot)).toEqual([]);
       });
 
-      it("lets a player, but not a robot, place a pile", () => {
-        const { world, player, robot, add, tasksOf } = setup();
-        // Any ground which isn't water will do.
-        const ground =
-          tiles.find(tile => tile !== "water") ??
-          raise(new Error("Every tile is water"));
-        world.terrain.add(
-          origin,
-          Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
-            tileToId(ground)
-          )
-        );
-        const place: Task = { type: "placePile", target: Vector.create(3, 4) };
-
-        add(player, place);
-        add(robot, place);
-
-        expect(tasksOf(player)).toEqual([place]);
-        expect(tasksOf(robot)).toEqual([]);
-      });
-
-      it("lets a player, but not a robot, pick a pile up", () => {
+      it("lets a player or a robot pick a pile up", () => {
         const { world, player, robot, add, tasksOf } = setup();
         const pile = createPile(world, Vector.create(3, 4));
 
@@ -375,7 +353,7 @@ describe("messageHandler", () => {
         add(robot, gatherEntity(pile));
 
         expect(tasksOf(player)).toEqual([gatherEntity(pile)]);
-        expect(tasksOf(robot)).toEqual([]);
+        expect(tasksOf(robot)).toEqual([gatherEntity(pile)]);
       });
 
       it("does not take the requested progress on trust", () => {
@@ -590,6 +568,90 @@ describe("messageHandler", () => {
       add(id, drop(1));
 
       expect(world.entities.optGet(id, "taskList")).toBeUndefined();
+      expect(world.entities.flushDirtyEntities()).toEqual([]);
+    });
+  });
+
+  describe("dropItem", () => {
+    const feet = Vector.create(5.25, 6.25);
+    const data = true;
+
+    /** A player holding `count` of an item, who can drop one of it. */
+    const holder = (count: number) => {
+      const world = new World();
+      const player = createPlayer(world, feet.copy());
+      const inventory = world.entities.get(player, "inventory");
+      // Not one a new player starts with, so all that's held is set here.
+      const itemId =
+        itemIds.find(id => inventory[id] == null) ??
+        raise(new Error("New players hold every item"));
+      inventory[itemId] = { count, data };
+      world.entities.flushDirtyEntities();
+
+      const drop = () => {
+        messageHandler(stateWith(world, [player, []]), player, {
+          type: "dropItem",
+          itemId,
+        });
+      };
+      const held = () => inventory[itemId];
+      const lying = () => world.entities.query("canPickup");
+      return { world, player, itemId, drop, held, lying };
+    };
+
+    it("puts one of the item on the ground at the player's feet", () => {
+      const { world, player, itemId, drop, held, lying } = holder(2);
+
+      drop();
+
+      expect(held()).toEqual({ count: 1, data });
+      const [item = player, ...others] = lying();
+      expect(others).toEqual([]);
+      expect(world.entities.get(item, "inventory")).toEqual({
+        [itemId]: { count: 1, data },
+      });
+      expect(world.entities.get(item, "position").distTo(feet)).toBeLessThan(
+        Math.sqrt(PICKUP_SQR_RADIUS)
+      );
+      expect(world.entities.get(item, "pickupDenied")).toBe(player);
+      expect(world.entities.flushDirtyEntities()).toEqual(
+        expect.arrayContaining([player, item])
+      );
+    });
+
+    it("empties the slot with the last one", () => {
+      const { drop, held } = holder(1);
+
+      drop();
+
+      expect(held()).toBeUndefined();
+    });
+
+    it("adds it to the pile the player is standing on", () => {
+      const { world, itemId, drop, lying } = holder(2);
+      const pile = createPile(world, feet);
+      world.entities.flushDirtyEntities();
+
+      drop();
+
+      expect(world.entities.flushDirtyEntities()).toContain(pile);
+
+      drop();
+
+      expect(world.entities.get(pile, "inventory")).toEqual({
+        [itemId]: { count: 2, data },
+      });
+      expect(lying()).toEqual([]);
+    });
+
+    it("drops nothing once none are held", () => {
+      const { world, drop, lying } = holder(1);
+      drop();
+      world.entities.flushDirtyEntities();
+
+      drop();
+
+      expect(lying()).toHaveLength(1);
       expect(world.entities.flushDirtyEntities()).toEqual([]);
     });
   });

@@ -192,15 +192,33 @@ const drawOutlined = (s: Pixels, pixels: readonly Dot[]) => {
 };
 
 /**
+ * `body` with the `behind` pixels beyond it, which hides them where they
+ * overlap, and the `front` pixels over it, each outlined.
+ */
+const layered = (
+  body: Pixels,
+  behind: readonly Dot[],
+  front: readonly Dot[]
+): Pixels => {
+  const s = blank();
+  drawOutlined(s, behind);
+  blit(s, TILE, body, 0, 0);
+  drawOutlined(s, front);
+  return s;
+};
+
+/**
  * Wraps a body drawing into a gather frame: the body with a tool swung out
  * from `grip` (a point just outside the right edge of the body, at about arm
  * height). The tool is in the hand on the right as seen when facing right or
- * towards the viewer, and mirrored to the left for the other two facings.
+ * towards the viewer, and mirrored to the left for the other two facings. Only
+ * facing the viewer is it in front of the body; otherwise the body hides what
+ * it overlaps.
  */
 const gathering =
   (draw: Draw, grip: Point, hand: string) =>
   (dir: Facing, { lift, handle, len }: Swing): Pixels => {
-    const s = draw(dir, lift);
+    const body = draw(dir, lift);
     const mirrored = dir === "left" || dir === "up";
     const pixels = toolPixels(
       [mirrored ? TILE - 1 - grip[0] : grip[0], grip[1] - lift],
@@ -208,8 +226,9 @@ const gathering =
       len,
       hand
     );
-    drawOutlined(s, pixels);
-    return s;
+    return dir === "down"
+      ? layered(body, [], pixels)
+      : layered(body, pixels, []);
   };
 
 const gatherSprites = (
@@ -360,12 +379,7 @@ const processSprites = (
               dy,
             ])
           : far;
-      // Back to front: the far hands, the body over them, then the rest.
-      const s = blank();
-      drawOutlined(s, handsAt(tucked));
-      blit(s, TILE, draw(dir, lift), 0, 0);
-      drawOutlined(s, handsAt(near));
-      return s;
+      return layered(draw(dir, lift), handsAt(tucked), handsAt(near));
     }),
     ...PROCESS,
     ...meta,

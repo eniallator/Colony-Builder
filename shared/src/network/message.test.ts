@@ -41,6 +41,7 @@ const player: Components = {
   destination: Vector.create(4, 8),
   speed: 3,
   canPickup: undefined,
+  pickupDenied: undefined,
   conveyable: undefined,
   inventory: { [heldItem]: { data: itemData, count: 5 } },
   taskList: undefined,
@@ -53,6 +54,7 @@ const item: Components = {
   destination: undefined,
   speed: undefined,
   canPickup: true,
+  pickupDenied: playerId,
   conveyable: true,
   inventory: undefined,
   taskList: undefined,
@@ -140,6 +142,15 @@ describe("encClientMessage", () => {
   it.each(taskMessages)("round-trips a $type message", message => {
     expect(encClientMessage.decode(encClientMessage.encode(message))).toEqual(
       message
+    );
+  });
+
+  it("round-trips a drop item message", () => {
+    const [itemId] = itemIds;
+    const dropItem: ClientMessage = { type: "dropItem", itemId };
+
+    expect(encClientMessage.decode(encClientMessage.encode(dropItem))).toEqual(
+      dropItem
     );
   });
 

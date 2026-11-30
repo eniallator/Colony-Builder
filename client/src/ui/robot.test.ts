@@ -142,15 +142,6 @@ describe("describeTask", () => {
     ).toEqual(["Place", `${itemId.replaceAll("_", " ")} at 7, 0`]);
   });
 
-  it("says where a pile will be placed", () => {
-    expect(
-      describeTask(new World(), {
-        type: "placePile",
-        target: Vector.create(7.5, 0),
-      })
-    ).toEqual(["Place", "pile at 7, 0"]);
-  });
-
   it("throws on a task it does not know", () => {
     expect(() =>
       describeTask(new World(), { type: "unknown" } as never)
@@ -276,12 +267,16 @@ describe("setupRobotDialog", () => {
       .find(option => option.textContent === label)
       ?.click();
   };
+  /** What a robot can be told to place: anything but a pile. */
+  const forRobots = typedKeys(placeables).filter(
+    id => placeables[id]?.type !== "pile"
+  );
   const placeableId =
-    itemIds.find(id => placeables[id] != null) ??
-    raise(new Error("Nothing can be placed"));
+    itemIds.find(id => forRobots.includes(id)) ??
+    raise(new Error("Robots can place nothing"));
   const placeLabel = `Place ${itemLabels[placeableId]}`;
 
-  it("offers each kind of new task, and each item to place", () => {
+  it("offers each kind of new task, and each item but a pile's", () => {
     setup();
 
     const [gather, dropInventory, ...place] = options().map(
@@ -289,9 +284,7 @@ describe("setupRobotDialog", () => {
     );
     expect([gather, dropInventory]).toEqual(["Gather", "Drop inventory"]);
     expect(place.toSorted()).toEqual(
-      typedKeys(placeables)
-        .map(id => `Place ${itemLabels[id]}`)
-        .toSorted()
+      forRobots.map(id => `Place ${itemLabels[id]}`).toSorted()
     );
     for (const option of options()) {
       expect(option.getAttribute("popovertargetaction")).toBe("hide");
