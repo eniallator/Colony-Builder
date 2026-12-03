@@ -3,7 +3,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { prepareRender } from "./prepare-render.ts";
-import { createFakeContext, createSystemArgs } from "./render-test-utils.ts";
+import { createFakeContext, createSystemArgs } from "#test/render";
 
 describe("prepareRender", () => {
   const start = Vector.create(9, 9);

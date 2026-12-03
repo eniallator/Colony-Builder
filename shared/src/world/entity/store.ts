@@ -35,7 +35,7 @@ export class EntityStore {
     name: C,
     component: StoreComponents[C]
   ): void {
-    this.stores[name].set(entity, component);
+    this.set(entity, name, component);
     this.dirtyEntities.mark(entity);
   }
 
@@ -72,7 +72,7 @@ export class EntityStore {
   spawn(components: Partial<Components> = {}): EntityId {
     const id = unsafeEntityId(this.entityCount++);
     for (const [name, value] of typedToEntries(components)) {
-      if (value !== undefined) this.stores[name].set(id, value as never);
+      if (value !== undefined) this.set(id, name, value);
     }
     this.dirtyEntities.mark(id);
     return id;
@@ -98,7 +98,7 @@ export class EntityStore {
     for (const [id, components] of snapshot) {
       for (const name of componentNames) {
         const value = components[name];
-        if (value !== undefined) this.stores[name].set(id, value as never);
+        if (value !== undefined) this.set(id, name, value);
         else this.stores[name].delete(id);
       }
     }
@@ -110,5 +110,14 @@ export class EntityStore {
 
   flushDirtyEntities(): EntityId[] {
     return this.dirtyEntities.flush();
+  }
+
+  // Generic over the name, so a union of names picks no particular map.
+  private set<C extends ComponentName>(
+    entity: EntityId,
+    name: C,
+    component: StoreComponents[C]
+  ): void {
+    this.stores[name].set(entity, component);
   }
 }

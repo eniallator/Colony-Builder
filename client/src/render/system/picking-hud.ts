@@ -3,7 +3,7 @@ import { checkExhausted } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import type { Vector } from "vectyped";
 
-import type { ClientSystem } from "../../system.ts";
+import type { ClientSystemContext } from "../../system.ts";
 import { openDialog, setText } from "../../ui/dialog.ts";
 import { describePicking, pickedTask, type Picking } from "../../ui/picking.ts";
 import { getAtlas } from "../atlas.ts";
@@ -57,7 +57,7 @@ export const renderPickingHud = (
     picking,
     pointerDetails,
     send,
-  }: Parameters<ClientSystem>[0],
+  }: ClientSystemContext,
   picked: Picking
 ): void => {
   const stop = () => {

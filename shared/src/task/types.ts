@@ -19,8 +19,6 @@ import { encItemId } from "../item/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { encRegionId, encSubRegionId } from "../world/region.ts";
 
-// The time (see `Time`) the task finishes at, set once the entity starts it.
-// An end time, not a counter, so a task being worked on isn't resent each tick.
 const encEndsAt = encOptional(
   binaryEncodable(
     (value): value is number =>
@@ -64,12 +62,20 @@ export const encPlaceItem = encObjectOf({
 });
 export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
 
+// Adds its work to the process on a processor, along with whoever else is working it.
+export const encWorkProcess = encObjectOf({
+  type: encExact("workProcess"),
+  processor: encEntityId,
+});
+export type WorkProcess = EncodableWritableType<typeof encWorkProcess>;
+
 export const encTask = encUnionOf(
   encGatherTile,
   encGatherEntity,
   encGatherStructure,
   encDropInventory,
-  encPlaceItem
+  encPlaceItem,
+  encWorkProcess
 );
 export type Task = EncodableWritableType<typeof encTask>;
 
@@ -77,10 +83,6 @@ export type TaskId = Tagged<number, "TaskId">;
 export const unsafeTaskId = unsafeTag<TaskId>();
 export const encTaskId = encTagged<TaskId>(encNumber("u16"));
 
-/**
- * What an entity does with its task list: leaves it be, works through it once,
- * or goes round it again and again.
- */
 export const TASK_MODES = tuple("rest", "once", "loop");
 export type TaskMode = (typeof TASK_MODES)[number];
 

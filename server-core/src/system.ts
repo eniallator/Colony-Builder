@@ -6,10 +6,13 @@ import {
   type System,
 } from "@colony-builder/shared";
 
+import { processSystem } from "./process/index.ts";
 import type { State } from "./state.ts";
 import { taskSystem } from "./task/index.ts";
 
-export type ServerSystem = System<{ state: State }>;
+export type ServerSystem = System<State>;
+// no-named-type: this is the name; taking the parameter keeps the two in step.
+export type ServerSystemContext = Parameters<ServerSystem>[0];
 
 export const pickupSystem: ServerSystem = ({ world }) => {
   // Whoever dropped an item can pick it up again once they've left it.
@@ -57,8 +60,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
  * Turns each entity which has moved to face the way it went. Only dirty
  * entities are looked at, as moving one makes it dirty.
  */
-export const facingSystem: ServerSystem = ({ world, state }) => {
-  const { lastPositions } = state;
+export const facingSystem: ServerSystem = ({ world, lastPositions }) => {
   for (const id of world.entities.peekDirtyEntities()) {
     const position = world.entities.optGet(id, "position");
     // Gone, or it doesn't face any way.
@@ -77,6 +79,7 @@ export const facingSystem: ServerSystem = ({ world, state }) => {
 
 export const serverSystems: ServerSystem[] = [
   ...predictionSystems(taskSystem),
+  processSystem,
   pickupSystem,
   // Last, to see where everything has moved to.
   facingSystem,

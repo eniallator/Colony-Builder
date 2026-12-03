@@ -12,6 +12,7 @@ import {
 } from "../../encoding/index.ts";
 import { encFacing } from "../../facing.ts";
 import { encInventory } from "../../item/types.ts";
+import { encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";
 import { encEntityId } from "./id.ts";
 
@@ -30,7 +31,7 @@ export const encComponents = encObjectOf({
   facing: encOptional(encFacing),
   // Point the entity is walking towards; selfMovementSystem removes it on arrival.
   destination: encOptional(encVec2),
-  // Self-propelled movement speed towards the destination, scaled by dt each tick.
+  // Self-propelled movement speed towards the destination, scaled by the time step each tick.
   speed: encOptional(encNumber("f32")),
   // Marks an item entity that a nearby player can pick up into their inventory.
   canPickup: encOptional(encOneOf([true])),
@@ -42,6 +43,8 @@ export const encComponents = encObjectOf({
   inventory: encOptional(encInventory),
   // Tasks the entity works through in order, optionally looping; run by taskSystem.
   taskList: encOptional(encTaskList),
+  // Work under way on this entity, which holds the items it uses; added to by the entities working it.
+  process: encOptional(encProcess),
 });
 export type Components = EncodableType<typeof encComponents>;
 
@@ -78,7 +81,8 @@ export const componentNames = tuple(
   "pickupDenied",
   "conveyable",
   "inventory",
-  "taskList"
+  "taskList",
+  "process"
 );
 type _ComponentNamesComplete = AssertTrue<
   IsCompleteTuple<typeof componentNames, ComponentName>
@@ -92,7 +96,8 @@ export const optionalComponentNames = tuple(
   "pickupDenied",
   "conveyable",
   "inventory",
-  "taskList"
+  "taskList",
+  "process"
 );
 type _OptionalComponentNamesComplete = AssertTrue<
   IsCompleteTuple<typeof optionalComponentNames, OptionalComponentName>

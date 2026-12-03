@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
   "dependencies": {
     "@colony-builder/server-core": "workspace:*",
     "@colony-builder/shared": "workspace:*",

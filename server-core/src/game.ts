@@ -2,6 +2,7 @@ import {
   createPlayer,
   encClientMessage,
   encServerMessage,
+  MAX_DT,
   World,
   type ServerMessage,
   type WorldGenerator,
@@ -10,7 +11,7 @@ import {
 import { messageHandler } from "./message/handler.ts";
 import type { State } from "./state.ts";
 import { streamToPlayers } from "./stream.ts";
-import { serverSystems, type ServerSystem } from "./system.ts";
+import { serverSystems } from "./system.ts";
 import { createWorldGenerator } from "./terrain/worldGenerator.ts";
 
 export interface Connection {
@@ -68,16 +69,10 @@ export const createGame = (
 
     tick: dt => {
       state.time.lastFrame = state.time.now;
-      state.time.now += dt;
-      state.time.delta = dt;
+      state.time.delta = Math.min(dt, MAX_DT);
+      state.time.now += state.time.delta;
 
-      const ctx: Parameters<ServerSystem>[0] = {
-        world: state.world,
-        dt,
-        time: state.time,
-        state,
-      };
-      for (const system of serverSystems) system(ctx);
+      for (const system of serverSystems) system(state);
 
       const dirtyRegions = new Set(state.world.flushAllDirtyRegions());
       const dirtyEntities = new Set(state.world.entities.flushDirtyEntities());

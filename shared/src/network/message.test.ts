@@ -10,7 +10,6 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
-  type Components,
   type EntitySnapshot,
   type RegionTiles,
   type TileId,
@@ -27,6 +26,7 @@ import {
   type ClientMessage,
   type ServerMessage,
 } from "./message.ts";
+import { entityComponents } from "#test/entity";
 
 const playerId = unsafeEntityId(1);
 const itemEntityId = unsafeEntityId(2);
@@ -34,31 +34,21 @@ const itemEntityId = unsafeEntityId(2);
 const [heldItem] = itemIds;
 const itemData: ItemData<typeof heldItem> = true;
 
-const player: Components = {
+const player = entityComponents({
   type: "player",
   position: Vector.create(1.5, -2.25),
   facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
-  canPickup: undefined,
-  pickupDenied: undefined,
-  conveyable: undefined,
   inventory: { [heldItem]: { data: itemData, count: 5 } },
-  taskList: undefined,
-};
+});
 
-const item: Components = {
+const item = entityComponents({
   type: "item",
-  position: Vector.create(0, 0),
-  facing: undefined,
-  destination: undefined,
-  speed: undefined,
   canPickup: true,
   pickupDenied: playerId,
   conveyable: true,
-  inventory: undefined,
-  taskList: undefined,
-};
+});
 
 const entities: EntitySnapshot = new Map([
   [playerId, player],

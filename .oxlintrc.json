@@ -23,6 +23,17 @@
     "no-irregular-whitespace": "error",
     "no-loss-of-precision": "error",
     "no-misleading-character-class": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "regex": "^#test/|/testing(/|$)",
+            "message": "Testing fixtures are for tests only."
+          }
+        ]
+      }
+    ],
     "no-nonoctal-decimal-escape": "error",
     "no-prototype-builtins": "error",
     "no-regex-spaces": "error",
@@ -114,5 +125,11 @@
     "typescript/unbound-method": "error",
     "typescript/unified-signatures": "error",
     "typescript/use-unknown-in-catch-callback-variable": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/testing/**"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ]
 }

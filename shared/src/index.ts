@@ -4,6 +4,7 @@ export * from "./facing.ts";
 export * from "./item/index.ts";
 export * from "./lib/globals.ts";
 export * from "./network/index.ts";
+export * from "./process/index.ts";
 export * from "./system.ts";
 export * from "./system/index.ts";
 export * from "./task/index.ts";

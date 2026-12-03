@@ -1,4 +1,4 @@
-import { createGame, createTicker } from "@colony-builder/server-core";
+import { createGame } from "@colony-builder/server-core";
 import { SOCKET_PORT, TPS } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
@@ -21,4 +21,9 @@ server.on("connection", socket => {
   socket.on("close", session.disconnect);
 });
 
-setInterval(createTicker(game, Date.now), 1000 / TPS);
+let last = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  game.tick((now - last) / 1000);
+  last = now;
+}, 1000 / TPS);

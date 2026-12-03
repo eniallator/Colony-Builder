@@ -1,8 +1,8 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { CANVAS_SIZE, createSystemArgs } from "./render-test-utils.ts";
 import { screenOrigin } from "./screen.ts";
+import { CANVAS_SIZE, createSystemArgs } from "#test/render";
 
 describe("screenOrigin", () => {
   const [width, height] = CANVAS_SIZE;

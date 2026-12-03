@@ -17,7 +17,12 @@ import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
 import type { State } from "./state.ts";
-import { facingSystem, pickupSystem, serverSystems } from "./system.ts";
+import {
+  facingSystem,
+  pickupSystem,
+  serverSystems,
+  type ServerSystemContext,
+} from "./system.ts";
 import { taskSystem } from "./task/system.ts";
 
 vi.mock(import("@colony-builder/shared"), async importOriginal => {
@@ -27,11 +32,11 @@ vi.mock(import("@colony-builder/shared"), async importOriginal => {
 
 const runPickup = (world: World) => {
   world.indexEntities();
-  const ctx: Parameters<typeof pickupSystem>[0] = {
+  const ctx: ServerSystemContext = {
     world,
-    dt: 0.05,
     time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
-    state: { players: new Map() } as unknown as State,
+    players: new Map(),
+    lastPositions: new Map(),
   };
   pickupSystem(ctx);
 };
@@ -64,9 +69,9 @@ describe("facingSystem", () => {
     const tick = () => {
       facingSystem({
         world,
-        dt: 0.05,
         time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
-        state: { lastPositions } as State,
+        players: new Map(),
+        lastPositions,
       });
       return world.entities.flushDirtyEntities();
     };

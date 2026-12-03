@@ -2,6 +2,7 @@ import {
   encClientMessage,
   encServerMessage,
   LOADED_SIDE_LENGTH,
+  MAX_DT,
   PLAYER_SPEED,
   REGION_SIDE_LENGTH,
   regionIdToPos,
@@ -132,6 +133,16 @@ describe("connections", () => {
     const [init] = connect(game).received;
 
     expect(init?.type === "init" && init.time.now).toBeCloseTo(2 * DT);
+  });
+
+  it("steps no further than MAX_DT at once", () => {
+    const game = createTestGame();
+    game.tick(10 * MAX_DT);
+
+    const [init] = connect(game).received;
+
+    expect(init?.type === "init" && init.time.delta).toBeCloseTo(MAX_DT);
+    expect(init?.type === "init" && init.time.now).toBeCloseTo(MAX_DT);
   });
 
   it("gives each player a different id", () => {

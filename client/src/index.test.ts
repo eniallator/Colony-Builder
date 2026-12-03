@@ -2,7 +2,7 @@ import {
   createPlayer,
   encClientMessage,
   encServerMessage,
-  MAX_DT,
+  INITIAL_ZOOM,
   MAX_ZOOM,
   MIN_ZOOM,
   REGION_SIDE_LENGTH,
@@ -36,7 +36,6 @@ import { app } from "./index.ts";
 import type { State } from "./state.ts";
 import type { ClientSystem } from "./system.ts";
 import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
-import { addTestDialog } from "./ui/dialog-test-utils.ts";
 import type { Dialog } from "./ui/dialog.ts";
 import {
   Keyboard,
@@ -46,6 +45,7 @@ import {
   type StatefulAppContext,
 } from "./ui/index.ts";
 import { createStateful } from "./ui/types.ts";
+import { addTestDialog } from "#test/dialog";
 
 const { systems } = vi.hoisted((): { systems: Mock<ClientSystem>[] } => ({
   systems: [vi.fn(), vi.fn()],
@@ -134,7 +134,7 @@ describe("app.init", () => {
     expect(state.world.entities.query("position")).toEqual([]);
     expect([...state.world.terrain.ids]).toEqual([]);
     expect(state.camera.center.toArray()).toEqual([0, 0]);
-    expect(state.camera.zoom).toBe(2);
+    expect(state.camera.zoom).toBe(INITIAL_ZOOM);
     expect(state.playerId).toBeUndefined();
   });
 
@@ -257,7 +257,7 @@ describe("app.init", () => {
   describe("mouse", () => {
     it("sends the right-clicked world position as the destination", () => {
       const ctx = createAppContext();
-      app.init(ctx);
+      const state = app.init(ctx);
 
       ctx.canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
@@ -267,7 +267,7 @@ describe("app.init", () => {
       expect(lastSocket().send).toHaveBeenCalledExactlyOnceWith(
         encClientMessage.encode({
           type: "move",
-          position: Vector.create(2.5, 1.25),
+          position: Vector.create(10, 5).divide(2 ** state.camera.zoom),
         })
       );
     });
@@ -382,7 +382,9 @@ describe("app.init", () => {
       const ctx = createAppContext();
       const state = app.init(ctx);
 
-      for (let i = 0; i <= 2 - MIN_ZOOM + 1; i++) press(ctx, "Minus");
+      for (let i = 0; i <= INITIAL_ZOOM - MIN_ZOOM + 1; i++) {
+        press(ctx, "Minus");
+      }
 
       expect(state.camera.zoom).toBe(MIN_ZOOM);
     });
@@ -390,11 +392,9 @@ describe("app.init", () => {
 });
 
 describe("app.animationFrame", () => {
-  const frame = (state: State, timeOverrides?: Partial<AppContext["time"]>) => {
-    const base = createAppContext();
+  const frame = (state: State) => {
     const ctx: StatefulAppContext<State> = {
-      ...base,
-      time: { ...base.time, ...timeOverrides },
+      ...createAppContext(),
       getState: () => state,
       setState: vi.fn(),
     };
@@ -450,18 +450,6 @@ describe("app.animationFrame", () => {
     frame(createState());
 
     expect(firstCtx(systems[1])).toBe(firstCtx(systems[0]));
-  });
-
-  it("steps by the frame delta", () => {
-    frame(createState(), { delta: 0.01 });
-
-    expect(firstCtx(systems[0]).dt).toBe(0.01);
-  });
-
-  it("caps the step at the longest the game steps", () => {
-    frame(createState(), { delta: 10 * MAX_DT });
-
-    expect(firstCtx(systems[0]).dt).toBe(MAX_DT);
   });
 
   describe("when the player has no position yet", () => {

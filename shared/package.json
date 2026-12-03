@@ -4,7 +4,12 @@
   "type": "module",
   "version": "1.0.0",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./testing/index.ts"
+  },
+  "imports": {
+    "#src/*": "./src/*.ts",
+    "#test/*": "./testing/*.ts"
   },
   "dependencies": {
     "deep-guards": "^2.0.0",
@@ -15,7 +20,7 @@
     "jsdom": "^31.0.1"
   },
   "scripts": {
-    "lint": "oxlint -c ../.oxlintrc.json src",
+    "lint": "oxlint -c ../.oxlintrc.json src testing",
     "typecheck": "tsc"
   }
 }

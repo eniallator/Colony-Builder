@@ -81,6 +81,14 @@ export const describeTask = (
     case "placeItem":
       return ["Place", placed(task.itemId, task.target.toArray())];
 
+    case "workProcess": {
+      const type = world.entities.optGet(task.processor, "type");
+      const position = world.entities
+        .optGet(task.processor, "position")
+        ?.toArray();
+      return ["Work", placed(type ?? "processor", position)];
+    }
+
     default:
       return checkExhausted(task);
   }

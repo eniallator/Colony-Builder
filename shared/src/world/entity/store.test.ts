@@ -24,6 +24,7 @@ import {
   encEntitySnapshot,
   type EntitySnapshot,
 } from "./types.ts";
+import { entityComponents } from "#test/entity";
 
 const a = unsafeEntityId(0);
 const b = unsafeEntityId(1);
@@ -33,19 +34,12 @@ const [typeA, typeB] = allEntityTypes;
 const [itemId] = itemIds;
 const speed = 1;
 
-const component = (overrides: Partial<Components> = {}): Components => ({
-  type: typeA,
-  position: Vector.create(1, 2),
-  facing: undefined,
-  destination: undefined,
-  speed: undefined,
-  canPickup: undefined,
-  pickupDenied: undefined,
-  conveyable: undefined,
-  inventory: undefined,
-  taskList: undefined,
-  ...overrides,
-});
+const component = (overrides: Partial<Components> = {}): Components =>
+  entityComponents({
+    type: typeA,
+    position: Vector.create(1, 2),
+    ...overrides,
+  });
 
 const sampleData: ItemData<typeof itemId> = true;
 const sampleItem: Item = { id: itemId, count: 1, data: sampleData };

@@ -2,7 +2,6 @@ import { unsafeEntityId } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { addTestDialog } from "./dialog-test-utils.ts";
 import {
   openDialog,
   reconcileRows,
@@ -11,6 +10,7 @@ import {
   type Dialog,
 } from "./dialog.ts";
 import { createStateful } from "./types.ts";
+import { addTestDialog } from "#test/dialog";
 
 const shown: Dialog = { type: "robot", entityId: unsafeEntityId(1) };
 

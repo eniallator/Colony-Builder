@@ -26,7 +26,6 @@ export const isInRange = (
   radius: number = TASK_RADIUS
 ): boolean => entity.position.sqrDistTo(point) <= radius ** 2;
 
-/** Where `entity` walks to in order to be in range of `point`. */
 export const destinationFor = (
   entity: EntityParams,
   point: Vector<2>,
@@ -39,10 +38,6 @@ export const destinationFor = (
       entity.position
     );
 
-/**
- * Whether `entity` is within `radius` of `point`. If it isn't, it is sent there
- * (unless it's already on its way somewhere).
- */
 export const approach = (
   world: World,
   entity: EntityParams,

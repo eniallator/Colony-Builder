@@ -3,14 +3,14 @@ import { toElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
 import { vi, type Mock } from "vitest";
 
-import type { ClientSystem } from "../../system.ts";
-import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
-import type { Dialog } from "../../ui/dialog.ts";
-import { Keyboard } from "../../ui/keyboard.ts";
-import { Mouse } from "../../ui/mouse.ts";
-import type { Picking } from "../../ui/picking.ts";
-import { createStateful } from "../../ui/types.ts";
-import type { Atlas, AtlasSprite } from "../atlas.ts";
+import type { Atlas, AtlasSprite } from "#src/render/atlas";
+import type { ClientSystemContext } from "#src/system";
+import { INITIAL_POINTER_DETAILS } from "#src/ui/clickable";
+import type { Dialog } from "#src/ui/dialog";
+import { Keyboard } from "#src/ui/keyboard";
+import { Mouse } from "#src/ui/mouse";
+import type { Picking } from "#src/ui/picking";
+import { createStateful } from "#src/ui/types";
 
 // Helpers for testing what the render systems draw. jsdom cannot draw, so the
 // canvas context is a recorder, and the atlas is built from plain objects.
@@ -98,12 +98,10 @@ export const drawnColumns = ({
 }: Pick<FakeContext["context"], "drawImage">): number[] =>
   drawImage.mock.calls.map(([, sx]) => sx / TILE_SIZE);
 
-export type SystemArgs = Parameters<ClientSystem>[0];
-
 /** Everything a client system is given, on a canvas of `CANVAS_SIZE`. */
 export const createSystemArgs = (
-  overrides: Partial<SystemArgs> = {}
-): SystemArgs => {
+  overrides: Partial<ClientSystemContext> = {}
+): ClientSystemContext => {
   const canvas = toElement("<canvas></canvas>");
   canvas.width = CANVAS_SIZE[0];
   canvas.height = CANVAS_SIZE[1];
@@ -113,7 +111,6 @@ export const createSystemArgs = (
     ctx: createFakeContext().ctx,
     camera: { center: Vector.zero(2), zoom: 0 },
     time: { now: 1, start: 0, lastFrame: 0.99, delta: 0.01 },
-    dt: 0.01,
     mouse: new Mouse(canvas),
     keyboard: new Keyboard(),
     pointerDetails: createStateful(INITIAL_POINTER_DETAILS),

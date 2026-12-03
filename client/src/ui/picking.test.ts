@@ -42,6 +42,9 @@ const deposits = [
   ["stone", "Stone"],
 ] as const;
 
+// as-never-needed: it has to be outside `PickedTask`, so no typed value fits.
+const unknownTask = { type: "unknown" } as never;
+
 const worldOf = (tile: (typeof tiles)[number]) => {
   const world = new World();
   world.terrain.add(
@@ -119,9 +122,12 @@ describe("gatherableAt", () => {
   });
 
   it("throws on a target it does not know", () => {
-    expect(() =>
-      gatherableAt(at({ domain: "unknown" } as never), new World())
-    ).toThrow("Value not exhausted");
+    // as-never-needed: it has to be outside `ClickableTarget`.
+    const unknownTarget = { domain: "unknown" } as never;
+
+    expect(() => gatherableAt(at(unknownTarget), new World())).toThrow(
+      "Value not exhausted"
+    );
   });
 });
 
@@ -163,9 +169,7 @@ describe("pickedTask", () => {
   });
 
   it("throws on a task it does not know", () => {
-    expect(() => picked({ type: "unknown" } as never, at())).toThrow(
-      "Value not exhausted"
-    );
+    expect(() => picked(unknownTask, at())).toThrow("Value not exhausted");
   });
 });
 
@@ -180,8 +184,6 @@ describe("describePicking", () => {
   });
 
   it("throws on a task it does not know", () => {
-    expect(() => describePicking({ type: "unknown" } as never)).toThrow(
-      "Value not exhausted"
-    );
+    expect(() => describePicking(unknownTask)).toThrow("Value not exhausted");
   });
 });

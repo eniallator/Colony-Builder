@@ -9,7 +9,7 @@ import type { System } from "../../system/index.ts";
 
 const TURN_RADIUS = 0.5;
 
-export const conveyorMovementSystem: System = ({ world, dt }) => {
+export const conveyorMovementSystem: System = ({ world, time }) => {
   for (const id of world.entities.query("conveyable", "position")) {
     const position = world.entities.get(id, "position");
 
@@ -32,7 +32,7 @@ export const conveyorMovementSystem: System = ({ world, dt }) => {
         "position",
         position
           .copy()
-          .add(toCenter, direction.copy().multiply(dt, CONVEYOR_SPEED))
+          .add(toCenter, direction.copy().multiply(time.delta, CONVEYOR_SPEED))
       );
     } else {
       const turn = Math.min(1, distFromCenter / TURN_RADIUS);
@@ -43,7 +43,7 @@ export const conveyorMovementSystem: System = ({ world, dt }) => {
       world.entities.add(
         id,
         "position",
-        position.copy().add(heading.multiply(dt, CONVEYOR_SPEED))
+        position.copy().add(heading.multiply(time.delta, CONVEYOR_SPEED))
       );
     }
   }

@@ -9,7 +9,9 @@ import { World } from "./world/index.ts";
 const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
 
 const runTick = (world: World, systems: System[], dt: number) => {
-  for (const system of systems) system({ world, dt, time });
+  for (const system of systems) {
+    system({ world, time: { ...time, delta: dt } });
+  }
 };
 
 const speed = 1;

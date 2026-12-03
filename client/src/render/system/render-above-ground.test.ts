@@ -17,6 +17,7 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ClientSystemContext } from "../../system.ts";
 import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
 import { PILE_SPRITES } from "../pile-sprites.ts";
@@ -32,8 +33,7 @@ import {
   spriteOf,
   TILE_SIZE,
   type FakeContext,
-  type SystemArgs,
-} from "./render-test-utils.ts";
+} from "#test/render";
 
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
@@ -128,7 +128,7 @@ describe("renderAboveGround", () => {
     {
       click,
       ...overrides
-    }: Partial<SystemArgs> & { click?: [number, number] } = {}
+    }: Partial<ClientSystemContext> & { click?: [number, number] } = {}
   ) => {
     const fake = createFakeContext();
     const args = createSystemArgs({
@@ -461,7 +461,7 @@ describe("renderAboveGround", () => {
     });
 
     describe("on a belt", () => {
-      const itemY = (belt: Parameters<typeof structureAt>[3] | undefined) => {
+      const itemY = (belt: StructureData | undefined) => {
         const world = new World();
         const { pos } = structureAt(world, 30, 40, belt ?? structure);
         createItem(world, item, pos.copy());

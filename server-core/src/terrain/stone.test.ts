@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createStoneAt, stoneOres } from "./stone.ts";
+import { createStoneAt, stoneOres, type StoneTile } from "./stone.ts";
 
 const SIDE = 400;
 
@@ -11,12 +11,12 @@ const scan = (seed: string) => {
   );
 };
 
-type Scan = ReturnType<typeof scan>;
+type Scanned = StoneTile | undefined;
 
-const isOre = (tile: Scan[number]) => tile != null && tile !== "stone";
+const isOre = (tile: Scanned) => tile != null && tile !== "stone";
 
 /** Groups touching tiles that satisfy `wanted` into patches of scan indices. */
-const patches = (tiles: Scan, wanted: (tile: Scan[number]) => boolean) => {
+const patches = (tiles: Scanned[], wanted: (tile: Scanned) => boolean) => {
   const seen = new Set<number>();
   const found: number[][] = [];
 

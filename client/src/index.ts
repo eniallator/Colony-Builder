@@ -1,7 +1,7 @@
 import {
   encClientMessage,
   encServerMessage,
-  MAX_DT,
+  INITIAL_ZOOM,
   MAX_ZOOM,
   MIN_ZOOM,
   UNLOADED_SIDE_LENGTH,
@@ -14,7 +14,7 @@ import { Vector } from "vectyped";
 
 import { messageHandler } from "./message/handler.ts";
 import type { State } from "./state.ts";
-import { clientSystems, type ClientSystem } from "./system.ts";
+import { clientSystems, type ClientSystemContext } from "./system.ts";
 import { connectLocal, connectWebSocket } from "./transport/index.ts";
 import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import {
@@ -43,7 +43,7 @@ export const app = appMethods<State>({
       : connectWebSocket();
 
     const state: State = {
-      camera: { center: Vector.zero(2), zoom: 2 },
+      camera: { center: Vector.zero(2), zoom: INITIAL_ZOOM },
       world: new World({ trackChanges: false }),
       dialog: createStateful<Dialog | null>(null),
       picking: createStateful<Picking | null>(null),
@@ -85,9 +85,8 @@ export const app = appMethods<State>({
   },
 
   animationFrame: ({ getState, canvas, ctx, time, mouse, keyboard }) => {
-    const { playerId, dialog, picking, world, camera, pointerDetails, send } =
-      getState();
-    const dt = Math.min(time.delta, MAX_DT);
+    const state = getState();
+    const { playerId, world, send } = state;
 
     const playerPos =
       playerId != null
@@ -108,18 +107,11 @@ export const app = appMethods<State>({
       if (entIds.length > 0) send({ type: "unloadEntities", ids: entIds });
     }
 
-    const systemCtx: Parameters<ClientSystem>[0] = {
-      camera,
-      playerId,
-      dialog,
-      picking,
-      pointerDetails,
-      send,
+    const systemCtx: ClientSystemContext = {
+      ...state,
       time,
       canvas,
       ctx,
-      world,
-      dt,
       mouse,
       keyboard,
     };

@@ -24,7 +24,7 @@ import {
   FakePattern,
   spriteOf,
   TILE_SIZE,
-} from "./render-test-utils.ts";
+} from "#test/render";
 
 // The geometry below is worked out for a belt going right.
 const facing: Facing = "right";

@@ -10,8 +10,10 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ClientSystemContext } from "../../system.ts";
 import { getAtlas, type Atlas } from "../atlas.ts";
 import { variantIndex } from "../sprite.ts";
+import { renderTiles } from "./render-tiles.ts";
 import {
   atlasOf,
   createFakeContext,
@@ -19,9 +21,7 @@ import {
   FakePath,
   FakePattern,
   spriteOf,
-  type SystemArgs,
-} from "./render-test-utils.ts";
-import { renderTiles } from "./render-tiles.ts";
+} from "#test/render";
 
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
@@ -62,7 +62,10 @@ describe("renderTiles", () => {
     vi.unstubAllGlobals();
   });
 
-  const render = (atlas: Atlas | undefined, overrides: Partial<SystemArgs>) => {
+  const render = (
+    atlas: Atlas | undefined,
+    overrides: Partial<ClientSystemContext>
+  ) => {
     vi.mocked(getAtlas).mockReturnValue(atlas);
     const fake = createFakeContext();
     renderTiles(

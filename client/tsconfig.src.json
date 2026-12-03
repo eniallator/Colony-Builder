@@ -5,5 +5,5 @@
     "types": []
   },
   "extends": "../tsconfig.common.json",
-  "include": ["src"]
+  "include": ["src", "testing"]
 }

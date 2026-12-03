@@ -6,10 +6,12 @@ import {
   PILE_ROCK,
   PLACE_RADIUS,
   placeableAt,
+  PROCESS_DURATION,
   regionIdsToWorldPos,
   takeFromInventory,
   TASK_RADIUS,
   type DropInventory,
+  type EntityId,
   type EntityType,
   type GatherEntity,
   type GatherStructure,
@@ -19,6 +21,7 @@ import {
   type StructureType,
   type Task,
   type Tile,
+  type WorkProcess,
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -34,7 +37,13 @@ import {
   randIntRange,
   tickTimer,
 } from "./helpers.ts";
-import type { EntityParams, TaskRunner, TaskRunners } from "./types.ts";
+import type {
+  EntityParams,
+  TaskByType,
+  TaskRunner,
+  TaskRunnerCtx,
+  TaskRunners,
+} from "./types.ts";
 
 const tileDrops: Partial<Record<Tile, () => Item>> = {
   iron_deposit: () => ({
@@ -97,6 +106,9 @@ export const isValidTask = (world: World, task: Task): boolean => {
     case "placeItem":
       return placeableAt(world, task.itemId, task.target) != null;
 
+    case "workProcess":
+      return world.entities.optGet(task.processor, "process") != null;
+
     default:
       return checkExhausted(task);
   }
@@ -152,6 +164,10 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
         // Whatever it was holding comes with it.
         const held = world.entities.optGet(task.id, "inventory");
         if (held != null) mergeInventories(held, into);
+        // So does the work under way on it.
+        const process = world.entities.optGet(task.id, "process");
+        for (const item of process?.inputs ?? [])
+          addItemToInventory(into, item);
       });
     }
     world.entities.despawn(task.id);
@@ -226,15 +242,46 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   return { done: true };
 };
 
+const workProcessTask: TaskRunner<WorkProcess> = ctx => {
+  const { entity, task, world, time, workers } = ctx;
+  const { processor } = task;
+  const process = world.entities.optGet(processor, "process");
+  // Finished or ended.
+  if (process == null) return { done: true };
+
+  if (!approach(world, entity, world.entities.get(processor, "position"))) {
+    return { done: false, changed: false };
+  }
+
+  // The nth worker adds 1/n of the first's speed.
+  const numWorkers = (workers.get(processor) ?? 0) + 1;
+  workers.set(processor, numWorkers);
+  const progress =
+    process.progress + time.delta / PROCESS_DURATION / numWorkers;
+  world.entities.add(processor, "process", {
+    ...process,
+    progress: Math.min(1, progress),
+  });
+  return { done: false, changed: false };
+};
+
 const taskRunners: TaskRunners = {
   gatherTile: gatherTileTask,
   gatherEntity: gatherEntityTask,
   gatherStructure: gatherStructureTask,
   dropInventory: dropInventoryTask,
   placeItem: placeItemTask,
+  workProcess: workProcessTask,
 };
 
+// Generic over the type, so a union of tasks picks no particular runner.
+const runTask = <K extends keyof TaskByType>(
+  type: K,
+  ctx: TaskRunnerCtx<TaskByType[K]>
+) => taskRunners[type](ctx);
+
 export const taskSystem: ServerSystem = ({ world, time }) => {
+  const workers = new Map<EntityId, number>();
   for (const id of world.entities.query("taskList", "position")) {
     // Gone if another entity gathered it earlier in this tick.
     const taskList = world.entities.optGet(id, "taskList");
@@ -248,12 +295,7 @@ export const taskSystem: ServerSystem = ({ world, time }) => {
     const [first] = taskList.tasks;
     if (first == null) continue;
     const [taskId, task] = first;
-    const result = taskRunners[task.type]({
-      entity,
-      task: task as never,
-      world,
-      time,
-    });
+    const result = runTask(task.type, { entity, task, world, time, workers });
 
     // Components are only tracked as changed when re-added
     if (result.done) {

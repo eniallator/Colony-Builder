@@ -12,7 +12,15 @@ import {
 import { raise } from "niall-utils/core";
 import { mapFilter, mapFind } from "niall-utils/functional";
 import { Vector } from "vectyped";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vitest";
 
 import { serveGame, type WorkerScope } from "./serve.ts";
 
@@ -31,7 +39,12 @@ vi.mock("@colony-builder/server-core", async importOriginal => {
 
 const TICK_MS = 1000 / TPS;
 
-const serve = () => {
+interface Served {
+  postMessage: Mock<WorkerScope["postMessage"]>;
+  receive: (data: unknown) => void;
+}
+
+const serve = (): Served => {
   const postMessage = vi.fn<WorkerScope["postMessage"]>();
   const addEventListener = vi.fn<WorkerScope["addEventListener"]>();
   serveGame({ postMessage, addEventListener });
@@ -42,13 +55,11 @@ const serve = () => {
 
   return {
     postMessage,
-    receive: (data: unknown) => {
+    receive: data => {
       listener(new MessageEvent("message", { data }));
     },
   };
 };
-
-type Served = ReturnType<typeof serve>;
 
 const received = ({ postMessage }: Served) =>
   postMessage.mock.calls.map(([bytes]) => encServerMessage.decode(bytes));

@@ -1,4 +1,4 @@
-import { World } from "@colony-builder/shared";
+import { MAX_DT, World } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
@@ -177,14 +177,28 @@ describe("animation loop", () => {
   it("updates the clock on every frame", async () => {
     await load();
 
-    vi.setSystemTime(NOW_MS + 500);
+    // Short enough not to be capped, and a whole number, as the clock counts.
+    const stepMs = Math.floor((MAX_DT * 1000) / 2);
+    vi.setSystemTime(NOW_MS + stepMs);
     nextFrame();
 
     const { time } = frameCtx();
     expect(app.animationFrame).toHaveBeenCalledTimes(2);
     expect(time.lastFrame).toBe(NOW_MS / 1000);
-    expect(time.now).toBe(NOW_MS / 1000 + 0.5);
-    expect(time.delta).toBe(0.5);
+    expect(time.now).toBe((NOW_MS + stepMs) / 1000);
+    expect(time.delta).toBeCloseTo(stepMs / 1000);
+  });
+
+  it("steps no further than MAX_DT at once", async () => {
+    await load();
+
+    const gapMs = Math.ceil(10 * MAX_DT * 1000);
+    vi.setSystemTime(NOW_MS + gapMs);
+    nextFrame();
+
+    const { time } = frameCtx();
+    expect(time.delta).toBe(MAX_DT);
+    expect(time.now).toBe((NOW_MS + gapMs) / 1000);
   });
 
   it("clears the keyboard's per-frame state at the end of a frame", async () => {

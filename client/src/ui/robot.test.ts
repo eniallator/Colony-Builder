@@ -1,4 +1,5 @@
 import {
+  createPile,
   createRobot,
   itemIds,
   placeables,
@@ -21,12 +22,12 @@ import { getElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { addTestDialog } from "./dialog-test-utils.ts";
 import type { Dialog } from "./dialog.ts";
 import { itemLabels } from "./inventory.ts";
 import type { Picking } from "./picking.ts";
 import { describeTask, renderRobotDialog, setupRobotDialog } from "./robot.ts";
 import { createStateful, type Stateful } from "./types.ts";
+import { addTestDialog } from "#test/dialog";
 
 const [tile] = tiles;
 
@@ -142,10 +143,31 @@ describe("describeTask", () => {
     ).toEqual(["Place", `${itemId.replaceAll("_", " ")} at 7, 0`]);
   });
 
+  it("names the processor to work and where it is", () => {
+    const world = new World();
+    const processor = createPile(world, Vector.create(7.5, 0));
+
+    expect(describeTask(world, { type: "workProcess", processor })).toEqual([
+      "Work",
+      "pile at 7, 0",
+    ]);
+  });
+
+  it("does without a processor which is not there", () => {
+    const processor = unsafeEntityId(1);
+
+    expect(
+      describeTask(new World(), { type: "workProcess", processor })
+    ).toEqual(["Work", "processor"]);
+  });
+
   it("throws on a task it does not know", () => {
-    expect(() =>
-      describeTask(new World(), { type: "unknown" } as never)
-    ).toThrow("Value not exhausted");
+    // as-never-needed: it has to be outside `Task`, so no typed value fits.
+    const unknownTask = { type: "unknown" } as never;
+
+    expect(() => describeTask(new World(), unknownTask)).toThrow(
+      "Value not exhausted"
+    );
   });
 });
 

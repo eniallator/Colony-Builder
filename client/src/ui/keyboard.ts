@@ -5,7 +5,7 @@ import { Vector } from "vectyped";
 
 type KeyCallback = (this: Keyboard, evt: KeyboardEvent) => void;
 
-interface KeyboardListeners {
+export interface KeyboardListeners {
   onDown?: KeyCallback;
   onRepeat?: KeyCallback;
   onUp?: KeyCallback;

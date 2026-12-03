@@ -7,7 +7,7 @@ import {
   usesTextures,
   variantIndex,
 } from "./sprite.ts";
-import { createFakeContext, FakePattern } from "./system/render-test-utils.ts";
+import { createFakeContext, FakePattern } from "#test/render";
 
 describe("usesTextures", () => {
   it("draws textures from 8px per tile upwards", () => {

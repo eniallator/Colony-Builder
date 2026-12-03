@@ -5,7 +5,6 @@ import type {
   Time,
   World,
 } from "@colony-builder/shared";
-import type { UnionToTuple } from "niall-utils/core";
 import type { Vector } from "vectyped";
 
 export interface EntityParams {
@@ -22,17 +21,16 @@ export interface TaskRunnerCtx<T extends Task> {
   task: T;
   world: World;
   time: Time;
+  // How many have worked each processor so far this tick.
+  workers: Map<EntityId, number>;
 }
 
 export type TaskRunner<T extends Task> = (
   ctx: TaskRunnerCtx<T>
 ) => TaskRunResult;
 
-type TaskRunnerInternal<T extends readonly Task[]> = T extends [
-  infer T extends Task,
-  ...infer Rest extends readonly Task[],
-]
-  ? { [K in T["type"]]: TaskRunner<T> } & TaskRunnerInternal<Rest>
-  : unknown;
+export type TaskByType = { [K in Task["type"]]: Extract<Task, { type: K }> };
 
-export type TaskRunners = TaskRunnerInternal<UnionToTuple<Task>>;
+export type TaskRunners = {
+  [K in keyof TaskByType]: TaskRunner<TaskByType[K]>;
+};

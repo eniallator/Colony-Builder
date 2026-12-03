@@ -3,7 +3,6 @@ import type { World } from "../world/index.ts";
 
 export interface SystemContext {
   world: World;
-  dt: number;
   time: Time;
 }
 

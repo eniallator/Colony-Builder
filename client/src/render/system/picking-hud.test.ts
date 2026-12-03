@@ -13,13 +13,13 @@ import {
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
+import type { ClientSystemContext } from "../../system.ts";
 import {
   INITIAL_POINTER_DETAILS,
   type PointerDetails,
 } from "../../ui/clickable.ts";
-import { addTestDialog } from "../../ui/dialog-test-utils.ts";
 import type { Dialog } from "../../ui/dialog.ts";
 import { Keyboard } from "../../ui/keyboard.ts";
 import type { PickedTask, Picking } from "../../ui/picking.ts";
@@ -32,6 +32,7 @@ import {
   REFUSED_ALPHA,
   renderPickingHud,
 } from "./picking-hud.ts";
+import { addTestDialog } from "#test/dialog";
 import {
   atlasOf,
   CANVAS_SIZE,
@@ -39,8 +40,7 @@ import {
   createSystemArgs,
   spriteOf,
   TILE_SIZE,
-  type SystemArgs,
-} from "./render-test-utils.ts";
+} from "#test/render";
 
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
@@ -79,9 +79,10 @@ describe("previewSpritesOf", () => {
   });
 
   it("throws on a kind it does not know", () => {
-    expect(() => previewSpritesOf({ domain: "unknown" } as never)).toThrow(
-      "Value not exhausted"
-    );
+    // as-never-needed: it has to be outside `PlacedKind`, so no typed value fits.
+    const unknownKind = { domain: "unknown" } as never;
+
+    expect(() => previewSpritesOf(unknownKind)).toThrow("Value not exhausted");
   });
 });
 
@@ -111,7 +112,7 @@ describe("renderPickingHud", () => {
     {
       forRobot = false,
       ...overrides
-    }: Partial<SystemArgs> & { forRobot?: boolean } = {}
+    }: Partial<ClientSystemContext> & { forRobot?: boolean } = {}
   ) => {
     const world = new World();
     const playerId = createPlayer(world);
@@ -146,7 +147,7 @@ describe("renderPickingHud", () => {
     };
     return { args, picking, playerId, entityId, send, run, alphas, ...fake };
   };
-  const click = ({ pointerDetails }: SystemArgs) => {
+  const click = ({ pointerDetails }: ClientSystemContext) => {
     pointerDetails.setValue({ ...pointerDetails.value, clicked: true });
   };
   const refuseEverywhere = () => {
@@ -255,7 +256,13 @@ describe("renderPickingHud", () => {
     expect(args.picking.value).toEqual(picking);
   });
 
-  const expectStopped = ({ args, run, send }: ReturnType<typeof setup>) => {
+  /** What it takes of a `setup` to see whether picking stops. */
+  interface Stoppable {
+    args: ClientSystemContext;
+    run: () => void;
+    send: Mock<(message: ClientMessage) => void>;
+  }
+  const expectStopped = ({ args, run, send }: Stoppable) => {
     alert.hidden = false;
     click(args);
 

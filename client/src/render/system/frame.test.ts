@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { frameOf } from "./frame.ts";
-import { spriteOf, TILE_SIZE } from "./render-test-utils.ts";
+import { spriteOf, TILE_SIZE } from "#test/render";
 
 const items = ["a", "b", "c"];
 

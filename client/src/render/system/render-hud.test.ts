@@ -27,12 +27,11 @@ import {
   vi,
 } from "vitest";
 
-import type { ClientSystem } from "../../system.ts";
+import type { ClientSystem, ClientSystemContext } from "../../system.ts";
 import {
   INITIAL_POINTER_DETAILS,
   type ClickableTarget,
 } from "../../ui/clickable.ts";
-import { addTestDialog } from "../../ui/dialog-test-utils.ts";
 import type { Dialog } from "../../ui/dialog.ts";
 import { Keyboard } from "../../ui/keyboard.ts";
 import { Mouse } from "../../ui/mouse.ts";
@@ -40,6 +39,7 @@ import type { Picking } from "../../ui/picking.ts";
 import { createStateful } from "../../ui/types.ts";
 import { getAtlas, type Atlas, type AtlasSprite } from "../atlas.ts";
 import { footPosOf, renderHUD } from "./render-hud.ts";
+import { addTestDialog } from "#test/dialog";
 
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
@@ -171,7 +171,7 @@ describe("renderHUD", () => {
     pressEscape();
   });
 
-  const run = (args: Partial<Parameters<ClientSystem>[0]> = {}) => {
+  const run = (args: Partial<ClientSystemContext> = {}) => {
     const system: ClientSystem = renderHUD;
     system({
       playerId,
@@ -180,7 +180,6 @@ describe("renderHUD", () => {
       ctx: canvas.getContext("2d") ?? raise(new Error("No 2d context")),
       camera,
       time: { now: 1, start: 0, lastFrame: 0.99, delta: 0.01 },
-      dt: 0.01,
       mouse: new Mouse(canvas),
       keyboard: new Keyboard(),
       pointerDetails,

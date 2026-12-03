@@ -1,4 +1,4 @@
-import { createGame, createTicker } from "@colony-builder/server-core";
+import { createGame } from "@colony-builder/server-core";
 import { TPS } from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 
@@ -28,5 +28,10 @@ export const serveGame = (scope: WorkerScope): void => {
     if (isBytes(data)) session.receive(data);
   });
 
-  setInterval(createTicker(game, Date.now), 1000 / TPS);
+  let last = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    game.tick((now - last) / 1000);
+    last = now;
+  }, 1000 / TPS);
 };

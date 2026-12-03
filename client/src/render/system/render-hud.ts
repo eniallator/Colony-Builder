@@ -5,7 +5,7 @@ import { clamp } from "niall-utils/math";
 import { addListener, toElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
 
-import type { ClientSystem } from "../../system.ts";
+import type { ClientSystem, ClientSystemContext } from "../../system.ts";
 import { toCanvasCoords, type Camera } from "../../ui/camera.ts";
 import {
   clickableCallback,
@@ -222,7 +222,7 @@ const renderClickHud = ({
   playerId,
   dialog,
   send,
-}: Parameters<ClientSystem>[0]): void => {
+}: ClientSystemContext): void => {
   const order = (task: Task) => {
     if (playerId != null) {
       send({ type: "addTasks", id: playerId, tasks: [task] });

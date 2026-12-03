@@ -10,35 +10,27 @@ import {
   encEntitySnapshot,
   encEntityType,
   unsafeEntityId,
-  type Components,
   type EntitySnapshot,
 } from "./types.ts";
+import { entityComponents } from "#test/entity";
 
 const [heldItem] = itemIds;
 const itemData: ItemData<typeof heldItem> = true;
 
-const player: Components = {
+const player = entityComponents({
   type: "player",
   position: Vector.create(1.5, -2.25),
   facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
-  canPickup: undefined,
-  pickupDenied: undefined,
-  conveyable: undefined,
   inventory: { [heldItem]: { data: itemData, count: 5 } },
-  taskList: undefined,
-};
+});
 
-const robot: Components = {
+const robot = entityComponents({
   type: "robot",
   position: Vector.create(2, 3),
   facing: "up",
-  destination: undefined,
   speed: 2,
-  canPickup: undefined,
-  pickupDenied: undefined,
-  conveyable: undefined,
   inventory: {},
   taskList: {
     tasks: new Map([
@@ -54,20 +46,14 @@ const robot: Components = {
     nextId: unsafeTaskId(2),
     mode: "loop",
   },
-};
+});
 
-const item: Components = {
+const item = entityComponents({
   type: "item",
-  position: Vector.create(0, 0),
-  facing: undefined,
-  destination: undefined,
-  speed: undefined,
   canPickup: true,
   pickupDenied: unsafeEntityId(1),
   conveyable: true,
-  inventory: undefined,
-  taskList: undefined,
-};
+});
 
 describe("encEntityId", () => {
   it("accepts non-negative integers", () => {

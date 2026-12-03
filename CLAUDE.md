@@ -15,6 +15,11 @@ Colony builder. TypeScript, webpack, pnpm.
 - Prefer expressions and small pure helpers over classes. Go for elegance/perfectionism.
 - Always value the existing code's functionality over implementing something again. Before writing a helper, search the codebase (graph tools) for one that already does the job, and reuse or extend it instead of adding a near-duplicate.
 
+## Comments
+
+- Keep a comment general and short. Say what the code is for, nothing more. Never put an example in one, except in a JSDoc or Scaladoc comment, where an example specific to the function, method or class it documents is fine.
+- Scope a comment to the block it sits on. It describes that block only, never the history of the code or what lies elsewhere.
+
 ## Libraries - prefer these over hand-rolled code
 
 ### Where the API lives

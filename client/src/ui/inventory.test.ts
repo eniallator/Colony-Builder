@@ -14,7 +14,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAtlas, type Atlas, type AtlasSprite } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import { addTestDialog } from "./dialog-test-utils.ts";
 import type { Dialog } from "./dialog.ts";
 import {
   itemLabels,
@@ -24,6 +23,7 @@ import {
 } from "./inventory.ts";
 import type { Picking } from "./picking.ts";
 import { createStateful } from "./types.ts";
+import { addTestDialog } from "#test/dialog";
 
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 

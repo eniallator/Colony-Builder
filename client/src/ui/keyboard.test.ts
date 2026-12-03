@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
-import { Keyboard } from "./keyboard.ts";
+import { Keyboard, type KeyboardListeners } from "./keyboard.ts";
 
 const press = (element: HTMLElement, code: string, init?: KeyboardEventInit) =>
   element.dispatchEvent(new KeyboardEvent("keydown", { code, ...init }));
@@ -12,7 +12,7 @@ const release = (
   init?: KeyboardEventInit
 ) => element.dispatchEvent(new KeyboardEvent("keyup", { code, ...init }));
 
-const setup = (listeners?: ConstructorParameters<typeof Keyboard>[1]) => {
+const setup = (listeners?: KeyboardListeners) => {
   const element = document.createElement("div");
   return { element, keyboard: new Keyboard(element, listeners) };
 };

@@ -8,11 +8,11 @@ import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { addTestDialog } from "../../ui/dialog-test-utils.ts";
 import type { Dialog } from "../../ui/dialog.ts";
 import { createStateful } from "../../ui/types.ts";
 import { renderDialog } from "./render-dialog.ts";
-import { createSystemArgs } from "./render-test-utils.ts";
+import { addTestDialog } from "#test/dialog";
+import { createSystemArgs } from "#test/render";
 
 describe("renderDialog", () => {
   let element: HTMLDialogElement;

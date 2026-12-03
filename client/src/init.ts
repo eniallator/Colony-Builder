@@ -1,3 +1,4 @@
+import { MAX_DT } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
@@ -60,7 +61,8 @@ const animate = () => {
     const { time } = statefulCtx;
     time.lastFrame = time.now;
     time.now = Date.now() / 1000;
-    time.delta = time.now - time.lastFrame;
+    // Capped, so a long pause (a background tab) isn't stepped through at once.
+    time.delta = Math.min(time.now - time.lastFrame, MAX_DT);
 
     app.animationFrame(statefulCtx);
     statefulCtx.keyboard.endFrame();

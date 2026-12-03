@@ -8,6 +8,7 @@ import {
   PILE_ROCK,
   PLACE_RADIUS,
   placeables,
+  PROCESS_DURATION,
   REGION_SIDE_LENGTH,
   regionIdsToWorldPos,
   regionPosToId,
@@ -29,6 +30,7 @@ import {
   type Task,
   type Tile,
   type Time,
+  type WorkProcess,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
@@ -47,18 +49,13 @@ const stateOf = (world: World) => ({
   lastPositions: new Map(),
 });
 
-// The task system never reads the server state, so tests only supply the world.
+// The task system only needs the world and the clock, so tests supply the world.
 // Like the game, it moves the clock on by `dt` before running.
 const taskSystem = ({ world, dt }: { world: World; dt: number }) => {
   time.lastFrame = time.now;
   time.now += dt;
   time.delta = dt;
-  serverTaskSystem({
-    world,
-    dt,
-    time,
-    state: stateOf(world),
-  });
+  serverTaskSystem(stateOf(world));
 };
 
 // A gather task starts its timer on the first tick in reach, then finishes
@@ -124,6 +121,9 @@ const gather = (endsAt?: number): GatherTile => ({
 
 // Ordered on a tile, as the client does it.
 const drop: Task = { type: "dropInventory", target: target.copy().floor() };
+
+// as-never-needed: it has to be outside `Task`, so no typed value or `satisfies` fits.
+const unknownTask = { type: "unknown" } as never;
 
 /** What each item lying on the ground holds. */
 const droppedIn = (world: World) =>
@@ -485,6 +485,28 @@ describe("taskSystem", () => {
       });
       expect(world.entities.optGet(pile, "position")).toBeUndefined();
       expect(tasksOf(world, gatherer)).toEqual([]);
+    });
+
+    it("takes what the work under way on a pile holds, along with it", () => {
+      const world = new World();
+      const pile = createPile(world, target.copy());
+      const heldId =
+        itemIds.find(id => id !== "rock") ?? raise(new Error("Only rock"));
+      world.entities.add(pile, "process", {
+        inputs: [{ id: heldId, count: 3, data }],
+        outputs: [],
+        progress: 0.5,
+      });
+      const gatherer = createPlayer(world, target.copy());
+      world.entities.add(gatherer, "inventory", {});
+      queue(world, gatherer, gatherOf(pile));
+
+      taskSystem({ world, dt: 1 });
+
+      expect(world.entities.get(gatherer, "inventory")).toEqual({
+        rock: { count: PILE_ROCK, data },
+        [heldId]: { count: 3, data },
+      });
     });
 
     it.each([
@@ -928,6 +950,110 @@ describe("taskSystem", () => {
     });
   });
 
+  describe("workProcess", () => {
+    const dt = PROCESS_DURATION / 4;
+
+    const progressOf = (world: World, processor: EntityId) =>
+      world.entities.get(processor, "process").progress;
+
+    // A pile with work under way, which is `progress` done.
+    const withProcess = (progress = 0) => {
+      const world = new World();
+      const processor = createPile(world, target.copy());
+      world.entities.add(processor, "process", {
+        inputs: [],
+        outputs: [],
+        progress,
+      });
+      return { world, processor };
+    };
+
+    const addWorker = (
+      world: World,
+      processor: EntityId,
+      position = centre()
+    ) => {
+      const worker = createPlayer(world, position);
+      queue(world, worker, { type: "workProcess", processor });
+      return worker;
+    };
+
+    it("sends a worker out of reach towards the processor, adding nothing yet", () => {
+      const { world, processor } = withProcess();
+      const worker = addWorker(world, processor, Vector.zero(2));
+
+      taskSystem({ world, dt });
+
+      expect(world.entities.optGet(worker, "destination")).toBeDefined();
+      expect(progressOf(world, processor)).toBe(0);
+    });
+
+    it("adds a share of the work each tick a worker is in reach", () => {
+      const { world, processor } = withProcess();
+      addWorker(world, processor);
+
+      taskSystem({ world, dt });
+      taskSystem({ world, dt });
+
+      expect(progressOf(world, processor)).toBeCloseTo(0.5);
+    });
+
+    // Each worker adds less than the one before: the nth adds 1/n of the first.
+    it.each([
+      [1, 1],
+      [2, 1.5],
+      [3, 1.83],
+      [4, 2.08],
+    ])("with %s workers, works %s times as fast as one", (workers, speed) => {
+      const { world, processor } = withProcess();
+      for (let i = 0; i < workers; i++) addWorker(world, processor);
+
+      taskSystem({ world, dt });
+
+      expect(progressOf(world, processor)).toBeCloseTo(0.25 * speed, 2);
+    });
+
+    it("never takes the progress past done", () => {
+      const { world, processor } = withProcess(0.9);
+      addWorker(world, processor);
+
+      taskSystem({ world, dt: PROCESS_DURATION });
+
+      expect(progressOf(world, processor)).toBe(1);
+    });
+
+    it("keeps the progress of a worker who leaves", () => {
+      const { world, processor } = withProcess();
+      const worker = addWorker(world, processor);
+      taskSystem({ world, dt });
+
+      world.entities.get(worker, "taskList").tasks.clear();
+      taskSystem({ world, dt });
+
+      expect(progressOf(world, processor)).toBeCloseTo(0.25);
+    });
+
+    it("is done when there is no process to work", () => {
+      const { world, processor } = withProcess();
+      const worker = addWorker(world, processor);
+      world.entities.delete(processor, "process");
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, worker)).toEqual([]);
+    });
+
+    it("is done when the processor is gone", () => {
+      const { world, processor } = withProcess();
+      const worker = addWorker(world, processor);
+      world.entities.despawn(processor);
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, worker)).toEqual([]);
+    });
+  });
+
   describe("task list", () => {
     it("moves a finished task to the back when repeating", () => {
       const world = new World();
@@ -1043,7 +1169,7 @@ describe("taskSystem", () => {
     it("throws on a task it does not know", () => {
       const world = new World();
       const id = createRobot(world);
-      queue(world, id, { type: "unknown" } as never);
+      queue(world, id, unknownTask);
 
       expect(() => {
         taskSystem({ world, dt: 1 });
@@ -1165,6 +1291,20 @@ describe("isValidTask", () => {
     expect(isValidTask(world, gatherOf(robot))).toBe(false);
   });
 
+  it("allows working only a processor which has a process", () => {
+    const world = new World();
+    const processor = createPile(world, target.copy());
+    const task: WorkProcess = { type: "workProcess", processor };
+
+    expect(isValidTask(world, task)).toBe(false);
+    world.entities.add(processor, "process", {
+      inputs: [],
+      outputs: [],
+      progress: 0,
+    });
+    expect(isValidTask(world, task)).toBe(true);
+  });
+
   it("always allows dropping the inventory", () => {
     expect(isValidTask(new World(), drop)).toBe(true);
   });
@@ -1182,8 +1322,8 @@ describe("isValidTask", () => {
   });
 
   it("throws on a task it does not know", () => {
-    expect(() =>
-      isValidTask(new World(), { type: "unknown" } as never)
-    ).toThrow("Value not exhausted");
+    expect(() => isValidTask(new World(), unknownTask)).toThrow(
+      "Value not exhausted"
+    );
   });
 });
