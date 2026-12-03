@@ -23,27 +23,27 @@ export const encEntityType = encOneOf(allEntityTypes);
 export type EntityType = EncodableType<typeof encEntityType>;
 
 export const encComponents = encObjectOf({
-  // What kind of entity this is (e.g. "player"); used to pick behaviour and rendering.
+  // What kind of entity this is.
   type: encEntityType,
   // World-space location of the entity.
   position: encVec2,
-  // Which way an entity is looking; the server turns it the way it last moved.
+  // Which way an entity is looking.
   facing: encOptional(encFacing),
-  // Point the entity is walking towards; selfMovementSystem removes it on arrival.
+  // Point the entity is walking towards.
   destination: encOptional(encVec2),
-  // Self-propelled movement speed towards the destination, scaled by the time step each tick.
+  // Movement speed towards the destination.
   speed: encOptional(encNumber("f32")),
-  // Marks an item entity that a nearby player can pick up into their inventory.
+  // Marks an item entity that a nearby player can pick up.
   canPickup: encOptional(encOneOf([true])),
   // Who dropped an item entity: they can't pick it up until they've left it.
   pickupDenied: encOptional(encEntityId),
   // Marks an entity that gets carried along by conveyor belts it stands on.
   conveyable: encOptional(encOneOf([true])),
-  // Items held by the entity (a player's bag, or the contents of a pickup).
+  // Items held by the entity.
   inventory: encOptional(encInventory),
-  // Tasks the entity works through in order, optionally looping; run by taskSystem.
+  // Tasks the entity works through in order, optionally looping.
   taskList: encOptional(encTaskList),
-  // Work under way on this entity, which holds the items it uses; added to by the entities working it.
+  // Work under way on this entity, which holds the items it uses.
   process: encOptional(encProcess),
 });
 export type Components = EncodableType<typeof encComponents>;

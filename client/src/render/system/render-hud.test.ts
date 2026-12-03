@@ -47,7 +47,7 @@ type StructureTarget = Extract<ClickableTarget, { domain: "structure" }>;
 
 const CANVAS_SIZE = [100, 50] as const;
 
-/** The space between a structure and its popover; matches `render-hud.ts`. */
+/** The space between a structure and its popover. */
 const POPOVER_GAP = 8;
 
 // The structure the popovers are about, and another of a different type.

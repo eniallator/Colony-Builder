@@ -1,19 +1,18 @@
 // Helpers for registering sprites. A sprite definition is `{ name, frames }`
 // where `frames` is a list of 16x16 RGBA buffers (variants OR animation frames),
-// plus optional metadata that pack.ts copies into atlas.json for the renderer
-// (so nothing about the art is hard-coded in the client):
+// plus optional metadata which goes into the atlas for the renderer:
 //   frameSec time each animation frame is shown, in seconds
 //   stepPx   pixels the art moves per frame, for animations that depict motion
-//            at a game speed (the client derives the frame time from the speed)
+//            at a game speed
 //   ground   pixel row line the sprite rests on; measured from the lowest
-//            opaque pixel unless given here (see pack.ts)
+//            opaque pixel unless given here
 //   raise    pixels the sprite stands above the ground, for surfaces things
-//            ride on (belts); the client lifts what rides on it by this much
+//            ride on
 //   colour   flat `#rrggbb` drawn when zoomed out; the mean of the opaque
-//            pixels unless given here (see pack.ts)
+//            pixels unless given here
 // Every sprite with more than one animation frame needs `frameSec` or `stepPx`.
 //
-// Naming contract with the game (checked by coverage.ts):
+// Naming contract with the game:
 //   terrain tile `x`        -> sprite `x`
 //   item id `x`             -> sprite `item_x`
 //   entity type `x`         -> sprites `x_up|down|left|right`
@@ -23,7 +22,7 @@ import type { SpriteMode } from "../../../client/src/render/atlas.ts";
 import type { Facing } from "../../../shared/src/facing.ts";
 import { hash, mulberry32, type Pixels, type Rng } from "../core.ts";
 
-/** What the renderer needs to know about a sprite's art (see above). */
+/** What the renderer needs to know about a sprite's art. */
 export interface SpriteMeta {
   frameSec?: number;
   stepPx?: number;

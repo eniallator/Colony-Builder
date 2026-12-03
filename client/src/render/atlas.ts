@@ -31,7 +31,7 @@ const isSpriteJson = isObjectOf({
   colour: isString,
   // Pixel line (from the top of the sprite) the sprite rests on.
   ground: isNumber,
-  // How many tiles tall each frame is (1 when left out), e.g. a tree is 2.
+  // How many tiles tall each frame is (1 when left out).
   rows: isOptional(isInteger),
   // How long each animation frame shows, in seconds.
   frameSec: isOptional(isNumber),

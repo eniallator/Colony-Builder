@@ -53,8 +53,7 @@ describe("variantIndex", () => {
   });
 
   it("is not correlated with a tile's neighbours", () => {
-    // For independent variants, a neighbour matches 1 time in `count`. A weak
-    // hash made whole rows one variant (matching ~56% of the time).
+    // For independent variants, a neighbour matches 1 time in `count`.
     for (const count of [4, 8]) {
       let right = 0;
       let below = 0;

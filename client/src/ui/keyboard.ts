@@ -107,8 +107,7 @@ export class Keyboard {
   }
 
   /**
-   * Triggered when a key goes down. Not triggered again while the key is held,
-   * see setOnRepeat for that
+   * Triggered when a key goes down. Not triggered again while the key is held.
    *
    * @param {KeyCallback} onDown
    */
@@ -136,7 +135,7 @@ export class Keyboard {
 
   /**
    * Clears the pressed and released sets. Call this once at the end of every
-   * frame (init.ts does) so they only ever describe the frame just drawn.
+   * frame, so they only ever describe the frame just drawn.
    */
   endFrame() {
     this._pressed.clear();

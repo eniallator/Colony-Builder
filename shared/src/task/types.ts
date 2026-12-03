@@ -62,7 +62,7 @@ export const encPlaceItem = encObjectOf({
 });
 export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
 
-// Adds its work to the process on a processor, along with whoever else is working it.
+// Adds its work to the process on a processor.
 export const encWorkProcess = encObjectOf({
   type: encExact("workProcess"),
   processor: encEntityId,

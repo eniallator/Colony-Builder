@@ -24,7 +24,7 @@ export class World {
 
   private entityRegions: Map<RegionId, EntityId[]> = new Map();
 
-  /** `trackChanges`: remember what changed, for `flush*Dirty*`. Only the server needs this. */
+  /** `trackChanges`: remember what changed, for `flush*Dirty*`. */
   constructor({ trackChanges = true }: { trackChanges?: boolean } = {}) {
     this.entityStore = new EntityStore(trackChanges);
     this.terrainStore = new TerrainStore(trackChanges);

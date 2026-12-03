@@ -61,8 +61,8 @@ type Primitive = string | number | bigint | boolean | symbol | null | undefined;
 type DeepWritable<T> =
   T extends Vector<infer _N extends number>
     ? T
-    : // Tagged primitives (e.g. RegionId) are `primitive & object`, so they
-      // must be kept whole before the object branch maps them.
+    : // Tagged primitives are `primitive & object`, so they must be kept whole
+      // before the object branch maps them.
       T extends Primitive
       ? T
       : T extends (...args: never[]) => unknown

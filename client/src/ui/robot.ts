@@ -109,7 +109,7 @@ const getRobotElements = () => {
 /** Shows the robot's live task mode and list. */
 export const renderRobotDialog = (world: World, id: EntityId) => {
   const taskList = world.entities.optGet(id, "taskList");
-  // The robot has gone, for instance by being gathered.
+  // The robot has gone.
   if (taskList == null) {
     getElement<HTMLDialogElement>("#dialog").close();
     return;

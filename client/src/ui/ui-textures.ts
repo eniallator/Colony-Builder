@@ -55,8 +55,8 @@ const ART_PX_TARGET = 2;
 const setArtScale = (): void => {
   const dpr = window.devicePixelRatio;
   // A whole number of device pixels per art pixel, so no art pixel is wider
-  // than its neighbour. At a fractional display scale a fixed 2 CSS px would
-  // be, say, 2.5 device px, and the art would come out uneven.
+  // than its neighbour. At a fractional display scale a fixed CSS size would
+  // be a fractional number of device pixels, and the art would come out uneven.
   const devicePx = Math.max(1, Math.round(ART_PX_TARGET * dpr));
   document.documentElement.style.setProperty("--art-px", `${devicePx / dpr}px`);
 };
