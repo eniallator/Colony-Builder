@@ -60,7 +60,7 @@ export const approach = (
  * progress out of range.
  */
 export const tickTimer = (
-  task: { endsAt: number | undefined },
+  task: { endsAt?: number | undefined },
   inRange: boolean,
   now: number,
   duration: number = TASK_DURATION

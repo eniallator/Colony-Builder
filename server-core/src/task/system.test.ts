@@ -1,14 +1,18 @@
 import {
+  addItemToInventory,
   addTasks,
   createPile,
   createPlayer,
   createRobot,
   FACINGS,
+  IDLE_PROCESS,
   itemIds,
   PILE_ROCK,
   PLACE_RADIUS,
   placeables,
   PROCESS_DURATION,
+  recipeIds,
+  recipes,
   REGION_SIDE_LENGTH,
   regionIdsToWorldPos,
   regionPosToId,
@@ -67,9 +71,6 @@ const runGather = (world: World) => {
 
 const target = Vector.create(5.5, 5.5);
 
-// What every item carries: the data its registry entry allows.
-const data = true;
-
 /** The tiles which can be gathered from, and what each drops. */
 const tileYields = [
   ["iron_deposit", "iron_ore"],
@@ -84,7 +85,6 @@ const barrenTile =
 // Checks that only `item` was gathered. How many is random, but never none.
 const expectOnlyGathered = (inventory: Inventory, item: ItemId) => {
   expect(Object.keys(inventory)).toEqual([item]);
-  expect(inventory[item]?.data).toBe(data);
   expect(inventory[item]?.count).toBeGreaterThan(0);
 };
 
@@ -399,11 +399,11 @@ describe("taskSystem", () => {
     const loadedPair = () => {
       const pair = gatherPair(target.copy());
       pair.world.entities.add(pair.gatherer, "inventory", {
-        log: { count: 1, data },
+        log: { count: 1 },
       });
       pair.world.entities.add(pair.gathered, "inventory", {
-        log: { count: 2, data },
-        robot: { count: 3, data },
+        log: { count: 2 },
+        robot: { count: 3 },
       });
       return pair;
     };
@@ -414,8 +414,8 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: 1 });
 
       expect(world.entities.get(gatherer, "inventory")).toEqual({
-        log: { count: 3, data },
-        robot: { count: 4, data },
+        log: { count: 3 },
+        robot: { count: 4 },
       });
     });
 
@@ -439,9 +439,9 @@ describe("taskSystem", () => {
       expect(dropped).toHaveLength(2);
       expect(dropped).toEqual(
         expect.arrayContaining([
-          { log: { count: 2, data } },
+          { log: { count: 2 } },
           // The one picked up, along with the three it held.
-          { robot: { count: 4, data } },
+          { robot: { count: 4 } },
         ])
       );
     });
@@ -467,7 +467,7 @@ describe("taskSystem", () => {
     });
 
     it.each<[string, Inventory]>([
-      ["a loaded", { log: { count: 2, data } }],
+      ["a loaded", { log: { count: 2 } }],
       ["an empty", {}],
     ])("takes %s pile back, along with all it held", (_name, held) => {
       const world = new World();
@@ -481,7 +481,7 @@ describe("taskSystem", () => {
 
       expect(world.entities.get(gatherer, "inventory")).toEqual({
         ...held,
-        rock: { count: PILE_ROCK, data },
+        rock: { count: PILE_ROCK },
       });
       expect(world.entities.optGet(pile, "position")).toBeUndefined();
       expect(tasksOf(world, gatherer)).toEqual([]);
@@ -490,11 +490,10 @@ describe("taskSystem", () => {
     it("takes what the work under way on a pile holds, along with it", () => {
       const world = new World();
       const pile = createPile(world, target.copy());
-      const heldId =
-        itemIds.find(id => id !== "rock") ?? raise(new Error("Only rock"));
+      const [recipe] = recipeIds;
       world.entities.add(pile, "process", {
-        inputs: [{ id: heldId, count: 3, data }],
-        outputs: [],
+        type: "active",
+        recipe,
         progress: 0.5,
       });
       const gatherer = createPlayer(world, target.copy());
@@ -503,10 +502,11 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(gatherer, "inventory")).toEqual({
-        rock: { count: PILE_ROCK, data },
-        [heldId]: { count: 3, data },
-      });
+      const expected: Inventory = { rock: { count: PILE_ROCK } };
+      for (const item of recipes[recipe].inputs) {
+        addItemToInventory(expected, item);
+      }
+      expect(world.entities.get(gatherer, "inventory")).toEqual(expected);
     });
 
     it.each([
@@ -729,7 +729,7 @@ describe("taskSystem", () => {
   describe("dropInventory", () => {
     const robotHolding = (world: World, position: Vector<2>) => {
       const id = createRobot(world, position, [drop]);
-      world.entities.get(id, "inventory").log = { count: 2, data };
+      world.entities.get(id, "inventory").log = { count: 2 };
       return id;
     };
 
@@ -779,7 +779,7 @@ describe("taskSystem", () => {
       expect(dropped).toHaveLength(1);
       const [item] = dropped;
       expect(world.entities.get(item ?? id, "inventory")).toEqual({
-        log: { count: 2, data },
+        log: { count: 2 },
       });
       expect(world.entities.get(item ?? id, "pickupDenied")).toBe(id);
     });
@@ -798,7 +798,7 @@ describe("taskSystem", () => {
       const task = placing();
       const id = createRobot(world, position, [task]);
       if (count > 0) {
-        world.entities.get(id, "inventory")[placeableId] = { count, data };
+        world.entities.get(id, "inventory")[placeableId] = { count };
       }
       const held = () =>
         world.entities.get(id, "inventory")[placeableId]?.count ?? 0;
@@ -919,7 +919,7 @@ describe("taskSystem", () => {
     const builder = (count: number) => {
       const world = worldWithTile("iron_deposit");
       const id = createPlayer(world, target.copy());
-      world.entities.add(id, "inventory", { [pileItem]: { count, data } });
+      world.entities.add(id, "inventory", { [pileItem]: { count } });
       queue(world, id, placing(pileItem));
       const held = () =>
         world.entities.get(id, "inventory")[pileItem]?.count ?? 0;
@@ -953,19 +953,37 @@ describe("taskSystem", () => {
   describe("workProcess", () => {
     const dt = PROCESS_DURATION / 4;
 
-    const progressOf = (world: World, processor: EntityId) =>
-      world.entities.get(processor, "process").progress;
+    const progressOf = (world: World, processor: EntityId) => {
+      const process = world.entities.get(processor, "process");
+      return process.type === "active"
+        ? process.progress
+        : raise(new Error("Not working"));
+    };
 
     // A pile with work under way, which is `progress` done.
     const withProcess = (progress = 0) => {
       const world = new World();
       const processor = createPile(world, target.copy());
       world.entities.add(processor, "process", {
-        inputs: [],
-        outputs: [],
+        type: "active",
+        recipe: recipeIds[0],
         progress,
       });
       return { world, processor };
+    };
+
+    // A pile with a recipe queued, holding `held` of each of its materials.
+    const withQueued = (held: number) => {
+      const world = new World();
+      const processor = createPile(world, target.copy());
+      const recipe = recipeIds[0];
+      const inventory: Inventory = {};
+      for (const { id } of recipes[recipe].inputs) {
+        inventory[id] = { count: held };
+      }
+      world.entities.add(processor, "inventory", inventory);
+      world.entities.add(processor, "process", { type: "queued", recipe });
+      return { world, processor, recipe };
     };
 
     const addWorker = (
@@ -1033,14 +1051,72 @@ describe("taskSystem", () => {
       expect(progressOf(world, processor)).toBeCloseTo(0.25);
     });
 
-    it("is done when there is no process to work", () => {
+    it("is done when the processor is idle", () => {
       const { world, processor } = withProcess();
       const worker = addWorker(world, processor);
-      world.entities.delete(processor, "process");
+      world.entities.add(worker, "taskList", {
+        ...world.entities.get(worker, "taskList"),
+        mode: "once",
+      });
+      world.entities.add(processor, "process", IDLE_PROCESS);
 
       taskSystem({ world, dt });
 
       expect(tasksOf(world, worker)).toEqual([]);
+    });
+
+    it("starts a queued recipe once its materials are held, taking them", () => {
+      const { world, processor, recipe } = withQueued(10);
+      addWorker(world, processor);
+
+      taskSystem({ world, dt });
+
+      expect(progressOf(world, processor)).toBeCloseTo(0.25);
+      const inventory = world.entities.get(processor, "inventory");
+      for (const { id, count } of recipes[recipe].inputs) {
+        expect(inventory[id]?.count).toBe(10 - count);
+      }
+    });
+
+    it("is done, starting nothing, when a queued recipe lacks materials", () => {
+      const { world, processor, recipe } = withQueued(0);
+      const worker = addWorker(world, processor);
+      world.entities.add(worker, "taskList", {
+        ...world.entities.get(worker, "taskList"),
+        mode: "once",
+      });
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, worker)).toEqual([]);
+      expect(world.entities.get(processor, "process")).toEqual({
+        type: "queued",
+        recipe,
+      });
+    });
+
+    it("is kept in a repeating list while the processor is idle", () => {
+      const world = new World();
+      const processor = createPile(world, target.copy());
+      const task: WorkProcess = { type: "workProcess", processor };
+      const robot = createRobot(world, centre(), [task]);
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, robot)).toEqual([task]);
+    });
+
+    it("is dropped from a repeating list when the processor is gone", () => {
+      const world = new World();
+      const processor = createPile(world, target.copy());
+      const robot = createRobot(world, centre(), [
+        { type: "workProcess", processor },
+      ]);
+      world.entities.despawn(processor);
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, robot)).toEqual([]);
     });
 
     it("is done when the processor is gone", () => {
@@ -1115,7 +1191,6 @@ describe("taskSystem", () => {
         .map(item => world.entities.get(item, "inventory").iron_ore);
       expect(dropped).toHaveLength(2);
       for (const stack of dropped) {
-        expect(stack?.data).toBe(data);
         expect(stack?.count).toBeGreaterThan(0);
       }
     });
@@ -1291,18 +1366,17 @@ describe("isValidTask", () => {
     expect(isValidTask(world, gatherOf(robot))).toBe(false);
   });
 
-  it("allows working only a processor which has a process", () => {
+  it("allows working only an entity which can process", () => {
     const world = new World();
     const processor = createPile(world, target.copy());
-    const task: WorkProcess = { type: "workProcess", processor };
-
-    expect(isValidTask(world, task)).toBe(false);
-    world.entities.add(processor, "process", {
-      inputs: [],
-      outputs: [],
-      progress: 0,
+    const other = world.entities.spawn({ position: target.copy() });
+    const workOn = (id: EntityId): WorkProcess => ({
+      type: "workProcess",
+      processor: id,
     });
-    expect(isValidTask(world, task)).toBe(true);
+
+    expect(isValidTask(world, workOn(processor))).toBe(true);
+    expect(isValidTask(world, workOn(other))).toBe(false);
   });
 
   it("always allows dropping the inventory", () => {

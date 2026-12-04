@@ -141,11 +141,7 @@ describe("facingSystem", () => {
 
   it("remembers nothing of an entity which doesn't face any way", () => {
     const { world, lastPositions, tick } = setup();
-    const id = createItem(
-      world,
-      { id: itemIds[0], count: 1, data: true },
-      here.copy()
-    );
+    const id = createItem(world, { id: itemIds[0], count: 1 }, here.copy());
 
     tick();
 
@@ -173,12 +169,8 @@ describe("pickupSystem", () => {
     itemIds.find(id => newPlayerInventory[id] == null) ??
     raise(new Error("New players hold every item"));
   const here = Vector.create(5, 5);
-  const data = true;
-  const itemOf = (count: number): Item => ({ id: itemId, count, data });
-  const contentsOf = (count: number): { count: number; data: typeof data } => ({
-    count,
-    data,
-  });
+  const itemOf = (count: number): Item => ({ id: itemId, count });
+  const contentsOf = (count: number): { count: number } => ({ count });
 
   it("moves nearby items into the player's inventory and despawns them", () => {
     const world = new World();

@@ -14,7 +14,7 @@ export const createPlayer = (
     position,
     facing: "down",
     speed: PLAYER_SPEED,
-    inventory: { robot: { count: 1, data: true } },
+    inventory: { robot: { count: 1 } },
     taskList: {
       tasks: new Map(),
       nextId: unsafeTaskId(0),

@@ -30,19 +30,19 @@ natural world. Chunky, readable and warm, closer to a toy than to a blueprint.
 
 ## Technical spec
 
-| Property          | Value                                                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Tile size         | 16×16 px. Multi-tile objects are multiples of 16 (32×32, …).                                                                             |
-| Format            | RGBA PNG atlas, 16 columns, grows downwards. No scaling in assets.                                                                       |
-| Rendering         | Nearest-neighbour when magnified (zoom 4–5). At 8px per tile (exactly ½×) it is smoothed, which averages each 2×2 block.                 |
-| Camera            | Top-down, tilted slightly: we see the top plus a little front.                                                                           |
-| Zoom              | Integer steps (zoom 1–5 = 2, 4, 8, 16, 32 px per tile). Textures draw from 8px per tile (zoom 3) up.                                     |
-| Zoomed-out LOD    | Below 8px per tile (zoom 1–2) the renderer draws each sprite's flat `colour` from `atlas.json`: usually the mean of its visible pixels.  |
-| Sprite modes      | `atlas.json` marks each sprite `variants` (interchangeable looks, picked per tile by position) or `frames` (an animation, or one frame). |
-| Transparency      | Fully opaque terrain; entities/items use 0 or 255 alpha.                                                                                 |
-| Soft alpha        | Only the shadow sprite uses partial alpha (~27% black).                                                                                  |
-| Anti-aliasing     | Never. Every pixel is a deliberate palette colour.                                                                                       |
-| Max frames/sprite | 16 (one atlas row).                                                                                                                      |
+| Property          | Value                                                                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Tile size         | 16×16 px. Multi-tile objects are multiples of 16 (32×32, …).                                                                              |
+| Format            | RGBA PNG atlas, 16 columns, grows downwards. No scaling in assets.                                                                        |
+| Rendering         | Nearest-neighbour when magnified (zoom 4–5). At 8px per tile (exactly ½×) it is smoothed, which averages each 2×2 block.                  |
+| Camera            | Top-down, tilted slightly: we see the top plus a little front.                                                                            |
+| Zoom              | Integer steps (zoom 1–5 = 2, 4, 8, 16, 32 px per tile). Textures draw from 8px per tile (zoom 3) up.                                      |
+| Zoomed-out LOD    | Below 8px per tile (zoom 1–2) the renderer draws each sprite's flat `colour` from `atlas.json`: usually the mean of its visible pixels.   |
+| Sprite modes      | `atlas.json` marks each sprite `variants` (interchangeable looks, picked per tile by position) or `frames` (an animation, or one frame).  |
+| Transparency      | Fully opaque terrain; entities/items use 0 or 255 alpha.                                                                                  |
+| Soft alpha        | The shadow sprite uses partial alpha (~27% black). The renderer also fades an item's own art to show what a pile is making (see "Piles"). |
+| Anti-aliasing     | Never. Every pixel is a deliberate palette colour.                                                                                        |
+| Max frames/sprite | 16 (one atlas row).                                                                                                                       |
 
 ## Palette
 
@@ -251,18 +251,22 @@ A tile is built in three layers, in this order:
   entity, whose body dips as one lands. Nothing flies off the blows, as a loose
   pixel reads as a stray one. The hands stay clear of the face and no lower than
   the `ground` line. A hand beyond the body is drawn behind it: both facing
-  away, where they peek out at the sides, and the far one side-on. No task shows
-  it yet.
+  away, where they peek out at the sides, and the far one side-on. The client
+  shows it while the entity's front task is working a process in reach.
 
 ### Piles
 
 - A pile is somewhere to build on: a flat stone slab, outlined, showing its top
   and its thick front edge, with the ground in view round its corners. It casts
   no shadow on the ground, and entities stand on top of it.
-- `pile` is the slab alone. `pile_filled` adds a heap of 4 shapes (a shard, a
-  block, a ball and a bar), each in its own muted colour. The shapes have no
-  outline, which would run together at this size; each casts a shadow on the
-  slab instead. The heap is general: it never shows which items the pile holds.
+- `pile` is the slab alone. What a pile is making is drawn over it by the game,
+  from the item's own art, so it never shows what the pile holds. The slab's
+  `raise` is how high that item stands above it.
+- The item is the one exception to "no soft alpha": it is drawn whole at a
+  faint alpha (`GHOST_ALPHA` in `painter.ts`) as soon as a recipe is chosen,
+  then goes to full alpha in 2x2 chunks as the work is done. No sprite is
+  drawn with partial alpha for this: the renderer applies it, so item art
+  stays 0 or 255.
 - Zoomed out, the client draws its flat square at half a tile, so the ground
   shows round it.
 
@@ -337,7 +341,7 @@ A tile is built in three layers, in this order:
 | Terrain `Tile` id `x`      | `x` (variants/frames in `atlas.json`)                                                                                                                                                                       |
 | `ItemId` `x`               | `item_x`                                                                                                                                                                                                    |
 | Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; workers (robot, player) also `x_gather_<facing>` and `x_process_<facing>`                                                                                            |
-| Entity type `pile`         | `pile` and `pile_filled`, as `client/src/render/pile-sprites.ts` lists                                                                                                                                      |
+| Entity type `pile`         | `pile`, as `client/src/render/pile-sprites.ts` names it                                                                                                                                                     |
 | Structure id `x`           | the sprites `structureSprites[x]` lists: `tree`, `cactus`, `mushroom` and `fern` one named after them, `conveyor` the `conveyor_<facing>` and `conveyor_<facing>_turning_<clockwise\|anticlockwise>` family |
 | Renderer helper            | `shadow`, `shadow_small`                                                                                                                                                                                    |
 

@@ -3,13 +3,18 @@ import {
   createPile,
   createPlayer,
   createRobot,
+  IDLE_PROCESS,
   itemIds,
   PICKUP_SQR_RADIUS,
+  processorRecipes,
+  recipeIds,
+  recipes,
   regionPosToId,
   TASK_MODES,
   unsafeEntityId,
   unsafeTaskId,
   World,
+  type ActiveProcess,
   type ClientMessage,
   type EntityId,
   type RegionId,
@@ -574,7 +579,6 @@ describe("messageHandler", () => {
 
   describe("dropItem", () => {
     const feet = Vector.create(5.25, 6.25);
-    const data = true;
 
     /** A player holding `count` of an item, who can drop one of it. */
     const holder = (count: number) => {
@@ -585,7 +589,7 @@ describe("messageHandler", () => {
       const itemId =
         itemIds.find(id => inventory[id] == null) ??
         raise(new Error("New players hold every item"));
-      inventory[itemId] = { count, data };
+      inventory[itemId] = { count };
       world.entities.flushDirtyEntities();
 
       const drop = () => {
@@ -604,11 +608,11 @@ describe("messageHandler", () => {
 
       drop();
 
-      expect(held()).toEqual({ count: 1, data });
+      expect(held()).toEqual({ count: 1 });
       const [item = player, ...others] = lying();
       expect(others).toEqual([]);
       expect(world.entities.get(item, "inventory")).toEqual({
-        [itemId]: { count: 1, data },
+        [itemId]: { count: 1 },
       });
       expect(world.entities.get(item, "position").distTo(feet)).toBeLessThan(
         Math.sqrt(PICKUP_SQR_RADIUS)
@@ -639,7 +643,7 @@ describe("messageHandler", () => {
       drop();
 
       expect(world.entities.get(pile, "inventory")).toEqual({
-        [itemId]: { count: 2, data },
+        [itemId]: { count: 2 },
       });
       expect(lying()).toEqual([]);
     });
@@ -653,6 +657,138 @@ describe("messageHandler", () => {
 
       expect(lying()).toHaveLength(1);
       expect(world.entities.flushDirtyEntities()).toEqual([]);
+    });
+  });
+
+  describe("chooseRecipe", () => {
+    const [recipe] = recipeIds;
+
+    const choose = (world: World, processor: EntityId, id = recipe) => {
+      const player = createPlayer(world);
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "chooseRecipe",
+        processor,
+        recipe: id,
+      });
+    };
+
+    it("queues the recipe on an idle pile", () => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+
+      choose(world, pile);
+
+      expect(world.entities.get(pile, "process")).toEqual({
+        type: "queued",
+        recipe,
+      });
+    });
+
+    it("swaps the recipe already queued", () => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+      choose(world, pile);
+      const other = [...(processorRecipes.pile ?? [])].find(
+        id => id !== recipe
+      );
+
+      choose(world, pile, other);
+
+      expect(world.entities.get(pile, "process")).toEqual({
+        type: "queued",
+        recipe: other,
+      });
+    });
+
+    it("leaves work under way alone", () => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+      const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
+      world.entities.add(pile, "process", active);
+
+      choose(world, pile);
+
+      expect(world.entities.get(pile, "process")).toEqual(active);
+    });
+
+    it("leaves a processor which can't make the recipe alone", () => {
+      const world = new World();
+      const processor = world.entities.spawn({
+        type: "robot",
+        position: Vector.zero(2),
+        process: IDLE_PROCESS,
+      });
+
+      choose(world, processor);
+
+      expect(world.entities.get(processor, "process")).toBe(IDLE_PROCESS);
+    });
+
+    it("does nothing for something which can't process", () => {
+      const world = new World();
+      const id = world.entities.spawn({ position: Vector.zero(2) });
+
+      choose(world, id);
+      choose(world, unsafeEntityId(99));
+
+      expect(world.entities.optGet(id, "process")).toBeUndefined();
+    });
+  });
+
+  describe("endProcess", () => {
+    const [recipe] = recipeIds;
+
+    const end = (world: World, processor: EntityId) => {
+      const player = createPlayer(world);
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "endProcess",
+        processor,
+      });
+    };
+
+    it("drops the materials of work under way, going idle", () => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+      world.entities.add(pile, "process", {
+        type: "active",
+        recipe,
+        progress: 0.5,
+      });
+
+      end(world, pile);
+
+      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
+      expect(
+        world.entities
+          .query("canPickup")
+          .map(id => world.entities.get(id, "inventory"))
+      ).toEqual(
+        recipes[recipe].inputs.map(({ id, count }) => ({ [id]: { count } }))
+      );
+    });
+
+    it("clears a queued recipe, dropping nothing", () => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+      world.entities.add(pile, "process", { type: "queued", recipe });
+
+      end(world, pile);
+
+      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
+      expect(world.entities.query("canPickup")).toEqual([]);
+    });
+
+    it("does nothing for an idle pile or something which can't process", () => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+      const id = world.entities.spawn({ position: Vector.zero(2) });
+
+      end(world, pile);
+      end(world, id);
+      end(world, unsafeEntityId(99));
+
+      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
+      expect(world.entities.optGet(id, "process")).toBeUndefined();
     });
   });
 

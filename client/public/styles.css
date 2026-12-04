@@ -840,6 +840,73 @@ dialog {
         font-variant-numeric: tabular-nums;
       }
 
+      /* A recipe: what it makes, with what it takes as chips beneath. */
+      &.recipe {
+        /* Sunken until it is chosen, then standing out. Its edges are shades of
+           its background: the item's colour in dark grey, or in light grey. */
+        .item-body {
+          --grey: #3a3a3a;
+          --background: color-mix(
+            in srgb,
+            var(--item-color, #6c757d) 70%,
+            var(--grey)
+          );
+          --shadow: color-mix(in srgb, var(--background), black 45%);
+          --highlight: color-mix(in srgb, var(--background), white 30%);
+          flex-wrap: wrap;
+          width: 100%;
+          border: var(--px-border) solid;
+          border-color: var(--shadow) var(--highlight) var(--highlight)
+            var(--shadow);
+          border-image: none;
+          background-color: var(--background);
+          font: inherit;
+          color: inherit;
+          text-align: left;
+          cursor: pointer;
+
+          &:disabled {
+            cursor: default;
+          }
+
+          &[aria-pressed="true"] {
+            --grey: #8a8a8a;
+            border-color: var(--highlight) var(--shadow) var(--shadow)
+              var(--highlight);
+          }
+        }
+
+        .made,
+        .chip {
+          display: flex;
+          align-items: center;
+          column-gap: 0.5rem;
+        }
+
+        .chips {
+          display: flex;
+          flex-basis: 100%;
+          flex-wrap: wrap;
+          gap: 0.25rem 0.5rem;
+        }
+
+        /* Dimmed until the pile holds that much of it. */
+        .chip {
+          padding: 0 0.5rem;
+          border: var(--art-px) solid var(--px-outline);
+          background-color: color-mix(
+            in srgb,
+            var(--item-color, #6c757d) 25%,
+            var(--px-panel-lo)
+          );
+          opacity: 0.6;
+
+          &.met {
+            opacity: 1;
+          }
+        }
+      }
+
       /* Grouped with the row's body: as tall as it, with no gap between. */
       .place,
       .drop {
@@ -879,6 +946,12 @@ dialog {
       }
     }
   }
+}
+
+#dialog .recipe-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 1.5rem 0.75rem;
 }
 
 /* The lists' scrollbars: a button sliding along a sunken track. Setting

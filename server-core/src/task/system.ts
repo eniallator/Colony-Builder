@@ -7,6 +7,7 @@ import {
   PLACE_RADIUS,
   placeableAt,
   PROCESS_DURATION,
+  recipes,
   regionIdsToWorldPos,
   takeFromInventory,
   TASK_RADIUS,
@@ -27,6 +28,7 @@ import {
 import { checkExhausted } from "niall-utils/core";
 import { Vector } from "vectyped";
 
+import { holdsMaterials } from "../process/helpers.ts";
 import type { ServerSystem } from "../system.ts";
 import {
   approach,
@@ -46,34 +48,22 @@ import type {
 } from "./types.ts";
 
 const tileDrops: Partial<Record<Tile, () => Item>> = {
-  iron_deposit: () => ({
-    id: "iron_ore",
-    count: randIntRange(1, 3),
-    data: true,
-  }),
-  copper_deposit: () => ({
-    id: "copper_ore",
-    count: randIntRange(1, 3),
-    data: true,
-  }),
-  stone: () => ({
-    id: "rock",
-    count: randIntRange(1, 3),
-    data: true,
-  }),
+  iron_deposit: () => ({ id: "iron_ore", count: randIntRange(1, 3) }),
+  copper_deposit: () => ({ id: "copper_ore", count: randIntRange(1, 3) }),
+  stone: () => ({ id: "rock", count: randIntRange(1, 3) }),
 };
 
 const structureDrops: Partial<Record<StructureType, () => Item>> = {
-  tree: () => ({ id: "log", count: randIntRange(1, 4, 1.5), data: true }),
-  cactus: () => ({ id: "cactus", count: randIntRange(1, 4, 1.5), data: true }),
-  mushroom: () => ({ id: "mushroom", count: randIntRange(1, 3), data: true }),
-  fern: () => ({ id: "fibre", count: randIntRange(1, 3), data: true }),
+  tree: () => ({ id: "log", count: randIntRange(1, 4, 1.5) }),
+  cactus: () => ({ id: "cactus", count: randIntRange(1, 4, 1.5) }),
+  mushroom: () => ({ id: "mushroom", count: randIntRange(1, 3) }),
+  fern: () => ({ id: "fibre", count: randIntRange(1, 3) }),
 };
 
 /** What picking an entity up gives, besides whatever it holds. */
 const entityDrops: Partial<Record<EntityType, () => Item>> = {
-  robot: () => ({ id: "robot", count: 1, data: true }),
-  pile: () => ({ id: "rock", count: PILE_ROCK, data: true }),
+  robot: () => ({ id: "robot", count: 1 }),
+  pile: () => ({ id: "rock", count: PILE_ROCK }),
 };
 
 /**
@@ -166,8 +156,11 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
         if (held != null) mergeInventories(held, into);
         // So does the work under way on it.
         const process = world.entities.optGet(task.id, "process");
-        for (const item of process?.inputs ?? [])
-          addItemToInventory(into, item);
+        if (process?.type === "active") {
+          for (const item of recipes[process.recipe].inputs) {
+            addItemToInventory(into, item);
+          }
+        }
       });
     }
     world.entities.despawn(task.id);
@@ -246,20 +239,38 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   const { entity, task, world, time, workers } = ctx;
   const { processor } = task;
   const process = world.entities.optGet(processor, "process");
-  // Finished or ended.
-  if (process == null) return { done: true };
+  // Nothing to make yet, so it is skipped.
+  if (
+    process == null ||
+    process.type === "idle" ||
+    (process.type === "queued" &&
+      !holdsMaterials(world, processor, process.recipe))
+  ) {
+    return { done: true };
+  }
 
   if (!approach(world, entity, world.entities.get(processor, "position"))) {
     return { done: false, changed: false };
+  }
+
+  // The materials go into the work as it starts.
+  if (process.type === "queued") {
+    const inventory = world.entities.get(processor, "inventory");
+    for (const { id, count } of recipes[process.recipe].inputs) {
+      takeFromInventory(inventory, id, count);
+    }
+    world.entities.add(processor, "inventory", inventory);
   }
 
   // The nth worker adds 1/n of the first's speed.
   const numWorkers = (workers.get(processor) ?? 0) + 1;
   workers.set(processor, numWorkers);
   const progress =
-    process.progress + time.delta / PROCESS_DURATION / numWorkers;
+    (process.type === "active" ? process.progress : 0) +
+    time.delta / PROCESS_DURATION / numWorkers;
   world.entities.add(processor, "process", {
-    ...process,
+    type: "active",
+    recipe: process.recipe,
     progress: Math.min(1, progress),
   });
   return { done: false, changed: false };

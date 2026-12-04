@@ -19,11 +19,10 @@ import { connectLocal, connectWebSocket } from "./transport/index.ts";
 import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import {
   appMethods,
+  buildDialog,
   createStateful,
   fromCanvasCoords,
   setupDialog,
-  setupInventoryDialog,
-  setupRobotDialog,
   type Dialog,
   type Picking,
 } from "./ui/index.ts";
@@ -58,9 +57,8 @@ export const app = appMethods<State>({
       if (message != null) messageHandler(state, message);
     });
 
-    setupDialog(state.dialog);
-    setupInventoryDialog(state);
-    setupRobotDialog(state);
+    buildDialog();
+    setupDialog(state);
     setupUiScale();
 
     addListener(canvas, "contextmenu", evt => {

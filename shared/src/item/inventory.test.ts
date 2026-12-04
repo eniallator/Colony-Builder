@@ -10,12 +10,11 @@ import {
   mergeInventories,
   takeFromInventory,
 } from "./inventory.ts";
-import { itemIds, type Inventory, type Item, type ItemData } from "./types.ts";
+import { itemIds, type Inventory, type Item } from "./types.ts";
 
 const [idA, idB] = itemIds;
-const data: ItemData<typeof idA> = true;
 
-const itemOf = (id: Item["id"], count: number): Item => ({ id, count, data });
+const itemOf = (id: Item["id"], count: number): Item => ({ id, count });
 
 describe("addItemToInventory", () => {
   it("stores a copy rather than the item it was given", () => {
@@ -24,18 +23,18 @@ describe("addItemToInventory", () => {
 
     addItemToInventory(inventory, item);
 
-    expect(inventory[idA]).toEqual({ count: item.count, data });
+    expect(inventory[idA]).toEqual({ count: item.count });
     expect(inventory[idA]).not.toBe(item);
   });
 
   it("does not change the item it was given when stacking", () => {
     const [held, added] = [1, 2];
-    const inventory: Inventory = { [idA]: { count: held, data } };
+    const inventory: Inventory = { [idA]: { count: held } };
     const item = itemOf(idA, added);
 
     addItemToInventory(inventory, item);
 
-    expect(inventory[idA]).toEqual({ count: held + added, data });
+    expect(inventory[idA]).toEqual({ count: held + added });
     expect(item).toEqual(itemOf(idA, added));
   });
 
@@ -51,7 +50,7 @@ describe("addItemToInventory", () => {
     mergeInventories(first, player);
     mergeInventories(second, player);
 
-    expect(player[idA]).toEqual({ count: 2 * count, data });
+    expect(player[idA]).toEqual({ count: 2 * count });
     expect(source).toEqual(itemOf(idA, count));
   });
 });
@@ -59,27 +58,27 @@ describe("addItemToInventory", () => {
 describe("mergeInventories", () => {
   it("adds counts of items already in the target", () => {
     const [fromCount, toCount] = [1, 2];
-    const from: Inventory = { [idA]: { count: fromCount, data } };
-    const to: Inventory = { [idA]: { count: toCount, data } };
+    const from: Inventory = { [idA]: { count: fromCount } };
+    const to: Inventory = { [idA]: { count: toCount } };
 
     mergeInventories(from, to);
 
-    expect(to[idA]).toEqual({ count: fromCount + toCount, data });
+    expect(to[idA]).toEqual({ count: fromCount + toCount });
   });
 
   it("moves over items the target does not have", () => {
     const [fromCount, toCount] = [1, 2];
-    const from: Inventory = { [idA]: { count: fromCount, data } };
-    const to: Inventory = { [idB]: { count: toCount, data } };
+    const from: Inventory = { [idA]: { count: fromCount } };
+    const to: Inventory = { [idB]: { count: toCount } };
 
     mergeInventories(from, to);
 
-    expect(to[idA]).toEqual({ count: fromCount, data });
-    expect(to[idB]).toEqual({ count: toCount, data });
+    expect(to[idA]).toEqual({ count: fromCount });
+    expect(to[idB]).toEqual({ count: toCount });
   });
 
   it("leaves nothing remaining", () => {
-    expect(mergeInventories({ [idA]: { count: 1, data } }, {})).toBeNull();
+    expect(mergeInventories({ [idA]: { count: 1 } }, {})).toBeNull();
   });
 
   it("moves nothing from an emptied slot", () => {
@@ -92,7 +91,7 @@ describe("mergeInventories", () => {
 });
 
 describe("takeFromInventory", () => {
-  const holding = (count: number): Inventory => ({ [idA]: { count, data } });
+  const holding = (count: number): Inventory => ({ [idA]: { count } });
 
   it("takes as many as asked for, leaving the rest", () => {
     const [held, wanted] = [3, 1];
@@ -149,7 +148,7 @@ describe("dropItem", () => {
 describe("dropInventory", () => {
   it("drops nothing for an emptied slot", () => {
     const world = new World();
-    const held = { count: 1, data };
+    const held = { count: 1 };
 
     dropInventory(
       { [idA]: undefined, [idB]: held },

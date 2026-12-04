@@ -25,7 +25,7 @@ import { Keyboard } from "../../ui/keyboard.ts";
 import type { PickedTask, Picking } from "../../ui/picking.ts";
 import { createStateful } from "../../ui/types.ts";
 import { getAtlas } from "../atlas.ts";
-import { PILE_SPRITES } from "../pile-sprites.ts";
+import { PILE_SPRITE } from "../pile-sprites.ts";
 import {
   FADE_SEC,
   previewSpritesOf,
@@ -117,7 +117,7 @@ describe("renderPickingHud", () => {
     const world = new World();
     const playerId = createPlayer(world);
     world.entities.add(playerId, "inventory", {
-      [itemId]: { count: placeable.cost, data: true },
+      [itemId]: { count: placeable.cost },
     });
     const entityId = forRobot ? createRobot(world) : playerId;
     const picking: Picking = { ...picked, entityId };
@@ -299,7 +299,7 @@ describe("renderPickingHud", () => {
     /** The player picking where to put a pile, holding `count` of its item. */
     const holding = (count: number, zoom: number = 4) => {
       vi.mocked(getAtlas).mockReturnValue(
-        atlasOf({ [PILE_SPRITES.empty]: spriteOf({ ground: TILE_SIZE }) })
+        atlasOf({ [PILE_SPRITE]: spriteOf({ ground: TILE_SIZE }) })
       );
       const picking = setup(pile, { camera: { center: Vector.zero(2), zoom } });
       const { world } = picking.args;
@@ -312,7 +312,7 @@ describe("renderPickingHud", () => {
         Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(ground))
       );
       world.entities.add(picking.playerId, "inventory", {
-        [pileItem]: { count, data: true },
+        [pileItem]: { count },
       });
       return picking;
     };

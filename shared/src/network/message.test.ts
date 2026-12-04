@@ -2,7 +2,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { REGION_SIDE_LENGTH } from "../constants.ts";
-import { itemIds, type ItemData } from "../item/types.ts";
+import { itemIds } from "../item/types.ts";
 import { unsafeTaskId } from "../task/types.ts";
 import { encTime, type Time } from "../time.ts";
 import {
@@ -32,7 +32,6 @@ const playerId = unsafeEntityId(1);
 const itemEntityId = unsafeEntityId(2);
 
 const [heldItem] = itemIds;
-const itemData: ItemData<typeof heldItem> = true;
 
 const player = entityComponents({
   type: "player",
@@ -40,7 +39,7 @@ const player = entityComponents({
   facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
-  inventory: { [heldItem]: { data: itemData, count: 5 } },
+  inventory: { [heldItem]: { count: 5 } },
 });
 
 const item = entityComponents({

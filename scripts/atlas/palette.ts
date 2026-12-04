@@ -48,14 +48,6 @@ export const PALETTE = {
   // Dried fern fibre: an olive straw, clear of the logistics amber.
   twine: ["#6e6a38", "#a29a56", "#d2ca86"],
 
-  // The muted mix of a pile's heap. Its slab is stone.
-  pile: {
-    tan: ["#7a5c38", "#9a7a4e", "#b8976a"],
-    cream: ["#a08c68", "#cdbb92", "#eee0bc"],
-    clay: ["#6e3438", "#9c4e50", "#c4767a"],
-    sage: ["#3f5648", "#637f68", "#93ad90"],
-  },
-
   // --- Structures (grown on the terrain) ---
   // Foliage is much deeper and bluer than grass, so trees stand out on it, even
   // as the single flat colour they draw as when zoomed far out.
@@ -125,7 +117,7 @@ export const PALETTE = {
     player: "#4f5148",
     conveyor: "#3e4046",
     mushroom: "#7f595f",
-    pile: { empty: "#889090", filled: "#908880" },
+    pile: "#889090",
     item: {
       robot: "#765d4c",
       log: "#604631",

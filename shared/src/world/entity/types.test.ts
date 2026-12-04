@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { itemIds, type ItemData } from "../../item/types.ts";
+import { itemIds } from "../../item/types.ts";
 import { unsafeTaskId } from "../../task/types.ts";
 import {
   allEntityTypes,
@@ -15,7 +15,6 @@ import {
 import { entityComponents } from "#test/entity";
 
 const [heldItem] = itemIds;
-const itemData: ItemData<typeof heldItem> = true;
 
 const player = entityComponents({
   type: "player",
@@ -23,7 +22,7 @@ const player = entityComponents({
   facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
-  inventory: { [heldItem]: { data: itemData, count: 5 } },
+  inventory: { [heldItem]: { count: 5 } },
 });
 
 const robot = entityComponents({
@@ -124,7 +123,7 @@ describe("encComponents", () => {
   it("rejects an unknown item id or a negative item count", () => {
     const withItem = (id: string, count: number) => ({
       ...item,
-      inventory: { [id]: { data: itemData, count } },
+      inventory: { [id]: { count } },
     });
 
     expect(encComponents.guard(withItem("not an item id", 1))).toBe(false);

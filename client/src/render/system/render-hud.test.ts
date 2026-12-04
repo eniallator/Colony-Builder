@@ -203,7 +203,8 @@ describe("renderHUD", () => {
   };
 
   const popovers = () =>
-    document.body.querySelectorAll<HTMLElement>(".click-popover");
+    // Not the dialog's own, which is built into the page.
+    document.body.querySelectorAll<HTMLElement>(":scope > .click-popover");
   const popover = () => popovers()[0] ?? raise(new Error("No popover shown"));
   const buttons = () => [...popover().querySelectorAll("button")];
 
@@ -313,19 +314,53 @@ describe("renderHUD", () => {
     });
   });
 
-  it("offers only to pick a clicked pile up, ordering the player to", () => {
-    const id = createPile(world, targetPos.copy());
+  describe("a click on a pile", () => {
+    let id: EntityId;
 
-    click({ domain: "entity", type: "pile", id });
-
-    expect(buttons().map(button => button.textContent)).toEqual(["Pick up"]);
-    buttons()[0]?.click();
-    expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "addTasks",
-      id: playerId,
-      tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+    beforeEach(() => {
+      id = createPile(world, targetPos.copy());
+      click({ domain: "entity", type: "pile", id });
     });
-    expect(popovers()).toHaveLength(0);
+
+    it("offers to pick it up, then to work it, then to see its details", () => {
+      expect(buttons().map(button => button.textContent)).toEqual([
+        "Pick up",
+        "Work",
+        "Details",
+      ]);
+    });
+
+    it("opens its dialog on Details, then closes", () => {
+      const element = addTestDialog();
+
+      buttons()[2]?.click();
+
+      expect(dialog.value).toEqual({ type: "pile", entityId: id });
+      expect(element.open).toBe(true);
+      expect(popovers()).toHaveLength(0);
+    });
+
+    it("orders the player to pick it up on Pick up, then closes", () => {
+      buttons()[0]?.click();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "addTasks",
+        id: playerId,
+        tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+      });
+      expect(popovers()).toHaveLength(0);
+    });
+
+    it("orders the player to work it on Work, then closes", () => {
+      buttons()[1]?.click();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "addTasks",
+        id: playerId,
+        tasks: [{ type: "workProcess", processor: id }],
+      });
+      expect(popovers()).toHaveLength(0);
+    });
   });
 
   describe("while there is a target to pick", () => {

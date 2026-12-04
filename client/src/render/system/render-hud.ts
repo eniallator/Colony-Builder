@@ -164,6 +164,7 @@ const popoverPosOf = (
 
 const entityRunFor = (
   target: Extract<ClickableTarget, { domain: "entity" }>,
+  world: World,
   order: (task: Task) => void,
   dialog: Stateful<Dialog | null>
 ) => {
@@ -176,18 +177,25 @@ const entityRunFor = (
     {
       label: "Pick up",
       value: () => {
-        order({ type: "gatherEntity", id: target.id, endsAt: undefined });
+        order({ type: "gatherEntity", id: target.id });
       },
     },
   ];
-  if (target.type === "robot") {
+  if (world.entities.optGet(target.id, "process") != null) {
     options.push({
-      label: "Details",
+      label: "Work",
       value: () => {
-        openDialog(dialog, { type: "robot", entityId: target.id });
+        order({ type: "workProcess", processor: target.id });
       },
     });
   }
+  const { type, id } = target;
+  options.push({
+    label: "Details",
+    value: () => {
+      openDialog(dialog, { type, entityId: id });
+    },
+  });
   return clickableSelect(target.type, options, choose => {
     choose();
   });
@@ -201,7 +209,7 @@ const runFor = (
   dialog: Stateful<Dialog | null>
 ) => {
   if (details.target?.domain === "entity") {
-    return entityRunFor(details.target, order, dialog);
+    return entityRunFor(details.target, world, order, dialog);
   }
   const gatherable = gatherableAt(details, world);
   return gatherable != null

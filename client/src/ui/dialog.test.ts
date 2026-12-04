@@ -1,23 +1,30 @@
 import { unsafeEntityId } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   openDialog,
-  reconcileRows,
-  setText,
   setupDialog,
   type Dialog,
+  type DialogConfig,
 } from "./dialog.ts";
+import { dialogs } from "./dialogs.ts";
+import { inventoryTab } from "./inventory.ts";
 import { createStateful } from "./types.ts";
 import { addTestDialog } from "#test/dialog";
+import { createSystemArgs } from "#test/render";
 
-const shown: Dialog = { type: "robot", entityId: unsafeEntityId(1) };
+const entityId = unsafeEntityId(1);
+const shown: Dialog = { type: "robot", entityId };
+const configs = Object.entries<DialogConfig>(dialogs);
+const tabIds = ({ tabs }: DialogConfig) => tabs.map(({ id }) => id);
 
 let element: HTMLDialogElement;
 
 beforeEach(() => {
-  document.body.replaceChildren();
+  document.body.replaceChildren(
+    toElement('<button id="inventory-btn"></button>')
+  );
   element = addTestDialog();
 });
 
@@ -36,6 +43,38 @@ const visible = () => tabsWhere("section", section => !section.hidden);
 const tabButton = (tab: string) =>
   getElement(`[role="tab"][data-tab="${tab}"]`, element);
 
+describe("buildDialog", () => {
+  const everyTab = [
+    ...new Set(configs.flatMap(([, config]) => tabIds(config))),
+  ];
+
+  it("makes a button and a section for each tab, once, however many dialogs have it", () => {
+    expect(tabsWhere('[role="tab"]', () => true)).toEqual(everyTab);
+    expect(tabsWhere("section", () => true)).toEqual(everyTab);
+  });
+
+  it("puts the sections before the actions", () => {
+    const actions = getElement(".dialog-actions", element);
+
+    expect(actions.previousElementSibling?.tagName).toBe("SECTION");
+    expect(element.querySelector("section:last-of-type")).toBe(
+      actions.previousElementSibling
+    );
+  });
+
+  it("fills each section with the tab's markup", () => {
+    for (const [, { tabs }] of configs) {
+      for (const { id, html } of tabs) {
+        const section = getElement(`section[data-tab="${id}"]`, element);
+
+        expect(section.innerHTML.replaceAll(/\s+/g, "")).toBe(
+          toElement(`<div>${html}</div>`).innerHTML.replaceAll(/\s+/g, "")
+        );
+      }
+    }
+  });
+});
+
 describe("openDialog", () => {
   it("remembers what it shows, and opens the dialog", () => {
     const dialog = createStateful<Dialog | null>(null);
@@ -46,50 +85,54 @@ describe("openDialog", () => {
     expect(element.open).toBe(true);
   });
 
-  it.each([
-    ["inventory", ["inventory"]],
-    ["robot", ["tasks", "inventory"]],
-  ] as const)(
+  it.each(configs)(
     "offers the %s dialog's tabs, on the first of them",
-    (type, tabs) => {
-      openDialog(createStateful<Dialog | null>(null), { ...shown, type });
+    (type, config) => {
+      openDialog(createStateful<Dialog | null>(null), {
+        entityId,
+        type: type as Dialog["type"],
+      });
 
-      expect(offered()).toEqual(tabs);
-      expect(selected()).toEqual([tabs[0]]);
-      expect(visible()).toEqual([tabs[0]]);
+      expect(offered()).toEqual(tabIds(config));
+      expect(selected()).toEqual([tabIds(config)[0]]);
+      expect(visible()).toEqual([tabIds(config)[0]]);
     }
   );
 
   it("goes back to the first tab when opened again", () => {
-    const dialog = createStateful<Dialog | null>(null);
-    setupDialog(dialog);
-    openDialog(dialog, shown);
-    tabButton("inventory").click();
+    const state = createSystemArgs();
+    setupDialog(state);
+    openDialog(state.dialog, shown);
+    const [first, second] = tabIds(dialogs[shown.type]);
+    tabButton(second ?? "").click();
 
-    openDialog(dialog, shown);
+    openDialog(state.dialog, shown);
 
-    expect(visible()).toEqual(["tasks"]);
+    expect(visible()).toEqual([first]);
   });
 
-  it("clears the search", () => {
-    const search = getElement<HTMLInputElement>(".search", element);
-    search.value = "stale";
+  it("clears every search", () => {
+    const searches = [...element.querySelectorAll<HTMLInputElement>(".search")];
+    for (const search of searches) search.value = "stale";
 
     openDialog(createStateful<Dialog | null>(null), shown);
 
-    expect(search.value).toBe("");
+    expect(searches.length).toBeGreaterThan(0);
+    expect(searches.map(({ value }) => value)).toEqual(searches.map(() => ""));
   });
 });
 
 describe("setupDialog", () => {
   const setup = () => {
-    const dialog = createStateful<Dialog | null>(shown);
-    setupDialog(dialog);
-    return dialog;
+    const state = createSystemArgs({
+      dialog: createStateful<Dialog | null>(shown),
+    });
+    setupDialog(state);
+    return state;
   };
 
   it("forgets what it showed once closed", () => {
-    const dialog = setup();
+    const { dialog } = setup();
 
     element.dispatchEvent(new Event("close"));
 
@@ -115,83 +158,33 @@ describe("setupDialog", () => {
   });
 
   it("switches to the tab whose button is clicked", () => {
-    openDialog(setup(), shown);
+    const { dialog } = setup();
+    openDialog(dialog, shown);
+    const [, second = ""] = tabIds(dialogs[shown.type]);
 
-    tabButton("inventory").click();
+    tabButton(second).click();
 
-    expect(selected()).toEqual(["inventory"]);
-    expect(visible()).toEqual(["inventory"]);
+    expect(selected()).toEqual([second]);
+    expect(visible()).toEqual([second]);
     expect(element.open).toBe(true);
   });
-});
 
-describe("setText", () => {
-  it("replaces different text", () => {
-    const span = toElement("<span>old</span>");
+  it("sets up each tab once, however many dialogs have it", () => {
+    const setupTab = vi.spyOn(inventoryTab, "setup");
 
-    setText(span, "new");
+    const state = setup();
 
-    expect(span.textContent).toBe("new");
+    expect(setupTab).toHaveBeenCalledExactlyOnceWith(state);
   });
 
-  it("leaves the DOM alone when the text is the same", () => {
-    const span = toElement("<span>same</span>");
-    const node = span.firstChild;
+  it("sets up each dialog", () => {
+    const setupDialogConfig = vi.spyOn(dialogs.inventory, "setup");
 
-    setText(span, "same");
+    const state = setup();
 
-    expect(span.firstChild).toBe(node);
-  });
-});
-
-describe("reconcileRows", () => {
-  const render = (list: HTMLElement, ...keys: string[]) => {
-    reconcileRows(
-      list,
-      keys.map(key => [key, key.toUpperCase()]),
-      "Nothing",
-      () => toElement("<li></li>"),
-      (row, _key, value) => {
-        setText(row, value);
-      }
+    expect(setupDialogConfig).toHaveBeenCalledExactlyOnceWith(
+      state,
+      expect.any(Function)
     );
-  };
-  const texts = (list: HTMLElement) =>
-    [...list.children].map(row => row.textContent);
-
-  it("makes a row for each entry, in order", () => {
-    const list = toElement("<ul></ul>");
-
-    render(list, "a", "b");
-
-    expect(texts(list)).toEqual(["A", "B"]);
-  });
-
-  it("moves the rows which stay, and removes the rest", () => {
-    const list = toElement("<ul></ul>");
-    render(list, "a", "b", "c");
-    const [first, , third] = list.children;
-
-    render(list, "c", "a");
-
-    expect([...list.children]).toEqual([third, first]);
-  });
-
-  it("says when there are no entries, in a single row", () => {
-    const list = toElement("<ul></ul>");
-
-    render(list);
-    render(list);
-
-    expect(texts(list)).toEqual(["Nothing"]);
-  });
-
-  it("drops that row once there are entries", () => {
-    const list = toElement("<ul></ul>");
-    render(list);
-
-    render(list, "a");
-
-    expect(texts(list)).toEqual(["A"]);
   });
 });

@@ -14,16 +14,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAtlas, type Atlas, type AtlasSprite } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import type { Dialog } from "./dialog.ts";
+import { openDialog } from "./dialog.ts";
 import {
-  itemLabels,
-  renderInventoryDialog,
+  inventoryDialog,
+  inventoryTab,
   renderInventoryList,
-  setupInventoryDialog,
 } from "./inventory.ts";
-import type { Picking } from "./picking.ts";
-import { createStateful } from "./types.ts";
+import { itemLabels } from "./item.ts";
 import { addTestDialog } from "#test/dialog";
+import { createSystemArgs } from "#test/render";
 
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
@@ -40,10 +39,7 @@ const labelA = itemLabels[itemA];
 const bigCount = 1234;
 const smallCount = 2;
 
-const stackOf = (count: number): { count: number; data: true } => ({
-  count,
-  data: true,
-});
+const stackOf = (count: number): { count: number } => ({ count });
 
 const inventory: Inventory = {
   [itemA]: stackOf(bigCount),
@@ -329,7 +325,7 @@ describe("renderInventoryList", () => {
   });
 });
 
-describe("renderInventoryDialog", () => {
+describe("inventoryTab render", () => {
   let list: HTMLUListElement;
 
   beforeEach(() => {
@@ -346,35 +342,34 @@ describe("renderInventoryDialog", () => {
       Vector.zero(2)
     );
 
-    renderInventoryDialog(world, id, false);
+    inventoryTab.render(world, id, true);
     world.entities.get(id, "inventory")[itemA] = stackOf(smallCount);
-    renderInventoryDialog(world, id, false);
+    inventoryTab.render(world, id, true);
 
     expect(texts(list)).toEqual([`${labelA} ${smallCount}`]);
   });
 
   it("is empty for an entity which is not there", () => {
-    renderInventoryDialog(new World(), unsafeEntityId(1), false);
+    inventoryTab.render(new World(), unsafeEntityId(1), true);
 
     expect(texts(list)).toEqual(["Empty"]);
   });
 });
 
-describe("setupInventoryDialog", () => {
+describe("inventory dialog setup", () => {
   let element: HTMLDialogElement;
-  let state: Pick<State, "playerId" | "dialog" | "picking" | "send">;
+  let state: State;
 
   beforeEach(() => {
-    state = {
-      dialog: createStateful<Dialog | null>(null),
-      picking: createStateful<Picking | null>(null),
-      send: vi.fn(),
-    };
+    state = createSystemArgs();
     document.body.replaceChildren(
       toElement('<button id="inventory-btn"></button>')
     );
     element = addTestDialog();
-    setupInventoryDialog(state);
+    inventoryTab.setup?.(state);
+    inventoryDialog.setup?.(state, next => {
+      openDialog(state.dialog, next);
+    });
   });
 
   it("opens the player's inventory with a cleared search", () => {

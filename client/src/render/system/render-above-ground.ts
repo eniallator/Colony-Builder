@@ -1,6 +1,7 @@
 import {
   conveyorFootprint,
   ITEM_TILES,
+  recipes,
   REGION_SIDE_LENGTH,
   type EntityId,
 } from "@colony-builder/shared";
@@ -11,12 +12,14 @@ import { Vector } from "vectyped";
 import type { ClientSystem } from "../../system.ts";
 import type { ClickableTarget } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
-import { PILE_SPRITES, pileStance } from "../pile-sprites.ts";
+import { PILE_SPRITE, pileStance } from "../pile-sprites.ts";
 import { usesTextures } from "../sprite.ts";
 import { conveyorSpriteName } from "../structure-sprites.ts";
+import { currentTask, taskAnimation } from "../task-animation.ts";
 import { conveyorBend } from "./conveyor-bend.ts";
 import {
   paintConveyor,
+  paintFilling,
   paintSprite,
   paintWithShadow,
   sqrDistToSpriteMiddle,
@@ -145,17 +148,15 @@ export const renderAboveGround: ClientSystem = ({
         const destination = world.entities.optGet(id, "destination");
         const facing = world.entities.optGet(id, "facing") ?? "down";
 
-        const task = world.entities
-          .optGet(id, "taskList")
-          ?.tasks.values()
-          .next().value;
-        // Swinging once a gather has started, which is when it has an end time.
-        const swinging =
-          (task?.type === "gatherTile" || task?.type === "gatherStructure") &&
-          task.endsAt != null;
-        const spriteName = swinging
-          ? `${entityType}_gather_${facing}`
-          : `${entityType}_${facing}`;
+        const animation = taskAnimation(
+          world,
+          pos,
+          currentTask(world.entities.optGet(id, "taskList"))
+        );
+        const spriteName =
+          animation != null
+            ? `${entityType}_${animation}_${facing}`
+            : `${entityType}_${facing}`;
 
         considerTarget(
           { domain: "entity", type: entityType, id },
@@ -173,8 +174,8 @@ export const renderAboveGround: ClientSystem = ({
               spriteName,
               footOf(pos),
               pxPerTile,
-              // Animate while walking or swinging; otherwise stand still.
-              { animate: destination != null || swinging }
+              // Animate while walking or doing a task; otherwise stand still.
+              { animate: destination != null || animation != null }
             );
           },
         });
@@ -218,23 +219,45 @@ export const renderAboveGround: ClientSystem = ({
       }
 
       case "pile": {
-        const name =
-          heldBy(id) != null ? PILE_SPRITES.filled : PILE_SPRITES.empty;
+        const process = world.entities.optGet(id, "process");
+        const making = process != null && process.type !== "idle";
+        const name = PILE_SPRITE;
         const { foot, tiles } = pileStance(pos, painter.textured);
+        const target: ClickableTarget = {
+          domain: "entity",
+          type: entityType,
+          id,
+        };
+        // The depth is the tile's top edge, so everything standing on it is
+        // drawn after it.
+        const depth = pos.y() - 0.5;
 
-        considerTarget(
-          { domain: "entity", type: entityType, id },
-          name,
-          foot,
-          tiles * pxPerTile
-        );
+        considerTarget(target, name, foot, tiles * pxPerTile);
         aboveGround.push({
-          // The tile's top edge, so everything standing on it is drawn after it.
-          depth: pos.y() - 0.5,
+          depth,
           paint: () => {
             paintSprite(painter, name, footOf(foot), tiles * pxPerTile);
           },
         });
+
+        if (making) {
+          // The first of what it makes is the one shown.
+          const made = `item_${recipes[process.recipe].outputs[0].id}`;
+          const raised = foot
+            .copy()
+            .sub([0, (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize]);
+          // It fills in as the work is done: not as materials are added.
+          const share = process.type === "active" ? process.progress : 0;
+
+          // Part of the pile, so it is clicked as the pile is.
+          considerTarget(target, made, raised, pxPerTile);
+          aboveGround.push({
+            depth,
+            paint: () => {
+              paintFilling(painter, made, footOf(raised), pxPerTile, share);
+            },
+          });
+        }
         break;
       }
 

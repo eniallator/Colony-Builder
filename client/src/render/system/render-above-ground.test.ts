@@ -6,10 +6,14 @@ import {
   FACINGS,
   ITEM_TILES,
   itemIds,
+  recipeIds,
+  recipes,
   REGION_SIDE_LENGTH,
   World,
   worldPosToRegionIds,
   type EntityId,
+  type Inventory,
+  type Process,
   type StructureData,
   type Task,
 } from "@colony-builder/shared";
@@ -20,7 +24,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClientSystemContext } from "../../system.ts";
 import { INITIAL_POINTER_DETAILS } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
-import { PILE_SPRITES } from "../pile-sprites.ts";
+import { PILE_SPRITE } from "../pile-sprites.ts";
 import { variantIndex } from "../sprite.ts";
 import { conveyorSpriteName } from "../structure-sprites.ts";
 import { renderAboveGround } from "./render-above-ground.ts";
@@ -47,9 +51,15 @@ const ZOOM = 4;
 const PX_PER_TILE = 2 ** ZOOM;
 /** How far a belt lifts what rides it, in art pixels. Only belts facing `facing` lift. */
 const RAISE = 4;
+/** How far a pile's slab lifts what it is making, in art pixels. */
+const PILE_RAISE = 5;
 
 const entitySprites = ["player", "robot"].flatMap(type =>
-  FACINGS.flatMap(dir => [`${type}_${dir}`, `${type}_gather_${dir}`])
+  FACINGS.flatMap(dir => [
+    `${type}_${dir}`,
+    `${type}_gather_${dir}`,
+    `${type}_process_${dir}`,
+  ])
 );
 // Every sprite the systems may draw. Each gets two frames, in two columns of
 // the sheet, so what was drawn can be read back from the cell it was cut from.
@@ -61,7 +71,7 @@ const spriteNames = [
   ...FACINGS.map(dir => conveyorSpriteName(dir)),
   ...entitySprites,
   ...itemIds.map(id => `item_${id}`),
-  ...Object.values(PILE_SPRITES),
+  PILE_SPRITE,
 ];
 const FRAMES = 2;
 
@@ -85,6 +95,7 @@ const atlas = atlasOf(
           ? { ground: 2 * TILE_SIZE, rows: 2 }
           : {}),
         ...(name === conveyorSpriteName(facing) ? { raise: RAISE } : {}),
+        ...(name === PILE_SPRITE ? { raise: PILE_RAISE } : {}),
       }),
     ])
   )
@@ -343,6 +354,39 @@ describe("renderAboveGround", () => {
         expect(name).toEqual({ name: "robot_gather_down", frame: 1 });
       });
 
+      it("works the process of a processor in reach, which is under way", () => {
+        const world = new World();
+        const processor = createPile(world, here.copy());
+        const [recipe] = recipeIds;
+        world.entities.add(processor, "process", {
+          type: "active",
+          recipe,
+          progress: 0.5,
+        });
+        const at = world.entities.get(processor, "position");
+        createRobot(world, at.copy(), [{ type: "workProcess", processor }]);
+
+        const { context } = run(world, at);
+
+        expect(drawn(context)).toContainEqual({
+          name: "robot_process_down",
+          frame: 1,
+        });
+      });
+
+      it("does not work a process which is not under way", () => {
+        const world = new World();
+        const processor = createPile(world, here.copy());
+        const at = world.entities.get(processor, "position");
+        createRobot(world, at.copy(), [{ type: "workProcess", processor }]);
+
+        const { context } = run(world, at);
+
+        expect(drawn(context)).not.toContainEqual(
+          expect.objectContaining({ name: "robot_process_down" })
+        );
+      });
+
       it("does not swing before the gather has started", () => {
         const { name } = spriteOfTask({
           type: "gatherTile",
@@ -406,7 +450,7 @@ describe("renderAboveGround", () => {
   });
 
   describe("dropped items", () => {
-    const item = { id: itemId, count: 1, data: true } as const;
+    const item = { id: itemId, count: 1 } as const;
     const size = ITEM_TILES * PX_PER_TILE;
 
     it("draws what the item holds, small, on its own shadow", () => {
@@ -432,7 +476,7 @@ describe("renderAboveGround", () => {
       const id = createItem(world, item, here.copy());
       world.entities.add(id, "inventory", {
         [itemId]: undefined,
-        [heldId]: { count: 1, data: true },
+        [heldId]: { count: 1 },
       });
 
       const { context } = run(world, here);
@@ -504,34 +548,131 @@ describe("renderAboveGround", () => {
       const id = createPile(world, here.copy());
       if (held) {
         world.entities.add(id, "inventory", {
-          [itemId]: { count: 1, data: true },
+          [itemId]: { count: 1 },
         });
       }
       return { world, id };
     };
 
-    it.each([
-      [false, PILE_SPRITES.empty],
-      [true, PILE_SPRITES.filled],
-    ])(
-      "covers its tile, with no shadow, when it holds something: %s",
-      (held, name) => {
+    it.each([false, true])(
+      "covers its tile, with no shadow, whether it holds something: %s",
+      held => {
         const { world } = withPile(held);
 
         const { context } = run(world, middle);
 
-        expect(drawnNames(context)).toEqual([name]);
+        expect(drawnNames(context)).toEqual([PILE_SPRITE]);
         expect(context.drawImage.mock.calls[0]?.slice(5)).toEqual(tileOnScreen);
       }
     );
 
-    it("looks empty once its slots are emptied", () => {
-      const { world, id } = withPile(false);
-      world.entities.add(id, "inventory", { [itemId]: undefined });
+    describe("making something", () => {
+      const [recipe] = recipeIds;
+      const outputName = `item_${recipes[recipe].outputs[0].id}`;
+      const CHUNKS = (TILE_SIZE / 2) ** 2;
 
-      const { context } = run(world, middle);
+      const making = (process: Process, held: Inventory = {}) => {
+        const { world, id } = withPile(false);
+        world.entities.add(id, "process", process);
+        world.entities.add(id, "inventory", held);
+        return { world, id };
+      };
 
-      expect(drawnNames(context)).toEqual([PILE_SPRITES.empty]);
+      it("draws nothing over the slab while idle", () => {
+        const { world } = withPile(false);
+
+        const { context } = run(world, middle);
+
+        expect(drawnNames(context)).toEqual([PILE_SPRITE]);
+      });
+
+      it("shows the output in front of the slab, faint, before any materials", () => {
+        const { world } = making({ type: "queued", recipe });
+
+        const { context } = run(world, middle);
+
+        expect(drawnNames(context)).toEqual([PILE_SPRITE, outputName]);
+      });
+
+      it("lifts the output off the slab, at its own size", () => {
+        const { world } = making({ type: "queued", recipe });
+
+        const { context } = run(world, middle);
+
+        const [x, y, width, height] = tileOnScreen;
+        expect(context.drawImage.mock.calls[1]?.slice(5)).toEqual([
+          x,
+          (y ?? 0) - PILE_RAISE,
+          width,
+          height,
+        ]);
+      });
+
+      it("does not fill in as materials are added", () => {
+        const held: Inventory = {};
+        for (const { id, count } of recipes[recipe].inputs) {
+          held[id] = { count };
+        }
+        const { world } = making({ type: "queued", recipe }, held);
+
+        const { context } = run(world, middle);
+
+        // Just the slab and the faint whole item.
+        expect(context.drawImage).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([0, 0.25, 0.5, 1])(
+        "fills in as many chunks as the work is done: %s",
+        progress => {
+          const { world } = making({ type: "active", recipe, progress });
+
+          const { context } = run(world, middle);
+
+          // The slab, the faint whole item, then its filled chunks.
+          expect(context.drawImage).toHaveBeenCalledTimes(
+            2 + Math.round(progress * CHUNKS)
+          );
+        }
+      );
+
+      it("stands on the slab's lower edge when the slab lifts nothing", () => {
+        const flat = spriteOf({ cells: [[0, 0]] });
+        vi.mocked(getAtlas).mockReturnValue({
+          ...atlas,
+          sprites: new Map(atlas.sprites).set(PILE_SPRITE, flat),
+        });
+        const { world } = making({ type: "queued", recipe });
+
+        const { context } = run(world, middle);
+
+        const [x, y, width, height] = tileOnScreen;
+        expect(context.drawImage.mock.calls[1]?.slice(5)).toEqual([
+          x,
+          y,
+          width,
+          height,
+        ]);
+      });
+
+      it("draws nothing of the output when zoomed out", () => {
+        const { world } = making({ type: "active", recipe, progress: 0 });
+
+        const { context } = run(world, middle, {
+          camera: { center: middle.copy(), zoom: 2 },
+        });
+
+        expect(context.drawImage).not.toHaveBeenCalled();
+      });
+
+      it("is targeted by a click on the part of the output above the slab", () => {
+        const { world, id } = making({ type: "queued", recipe });
+
+        const details = run(world, middle, {
+          click: [middleX, middleY - PX_PER_TILE / 2 - PILE_RAISE / 2],
+        }).args.pointerDetails.value;
+
+        expect(details.target).toEqual({ domain: "entity", type: "pile", id });
+      });
     });
 
     it("is drawn before whatever stands on its tile", () => {
@@ -542,7 +683,7 @@ describe("renderAboveGround", () => {
       const { context } = run(world, middle);
 
       expect(drawnNames(context)).toEqual([
-        PILE_SPRITES.empty,
+        PILE_SPRITE,
         "shadow",
         "robot_down",
       ]);
@@ -665,11 +806,7 @@ describe("renderAboveGround", () => {
 
     it("targets a dropped item clicked", () => {
       const world = new World();
-      const id = createItem(
-        world,
-        { id: itemId, count: 1, data: true },
-        here.copy()
-      );
+      const id = createItem(world, { id: itemId, count: 1 }, here.copy());
 
       const details = clickAt(world, here, [middleX, middleY - 1]);
 

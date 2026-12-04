@@ -13,9 +13,11 @@ import { typedKeys } from "niall-utils/data";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { State } from "../state.ts";
-import { reconcileRows, setText } from "./dialog.ts";
-import { itemLabels } from "./inventory.ts";
+import type { DialogConfig, DialogTab } from "./dialog.ts";
+import { inventoryTab } from "./inventory.ts";
+import { itemLabels } from "./item.ts";
 import type { PickedTask } from "./picking.ts";
+import { reconcileRows, setText } from "./rows.ts";
 
 /** The drag data type a task row carries: its task's id. */
 const TASK_DRAG_TYPE = "application/x-task-id";
@@ -24,6 +26,7 @@ const TASK_DRAG_TYPE = "application/x-task-id";
 const newTasks: [label: string, task: PickedTask][] = [
   ["Gather", { type: "gather" }],
   ["Drop inventory", { type: "dropInventory" }],
+  ["Work", { type: "workProcess" }],
   // Putting down piles is for the player, so robots aren't offered it.
   ...typedKeys(placeables)
     .filter(itemId => placeables[itemId]?.type !== "pile")
@@ -107,7 +110,7 @@ const getRobotElements = () => {
 };
 
 /** Shows the robot's live task mode and list. */
-export const renderRobotDialog = (world: World, id: EntityId) => {
+const renderTasks = (world: World, id: EntityId) => {
   const taskList = world.entities.optGet(id, "taskList");
   // The robot has gone.
   if (taskList == null) {
@@ -153,11 +156,7 @@ const rowOf = (target: EventTarget | null) =>
  * Sends the changes made in the dialog. It shows them once the server sends the
  * task list back. A new task is sent once its target has been picked.
  */
-export const setupRobotDialog = ({
-  dialog,
-  picking,
-  send,
-}: Pick<State, "dialog" | "picking" | "send">): void => {
+const setupTasks = ({ dialog, picking, send }: State): void => {
   const { modes, list, menu } = getRobotElements();
 
   for (const [label, task] of newTasks) {
@@ -220,3 +219,35 @@ export const setupRobotDialog = ({
     });
   });
 };
+
+/** A robot's tasks: how it works through them, and what they are. */
+export const tasksTab: DialogTab = {
+  id: "tasks",
+  label: "Tasks",
+  html: `<fieldset class="task-modes" aria-label="Task mode">
+      <button type="button" data-mode="rest">
+        <span class="px-icon"></span>
+        Rest
+      </button>
+      <button type="button" data-mode="once">
+        <span class="px-icon"></span>
+        Once
+      </button>
+      <button type="button" data-mode="loop">
+        <span class="px-icon"></span>
+        Loop
+      </button>
+    </fieldset>
+    <p class="mode-detail"></p>
+    <ol></ol>
+    <div class="task-controls">
+      <button type="button" popovertarget="task-menu">New task</button>
+      <div id="task-menu" class="click-popover task-menu" popover></div>
+    </div>`,
+  render: (world, id) => {
+    renderTasks(world, id);
+  },
+  setup: setupTasks,
+};
+
+export const robotDialog: DialogConfig = { tabs: [tasksTab, inventoryTab] };

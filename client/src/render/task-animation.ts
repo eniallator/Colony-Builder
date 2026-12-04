@@ -1,0 +1,59 @@
+import {
+  TASK_RADIUS,
+  type Task,
+  type TaskList,
+  type World,
+} from "@colony-builder/shared";
+import { checkExhausted } from "niall-utils/core";
+import type { Vector } from "vectyped";
+
+/**
+ * An animation a worker plays while it does a task. It names the worker's
+ * sprites: `<type>_<animation>_<facing>`.
+ */
+export type TaskAnimation = "gather" | "process";
+
+/** The task being done now, which is none while the list rests. */
+export const currentTask = (
+  taskList: TaskList | undefined
+): Task | undefined =>
+  taskList?.mode === "rest" ? undefined : taskList?.tasks.values().next().value;
+
+/**
+ * The animation a worker at `position` plays for `task`, if the task has one
+ * going: a gather once its swing has started, or work on a process which is
+ * under way and in reach.
+ */
+export const taskAnimation = (
+  world: World,
+  position: Vector<2>,
+  task: Task | undefined
+): TaskAnimation | undefined => {
+  if (task == null) return undefined;
+
+  switch (task.type) {
+    // The swing starts once it is in range, which is when it has an end time.
+    case "gatherTile":
+    case "gatherStructure":
+      return task.endsAt != null ? "gather" : undefined;
+
+    case "workProcess": {
+      const at = world.entities.optGet(task.processor, "position");
+      const underWay =
+        world.entities.optGet(task.processor, "process")?.type === "active";
+      return underWay &&
+        at != null &&
+        position.sqrDistTo(at) <= TASK_RADIUS ** 2
+        ? "process"
+        : undefined;
+    }
+
+    case "gatherEntity":
+    case "dropInventory":
+    case "placeItem":
+      return undefined;
+
+    default:
+      return checkExhausted(task);
+  }
+};

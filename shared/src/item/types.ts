@@ -6,24 +6,28 @@ import {
   encObjectOf,
   encOneOf,
   encOptional,
+  encUndefined,
   encUnionOf,
   type BinaryEncodable,
   type EncodableType,
+  type OptionalEncodable,
 } from "../encoding/index.ts";
 
+const encNoData = encOptional(encUndefined);
+
 export const itemRegistry = {
-  robot: encExact(true),
-  iron_ore: encExact(true),
-  copper_ore: encExact(true),
-  log: encExact(true),
-  cactus: encExact(true),
-  mushroom: encExact(true),
-  fibre: encExact(true),
-  rock: encExact(true),
-  twine: encExact(true),
-  split_logs: encExact(true),
-  mallet: encExact(true),
-  planks: encExact(true),
+  robot: encNoData,
+  iron_ore: encNoData,
+  copper_ore: encNoData,
+  log: encNoData,
+  cactus: encNoData,
+  mushroom: encNoData,
+  fibre: encNoData,
+  rock: encNoData,
+  twine: encNoData,
+  split_logs: encNoData,
+  mallet: encNoData,
+  planks: encNoData,
 } as const satisfies Record<string, BinaryEncodable>;
 
 type ItemRegistry = typeof itemRegistry;
@@ -44,20 +48,27 @@ export type ItemId = EncodableType<typeof encItemId>;
 
 const encCount = encNumber("u32");
 
-export const encItem = encUnionOf<
-  { [Id in ItemId]: { id: Id; count: number; data: ItemData<Id> } }[ItemId][]
->(
-  ...itemIds.map(id =>
-    encObjectOf({ id: encExact(id), count: encCount, data: itemRegistry[id] })
-  )
-);
+const encItemOf = <const Id extends ItemId>(id: Id) =>
+  encObjectOf({ id: encExact(id), count: encCount, data: itemRegistry[id] });
+
+type ItemOf<Id extends ItemId> = Id extends ItemId
+  ? // no-named-type: nothing exported names the item of one id, which is what encItemOf gives.
+    EncodableType<ReturnType<typeof encItemOf<Id>>>
+  : never;
+
+export const encItem = encUnionOf<ItemOf<ItemId>[]>(...itemIds.map(encItemOf));
 export type Item = EncodableType<typeof encItem>;
 
 export type Inventory = {
   [Id in ItemId]?: Omit<Extract<Item, { id: Id }>, "id"> | undefined;
 };
-export const encInventory = encObjectOf<Inventory>(
-  mapObject(itemRegistry, ([key, encData]) => [
+export const encInventory = encObjectOf(
+  mapObject<
+    ItemRegistry,
+    {
+      [Id in ItemId]: OptionalEncodable<Omit<Extract<Item, { id: Id }>, "id">>;
+    }
+  >(itemRegistry, ([key, encData]) => [
     key,
     encOptional(encObjectOf({ count: encCount, data: encData })),
   ])

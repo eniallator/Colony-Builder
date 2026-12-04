@@ -8,8 +8,11 @@ import {
 
 const TASK_ID_COUNT = 2 ** 16;
 
-export const cleanTask = (task: Task): Task =>
-  "endsAt" in task ? { ...task, endsAt: undefined } : task;
+export const cleanTask = (task: Task): Task => {
+  if (!("endsAt" in task)) return task;
+  const { endsAt: _endsAt, ...clean } = task;
+  return clean;
+};
 
 export const addTasks = (list: TaskList, tasks: Task[]): void => {
   for (const task of tasks.slice(0, MAX_TASKS - list.tasks.size)) {

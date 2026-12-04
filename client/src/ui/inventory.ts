@@ -1,59 +1,18 @@
 import {
   itemIds,
   placeables,
-  TEXTURE_BASE_URL,
-  type EntityId,
   type Inventory,
   type ItemId,
-  type World,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { mapFilter } from "niall-utils/functional";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
-import { getAtlas } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import { openDialog, reconcileRows, setText } from "./dialog.ts";
-
-export const itemLabels: Record<ItemId, string> = {
-  iron_ore: "Iron Ore",
-  copper_ore: "Copper Ore",
-  log: "Log",
-  cactus: "Cactus",
-  mushroom: "Mushroom",
-  fibre: "Fibre",
-  robot: "Robot",
-  rock: "Rock",
-  twine: "Twine",
-  split_logs: "Split Logs",
-  planks: "Planks",
-  mallet: "Mallet",
-};
-
-/**
- * Shows the item's atlas sprite by offsetting the sheet (the icon's CSS
- * background) to its cell, and tints the row with the sprite's colour. The
- * atlas loads lazily, so this is retried on every update until it succeeds.
- */
-const paintInventoryIcon = (row: HTMLElement, id: ItemId) => {
-  const icon = getElement(".icon", row);
-  if (icon.dataset["painted"] != null) return;
-
-  const atlas = getAtlas();
-  const sprite = atlas?.sprites.get(`item_${id}`);
-  const cell = sprite?.cells.at(0);
-  if (atlas == null || sprite == null || cell == null) return;
-
-  const { tileSize, sheet } = atlas;
-  icon.style.setProperty("--atlas-url", `url("${TEXTURE_BASE_URL}atlas.png")`);
-  icon.style.setProperty("--cell-x", `${cell[0]}`);
-  icon.style.setProperty("--cell-y", `${cell[1]}`);
-  icon.style.setProperty("--sheet-cols", `${sheet.width / tileSize}`);
-  icon.style.setProperty("--sheet-rows", `${sheet.height / tileSize}`);
-  icon.dataset["painted"] = "";
-  row.style.setProperty("--item-color", sprite.colour);
-};
+import type { DialogConfig, DialogTab } from "./dialog.ts";
+import { itemLabels, paintItemIcon } from "./item.ts";
+import { reconcileRows, setText } from "./rows.ts";
 
 /**
  * Sets up a row's button for placing its item, `count` of which are held. It is
@@ -121,7 +80,7 @@ export const renderInventoryList = (
         </li>`
       ),
     (row, id, { count }) => {
-      paintInventoryIcon(row, id);
+      paintItemIcon(row, id);
       setText(getElement(".count", row), count.toLocaleString());
       // Rows outlast the inventory shown, so this is set every time.
       updatePlaceButton(
@@ -143,49 +102,61 @@ const getInventoryElements = () => {
   };
 };
 
-/** Shows the entity's live inventory, filtered by the search. */
-export const renderInventoryDialog = (
-  world: World,
-  id: EntityId,
-  readOnly: boolean
-) => {
-  const { search, list } = getInventoryElements();
-  renderInventoryList(
-    list,
-    search.value,
-    world.entities.optGet(id, "inventory"),
-    readOnly
-  );
+/** The entity's inventory, which can be searched. */
+export const inventoryTab: DialogTab = {
+  id: "inventory",
+  label: "Inventory",
+  html: `<input
+      class="search"
+      type="search"
+      placeholder="Search items"
+      aria-label="Search items"
+      autocomplete="off"
+      autofocus
+    />
+    <ul></ul>`,
+
+  render: (world, id, isOwn) => {
+    const { search, list } = getInventoryElements();
+    renderInventoryList(
+      list,
+      search.value,
+      world.entities.optGet(id, "inventory"),
+      !isOwn
+    );
+  },
+
+  setup: (state: State) => {
+    const { list } = getInventoryElements();
+
+    addListener(list, "click", ({ target }) => {
+      const button =
+        target instanceof Element ? target.closest("button:enabled") : null;
+      const key = button?.closest("li")?.dataset["key"];
+      const itemId = itemIds.find(id => id === key);
+      const { playerId: entityId } = state;
+      if (itemId == null || entityId == null) return;
+
+      // Dropped at the player's feet, so the dialog can stay open for more.
+      if (button?.matches(".drop") === true) {
+        state.send({ type: "dropItem", itemId });
+        return;
+      }
+
+      state.picking.setValue({ type: "placeItem", itemId, entityId });
+      // Out of the way, to show the world to place it in.
+      getElement<HTMLDialogElement>("#dialog").close();
+    });
+  },
 };
 
-export const setupInventoryDialog = (
-  state: Pick<State, "playerId" | "dialog" | "picking" | "send">
-) => {
-  const { list } = getInventoryElements();
-
-  addListener(getElement("#inventory-btn"), "click", () => {
-    const { playerId: entityId } = state;
-    if (entityId != null) {
-      openDialog(state.dialog, { type: "inventory", entityId });
-    }
-  });
-
-  addListener(list, "click", ({ target }) => {
-    const button =
-      target instanceof Element ? target.closest("button:enabled") : null;
-    const key = button?.closest("li")?.dataset["key"];
-    const itemId = itemIds.find(id => id === key);
-    const { playerId: entityId } = state;
-    if (itemId == null || entityId == null) return;
-
-    // Dropped at the player's feet, so the dialog can stay open for more.
-    if (button?.matches(".drop") === true) {
-      state.send({ type: "dropItem", itemId });
-      return;
-    }
-
-    state.picking.setValue({ type: "placeItem", itemId, entityId });
-    // Out of the way, to show the world to place it in.
-    getElement<HTMLDialogElement>("#dialog").close();
-  });
+/** The player's own inventory, opened from the page. */
+export const inventoryDialog: DialogConfig = {
+  tabs: [inventoryTab],
+  setup: (state, open) => {
+    addListener(getElement("#inventory-btn"), "click", () => {
+      const { playerId: entityId } = state;
+      if (entityId != null) open({ type: "inventory", entityId });
+    });
+  },
 };

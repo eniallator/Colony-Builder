@@ -1,4 +1,5 @@
 import {
+  createPile,
   itemIds,
   placeables,
   REGION_SIDE_LENGTH,
@@ -14,7 +15,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import type { ClickableTarget, PointerDetails } from "./clickable.ts";
-import { itemLabels } from "./inventory.ts";
+import { itemLabels } from "./item.ts";
 import {
   describePicking,
   gatherableAt,
@@ -168,6 +169,35 @@ describe("pickedTask", () => {
     expect(picked({ type: "placeItem", itemId: unplaceable }, at())).toBeNull();
   });
 
+  it("works what is picked if it can process", () => {
+    const world = new World();
+    const processor = createPile(world, worldPos);
+    const target: ClickableTarget = {
+      domain: "entity",
+      type: "pile",
+      id: processor,
+    };
+
+    expect(picked({ type: "workProcess" }, at(target), world)).toEqual({
+      type: "workProcess",
+      processor,
+    });
+  });
+
+  it("works nothing which can't process", () => {
+    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const structure: ClickableTarget = {
+      domain: "structure",
+      type: "tree",
+      regionId,
+      subRegionId,
+    };
+
+    expect(picked({ type: "workProcess" }, at(robot()))).toBeNull();
+    expect(picked({ type: "workProcess" }, at(structure))).toBeNull();
+    expect(picked({ type: "workProcess" }, at())).toBeNull();
+  });
+
   it("throws on a task it does not know", () => {
     expect(() => picked(unknownTask, at())).toThrow("Value not exhausted");
   });
@@ -179,6 +209,7 @@ describe("describePicking", () => {
     [{ type: "dropInventory" }, "Picking where to drop"],
     [{ type: "placeItem", itemId }, `Placing ${itemLabels[itemId]}`],
     [{ type: "placeItem", itemId: pileItem }, "Placing Pile"],
+    [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {
     expect(describePicking(task)).toBe(text);
   });

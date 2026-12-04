@@ -1,5 +1,6 @@
 import { Vector } from "vectyped";
 
+import { IDLE_PROCESS } from "../../process/index.ts";
 import type { World } from "../index.ts";
 import { regionIdsToWorldPos, worldPosToRegionIds } from "../region.ts";
 import type { EntityId } from "./types.ts";
@@ -63,4 +64,5 @@ export const createPile = (world: World, position: Vector<2>): EntityId =>
     type: "pile",
     position: position.copy().floor().add(0.5),
     inventory: {},
+    process: IDLE_PROCESS,
   });

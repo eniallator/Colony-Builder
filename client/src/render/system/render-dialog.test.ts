@@ -47,6 +47,7 @@ describe("renderDialog", () => {
   it.each([
     ["inventory", ["ul"]],
     ["robot", ["ul", "ol"]],
+    ["pile", ["ul"]],
   ] as const)("keeps every tab of the %s dialog up to date", (type, lists) => {
     run(type);
 
@@ -61,10 +62,7 @@ describe("renderDialog", () => {
       const itemId =
         itemIds.find(id => placeables[id] != null) ??
         raise(new Error("Nothing can be placed"));
-      world.entities.get(entityId, "inventory")[itemId] = {
-        count: 1,
-        data: true,
-      };
+      world.entities.get(entityId, "inventory")[itemId] = { count: 1 };
 
       renderDialog(
         createSystemArgs({
@@ -82,10 +80,4 @@ describe("renderDialog", () => {
       );
     }
   );
-
-  it("throws for a dialog it does not know", () => {
-    expect(() => {
-      run("unknown" as Dialog["type"]);
-    }).toThrow("Value not exhausted");
-  });
 });

@@ -1,7 +1,7 @@
 import type { Vector } from "vectyped";
 
-/** The sprites a pile draws as. Neither shows what it holds. */
-export const PILE_SPRITES = { empty: "pile", filled: "pile_filled" } as const;
+/** The sprite a pile draws as. It never shows what it holds. */
+export const PILE_SPRITE = "pile";
 
 /** How many tiles wide a pile's flat square is, zoomed out. */
 const FLAT_PILE_TILES = 0.5;

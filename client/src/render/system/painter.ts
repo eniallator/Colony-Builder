@@ -105,6 +105,79 @@ export const paintSprite = (
   );
 };
 
+/** How faint the unfilled part of an item being made is. */
+export const GHOST_ALPHA = 0.3;
+
+/** How many art pixels wide and tall each chunk of fill is. */
+export const CHUNK_PX = 2;
+
+const chunkOrders = new Map<number, [col: number, row: number][]>();
+
+/** Every chunk of a tile, nearest to its bottom centre first. */
+const chunksFromBottomCentre = (tileSize: number) => {
+  const cached = chunkOrders.get(tileSize);
+  if (cached != null) return cached;
+
+  const side = tileSize / CHUNK_PX;
+  const distFromBottomCentre = (col: number, row: number) =>
+    (col + 0.5 - side / 2) ** 2 + (row + 0.5 - side) ** 2;
+  const chunks = Array.from({ length: side ** 2 }, (_, i): [number, number] => [
+    i % side,
+    Math.floor(i / side),
+  ]).sort(([ac, ar], [bc, br]) => {
+    return distFromBottomCentre(ac, ar) - distFromBottomCentre(bc, br);
+  });
+  chunkOrders.set(tileSize, chunks);
+  return chunks;
+};
+
+/**
+ * Draws the first frame of the sprite `name` standing on `foot` the way an item
+ * being made is: all of it faint, and `share` of it (from 0 to 1) at full
+ * alpha, in chunks growing out from its bottom centre. Nothing is drawn zoomed
+ * out.
+ */
+export const paintFilling = (
+  painter: Painter,
+  name: string,
+  foot: Vector<2>,
+  size: number,
+  share: number
+) => {
+  const { ctx, atlas, textured } = painter;
+  const sprite = atlas.sprites.get(name);
+  const cell = sprite?.cells.at(0);
+  if (!textured || sprite == null || cell == null) return;
+
+  const { tileSize, sheet } = atlas;
+  const { topLeft, dimensions } = spriteRect(painter, sprite, foot, size);
+  const source = Vector.create(...cell).multiply(tileSize);
+  const scale = dimensions.x() / tileSize;
+  const drawArea = (x: number, y: number, width: number, height: number) => {
+    ctx.drawImage(
+      sheet,
+      source.x() + x,
+      source.y() + y,
+      width,
+      height,
+      topLeft.x() + x * scale,
+      topLeft.y() + y * scale,
+      width * scale,
+      height * scale
+    );
+  };
+
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * GHOST_ALPHA;
+  drawArea(0, 0, tileSize, tileSize);
+  ctx.globalAlpha = alpha;
+
+  const chunks = chunksFromBottomCentre(tileSize);
+  for (const [col, row] of chunks.slice(0, Math.round(share * chunks.length))) {
+    drawArea(col * CHUNK_PX, row * CHUNK_PX, CHUNK_PX, CHUNK_PX);
+  }
+};
+
 /**
  * Squared distance from `point` to the middle of the sprite `name` drawn on
  * `foot`, or null if the sprite is missing or `point` is outside its bounds.

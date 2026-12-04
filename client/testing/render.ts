@@ -52,6 +52,7 @@ export interface FakeContext {
   /** The same context, with its recording methods typed as mocks. */
   context: {
     fillStyle: unknown;
+    globalAlpha: number;
     imageSmoothingEnabled: boolean;
     createPattern: Mock<
       (bitmap: ImageBitmap, repetition: string) => FakePattern | null
@@ -72,6 +73,7 @@ export const createFakeContext = (): FakeContext => {
   const painted: FakeContext["painted"] = [];
   const context: FakeContext["context"] = {
     fillStyle: "",
+    globalAlpha: 1,
     imageSmoothingEnabled: false,
     createPattern: vi.fn(
       (_bitmap: ImageBitmap, _repetition: string): FakePattern | null =>

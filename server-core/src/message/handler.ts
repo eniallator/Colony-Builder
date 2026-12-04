@@ -3,7 +3,10 @@ import {
   addTasks,
   cleanTask,
   dropItem,
+  IDLE_PROCESS,
   pileAt,
+  processorRecipes,
+  recipes,
   takeFromInventory,
   type ClientMessage,
   type EntityId,
@@ -148,6 +151,40 @@ export const messageHandler = (
         addItemToInventory(contents, item);
         world.entities.add(pile, "inventory", contents);
       }
+      break;
+    }
+
+    // Work under way can't be swapped for another recipe.
+    case "chooseRecipe": {
+      const { world } = state;
+      const { processor, recipe } = message;
+      const type = world.entities.optGet(processor, "type");
+      const process = world.entities.optGet(processor, "process");
+      if (
+        type != null &&
+        process != null &&
+        process.type !== "active" &&
+        processorRecipes[type]?.has(recipe) === true
+      ) {
+        world.entities.add(processor, "process", { type: "queued", recipe });
+      }
+      break;
+    }
+
+    // What work was under way gives back its materials, on the ground.
+    case "endProcess": {
+      const { world } = state;
+      const { processor } = message;
+      const process = world.entities.optGet(processor, "process");
+      if (process == null || process.type === "idle") break;
+
+      if (process.type === "active") {
+        const position = world.entities.get(processor, "position");
+        for (const item of recipes[process.recipe].inputs) {
+          dropItem(item, position, world, processor);
+        }
+      }
+      world.entities.add(processor, "process", IDLE_PROCESS);
       break;
     }
 

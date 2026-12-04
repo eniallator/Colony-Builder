@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+
+import { itemIds } from "../item/index.ts";
+import { allEntityTypes } from "../world/index.ts";
+import {
+  encRecipeId,
+  processorRecipes,
+  recipeIds,
+  recipes,
+} from "./recipes.ts";
+
+describe("recipes", () => {
+  it.each(recipeIds)("%s has materials and a result of real items", id => {
+    const { inputs, outputs } = recipes[id];
+
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(outputs.length).toBeGreaterThan(0);
+    for (const { id: itemId, count } of [...inputs, ...outputs]) {
+      expect(itemIds).toContain(itemId);
+      expect(count).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("encRecipeId", () => {
+  it.each(recipeIds)("accepts %s", id => {
+    expect(encRecipeId.decode(encRecipeId.encode(id))).toBe(id);
+  });
+
+  it("rejects an id of no recipe", () => {
+    expect(encRecipeId.guard("not_a_recipe")).toBe(false);
+  });
+});
+
+describe("processorRecipes", () => {
+  it("only lists recipes which exist, for types of entity", () => {
+    for (const [type, ids] of Object.entries(processorRecipes)) {
+      expect(allEntityTypes).toContain(type);
+      for (const id of ids) expect(recipeIds).toContain(id);
+    }
+  });
+});

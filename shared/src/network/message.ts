@@ -9,6 +9,7 @@ import {
   type EncodableType,
 } from "../encoding/index.ts";
 import { encItemId } from "../item/types.ts";
+import { encRecipeId } from "../process/recipes.ts";
 import { encTask, encTaskId, encTaskMode } from "../task/types.ts";
 import { encTime } from "../time.ts";
 import {
@@ -76,6 +77,21 @@ export const encDropItemMessage = encObjectOf({
 });
 export type DropItemMessage = EncodableType<typeof encDropItemMessage>;
 
+// Sets what a processor makes, once it holds the materials.
+export const encChooseRecipeMessage = encObjectOf({
+  type: encExact("chooseRecipe"),
+  processor: encEntityId,
+  recipe: encRecipeId,
+});
+export type ChooseRecipeMessage = EncodableType<typeof encChooseRecipeMessage>;
+
+// Ends the work on a processor, or its choice of recipe.
+export const encEndProcessMessage = encObjectOf({
+  type: encExact("endProcess"),
+  processor: encEntityId,
+});
+export type EndProcessMessage = EncodableType<typeof encEndProcessMessage>;
+
 export const encClientMessage = encUnionOf(
   encMoveMessage,
   encUnloadMessage,
@@ -84,7 +100,9 @@ export const encClientMessage = encUnionOf(
   encRemoveTasks,
   encReorderTask,
   encSetTaskMode,
-  encDropItemMessage
+  encDropItemMessage,
+  encChooseRecipeMessage,
+  encEndProcessMessage
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;
 

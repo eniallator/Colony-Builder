@@ -22,12 +22,14 @@ import { getElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { State } from "../state.ts";
 import type { Dialog } from "./dialog.ts";
-import { itemLabels } from "./inventory.ts";
+import { itemLabels } from "./item.ts";
 import type { Picking } from "./picking.ts";
-import { describeTask, renderRobotDialog, setupRobotDialog } from "./robot.ts";
+import { describeTask, tasksTab } from "./robot.ts";
 import { createStateful, type Stateful } from "./types.ts";
 import { addTestDialog } from "#test/dialog";
+import { createSystemArgs } from "#test/render";
 
 const [tile] = tiles;
 
@@ -171,7 +173,7 @@ describe("describeTask", () => {
   });
 });
 
-describe("renderRobotDialog", () => {
+describe("tasksTab render", () => {
   const withRobot = (...tasks: Task[]) => {
     const world = new World();
     const id = createRobot(world, Vector.zero(2), tasks);
@@ -183,7 +185,7 @@ describe("renderRobotDialog", () => {
   it("lists the robot's tasks in order", () => {
     const { world, id } = withRobot(drop(1), drop(2));
 
-    renderRobotDialog(world, id);
+    tasksTab.render(world, id, false);
 
     expect(descriptions()).toEqual([
       "everything held at 1, 0",
@@ -195,7 +197,7 @@ describe("renderRobotDialog", () => {
 
   it("moves a task's row along with the task", () => {
     const { world, id } = withRobot(drop(1), drop(2));
-    renderRobotDialog(world, id);
+    tasksTab.render(world, id, false);
     const [first, second] = rows();
     const { tasks } = world.entities.get(id, "taskList");
     const [entry] = tasks;
@@ -203,7 +205,7 @@ describe("renderRobotDialog", () => {
 
     tasks.delete(taskId);
     tasks.set(taskId, task);
-    renderRobotDialog(world, id);
+    tasksTab.render(world, id, false);
 
     expect(rows()).toEqual([second, first]);
   });
@@ -211,7 +213,7 @@ describe("renderRobotDialog", () => {
   it("says when the robot has no tasks", () => {
     const { world, id } = withRobot();
 
-    renderRobotDialog(world, id);
+    tasksTab.render(world, id, false);
 
     expect(list().textContent).toBe("No tasks");
   });
@@ -223,7 +225,7 @@ describe("renderRobotDialog", () => {
       ...world.entities.get(id, "taskList"),
       mode,
     });
-    renderRobotDialog(world, id);
+    tasksTab.render(world, id, false);
   };
   const pressed = () =>
     TASK_MODES.filter(
@@ -256,13 +258,13 @@ describe("renderRobotDialog", () => {
   it("closes the dialog once the robot has gone", () => {
     element.open = true;
 
-    renderRobotDialog(new World(), unsafeEntityId(1));
+    tasksTab.render(new World(), unsafeEntityId(1), false);
 
     expect(element.open).toBe(false);
   });
 });
 
-describe("setupRobotDialog", () => {
+describe("tasksTab setup", () => {
   const entityId = unsafeEntityId(5);
 
   let picking: Stateful<Picking | null>;
@@ -271,13 +273,15 @@ describe("setupRobotDialog", () => {
     const send = vi.fn<(message: ClientMessage) => void>();
     const world = new World();
     const id = createRobot(world, Vector.zero(2), [drop(1), drop(2), drop(3)]);
-    renderRobotDialog(world, id);
+    tasksTab.render(world, id, false);
     picking = createStateful<Picking | null>(null);
-    setupRobotDialog({
+    const state: State = {
+      ...createSystemArgs(),
       dialog: createStateful<Dialog | null>(shown),
       picking,
       send,
-    });
+    };
+    tasksTab.setup?.(state);
     return send;
   };
 
@@ -301,10 +305,14 @@ describe("setupRobotDialog", () => {
   it("offers each kind of new task, and each item but a pile's", () => {
     setup();
 
-    const [gather, dropInventory, ...place] = options().map(
+    const [gather, dropInventory, work, ...place] = options().map(
       option => option.textContent
     );
-    expect([gather, dropInventory]).toEqual(["Gather", "Drop inventory"]);
+    expect([gather, dropInventory, work]).toEqual([
+      "Gather",
+      "Drop inventory",
+      "Work",
+    ]);
     expect(place.toSorted()).toEqual(
       forRobots.map(id => `Place ${itemLabels[id]}`).toSorted()
     );
@@ -316,6 +324,7 @@ describe("setupRobotDialog", () => {
   it.each([
     ["Gather", { type: "gather" }],
     ["Drop inventory", { type: "dropInventory" }],
+    ["Work", { type: "workProcess" }],
     [placeLabel, { type: "placeItem", itemId: placeableId }],
   ])("has the player pick a target for %s", (label, task) => {
     const send = setup();

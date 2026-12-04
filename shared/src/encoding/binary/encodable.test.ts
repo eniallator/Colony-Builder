@@ -7,6 +7,7 @@ import {
   binaryEncodable,
   encArrayOf,
   encExact,
+  encNonEmptyArray,
   encNumber,
   encObjectOf,
   encOneOf,
@@ -16,6 +17,7 @@ import {
   encTagged,
   encTransform,
   encTupleOf,
+  encUndefined,
   encUnionOf,
   isIntegerIn,
 } from "./encodable.ts";
@@ -54,6 +56,28 @@ describe("encodable", () => {
   it("exposes the guard and codec it was built from", () => {
     expect(byte.guard).toBe(isNumber);
     expect(byte.codec).toBe(codU8);
+  });
+});
+
+describe("encNonEmptyArray", () => {
+  const bytes = encNonEmptyArray(byte);
+
+  it("round trips an array with elements", () => {
+    expect(bytes.decode(bytes.encode([1, 2, 3]))).toEqual([1, 2, 3]);
+  });
+
+  it("encodes the same as any other array", () => {
+    expect(bytes.encode([1, 2])).toEqual(encArrayOf(byte).encode([1, 2]));
+  });
+
+  it("rejects an empty array, and never decodes one", () => {
+    expect(bytes.guard([])).toBe(false);
+    expect(bytes.decode(encArrayOf(byte).encode([]))).toBeUndefined();
+  });
+
+  it("rejects what isn't an array of its elements", () => {
+    expect(bytes.guard(["a"])).toBe(false);
+    expect(bytes.guard(1)).toBe(false);
   });
 });
 
@@ -188,6 +212,26 @@ describe("encExact", () => {
   });
 });
 
+describe("encUndefined", () => {
+  // Reading back nothing can't be told from a failure, so it is read in an object.
+  const nothing = encObjectOf({ value: encOptional(encUndefined) });
+
+  it("occupies no bytes", () => {
+    expect(encUndefined.encode(undefined)).toEqual(Uint8Array.of());
+    expect(nothing.decode(Uint8Array.of(1))).toEqual({ value: undefined });
+  });
+
+  it("only accepts undefined", () => {
+    expect(encUndefined.guard(undefined)).toBe(true);
+    expect(encUndefined.guard(null)).toBe(false);
+    expect(encUndefined.guard(0)).toBe(false);
+  });
+
+  it("returns undefined when given bytes", () => {
+    expect(nothing.decode(Uint8Array.of(1, 0))).toBeUndefined();
+  });
+});
+
 describe("encOneOf", () => {
   const colour = encOneOf(["red", "green", "blue"]);
 
@@ -237,6 +281,27 @@ describe("encTupleOf", () => {
     expect(pair.guard([1, "a", 2])).toBe(false);
     expect(pair.guard(["a", 1])).toBe(false);
     expect(pair.guard("nope")).toBe(false);
+  });
+
+  describe("with an optional element at the end", () => {
+    const withOptional = encTupleOf(byte, encOptional(byte));
+
+    it("can leave the element out", () => {
+      expect(withOptional.encode([7])).toEqual(Uint8Array.of(7, 0));
+      expect(withOptional.encode([7, 8])).toEqual(Uint8Array.of(7, 1, 8));
+    });
+
+    it("guards with or without the element", () => {
+      expect(withOptional.guard([1])).toBe(true);
+      expect(withOptional.guard([1, 2])).toBe(true);
+      expect(withOptional.guard([])).toBe(false);
+      expect(withOptional.guard([1, "2"])).toBe(false);
+    });
+
+    it("reads back the element it was given", () => {
+      expect(withOptional.decode(Uint8Array.of(7, 1, 8))).toEqual([7, 8]);
+      expect(withOptional.decode(Uint8Array.of(7, 0))?.[1]).toBeUndefined();
+    });
   });
 });
 
@@ -369,6 +434,10 @@ describe("encExactObjectOf", () => {
     expect(entity.encode({ id: 3, nickname: "a", tag: "e" })).toEqual(
       Uint8Array.of(3, 1, 1, 0, 0, 0, 0x61)
     );
+  });
+
+  it("can leave an optional field out", () => {
+    expect(entity.encode({ id: 3, tag: "e" })).toEqual(Uint8Array.of(3, 0));
   });
 
   it("round-trips, omitting undefined fields", () => {

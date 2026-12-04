@@ -4,10 +4,11 @@ import { getElement } from "niall-utils/ui";
 import type { Vector } from "vectyped";
 
 import type { ClientSystemContext } from "../../system.ts";
-import { openDialog, setText } from "../../ui/dialog.ts";
+import { openDialog } from "../../ui/dialog.ts";
 import { describePicking, pickedTask, type Picking } from "../../ui/picking.ts";
+import { setText } from "../../ui/rows.ts";
 import { getAtlas } from "../atlas.ts";
-import { PILE_SPRITES, pileStance } from "../pile-sprites.ts";
+import { PILE_SPRITE, pileStance } from "../pile-sprites.ts";
 import { usesTextures } from "../sprite.ts";
 import { paintSprite, paintWithShadow, type Painter } from "./painter.ts";
 import { screenOrigin } from "./screen.ts";
@@ -120,7 +121,7 @@ export const renderPickingHud = (
     // It covers the whole of the tile under the pointer, and casts no shadow.
     const centre = worldPos.copy().floor().add(0.5);
     const { foot, tiles } = pileStance(centre, painter.textured);
-    paintSprite(painter, PILE_SPRITES.empty, footOf(foot), tiles * pxPerTile);
+    paintSprite(painter, PILE_SPRITE, footOf(foot), tiles * pxPerTile);
   } else {
     paintWithShadow(
       painter,

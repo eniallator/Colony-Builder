@@ -10,13 +10,14 @@ import {
 import { checkExhausted } from "niall-utils/core";
 
 import type { PointerDetails } from "./clickable.ts";
-import { itemLabels } from "./inventory.ts";
+import { itemLabels } from "./item.ts";
 
 /** A kind of task whose target is picked in the world. */
 export type PickedTask =
   | { type: "gather" }
   | { type: "dropInventory" }
-  | { type: "placeItem"; itemId: ItemId };
+  | { type: "placeItem"; itemId: ItemId }
+  | { type: "workProcess" };
 
 /** What the player is picking a target for, and whose task list it will join. */
 export type Picking = PickedTask & { entityId: EntityId };
@@ -39,7 +40,7 @@ export const gatherableAt = (
     return title != null
       ? {
           title,
-          task: { type: "gatherTile", target: worldPos, endsAt: undefined },
+          task: { type: "gatherTile", target: worldPos },
         }
       : null;
   }
@@ -49,7 +50,7 @@ export const gatherableAt = (
       return target.type === "robot" || target.type === "pile"
         ? {
             title: target.type,
-            task: { type: "gatherEntity", id: target.id, endsAt: undefined },
+            task: { type: "gatherEntity", id: target.id },
           }
         : null;
 
@@ -61,7 +62,6 @@ export const gatherableAt = (
           type: "gatherStructure",
           regionId,
           subRegionId,
-          endsAt: undefined,
         },
       };
     }
@@ -100,6 +100,14 @@ export const pickedTask = (
         : null;
     }
 
+    case "workProcess": {
+      const { target } = details;
+      return target?.domain === "entity" &&
+        world.entities.optGet(target.id, "process") != null
+        ? { type: "workProcess", processor: target.id }
+        : null;
+    }
+
     default:
       return checkExhausted(picking);
   }
@@ -121,6 +129,9 @@ export const describePicking = (picked: PickedTask): string => {
         ? "Placing Pile"
         : `Placing ${itemLabels[itemId]}`;
     }
+
+    case "workProcess":
+      return "Picking what to work";
 
     default:
       return checkExhausted(picked);

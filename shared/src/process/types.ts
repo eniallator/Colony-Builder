@@ -1,20 +1,37 @@
 import {
-  encArrayOf,
+  encExact,
   encNumber,
   encObjectOf,
+  encUnionOf,
   type EncodableType,
 } from "../encoding/index.ts";
-import { encItem } from "../item/types.ts";
+import { encRecipeId } from "./recipes.ts";
 
-/**
- * The work under way on a processor. The items it will use are held here, out
- * of the processor's inventory, until it is done.
- */
-export const encProcess = encObjectOf({
-  inputs: encArrayOf(encItem),
-  // What the work produces, put into the world once it is done.
-  outputs: encArrayOf(encItem),
+const encIdleProcess = encObjectOf({ type: encExact("idle") });
+
+/** The process of a processor with nothing to make. */
+export const IDLE_PROCESS: Process = { type: "idle" };
+
+const encQueuedProcess = encObjectOf({
+  type: encExact("queued"),
+  recipe: encRecipeId,
+});
+
+const encActiveProcess = encObjectOf({
+  type: encExact("active"),
+  recipe: encRecipeId,
   // How much of the work is done, from 0 to 1.
   progress: encNumber("f32"),
 });
+export type ActiveProcess = EncodableType<typeof encActiveProcess>;
+
+/**
+ * What a processor is doing: nothing, a recipe waiting for its materials, or
+ * some work.
+ */
+export const encProcess = encUnionOf(
+  encIdleProcess,
+  encQueuedProcess,
+  encActiveProcess
+);
 export type Process = EncodableType<typeof encProcess>;

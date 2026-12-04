@@ -10,7 +10,10 @@ import type { AtlasSprite } from "../atlas.ts";
 import { variantIndex } from "../sprite.ts";
 import { conveyorSpriteName, type ConveyorBend } from "../structure-sprites.ts";
 import {
+  CHUNK_PX,
+  GHOST_ALPHA,
   paintConveyor,
+  paintFilling,
   paintWithShadow,
   spriteRect,
   sqrDistToSpriteMiddle,
@@ -101,6 +104,137 @@ describe("spriteRect", () => {
     );
 
     expect(dimensions.toArray()).toEqual([1, 1]);
+  });
+});
+
+describe("paintFilling", () => {
+  const name = "item";
+  const foot = Vector.create(50, 40);
+
+  /** Paints, and says what each draw covered and the alpha it was drawn at. */
+  const paint = (share: number, options: { textured?: boolean } = {}) => {
+    const { painter, context } = painterFor(
+      { [name]: spriteOf() },
+      { textured: options.textured ?? true }
+    );
+    const alphas: number[] = [];
+    context.drawImage.mockImplementation(() => {
+      alphas.push(context.globalAlpha);
+    });
+
+    paintFilling(painter, name, foot, TILE_SIZE, share);
+
+    const draws = context.drawImage.mock.calls.map(
+      ([, sx, sy, sw, sh, dx, dy, dw, dh], i) => ({
+        sx,
+        sy,
+        sw,
+        sh,
+        dx,
+        dy,
+        dw,
+        dh,
+        alpha: alphas[i],
+      })
+    );
+    return { painter, context, draws };
+  };
+
+  it("draws all of the sprite faintly first", () => {
+    const [ghost] = paint(0).draws;
+
+    expect(ghost).toEqual({
+      sx: 0,
+      sy: 0,
+      sw: TILE_SIZE,
+      sh: TILE_SIZE,
+      dx: foot.x() - TILE_SIZE / 2,
+      dy: foot.y() - TILE_SIZE,
+      dw: TILE_SIZE,
+      dh: TILE_SIZE,
+      alpha: GHOST_ALPHA,
+    });
+  });
+
+  it("fills nothing in with none of the share", () => {
+    expect(paint(0).draws).toHaveLength(1);
+  });
+
+  it("fills in every chunk at full alpha with all of it", () => {
+    const [, ...chunks] = paint(1).draws;
+
+    expect(chunks).toHaveLength((TILE_SIZE / CHUNK_PX) ** 2);
+    expect(chunks.every(({ alpha }) => alpha === 1)).toBe(true);
+    // Each chunk is drawn where it comes from.
+    for (const { sx, sy, sw, sh, dx, dy, dw, dh } of chunks) {
+      expect([dx, dy, dw, dh]).toEqual([
+        foot.x() - TILE_SIZE / 2 + sx,
+        foot.y() - TILE_SIZE + sy,
+        sw,
+        sh,
+      ]);
+    }
+  });
+
+  it("fills in the share of the chunks it is given", () => {
+    const [, ...chunks] = paint(0.5).draws;
+
+    expect(chunks).toHaveLength((TILE_SIZE / CHUNK_PX) ** 2 / 2);
+  });
+
+  it("fills in each chunk once", () => {
+    const [, ...chunks] = paint(1).draws;
+
+    expect(new Set(chunks.map(({ sx, sy }) => `${sx},${sy}`)).size).toBe(
+      chunks.length
+    );
+  });
+
+  it("grows outwards from the bottom centre", () => {
+    const [, first, ...rest] = paint(1).draws;
+    const dist = ({ sx, sy }: { sx: number; sy: number }) =>
+      Math.hypot(
+        sx + CHUNK_PX / 2 - TILE_SIZE / 2,
+        sy + CHUNK_PX / 2 - TILE_SIZE
+      );
+
+    expect(first && first.sy + CHUNK_PX).toBe(TILE_SIZE);
+    expect(
+      Math.abs((first?.sx ?? 0) + CHUNK_PX / 2 - TILE_SIZE / 2)
+    ).toBeLessThan(CHUNK_PX);
+    const dists = [first, ...rest].map(draw => (draw ? dist(draw) : 0));
+    expect(dists).toEqual([...dists].sort((a, b) => a - b));
+  });
+
+  it("leaves the alpha as it found it", () => {
+    const { painter, context } = painterFor({ [name]: spriteOf() });
+    context.globalAlpha = 0.8;
+
+    paintFilling(painter, name, foot, TILE_SIZE, 1);
+
+    expect(context.globalAlpha).toBe(0.8);
+  });
+
+  it("draws nothing when not textured", () => {
+    expect(paint(1, { textured: false }).draws).toEqual([]);
+  });
+
+  it("draws nothing for a sprite which is missing", () => {
+    const { painter, context } = painterFor({});
+
+    paintFilling(painter, name, foot, TILE_SIZE, 1);
+
+    expect(context.drawImage).not.toHaveBeenCalled();
+  });
+
+  it("draws nothing for a sprite with no cells", () => {
+    const { painter, context } = painterFor({
+      [name]: spriteOf({ cells: [] }),
+    });
+
+    paintFilling(painter, name, foot, TILE_SIZE, 1);
+
+    expect(context.drawImage).not.toHaveBeenCalled();
   });
 });
 

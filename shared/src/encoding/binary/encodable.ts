@@ -9,6 +9,7 @@ import {
   isOptional,
   isRecordOf,
   isTupleOf,
+  isUndefined,
   type Guard,
 } from "deep-guards";
 import {
@@ -57,6 +58,9 @@ export type EncodableType<E extends BinaryEncodable> =
   E extends BinaryEncodable<infer T> ? T : never;
 
 type Primitive = string | number | bigint | boolean | symbol | null | undefined;
+
+/** `T` as a single object type, which an intersection is not. */
+type Flat<T> = { [K in keyof T]: T[K] };
 
 type DeepWritable<T> =
   T extends Vector<infer _N extends number>
@@ -156,10 +160,30 @@ export const encExact = <const T extends string | number | boolean>(
   value: T
 ): BinaryEncodable<T> => binaryEncodable(isExact(value), codExact(value));
 
+/** No value. */
+export const encUndefined: BinaryEncodable<undefined> = encTransform(
+  encExact(true),
+  isUndefined,
+  () => undefined,
+  () => true
+);
+
+/**
+ * An encoding of a value which can be left out: of an object, or from the end
+ * of a tuple.
+ */
+export type OptionalEncodable<T extends CodecValue = CodecValue> =
+  BinaryEncodable<T | undefined> & IsOptional;
+
+/** What marks an encoding as one of a value which can be left out. */
+type IsOptional = { readonly optional: true };
+
 export const encOptional = <const T extends CodecValue>(
   inner: BinaryEncodable<T>
-): BinaryEncodable<T | undefined> =>
-  binaryEncodable(isOptional(inner.guard), codOptional(inner.codec));
+): OptionalEncodable<T> => ({
+  ...binaryEncodable(isOptional(inner.guard), codOptional(inner.codec)),
+  optional: true,
+});
 
 export const encOneOf = <
   const T extends ReadonlyNonEmptyArray<string | number | boolean>,
@@ -169,18 +193,30 @@ export const encOneOf = <
 ): BinaryEncodable<T[number]> =>
   binaryEncodable(isOneOf(...values), codOneOf(values, precision));
 
-export const encTupleOf = <const T extends ReadonlyNonEmptyArray<CodecValue>>(
-  ...inners: { [K in keyof T]: BinaryEncodable<T[K]> }
-): BinaryEncodable<T> =>
+/** What the encodings in `E` encode, with the optional ones at the end optional. */
+type EncodedTuple<E extends readonly BinaryEncodable[]> = E extends readonly [
+  ...infer Head extends readonly BinaryEncodable[],
+  infer Last extends BinaryEncodable,
+]
+  ? Last extends IsOptional
+    ? [...EncodedTuple<Head>, EncodableType<Last>?]
+    : { -readonly [K in keyof E]: EncodableType<E[K]> }
+  : [];
+
+export const encTupleOf = <
+  const E extends ReadonlyNonEmptyArray<BinaryEncodable>,
+>(
+  ...inners: E
+): BinaryEncodable<EncodedTuple<E>> =>
   binaryEncodable(
     isTupleOf(
       ...(inners.map(enc => enc.guard) as NonEmptyArray<Guard<unknown>>)
-    ) as unknown as Guard<T>,
-    codTupleOf<T>(
-      ...(inners.map(({ codec }) => codec) as {
-        [K in keyof T]: BinaryCodec<T[K]>;
-      })
-    )
+    ) as unknown as Guard<EncodedTuple<E>>,
+    codTupleOf<NonEmptyArray<CodecValue>>(
+      ...(inners.map(({ codec }) => codec) as NonEmptyArray<
+        BinaryCodec<CodecValue>
+      >)
+    ) as unknown as BinaryCodec<EncodedTuple<E>>
   );
 
 export const encVec2 = encTransform(
@@ -215,6 +251,20 @@ export const encArrayOf = <const T extends CodecValue>(
   );
 };
 
+/** An array with at least one element. */
+export const encNonEmptyArray = <const T extends CodecValue>(
+  inner: BinaryEncodable<T>,
+  opts?: ArrayOptions
+): BinaryEncodable<NonEmptyArray<T>> => {
+  const array = encArrayOf(inner, opts);
+
+  return binaryEncodable(
+    (value): value is NonEmptyArray<T> =>
+      array.guard(value) && value.length > 0,
+    array.codec as unknown as BinaryCodec<NonEmptyArray<T>>
+  );
+};
+
 export const encRecordOf = <
   const K extends string | number,
   const V extends CodecValue,
@@ -227,22 +277,35 @@ export const encRecordOf = <
     codRecordOf(encKey.codec, encVal.codec)
   );
 
-export const encObjectOf = <
-  const T extends { [K in keyof T]: CodecValue },
->(shape: { [K in keyof T]-?: BinaryEncodable<T[K]> }): BinaryEncodable<T> =>
+/** What the encodings in `S` encode, with the optional ones optional fields. */
+type EncodedObject<S extends Record<string, BinaryEncodable>> = Flat<
+  {
+    -readonly [
+      K in keyof S as S[K] extends IsOptional ? never : K
+    ]: EncodableType<S[K]>;
+  } & {
+    -readonly [
+      K in keyof S as S[K] extends IsOptional ? K : never
+    ]?: EncodableType<S[K]>;
+  }
+>;
+
+export const encObjectOf = <const S extends Record<string, BinaryEncodable>>(
+  shape: S
+): BinaryEncodable<EncodedObject<S>> =>
   binaryEncodable(
     isExactObjectOf(
-      mapObject<typeof shape, Record<string, Guard<unknown>>>(
+      mapObject<S, Record<string, Guard<unknown>>>(
         shape,
         ([key, { guard }]) => [String(key), guard]
       )
-    ) as Guard<T>,
+    ) as Guard<EncodedObject<S>>,
     codObjectOf(
-      mapObject<typeof shape, { [K in keyof T]: BinaryCodec<T[K]> }>(
+      mapObject<S, Record<string, BinaryCodec<CodecValue>>>(
         shape,
-        ([key, { codec }]) => [key, codec]
+        ([key, { codec }]) => [String(key), codec]
       )
-    )
+    ) as unknown as BinaryCodec<EncodedObject<S>>
   );
 
 export const encMapOf = <

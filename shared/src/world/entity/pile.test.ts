@@ -89,7 +89,7 @@ describe("canPlacePile", () => {
   it("allows a tile with something else lying on it", () => {
     const world = worldOf();
     const [itemId] = itemIds;
-    createItem(world, { id: itemId, count: 1, data: true }, centre.copy());
+    createItem(world, { id: itemId, count: 1 }, centre.copy());
 
     expect(canPlacePile(world, spot)).toBe(true);
   });
@@ -110,7 +110,7 @@ describe("pileAt", () => {
     const world = new World();
     createPile(world, spot.copy().add([1, 0]));
     const [itemId] = itemIds;
-    createItem(world, { id: itemId, count: 1, data: true }, centre.copy());
+    createItem(world, { id: itemId, count: 1 }, centre.copy());
 
     expect(pileAt(world, spot)).toBeUndefined();
   });
