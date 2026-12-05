@@ -1,4 +1,4 @@
-import { typedToEntries } from "niall-utils";
+import { typedToEntries } from "niall-utils/data";
 import { Vector } from "vectyped";
 
 import { createItem, type EntityId, type World } from "../world/index.ts";
@@ -50,7 +50,8 @@ export const dropItem = (
   jitterRadius: number = 0.4
 ): void => {
   const dropPos = Vector.create(Math.random(), Math.random())
-    .multiply(jitterRadius)
+    .sub(0.5)
+    .multiply(2 * jitterRadius)
     .add(position);
   createItem(world, item, dropPos, droppedBy);
 };
@@ -62,8 +63,9 @@ export const dropInventory = (
   droppedBy: EntityId
 ): void => {
   for (const [id, value] of typedToEntries(inventory)) {
-    if (value == null) continue;
-    dropItem({ id, ...value }, position, world, droppedBy);
-    inventory[id] = undefined;
+    if (value != null) {
+      dropItem({ id, ...value }, position, world, droppedBy);
+      inventory[id] = undefined;
+    }
   }
 };

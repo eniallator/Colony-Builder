@@ -157,10 +157,10 @@ export type NumberCodec = keyof typeof numberCodecs;
 export const codNumber = (tpe: NumberCodec): BinaryCodec<number> =>
   numberCodecs[tpe];
 
-export const U8_MAX = 2 ** 8;
-export const U16_MAX = 2 ** 16;
+const U8_MAX = 2 ** 8 - 1;
+const U16_MAX = 2 ** 16 - 1;
 export const chooseUIntCod = (value: number): BinaryCodec<number> =>
-  value < U8_MAX ? codU8 : value < U16_MAX ? codU16 : codU32;
+  value <= U8_MAX ? codU8 : value <= U16_MAX ? codU16 : codU32;
 
 export const codBoolean = codTransform(codU8, v => !!v, Number);
 

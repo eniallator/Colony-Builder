@@ -111,7 +111,7 @@ describe("describeTask", () => {
 
   it("names the structure to gather and where it is", () => {
     const world = new World();
-    world.structures.addStructureAt(30, 40, { type: "tree", data: true });
+    world.structures.addStructureAt(30, 40, { type: "tree", data: undefined });
 
     expect(describeTask(world, gatherStructure)).toEqual([
       "Gather",

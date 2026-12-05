@@ -536,7 +536,7 @@ describe("taskSystem", () => {
       type: Exclude<StructureType, "conveyor">,
       [x, y]: [number, number] = [30, 40]
     ) => {
-      world.structures.addStructureAt(x, y, { type, data: true });
+      world.structures.addStructureAt(x, y, { type, data: undefined });
       const [regionId, subRegionId] = worldPosToRegionIds(x, y);
       return {
         regionId,
@@ -665,7 +665,7 @@ describe("taskSystem", () => {
         const { position, task, regionId } = structureOf(world, "tree");
         world.structures.addStructureAt(30 + REGION_SIDE_LENGTH, 40, {
           type: "cactus",
-          data: true,
+          data: undefined,
         });
         createRobot(world, position.copy(), [task()]);
         world.flushAllDirtyRegions();
@@ -1349,7 +1349,7 @@ describe("isValidTask", () => {
     expect(isValidTask(world, task)).toBe(false);
     world.structures.addStructureAt(30, 40, belt);
     expect(isValidTask(world, task)).toBe(false);
-    world.structures.addStructureAt(30, 40, { type: "tree", data: true });
+    world.structures.addStructureAt(30, 40, { type: "tree", data: undefined });
     expect(isValidTask(world, task)).toBe(true);
   });
 

@@ -1,5 +1,5 @@
 import type { Task, World } from "@colony-builder/shared";
-import { checkExhausted } from "niall-utils";
+import { checkExhausted } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
 import { addListener, toElement } from "niall-utils/ui";

@@ -41,8 +41,8 @@ import {
 
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const structure: StructureData = { type: "tree", data: true };
-const otherStructure: StructureData = { type: "cactus", data: true };
+const structure: StructureData = { type: "tree", data: undefined };
+const otherStructure: StructureData = { type: "cactus", data: undefined };
 const [itemId] = itemIds;
 const [facing] = FACINGS;
 

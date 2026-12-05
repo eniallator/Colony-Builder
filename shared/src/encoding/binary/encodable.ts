@@ -160,14 +160,6 @@ export const encExact = <const T extends string | number | boolean>(
   value: T
 ): BinaryEncodable<T> => binaryEncodable(isExact(value), codExact(value));
 
-/** No value. */
-export const encUndefined: BinaryEncodable<undefined> = encTransform(
-  encExact(true),
-  isUndefined,
-  () => undefined,
-  () => true
-);
-
 /**
  * An encoding of a value which can be left out: of an object, or from the end
  * of a tuple.
@@ -184,6 +176,16 @@ export const encOptional = <const T extends CodecValue>(
   ...binaryEncodable(isOptional(inner.guard), codOptional(inner.codec)),
   optional: true,
 });
+
+export const encUndefined: OptionalEncodable<undefined> = {
+  ...encTransform(
+    encExact(true),
+    isOptional(isUndefined),
+    () => undefined,
+    () => true
+  ),
+  optional: true,
+};
 
 export const encOneOf = <
   const T extends ReadonlyNonEmptyArray<string | number | boolean>,

@@ -47,14 +47,14 @@ describe("canPlacePile", () => {
     [20.5, 6.9],
   ])("refuses a tile with a structure standing at %s, %s", (x, y) => {
     const world = worldOf();
-    world.structures.addStructureAt(x, y, { type: "tree", data: true });
+    world.structures.addStructureAt(x, y, { type: "tree", data: undefined });
 
     expect(canPlacePile(world, spot)).toBe(false);
   });
 
   it("allows a tile beside a structure", () => {
     const world = worldOf();
-    world.structures.addStructureAt(21, 6, { type: "tree", data: true });
+    world.structures.addStructureAt(21, 6, { type: "tree", data: undefined });
 
     expect(canPlacePile(world, spot)).toBe(true);
   });

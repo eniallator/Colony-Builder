@@ -457,7 +457,7 @@ describe("changed regions", () => {
   const treeGenerator: WorldGenerator = id => ({
     ...flatGenerator(id),
     structures: new Map(
-      treeSubs.map(sub => [sub, { type: "tree", data: true }])
+      treeSubs.map(sub => [sub, { type: "tree", data: undefined }])
     ),
   });
 

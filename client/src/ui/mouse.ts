@@ -57,6 +57,13 @@ export class Mouse {
     // already right once that goes away.
     window.addEventListener("mousemove", track);
 
+    // A release off the element still ends the press.
+    const release = () => {
+      this._down = false;
+    };
+    window.addEventListener("mouseup", release);
+    window.addEventListener("touchend", release);
+
     element.onmousemove = element.ontouchmove = onChange(evt => {
       this.listeners.onMove?.call(this, evt);
     });

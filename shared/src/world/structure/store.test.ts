@@ -10,8 +10,8 @@ import {
 import { StructureStore } from "./store.ts";
 import type { RegionStructures, StructureData } from "./types.ts";
 
-const structure: StructureData = { type: "tree", data: true };
-const otherStructure: StructureData = { type: "cactus", data: true };
+const structure: StructureData = { type: "tree", data: undefined };
+const otherStructure: StructureData = { type: "cactus", data: undefined };
 
 const [facing] = FACINGS;
 const belt = (tiles: number): StructureData => ({

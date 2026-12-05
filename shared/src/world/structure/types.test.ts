@@ -34,8 +34,8 @@ describe("encRegionStructures", () => {
   it("round-trips the structures of a region", () => {
     const [facing] = FACINGS;
     const structures: RegionStructures = new Map([
-      [subRegionPosToId(1, 2), { type: "tree", data: true }],
-      [subRegionPosToId(200, 9), { type: "cactus", data: true }],
+      [subRegionPosToId(1, 2), { type: "tree", data: undefined }],
+      [subRegionPosToId(200, 9), { type: "cactus", data: undefined }],
       [
         subRegionPosToId(7, 7),
         { type: "conveyor", data: { facing, length: 3 } },
@@ -56,7 +56,7 @@ describe("encRegionStructures", () => {
   it("rejects a structure that is not in the registry", () => {
     expect(
       encRegionStructures.guard(
-        new Map([[subRegionPosToId(0, 0), { type: "rock", data: true }]])
+        new Map([[subRegionPosToId(0, 0), { type: "rock", data: undefined }]])
       )
     ).toBe(false);
   });

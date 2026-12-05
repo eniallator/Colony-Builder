@@ -1,4 +1,4 @@
-import { mapObject } from "niall-utils";
+import { mapObject } from "niall-utils/data";
 
 import {
   encExact,
@@ -13,21 +13,19 @@ import {
   type OptionalEncodable,
 } from "../encoding/index.ts";
 
-const encNoData = encOptional(encUndefined);
-
 export const itemRegistry = {
-  robot: encNoData,
-  iron_ore: encNoData,
-  copper_ore: encNoData,
-  log: encNoData,
-  cactus: encNoData,
-  mushroom: encNoData,
-  fibre: encNoData,
-  rock: encNoData,
-  twine: encNoData,
-  split_logs: encNoData,
-  mallet: encNoData,
-  planks: encNoData,
+  robot: encUndefined,
+  iron_ore: encUndefined,
+  copper_ore: encUndefined,
+  log: encUndefined,
+  cactus: encUndefined,
+  mushroom: encUndefined,
+  fibre: encUndefined,
+  rock: encUndefined,
+  twine: encUndefined,
+  split_logs: encUndefined,
+  mallet: encUndefined,
+  planks: encUndefined,
 } as const satisfies Record<string, BinaryEncodable>;
 
 type ItemRegistry = typeof itemRegistry;
@@ -65,9 +63,7 @@ export type Inventory = {
 export const encInventory = encObjectOf(
   mapObject<
     ItemRegistry,
-    {
-      [Id in ItemId]: OptionalEncodable<Omit<Extract<Item, { id: Id }>, "id">>;
-    }
+    { [Id in ItemId]: OptionalEncodable<Omit<Extract<Item, { id: Id }>, "id">> }
   >(itemRegistry, ([key, encData]) => [
     key,
     encOptional(encObjectOf({ count: encCount, data: encData })),

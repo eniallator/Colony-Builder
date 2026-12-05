@@ -126,7 +126,7 @@ describe("takeFromInventory", () => {
 
 describe("dropItem", () => {
   it("scatters the item from the position, denying whoever dropped it", () => {
-    const [random, jitter] = [0.5, 2];
+    const [random, jitter] = [0.75, 2];
     vi.spyOn(Math, "random").mockReturnValue(random);
     const world = new World();
     const position = Vector.create(3, 4);
@@ -137,7 +137,7 @@ describe("dropItem", () => {
     const [dropped = droppedBy, ...others] = world.entities.query("canPickup");
     expect(others).toEqual([]);
     expect(world.entities.get(dropped, "position")).toEqual(
-      position.copy().add(random * jitter)
+      position.copy().add((random - 0.5) * 2 * jitter)
     );
     expect(world.entities.get(dropped, "pickupDenied")).toBe(droppedBy);
     expect(position).toEqual(Vector.create(3, 4));

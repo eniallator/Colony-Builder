@@ -14,7 +14,7 @@ export const connectWebSocket = (): ClientTransport => {
 
   return {
     send: bytes => {
-      socket.send(bytes);
+      if (socket.readyState === WebSocket.OPEN) socket.send(bytes);
     },
     onMessage: listener => {
       socket.addEventListener("message", ({ data }) => {

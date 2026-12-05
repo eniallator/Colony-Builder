@@ -94,6 +94,18 @@ describe("Mouse", () => {
     expect(mouse.down).toBe(false);
   });
 
+  it("marks down false when the button is released off the element", () => {
+    const element = createElementWithRect();
+    const onUp = vi.fn();
+    const mouse = new Mouse(element, { onUp });
+
+    element.onmousedown?.(new MouseEvent("mousedown"));
+    window.dispatchEvent(new MouseEvent("mouseup"));
+
+    expect(mouse.down).toBe(false);
+    expect(onUp).not.toHaveBeenCalled();
+  });
+
   it("calls onDown and updates state on touchstart", () => {
     const element = createElementWithRect();
     const onDown = vi.fn();

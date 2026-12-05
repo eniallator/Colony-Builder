@@ -87,11 +87,11 @@ export class World {
   loadWorld(x: number, y: number, generator: WorldGenerator): RegionId[] {
     const ids = regionsAround(...worldToRegionPos(x, y), LOADED_SIDE_LENGTH);
     for (const id of ids) {
-      if (this.terrainStore.optGet(id) != null) continue;
-
-      const { tiles, structures } = generator(id);
-      this.terrainStore.add(id, tiles, false);
-      this.structureStore.add(id, structures, false);
+      if (this.terrainStore.optGet(id) == null) {
+        const { tiles, structures } = generator(id);
+        this.terrainStore.add(id, tiles, false);
+        this.structureStore.add(id, structures, false);
+      }
     }
     return ids;
   }
@@ -99,7 +99,7 @@ export class World {
   /** The `ids` whose region lies outside the square of regions centred on `x`, `y`. */
   private idsOutside<Id>(
     ids: MapIterator<Id>,
-    regionPosOf: (id: Id) => [number, number],
+    regionPosOf: (id: Id) => [regionX: number, regionY: number],
     x: number,
     y: number,
     sideLength: number

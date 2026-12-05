@@ -63,13 +63,13 @@ export const renderTiles: ClientSystem = ({
 
     // Merge neighbours with the same look into one rect.
     for (const [style, start, end] of runsOf(min.x(), max.x() + 1, styleAt)) {
-      if (style == null) continue;
-
-      const topLeft = cornerOf(start, y);
-      const size = cornerOf(end, y + 1).sub(topLeft);
-      const path = paths.get(style) ?? new Path2D();
-      path.rect(...topLeft.toArray(), ...size.toArray());
-      paths.set(style, path);
+      if (style != null) {
+        const topLeft = cornerOf(start, y);
+        const size = cornerOf(end, y + 1).sub(topLeft);
+        const path = paths.get(style) ?? new Path2D();
+        path.rect(...topLeft.toArray(), ...size.toArray());
+        paths.set(style, path);
+      }
     }
   }
 

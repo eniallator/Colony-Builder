@@ -30,10 +30,10 @@ const WATER_LEVEL = -0.6;
 const BIOME_STRUCTURES: Partial<
   Record<Biome, { structure: StructureData; chance: number }>
 > = {
-  plains: { structure: { type: "tree", data: true }, chance: 0.005 },
-  desert: { structure: { type: "cactus", data: true }, chance: 0.02 },
-  swamp: { structure: { type: "mushroom", data: true }, chance: 0.01 },
-  jungle: { structure: { type: "fern", data: true }, chance: 0.02 },
+  plains: { structure: { type: "tree", data: undefined }, chance: 0.005 },
+  desert: { structure: { type: "cactus", data: undefined }, chance: 0.02 },
+  swamp: { structure: { type: "mushroom", data: undefined }, chance: 0.01 },
+  jungle: { structure: { type: "fern", data: undefined }, chance: 0.02 },
 };
 
 /** The tiles each kind of structure can grow on. */

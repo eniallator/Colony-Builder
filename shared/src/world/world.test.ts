@@ -178,7 +178,7 @@ describe("World", () => {
       world.terrain.addTile(1, 1, tileToId(otherTile));
       world.structures.addStructureAt(REGION_SIDE_LENGTH + 1.5, 1.5, {
         type: "tree",
-        data: true,
+        data: undefined,
       });
 
       expect(dirtyAfter(world)).toEqual(
@@ -190,7 +190,10 @@ describe("World", () => {
       const world = new World();
       world.loadWorld(0, 0, flatGenerator);
       world.terrain.addTile(1, 1, tileToId(otherTile));
-      world.structures.addStructureAt(1.5, 1.5, { type: "tree", data: true });
+      world.structures.addStructureAt(1.5, 1.5, {
+        type: "tree",
+        data: undefined,
+      });
       world.flushAllDirtyRegions();
 
       expect(world.flushAllDirtyRegions()).toEqual([]);
@@ -236,7 +239,7 @@ describe("World", () => {
       world.entities.spawn({ position: Vector.zero(2) });
       world.loadWorld(0, 0, flatGenerator);
       world.terrain.addTile(0, 0, tileToId(otherTile));
-      world.structures.addStructureAt(1, 1, { type: "tree", data: true });
+      world.structures.addStructureAt(1, 1, { type: "tree", data: undefined });
     };
 
     it("tracks changes to every store by default", () => {

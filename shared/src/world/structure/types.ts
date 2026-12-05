@@ -1,11 +1,11 @@
 import { REGION_SIDE_LENGTH } from "../../constants.ts";
 import {
-  encExact,
   encMapOf,
   encNumber,
   encObjectOf,
   encRegistryValues,
   encTransform,
+  encUndefined,
   isIntegerIn,
   type BinaryEncodable,
   type EncodableType,
@@ -32,10 +32,10 @@ export const encConveyor = encObjectOf({
 export type ConveyorData = EncodableType<typeof encConveyor>;
 
 export const structureRegistry = {
-  cactus: encExact(true),
-  tree: encExact(true),
-  mushroom: encExact(true),
-  fern: encExact(true),
+  cactus: encUndefined,
+  tree: encUndefined,
+  mushroom: encUndefined,
+  fern: encUndefined,
   conveyor: encConveyor,
 } as const satisfies Record<string, BinaryEncodable>;
 

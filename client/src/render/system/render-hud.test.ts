@@ -51,8 +51,8 @@ const CANVAS_SIZE = [100, 50] as const;
 const POPOVER_GAP = 8;
 
 // The structure the popovers are about, and another of a different type.
-const structure: StructureData = { type: "tree", data: true };
-const otherStructure: StructureData = { type: "cactus", data: true };
+const structure: StructureData = { type: "tree", data: undefined };
+const otherStructure: StructureData = { type: "cactus", data: undefined };
 
 /** An entity type which offers no options when clicked. */
 const entityType =

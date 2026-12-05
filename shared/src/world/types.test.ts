@@ -21,7 +21,7 @@ describe("encWorldSnapshot", () => {
         {
           tiles: regionTiles,
           structures: new Map([
-            [subRegionPosToId(1, 2), { type: "tree", data: true }],
+            [subRegionPosToId(1, 2), { type: "tree", data: undefined }],
           ]),
         },
       ],
