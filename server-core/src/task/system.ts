@@ -4,6 +4,7 @@ import {
   dropInventory,
   getDataConfig,
   mergeInventories,
+  place,
   placeableAt,
   regionIdsToWorldPos,
   takeFromInventory,
@@ -208,7 +209,7 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   }
 
   takeFromInventory(inventory, itemId, placeable.cost);
-  placeable.place(world, target.copy());
+  place(world, placeable, target.copy());
   return { done: true };
 };
 

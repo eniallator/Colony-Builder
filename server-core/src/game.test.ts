@@ -135,7 +135,9 @@ describe("connections", () => {
     const client = connect(createGame(flatGenerator, config));
 
     expect(getDataConfig()).toBe(config);
-    expect(client.received[0]).toMatchObject({ type: "init", config });
+    expect(client.received[0]).toEqual(
+      expect.objectContaining({ type: "init", config })
+    );
   });
 
   it("tells a player who connects later how far the game has got", () => {

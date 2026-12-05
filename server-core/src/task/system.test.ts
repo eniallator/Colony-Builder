@@ -8,8 +8,6 @@ import {
   FACINGS,
   IDLE_PROCESS,
   itemIds,
-  PILE_ROCK,
-  placeables,
   recipeIds,
   regionIdsToWorldPos,
   regionPosToId,
@@ -144,16 +142,33 @@ const belt: StructureData = {
 const centre = () => target.copy().floor().add(0.5);
 const nearTarget = centre;
 
+const { placeables } = defaultDataConfig.placing;
+
 // One which goes anywhere, and takes just one of the item.
 const placeableId =
-  itemIds.find(
-    id => placeables[id]?.cost === 1 && placeables[id].rules.length === 0
-  ) ?? raise(new Error("Nothing can be placed anywhere for one item"));
+  itemIds.find(id => {
+    const placeable = placeables.get(id);
+    return placeable?.cost === 1 && placeable.rules.length === 0;
+  }) ?? raise(new Error("Nothing can be placed anywhere for one item"));
 
 /** The item which goes down as a pile. */
 const pileItem =
-  itemIds.find(id => placeables[id]?.type === "pile") ??
+  itemIds.find(id => placeables.get(id)?.type === "pile") ??
   raise(new Error("Nothing places a pile"));
+
+/** How much of the item a pile takes to place. */
+const pileCost =
+  placeables.get(pileItem)?.cost ?? raise(new Error("A pile has no cost"));
+
+/** How much a pile gives when it is gathered. */
+const pileGathered = (() => {
+  const { count } =
+    defaultDataConfig.drops.entities.get("pile") ??
+    raise(new Error("A pile gives nothing"));
+  return count.type === "constant"
+    ? count.value
+    : raise(new Error("A pile gives a varying amount"));
+})();
 
 // Placing acts on the target itself, which is out of reach of the origin.
 const placing = (itemId: ItemId = placeableId): PlaceItem => ({
@@ -164,8 +179,8 @@ const placing = (itemId: ItemId = placeableId): PlaceItem => ({
 
 /** Has every spot refuse the placeable, until the returned function is run. */
 const refuseEverywhere = () => {
-  const rules = placeables[placeableId]?.rules;
-  rules?.push(() => false);
+  const rules = placeables.get(placeableId)?.rules;
+  rules?.push({ type: "allowedTiles", tiles: new Set() });
   return () => rules?.pop();
 };
 
@@ -488,7 +503,7 @@ describe("taskSystem", () => {
 
       expect(world.entities.get(gatherer, "inventory")).toEqual({
         ...held,
-        rock: { count: PILE_ROCK },
+        rock: { count: pileGathered },
       });
       expect(world.entities.optGet(pile, "position")).toBeUndefined();
       expect(tasksOf(world, gatherer)).toEqual([]);
@@ -509,7 +524,7 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      const expected: Inventory = { rock: { count: PILE_ROCK } };
+      const expected: Inventory = { rock: { count: pileGathered } };
       for (const item of defaultDataConfig.processing.recipes[recipe].inputs) {
         addItemToInventory(expected, item);
       }
@@ -949,7 +964,7 @@ describe("taskSystem", () => {
     };
 
     it.each([0, 3])("uses up its cost, leaving the %s spare", spare => {
-      const { world, held, piles } = builder(PILE_ROCK + spare);
+      const { world, held, piles } = builder(pileCost + spare);
 
       taskSystem({ world, dt: 1 });
 
@@ -958,12 +973,12 @@ describe("taskSystem", () => {
     });
 
     it("is dropped, using nothing, with too little to make one", () => {
-      const { world, id, held, piles } = builder(PILE_ROCK - 1);
+      const { world, id, held, piles } = builder(pileCost - 1);
 
       taskSystem({ world, dt: 1 });
 
       expect(piles()).toEqual([]);
-      expect(held()).toBe(PILE_ROCK - 1);
+      expect(held()).toBe(pileCost - 1);
       expect(tasksOf(world, id)).toEqual([]);
     });
   });
@@ -1405,7 +1420,7 @@ describe("isValidTask", () => {
 
   it("allows placing only a placeable item, where the spot allows it", () => {
     const other =
-      itemIds.find(id => placeables[id] == null) ??
+      itemIds.find(id => !placeables.has(id)) ??
       raise(new Error("Everything can be placed"));
 
     expect(isValidTask(new World(), placing())).toBe(true);

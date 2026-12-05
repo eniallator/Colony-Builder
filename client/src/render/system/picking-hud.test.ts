@@ -3,7 +3,6 @@ import {
   createRobot,
   defaultDataConfig,
   itemIds,
-  placeables,
   regionPosToId,
   tiles,
   tileToId,
@@ -44,23 +43,26 @@ import {
 
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
+const { placeables } = defaultDataConfig.placing;
+
 // One which goes anywhere, and is previewed where the pointer is.
 const itemId =
-  itemIds.find(
-    id => placeables[id]?.rules.length === 0 && placeables[id].type !== "pile"
-  ) ?? raise(new Error("Nothing can be placed anywhere"));
-const placeable = placeables[itemId] ?? raise(new Error("Not placeable"));
+  itemIds.find(id => {
+    const found = placeables.get(id);
+    return found?.rules.length === 0 && found.type !== "pile";
+  }) ?? raise(new Error("Nothing can be placed anywhere"));
+const placeable = placeables.get(itemId) ?? raise(new Error("Not placeable"));
 const [, sprite] = previewSpritesOf(placeable);
 const placing: PickedTask = { type: "placeItem", itemId };
 
 /** The item which goes down as a pile, and what placing it takes. */
 const pileItem =
-  itemIds.find(id => placeables[id]?.type === "pile") ??
+  itemIds.find(id => placeables.get(id)?.type === "pile") ??
   raise(new Error("Nothing places a pile"));
 const pileCost =
-  placeables[pileItem]?.cost ?? raise(new Error("Not placeable"));
+  placeables.get(pileItem)?.cost ?? raise(new Error("Not placeable"));
 const unplaceable =
-  itemIds.find(id => placeables[id] == null) ??
+  itemIds.find(id => !placeables.has(id)) ??
   raise(new Error("Everything can be placed"));
 
 describe("previewSpritesOf", () => {
@@ -151,8 +153,7 @@ describe("renderPickingHud", () => {
     pointerDetails.setValue({ ...pointerDetails.value, clicked: true });
   };
   const refuseEverywhere = () => {
-    const rule = () => false;
-    placeable.rules.push(rule);
+    placeable.rules.push({ type: "allowedTiles", tiles: new Set() });
     return () => placeable.rules.pop();
   };
 

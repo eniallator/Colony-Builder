@@ -1,8 +1,8 @@
-import type { Tile } from "@colony-builder/shared";
+import { getDataConfig, type Tile } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 import { clamp } from "niall-utils/math";
 
-import { fbm, seededNoise, type FbmOptions } from "./noise.ts";
+import { fbm, seededNoise } from "./noise.ts";
 
 export const stoneOres = tuple(
   "iron_deposit",
@@ -29,50 +29,30 @@ export type StoneTile = "stone" | (typeof stoneOres)[number];
  * in `stoneOres` the same share.
  */
 
-const VEIN: FbmOptions = {
-  scale: 0.03,
-  octaves: 2,
-  lacunarity: 2,
-  persistence: 0.5,
-};
-
-const PRESENCE: FbmOptions = {
-  scale: 0.015,
-  octaves: 1,
-  lacunarity: 2,
-  persistence: 0.5,
-};
-
-const ORE_KIND: FbmOptions = {
-  scale: 0.01,
-  octaves: 1,
-  lacunarity: 2,
-  persistence: 0.5,
-};
-
-const ORE_SAMPLE_SIDE = 64;
-const ORE_SAMPLE_STEP = 50;
-
-const VEIN_WIDTH = 0.12;
-
-const PRESENCE_START = 0.7;
-const PRESENCE_FULL = 0.77;
-
-const STONE_HEIGHT = 0.1;
-const ORE_HEIGHT = 0.7;
-
 export const createStoneAt = (
   seed: string
 ): ((x: number, y: number) => StoneTile | undefined) => {
+  const {
+    vein: veinShape,
+    presence: presenceShape,
+    oreKind: oreKindShape,
+    oreSampleSide,
+    oreSampleStep,
+    veinWidth,
+    presenceStart,
+    presenceFull,
+    stoneHeight,
+    oreHeight,
+  } = getDataConfig().generation.stone;
   const vein = seededNoise(seed, "stone-vein");
   const presence = seededNoise(seed, "stone-presence");
   const oreKind = seededNoise(seed, "stone-ore-kind");
-  const oreKindAt = (x: number, y: number) => fbm(oreKind, x, y, ORE_KIND);
+  const oreKindAt = (x: number, y: number) => fbm(oreKind, x, y, oreKindShape);
 
-  const samples = Array.from({ length: ORE_SAMPLE_SIDE ** 2 }, (_, i) =>
+  const samples = Array.from({ length: oreSampleSide ** 2 }, (_, i) =>
     oreKindAt(
-      ((i % ORE_SAMPLE_SIDE) - ORE_SAMPLE_SIDE / 2) * ORE_SAMPLE_STEP,
-      (Math.floor(i / ORE_SAMPLE_SIDE) - ORE_SAMPLE_SIDE / 2) * ORE_SAMPLE_STEP
+      ((i % oreSampleSide) - oreSampleSide / 2) * oreSampleStep,
+      (Math.floor(i / oreSampleSide) - oreSampleSide / 2) * oreSampleStep
     )
   ).sort((a, b) => a - b);
 
@@ -82,8 +62,8 @@ export const createStoneAt = (
 
   return (x, y) => {
     const strength = clamp(
-      (fbm(presence, x, y, PRESENCE) - PRESENCE_START) /
-        (PRESENCE_FULL - PRESENCE_START),
+      (fbm(presence, x, y, presenceShape) - presenceStart) /
+        (presenceFull - presenceStart),
       0,
       1
     );
@@ -91,12 +71,12 @@ export const createStoneAt = (
     if (strength === 0) return undefined;
 
     const height =
-      (1 - Math.abs(fbm(vein, x, y, VEIN)) / VEIN_WIDTH) * strength;
+      (1 - Math.abs(fbm(vein, x, y, veinShape)) / veinWidth) * strength;
 
-    if (height >= ORE_HEIGHT) {
+    if (height >= oreHeight) {
       const kind = oreKindAt(x, y);
       return stoneOres[cuts.reduce((n, cut) => n + (kind >= cut ? 1 : 0), 0)];
     }
-    return height >= STONE_HEIGHT ? "stone" : undefined;
+    return height >= stoneHeight ? "stone" : undefined;
   };
 };

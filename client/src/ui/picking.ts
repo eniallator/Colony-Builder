@@ -1,6 +1,6 @@
 import {
+  getDataConfig,
   placeableAt,
-  placeables,
   type EntityId,
   type ItemId,
   type Task,
@@ -125,7 +125,7 @@ export const describePicking = (picked: PickedTask): string => {
     case "placeItem": {
       const { itemId } = picked;
       // Rock goes down as a pile, so that's what's being placed.
-      return placeables[itemId]?.type === "pile"
+      return getDataConfig().placing.placeables.get(itemId)?.type === "pile"
         ? "Placing Pile"
         : `Placing ${itemLabels[itemId]}`;
     }

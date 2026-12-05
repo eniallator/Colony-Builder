@@ -5,44 +5,17 @@ import {
   relativePosToSubRegionPos,
   subRegionPosToId,
   tileToId,
+  type Biome,
   type RegionId,
   type RegionStructures,
-  type StructureData,
   type Tile,
   type WorldGenerator,
 } from "@colony-builder/shared";
 import alea from "alea";
 
-import { biomeTile, createBiomeAt, type Biome } from "./biome.ts";
-import { fbm, seededNoise, type FbmOptions } from "./noise.ts";
+import { biomeTile, createBiomeAt } from "./biome.ts";
+import { fbm, seededNoise } from "./noise.ts";
 import { createStoneAt } from "./stone.ts";
-
-const WATER: FbmOptions = {
-  scale: 0.015,
-  octaves: 2,
-  lacunarity: 2,
-  persistence: 0.5,
-};
-
-const WATER_LEVEL = -0.6;
-
-/** What a biome grows, and the chance per land tile that it does. */
-const BIOME_STRUCTURES: Partial<
-  Record<Biome, { structure: StructureData; chance: number }>
-> = {
-  plains: { structure: { type: "tree", data: undefined }, chance: 0.005 },
-  desert: { structure: { type: "cactus", data: undefined }, chance: 0.02 },
-  swamp: { structure: { type: "mushroom", data: undefined }, chance: 0.01 },
-  jungle: { structure: { type: "fern", data: undefined }, chance: 0.02 },
-};
-
-/** The tiles each kind of structure can grow on. */
-export const GROWS_ON: Partial<Record<StructureData["type"], Tile[]>> = {
-  tree: ["grass", "marsh", "moss"],
-  cactus: ["sand"],
-  mushroom: ["marsh"],
-  fern: ["moss"],
-};
 
 /** A generated tile, with the biome it belongs to for later passes. */
 interface TerrainCell {
@@ -77,14 +50,15 @@ const generateStructures = (
   const [regionX, regionY] = regionIdToPos(id);
   const random = alea(`${seed}:structures:${regionX},${regionY}`);
   const structures: RegionStructures = new Map();
+  const { structures: grown, growsOn } = getDataConfig().generation.biomes;
 
   terrain.forEach(({ tile, biome }, idx) => {
     // Always draw, so one tile changing never shifts the others' structures.
     const [roll, offsetX, offsetY] = [random(), random(), random()];
-    const growth = BIOME_STRUCTURES[biome];
+    const growth = grown.get(biome);
     if (growth == null || roll >= growth.chance) return;
     // Only on tiles it can grow on, so never on water, stone or ore.
-    if (!GROWS_ON[growth.structure.type]?.includes(tile)) return;
+    if (growsOn.get(growth.structure.type)?.has(tile) !== true) return;
 
     const [dx, dy] = idxToDeltaXY(idx);
     structures.set(
@@ -98,14 +72,15 @@ const generateStructures = (
   return structures;
 };
 
-export const createWorldGenerator = (seed: string): WorldGenerator => {
+const buildWorldGenerator = (seed: string): WorldGenerator => {
+  const { noise: water, level: waterLevel } = getDataConfig().generation.water;
   const waterNoise = seededNoise(seed, "water");
   const biomeAt = createBiomeAt(seed);
   const stoneAt = createStoneAt(seed);
 
   const terrainAt = (x: number, y: number): TerrainCell => {
     const biome = biomeAt(x, y);
-    const isLand = fbm(waterNoise, x, y, WATER) >= WATER_LEVEL;
+    const isLand = fbm(waterNoise, x, y, water) >= waterLevel;
     return {
       biome,
       tile: isLand ? (stoneAt(x, y) ?? biomeTile(biome)) : "water",
@@ -119,4 +94,10 @@ export const createWorldGenerator = (seed: string): WorldGenerator => {
       structures: generateStructures(seed, id, terrain),
     };
   };
+};
+
+/** It is set up on first use, as it reads the config of the game it is for. */
+export const createWorldGenerator = (seed: string): WorldGenerator => {
+  let generator: WorldGenerator | undefined;
+  return id => (generator ??= buildWorldGenerator(seed))(id);
 };

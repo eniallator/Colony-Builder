@@ -1,4 +1,5 @@
 import {
+  biomes,
   defaultDataConfig,
   regionPosToId,
   regionToWorldPos,
@@ -6,16 +7,14 @@ import {
   type Tile,
   type TileId,
 } from "@colony-builder/shared";
-import { memoize, typedKeys } from "niall-utils/data";
-import { describe, expect, it } from "vitest";
+import { memoize } from "niall-utils/data";
+import { describe, expect, it, vi } from "vitest";
 
-import { BIOMES, biomeTile, createBiomeAt } from "./biome.ts";
+import { biomeTile, createBiomeAt } from "./biome.ts";
 import { stoneOres } from "./stone.ts";
 import { createWorldGenerator } from "./worldGenerator.ts";
 
 const idsOf = (names: Tile[]): TileId[] => names.map(tileToId);
-
-const biomes = typedKeys(BIOMES);
 
 /** Tiles that replace a biome's land tile. */
 const OVERLAYS = idsOf(["water", "stone", ...stoneOres]);
@@ -139,5 +138,57 @@ describe("createWorldGenerator", () => {
         )
       ).toBe(true);
     }
+  });
+});
+
+describe("createWorldGenerator before the config is set", () => {
+  /** Fresh copies of the modules, which have had no config set. */
+  const load = async () => {
+    vi.resetModules();
+    const shared = await import("@colony-builder/shared");
+    const { createWorldGenerator: create } =
+      await import("./worldGenerator.ts");
+    return { shared, create };
+  };
+
+  it("is made without reading the config, as a game makes it first", async () => {
+    const { create } = await load();
+
+    expect(() => create("seed")).not.toThrow();
+  });
+
+  it("generates with the config set by the time it is first used", async () => {
+    const { shared, create } = await load();
+    const generate = create("seed");
+    const config = {
+      ...shared.defaultDataConfig,
+      generation: {
+        ...shared.defaultDataConfig.generation,
+        water: { ...shared.defaultDataConfig.generation.water, level: 2 },
+      },
+    };
+    shared.setDataConfig(config);
+
+    const { tiles } = generate(shared.regionPosToId(0, 0));
+
+    expect(new Set(tiles)).toEqual(new Set([shared.tileToId("water")]));
+  });
+
+  it("keeps the config it was first used with", async () => {
+    const { shared, create } = await load();
+    shared.setDataConfig(shared.defaultDataConfig);
+    const generate = create("seed");
+    const id = shared.regionPosToId(0, 0);
+    const before = generate(id).tiles;
+
+    shared.setDataConfig({
+      ...shared.defaultDataConfig,
+      generation: {
+        ...shared.defaultDataConfig.generation,
+        water: { ...shared.defaultDataConfig.generation.water, level: 2 },
+      },
+    });
+
+    expect(generate(id).tiles).toEqual(before);
   });
 });

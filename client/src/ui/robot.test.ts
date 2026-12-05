@@ -3,7 +3,6 @@ import {
   createRobot,
   defaultDataConfig,
   itemIds,
-  placeables,
   regionPosToId,
   TASK_MODES,
   tiles,
@@ -17,7 +16,6 @@ import {
   type TaskMode,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { typedKeys } from "niall-utils/data";
 import { getElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -297,9 +295,10 @@ describe("tasksTab setup", () => {
       ?.click();
   };
   /** What a robot can be told to place: anything but a pile. */
-  const forRobots = typedKeys(placeables).filter(
-    id => placeables[id]?.type !== "pile"
-  );
+  const forRobots = itemIds.filter(id => {
+    const placeable = defaultDataConfig.placing.placeables.get(id);
+    return placeable != null && placeable.type !== "pile";
+  });
   const placeableId =
     itemIds.find(id => forRobots.includes(id)) ??
     raise(new Error("Robots can place nothing"));
@@ -338,6 +337,26 @@ describe("tasksTab setup", () => {
     expect(picking.value).toEqual({ ...task, entityId });
     expect(element.open).toBe(false);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for a click which is on no option", () => {
+    setup();
+    const menu = getElement(".task-menu", element);
+    const text = document.createTextNode("");
+    menu.append(text);
+
+    menu.click();
+    text.dispatchEvent(new Event("click", { bubbles: true }));
+
+    expect(picking.value).toBeNull();
+  });
+
+  it("does nothing when no robot is shown", () => {
+    setup(null);
+
+    choose("Gather");
+
+    expect(picking.value).toBeNull();
   });
 
   /** Just enough of the data a drag carries, which jsdom lacks. */

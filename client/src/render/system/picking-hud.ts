@@ -1,4 +1,4 @@
-import { placeables, type PlacedKind } from "@colony-builder/shared";
+import { getDataConfig, type PlacedKind } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import type { Vector } from "vectyped";
@@ -68,7 +68,9 @@ export const renderPickingHud = (
 
   const { entityId } = picked;
   const placeable =
-    picked.type === "placeItem" ? placeables[picked.itemId] : undefined;
+    picked.type === "placeItem"
+      ? getDataConfig().placing.placeables.get(picked.itemId)
+      : undefined;
   // The player has to hold enough to place it; a robot may yet gather it.
   const outOfStock =
     picked.type === "placeItem" &&

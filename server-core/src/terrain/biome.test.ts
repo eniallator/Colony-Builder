@@ -1,9 +1,8 @@
-import { memoize, typedKeys } from "niall-utils/data";
+import { biomes, type Biome } from "@colony-builder/shared";
+import { memoize } from "niall-utils/data";
 import { describe, expect, it } from "vitest";
 
-import { BIOMES, createBiomeAt, type Biome } from "./biome.ts";
-
-const biomes = typedKeys(BIOMES);
+import { createBiomeAt } from "./biome.ts";
 
 const EXTENT = 2000;
 const STEP = 64;

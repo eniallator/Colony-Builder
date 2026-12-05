@@ -19,6 +19,9 @@ export const tiles = tuple(
   "copper_deposit"
 );
 export type Tile = (typeof tiles)[number];
+
+export const biomes = tuple("plains", "desert", "swamp", "jungle");
+export type Biome = (typeof biomes)[number];
 export type TileId = Tagged<number, "TileId">;
 
 export const encTileId = encTagged<TileId>(

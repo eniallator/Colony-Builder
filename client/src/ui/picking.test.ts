@@ -2,7 +2,6 @@ import {
   createPile,
   defaultDataConfig,
   itemIds,
-  placeables,
   regionPosToId,
   tiles,
   tileToId,
@@ -23,14 +22,17 @@ import {
   type PickedTask,
 } from "./picking.ts";
 
+const { placeables } = defaultDataConfig.placing;
+
 // One which goes anywhere.
 const itemId =
-  itemIds.find(
-    id => placeables[id]?.rules.length === 0 && placeables[id].type !== "pile"
-  ) ?? raise(new Error("Nothing can be placed anywhere"));
+  itemIds.find(id => {
+    const found = placeables.get(id);
+    return found?.rules.length === 0 && found.type !== "pile";
+  }) ?? raise(new Error("Nothing can be placed anywhere"));
 /** The item which goes down as a pile. */
 const pileItem =
-  itemIds.find(id => placeables[id]?.type === "pile") ??
+  itemIds.find(id => placeables.get(id)?.type === "pile") ??
   raise(new Error("Nothing places a pile"));
 const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
@@ -165,7 +167,7 @@ describe("pickedTask", () => {
 
   it("places nothing where it is not allowed", () => {
     const unplaceable =
-      itemIds.find(id => placeables[id] == null) ??
+      itemIds.find(id => !placeables.has(id)) ??
       raise(new Error("Everything can be placed"));
 
     expect(picked({ type: "placeItem", itemId: unplaceable }, at())).toBeNull();

@@ -8,9 +8,9 @@
 import { typedToEntries } from "niall-utils/data";
 
 import { structureSprites } from "../../client/src/render/structure-sprites.ts";
-import { GROWS_ON } from "../../server-core/src/terrain/worldGenerator.ts";
 import {
   allEntityTypes,
+  defaultDataConfig,
   itemRegistry,
   tiles,
   type Tile,
@@ -76,7 +76,9 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
     ...typedToEntries(structureSprites).map(([id, sprites]) => ({
       id,
       sprites,
-      grounds: GROWS_ON[id] ?? tiles,
+      grounds: [
+        ...(defaultDataConfig.generation.biomes.growsOn.get(id) ?? tiles),
+      ],
     })),
     // "item" entities are drawn as their item, listed below.
     ...allEntityTypes

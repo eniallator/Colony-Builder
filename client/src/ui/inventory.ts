@@ -1,6 +1,6 @@
 import {
+  getDataConfig,
   itemIds,
-  placeables,
   type Inventory,
   type ItemId,
 } from "@colony-builder/shared";
@@ -25,12 +25,14 @@ const updatePlaceButton = (
   count: number,
   readOnly: boolean
 ) => {
-  const offered = readOnly ? undefined : placeables[id];
+  const offered = readOnly
+    ? undefined
+    : getDataConfig().placing.placeables.get(id);
   const missing = offered != null ? Math.max(0, offered.cost - count) : 0;
 
   button.disabled = offered == null || missing > 0;
   button.classList.toggle("short", missing > 0);
-  button.title =
+  button.dataset["tip"] =
     offered == null
       ? "Place"
       : missing > 0
@@ -74,7 +76,7 @@ export const renderInventoryList = (
           <button type="button" class="place" aria-label="Place ${itemLabels[id]}">
             <span class="px-icon"></span>
           </button>
-          <button type="button" class="drop" title="Drop one" aria-label="Drop ${itemLabels[id]}">
+          <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${itemLabels[id]}">
             <span class="px-icon"></span>
           </button>
         </li>`

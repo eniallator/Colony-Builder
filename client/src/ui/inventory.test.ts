@@ -1,7 +1,7 @@
 import {
   createItem,
+  defaultDataConfig,
   itemIds,
-  placeables,
   unsafeEntityId,
   World,
   type Inventory,
@@ -52,12 +52,15 @@ const fullList = [
   `${labelB} ${smallCount}`,
 ];
 
+const { placeables } = defaultDataConfig.placing;
+
 const itemWhich = (placeable: boolean): ItemId =>
-  itemIds.find(id => (placeables[id] != null) === placeable) ??
+  itemIds.find(id => placeables.has(id) === placeable) ??
   raise(new Error(`No item with placeable: ${placeable}`));
 
 /** A stack of `id` big enough to place one, if it can be placed. */
-const enoughOf = (id: ItemId) => stackOf(placeables[id]?.cost ?? smallCount);
+const enoughOf = (id: ItemId) =>
+  stackOf(placeables.get(id)?.cost ?? smallCount);
 
 const atlasWith = (sprites: Atlas["sprites"]): Atlas => ({
   tileSize: 16,
@@ -149,17 +152,17 @@ describe("renderInventoryList place buttons", () => {
 
   // An item which takes more than one to place.
   const costly =
-    itemIds.find(id => (placeables[id]?.cost ?? 0) > 1) ??
+    itemIds.find(id => (placeables.get(id)?.cost ?? 0) > 1) ??
     raise(new Error("Nothing takes more than one to place"));
   const { cost, type } =
-    placeables[costly] ?? raise(new Error("Not placeable"));
+    placeables.get(costly) ?? raise(new Error("Not placeable"));
 
   it("says how many more are needed, until there are enough", () => {
     renderInventoryList(list, "", { [costly]: stackOf(cost - 1) });
 
     expect(button().disabled).toBe(true);
     expect(button().classList.contains("short")).toBe(true);
-    expect(button().title).toBe(
+    expect(button().dataset["tip"]).toBe(
       `Need 1 more ${itemLabels[costly]} to place a ${type}`
     );
 
@@ -167,14 +170,14 @@ describe("renderInventoryList place buttons", () => {
 
     expect(button().disabled).toBe(false);
     expect(button().classList.contains("short")).toBe(false);
-    expect(button().title).toBe(`Place ${type}`);
+    expect(button().dataset["tip"]).toBe(`Place ${type}`);
   });
 
   it("says nothing is missing from a read only inventory", () => {
     renderInventoryList(list, "", { [costly]: stackOf(cost - 1) }, true);
 
     expect(button().classList.contains("short")).toBe(false);
-    expect(button().title).toBe("Place");
+    expect(button().dataset["tip"]).toBe("Place");
   });
 
   it("cannot be used while the inventory is read only", () => {

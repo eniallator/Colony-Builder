@@ -242,6 +242,107 @@ canvas {
   }
 }
 
+/* A tooltip in place of the browser's own, placed by ui/tooltip.ts: a panel box
+   above (or below) the element it is for, its caret pointing at the element.
+   The caret is a stair of art pixels: the outline's behind the fill's, which
+   opens into the box. `--caret-x` is where its middle is, from the box's left. */
+.tooltip {
+  --caret-x: 50%;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  overflow: visible;
+  border: var(--px-border) solid var(--px-panel-lo);
+  border-image: var(--ui-panel) 3 fill / var(--px-border);
+  background-color: var(--px-panel);
+  color: var(--px-text);
+  font: 16px / 1 var(--px-font);
+  -webkit-font-smoothing: none;
+  white-space: nowrap;
+  image-rendering: pixelated;
+  pointer-events: none;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+  }
+
+  &::before {
+    --u: var(--art-px);
+    top: calc(100% + var(--px-border) - var(--u));
+    left: calc(var(--caret-x) - var(--u) * 5);
+    width: calc(var(--u) * 10);
+    height: calc(var(--u) * 5);
+    background-color: var(--px-outline);
+    clip-path: polygon(
+      0 0,
+      calc(var(--u) * 10) 0,
+      calc(var(--u) * 10) var(--u),
+      calc(var(--u) * 9) var(--u),
+      calc(var(--u) * 9) calc(var(--u) * 2),
+      calc(var(--u) * 8) calc(var(--u) * 2),
+      calc(var(--u) * 8) calc(var(--u) * 3),
+      calc(var(--u) * 7) calc(var(--u) * 3),
+      calc(var(--u) * 7) calc(var(--u) * 4),
+      calc(var(--u) * 6) calc(var(--u) * 4),
+      calc(var(--u) * 6) calc(var(--u) * 5),
+      calc(var(--u) * 4) calc(var(--u) * 5),
+      calc(var(--u) * 4) calc(var(--u) * 4),
+      calc(var(--u) * 3) calc(var(--u) * 4),
+      calc(var(--u) * 3) calc(var(--u) * 3),
+      calc(var(--u) * 2) calc(var(--u) * 3),
+      calc(var(--u) * 2) calc(var(--u) * 2),
+      var(--u) calc(var(--u) * 2),
+      var(--u) var(--u),
+      0 var(--u)
+    );
+  }
+
+  &::after {
+    --u: var(--art-px);
+    top: calc(100% + var(--px-border) - var(--u) * 3);
+    left: calc(var(--caret-x) - var(--u) * 4);
+    width: calc(var(--u) * 8);
+    height: calc(var(--u) * 6);
+    background-color: var(--px-panel);
+    clip-path: polygon(
+      0 0,
+      calc(var(--u) * 8) 0,
+      calc(var(--u) * 8) calc(var(--u) * 3),
+      calc(var(--u) * 7) calc(var(--u) * 3),
+      calc(var(--u) * 7) calc(var(--u) * 4),
+      calc(var(--u) * 6) calc(var(--u) * 4),
+      calc(var(--u) * 6) calc(var(--u) * 5),
+      calc(var(--u) * 5) calc(var(--u) * 5),
+      calc(var(--u) * 5) calc(var(--u) * 6),
+      calc(var(--u) * 3) calc(var(--u) * 6),
+      calc(var(--u) * 3) calc(var(--u) * 5),
+      calc(var(--u) * 2) calc(var(--u) * 5),
+      calc(var(--u) * 2) calc(var(--u) * 4),
+      var(--u) calc(var(--u) * 4),
+      var(--u) calc(var(--u) * 3),
+      0 calc(var(--u) * 3)
+    );
+  }
+
+  /* Below its element, the caret is the other way up, on the top edge. */
+  &[data-side="below"] {
+    &::before {
+      top: auto;
+      bottom: calc(100% + var(--px-border) - var(--art-px));
+      transform: scaleY(-1);
+    }
+
+    &::after {
+      top: auto;
+      bottom: calc(100% + var(--px-border) - var(--art-px) * 3);
+      transform: scaleY(-1);
+    }
+  }
+}
+
 /* A pixel icon: a 16px atlas sprite, cropped to its middle 12px. */
 .px-icon {
   display: block;
@@ -842,8 +943,11 @@ dialog {
 
       /* A recipe: what it makes, with what it takes as chips beneath. */
       &.recipe {
-        /* Sunken until it is chosen, then standing out. Its edges are shades of
-           its background: the item's colour in dark grey, or in light grey. */
+        /* Sunken until it is chosen, then standing out. A hard-edged bevel two
+           art pixels deep, as the box sprites have, its corners filled square:
+           dark on the top and left and light on the bottom and right while
+           sunken, the other way round once chosen. Its shades are of its
+           background: the item's colour in dark grey, or in light grey. */
         .item-body {
           --grey: #3a3a3a;
           --background: color-mix(
@@ -853,13 +957,18 @@ dialog {
           );
           --shadow: color-mix(in srgb, var(--background), black 45%);
           --highlight: color-mix(in srgb, var(--background), white 30%);
+          --bevel: calc(var(--art-px) * 2);
           flex-wrap: wrap;
           width: 100%;
-          border: var(--px-border) solid;
-          border-color: var(--shadow) var(--highlight) var(--highlight)
-            var(--shadow);
+          /* The bevel is drawn over the padding, so this keeps the row's size. */
+          padding: calc(0.25rem + var(--bevel)) calc(0.75rem + var(--bevel));
+          border: var(--art-px) solid var(--px-outline);
           border-image: none;
           background-color: var(--background);
+          box-shadow:
+            inset var(--bevel) var(--bevel) 0 var(--shadow),
+            inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0
+              var(--highlight);
           font: inherit;
           color: inherit;
           text-align: left;
@@ -871,8 +980,10 @@ dialog {
 
           &[aria-pressed="true"] {
             --grey: #8a8a8a;
-            border-color: var(--highlight) var(--shadow) var(--shadow)
-              var(--highlight);
+            box-shadow:
+              inset var(--bevel) var(--bevel) 0 var(--highlight),
+              inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0
+                var(--shadow);
           }
         }
 

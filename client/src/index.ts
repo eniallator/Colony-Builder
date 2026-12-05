@@ -21,6 +21,7 @@ import {
   createStateful,
   fromCanvasCoords,
   setupDialog,
+  setupTooltip,
   type Dialog,
   type Picking,
 } from "./ui/index.ts";
@@ -59,6 +60,7 @@ export const app = appMethods<State>({
     buildDialog();
     setupDialog(state);
     setupUiScale();
+    setupTooltip();
 
     addListener(canvas, "contextmenu", evt => {
       evt.preventDefault();

@@ -319,6 +319,10 @@ A tile is built in three layers, in this order:
 - An inventory row ends in square icon buttons: `ui_icon_reticle` (place), then
   `ui_icon_drop` (drop one), which is always furthest right.
 - Scrollbars reuse the button boxes: the thumb is one, in a sunken track.
+- A tooltip is a `ui_panel` box in the pixel font, set from an element's
+  `data-tip` attribute and shown above it (below, with no room), with a
+  stair-stepped caret pointing at the element. Never use `title`, which the
+  browser draws in its own style. An icon button also needs an `aria-label`.
 - A dialog's tabs take the place of a title. They are flat rather than button
   boxes: the selected one is the panel's fill (`ui.panel.fill`), so it runs into
   the body, and the others are darker (`ui.panel.lo`).

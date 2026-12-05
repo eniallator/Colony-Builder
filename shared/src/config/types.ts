@@ -1,4 +1,5 @@
 import {
+  encArrayOf,
   encExact,
   encMapOf,
   encNumber,
@@ -8,6 +9,7 @@ import {
   encSetOf,
   encString,
   encTransform,
+  encTupleOf,
   encUnionOf,
   isIntegerIn,
   type EncodableType,
@@ -15,8 +17,8 @@ import {
 import { encItemId } from "../item/types.ts";
 import { encRecipe, encRecipeId } from "../process/recipes.ts";
 import { allEntityTypes } from "../world/entity/types.ts";
-import { structureTypes } from "../world/structure/types.ts";
-import { tiles } from "../world/terrain/types.ts";
+import { encStructureData, structureTypes } from "../world/structure/types.ts";
+import { biomes, tiles } from "../world/terrain/types.ts";
 
 const encFloat = encNumber("f64");
 const encCount = encNumber("u32");
@@ -44,6 +46,52 @@ const encDropCount = encUnionOf(
 /** What gathering something gives. */
 const encDrop = encObjectOf({ id: encItemId, count: encDropCount });
 export type Drop = EncodableType<typeof encDrop>;
+
+/** The shape of a fractal noise. */
+const encFbm = encObjectOf({
+  scale: encFloat,
+  octaves: encCount,
+  lacunarity: encFloat,
+  persistence: encFloat,
+});
+export type Fbm = EncodableType<typeof encFbm>;
+
+/** One thing a spot must satisfy for something to be placed there. */
+const encPlacementRule = encUnionOf(
+  /** The spot must be one of these tiles. */
+  encObjectOf({
+    type: encExact("allowedTiles"),
+    tiles: encSetOf(encOneOf(tiles)),
+  }),
+  /** The spot must be none of these tiles. */
+  encObjectOf({
+    type: encExact("deniedTiles"),
+    tiles: encSetOf(encOneOf(tiles)),
+  })
+);
+export type PlacementRule = EncodableType<typeof encPlacementRule>;
+
+const encPlaceableTerms = {
+  /** How many of the item placing it uses up. */
+  cost: encCount,
+  /** All of these must allow the spot, as well as it being free. */
+  rules: encArrayOf(encPlacementRule),
+};
+
+/** What an item places, and what that takes. */
+const encPlaceable = encUnionOf(
+  encObjectOf({
+    domain: encExact("entity"),
+    type: encOneOf(allEntityTypes),
+    ...encPlaceableTerms,
+  }),
+  encObjectOf({
+    domain: encExact("structure"),
+    type: encOneOf(structureTypes),
+    ...encPlaceableTerms,
+  })
+);
+export type Placeable = EncodableType<typeof encPlaceable>;
 
 /**
  * Every tunable value of the game, by domain. The server owns it and sends it
@@ -115,6 +163,7 @@ export const encDataConfig = encObjectOf({
   placing: encObjectOf({
     /** How near, in tiles, an entity must be to a spot to place an item there. */
     radius: encFloat,
+    placeables: encMapOf(encItemId, encPlaceable),
   }),
 
   drops: encObjectOf({
@@ -122,6 +171,51 @@ export const encDataConfig = encObjectOf({
     structures: encMapOf(encOneOf(structureTypes), encDrop),
     /** What picking an entity up gives, besides whatever it holds. */
     entities: encMapOf(encOneOf(allEntityTypes), encDrop),
+  }),
+
+  generation: encObjectOf({
+    water: encObjectOf({
+      noise: encFbm,
+      /** Below this the noise is water. */
+      level: encFloat,
+    }),
+    biomes: encObjectOf({
+      /** Tiles along one side of the grid cells which each have a biome. */
+      cellSize: encFloat,
+      climate: encFbm,
+      warp: encFbm,
+      warpStrength: encFloat,
+      /** Where in climate each biome sits, and the tile it is made of. */
+      definitions: encRecordOf(
+        encOneOf(biomes),
+        encObjectOf({
+          centre: encTupleOf(encFloat, encFloat),
+          tile: encOneOf(tiles),
+        })
+      ),
+      /** What a biome grows, and the chance per land tile that it does. */
+      structures: encMapOf(
+        encOneOf(biomes),
+        encObjectOf({ structure: encStructureData, chance: encFloat })
+      ),
+      /** The tiles each kind of structure can grow on. */
+      growsOn: encMapOf(encOneOf(structureTypes), encSetOf(encOneOf(tiles))),
+    }),
+    stone: encObjectOf({
+      vein: encFbm,
+      presence: encFbm,
+      oreKind: encFbm,
+      /** Points along one side of the sample which splits the ores evenly. */
+      oreSampleSide: encCount,
+      /** Tiles between those points. */
+      oreSampleStep: encFloat,
+      veinWidth: encFloat,
+      presenceStart: encFloat,
+      presenceFull: encFloat,
+      /** The height from which stone shows, and ore. */
+      stoneHeight: encFloat,
+      oreHeight: encFloat,
+    }),
   }),
 
   textures: encObjectOf({

@@ -1,5 +1,5 @@
 import {
-  placeables,
+  getDataConfig,
   regionIdsToWorldPos,
   TASK_MODES,
   unsafeTaskId,
@@ -9,7 +9,6 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted, tuple } from "niall-utils/core";
-import { typedKeys } from "niall-utils/data";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { State } from "../state.ts";
@@ -23,17 +22,19 @@ import { reconcileRows, setText } from "./rows.ts";
 const TASK_DRAG_TYPE = "application/x-task-id";
 
 /** The tasks which can be added from the dialog, as its menu names them. */
-const newTasks: [label: string, task: PickedTask][] = [
+const newTasks = (): [label: string, task: PickedTask][] => [
   ["Gather", { type: "gather" }],
   ["Drop inventory", { type: "dropInventory" }],
   ["Work", { type: "workProcess" }],
   // Putting down piles is for the player, so robots aren't offered it.
-  ...typedKeys(placeables)
-    .filter(itemId => placeables[itemId]?.type !== "pile")
-    .map((itemId): [string, PickedTask] => [
+  ...getDataConfig()
+    .placing.placeables.entries()
+    .filter(([, placeable]) => placeable.type !== "pile")
+    .map(([itemId]): [string, PickedTask] => [
       `Place ${itemLabels[itemId]}`,
       { type: "placeItem", itemId },
-    ]),
+    ])
+    .toArray(),
 ];
 
 /** What each task mode has the robot do. */
@@ -136,7 +137,7 @@ const renderTasks = (world: World, id: EntityId) => {
             <span class="name"></span>
             <small class="description"></small>
           </span>
-          <button type="button" class="remove" title="Remove" aria-label="Remove task">✕</button>
+          <button type="button" class="remove" data-tip="Remove" aria-label="Remove task">✕</button>
         </li>`
       ),
     (row, _id, task) => {
@@ -156,22 +157,34 @@ const rowOf = (target: EventTarget | null) =>
  * Sends the changes made in the dialog. It shows them once the server sends the
  * task list back. A new task is sent once its target has been picked.
  */
+/** Offers each new task in the menu, once the config says what they are. */
+const fillTaskMenu = (): void => {
+  const { menu } = getRobotElements();
+  if (menu.childElementCount > 0) return;
+  for (const [index, [label]] of newTasks().entries()) {
+    menu.append(
+      toElement(`
+        <button type="button" popovertarget="task-menu" popovertargetaction="hide" data-index="${index}">${label}</button>
+      `)
+    );
+  }
+};
+
 const setupTasks = ({ dialog, picking, send }: State): void => {
   const { modes, list, menu } = getRobotElements();
 
-  for (const [label, task] of newTasks) {
-    const option = toElement(`
-      <button type="button" popovertarget="task-menu" popovertargetaction="hide">${label}</button>
-    `);
-    addListener(option, "click", () => {
-      const entityId = dialog.value?.entityId;
-      if (entityId == null) return;
-      picking.setValue({ ...task, entityId });
-      // Out of the way, to show the world to pick in.
-      getElement<HTMLDialogElement>("#dialog").close();
-    });
-    menu.append(option);
-  }
+  addListener(menu, "click", ({ target }) => {
+    const index =
+      target instanceof Element
+        ? target.closest("button")?.dataset["index"]
+        : undefined;
+    const entry = index != null ? newTasks()[Number(index)] : undefined;
+    const entityId = dialog.value?.entityId;
+    if (entry == null || entityId == null) return;
+    picking.setValue({ ...entry[1], entityId });
+    // Out of the way, to show the world to pick in.
+    getElement<HTMLDialogElement>("#dialog").close();
+  });
 
   for (const [mode, button] of modes) {
     addListener(button, "click", () => {
@@ -245,6 +258,7 @@ export const tasksTab: DialogTab = {
       <div id="task-menu" class="click-popover task-menu" popover></div>
     </div>`,
   render: (world, id) => {
+    fillTaskMenu();
     renderTasks(world, id);
   },
   setup: setupTasks,
