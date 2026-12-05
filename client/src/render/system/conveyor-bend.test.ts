@@ -1,7 +1,7 @@
 import {
+  defaultDataConfig,
   facingDirOf,
   FACINGS,
-  REGION_SIDE_LENGTH,
   StructureStore,
   type ConveyorData,
   type Facing,
@@ -13,7 +13,7 @@ import { conveyorBend } from "./conveyor-bend.ts";
 
 const belt = (facing: Facing, tiles: number): ConveyorData => ({
   facing,
-  length: tiles * REGION_SIDE_LENGTH,
+  length: tiles * defaultDataConfig.world.regionSideLength,
 });
 
 const perpendicularsOf = (facing: Facing) =>
@@ -21,8 +21,8 @@ const perpendicularsOf = (facing: Facing) =>
 
 describe("conveyorBend", () => {
   const head = Vector.create(
-    REGION_SIDE_LENGTH / 2 + 0.5,
-    REGION_SIDE_LENGTH / 2 + 0.5
+    defaultDataConfig.world.regionSideLength / 2 + 0.5,
+    defaultDataConfig.world.regionSideLength / 2 + 0.5
   );
   const tiles = 2;
 

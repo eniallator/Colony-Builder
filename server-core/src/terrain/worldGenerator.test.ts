@@ -1,5 +1,5 @@
 import {
-  REGION_SIDE_LENGTH,
+  defaultDataConfig,
   regionPosToId,
   regionToWorldPos,
   tileToId,
@@ -49,8 +49,8 @@ const sampleTiles = memoize(
       return tiles.map((tile, idx) => ({
         tile,
         biome: biomeAt(
-          originX + (idx % REGION_SIDE_LENGTH),
-          originY + Math.floor(idx / REGION_SIDE_LENGTH)
+          originX + (idx % defaultDataConfig.world.regionSideLength),
+          originY + Math.floor(idx / defaultDataConfig.world.regionSideLength)
         ),
       }));
     });
@@ -62,7 +62,7 @@ describe("createWorldGenerator", () => {
   it("makes a full region of tiles", () => {
     const { tiles } = createWorldGenerator("seed")(regionPosToId(3, -2));
 
-    expect(tiles).toHaveLength(REGION_SIDE_LENGTH ** 2);
+    expect(tiles).toHaveLength(defaultDataConfig.world.regionSideLength ** 2);
   });
 
   it("is deterministic for the same seed", () => {

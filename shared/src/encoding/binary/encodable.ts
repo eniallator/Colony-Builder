@@ -8,6 +8,7 @@ import {
   isOneOf,
   isOptional,
   isRecordOf,
+  isString,
   isTupleOf,
   isUndefined,
   type Guard,
@@ -36,6 +37,7 @@ import {
   codOptional,
   codRecordOf,
   codSetOf,
+  codStringOf,
   codTransform,
   codTupleOf,
   codUnionOf,
@@ -140,6 +142,12 @@ export const encNumber: {
         chooseUIntCod(value as number)
       )
     : binaryEncodable(numberGuards[tpe], codNumber(tpe));
+
+/** UTF-8 text, led by its length in bytes. */
+export const encString = (
+  lengthPrecision?: Precision
+): BinaryEncodable<string> =>
+  binaryEncodable(isString, codStringOf(lengthPrecision));
 
 export const encTransform = <
   const B extends CodecValue,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import { FACINGS } from "../../facing.ts";
 import { subRegionPosToId } from "../region.ts";
 import {
@@ -10,7 +10,7 @@ import {
 } from "./types.ts";
 
 describe("encConveyorLength", () => {
-  const longest = REGION_SIDE_LENGTH ** 2;
+  const longest = defaultDataConfig.world.regionSideLength ** 2;
 
   it("accepts whole numbers of steps up to a region's side in tiles", () => {
     expect(encConveyorLength.guard(1)).toBe(true);

@@ -2,7 +2,7 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { PLAYER_SPEED } from "../../constants.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import { itemIds, type Inventory, type Item } from "../../item/types.ts";
 import { World } from "../index.ts";
 import {
@@ -186,7 +186,7 @@ describe("EntityStore", () => {
               position: Vector.create(1, 2),
               facing: world.entities.get(player, "facing"),
               destination: undefined,
-              speed: PLAYER_SPEED,
+              speed: defaultDataConfig.player.speed,
               canPickup: undefined,
               pickupDenied: undefined,
               conveyable: undefined,

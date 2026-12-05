@@ -1,5 +1,5 @@
 import {
-  TASK_RADIUS,
+  getDataConfig,
   type Task,
   type TaskList,
   type World,
@@ -38,12 +38,11 @@ export const taskAnimation = (
       return task.endsAt != null ? "gather" : undefined;
 
     case "workProcess": {
+      const { radius } = getDataConfig().tasks;
       const at = world.entities.optGet(task.processor, "position");
       const underWay =
         world.entities.optGet(task.processor, "process")?.type === "active";
-      return underWay &&
-        at != null &&
-        position.sqrDistTo(at) <= TASK_RADIUS ** 2
+      return underWay && at != null && position.sqrDistTo(at) <= radius ** 2
         ? "process"
         : undefined;
     }

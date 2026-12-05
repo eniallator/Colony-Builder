@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import {
   defineConfig,
   type TestProjectInlineConfiguration,
@@ -11,12 +12,15 @@ type ProjectOptions = NonNullable<TestProjectInlineConfiguration["test"]> & {
 // Every project is inline so it inherits this file's options (notably
 // `watch: false`). A project loaded from its own config file doesn't, and falls
 // back to vitest's default of watching whenever the terminal is interactive.
+const SETUP_FILE = fileURLToPath(new URL("vitest.setup.ts", import.meta.url));
+
 const project = ({
   name,
   root = name,
+  setupFiles = [],
   ...options
 }: ProjectOptions): TestProjectInlineConfiguration => ({
-  test: { name, root, ...options },
+  test: { name, root, setupFiles: [SETUP_FILE, ...setupFiles], ...options },
 });
 
 const ISOMORPHIC_ENVIRONMENTS: VitestEnvironment[] = ["node", "jsdom"];

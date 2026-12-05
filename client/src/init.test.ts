@@ -1,4 +1,4 @@
-import { MAX_DT, World } from "@colony-builder/shared";
+import { defaultDataConfig, World } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
@@ -51,7 +51,11 @@ const createState = (): State => ({
   send: vi.fn(),
 });
 
+/** Loads the page as it is once the server has sent the config. */
 const load = async () => {
+  // A fresh copy of the module is loaded, which has no config yet.
+  const { setDataConfig } = await import("@colony-builder/shared");
+  setDataConfig(defaultDataConfig);
   await import("./init.ts");
 };
 
@@ -174,11 +178,24 @@ describe("animation loop", () => {
     expect(requestAnimationFrame).toHaveBeenCalledOnce();
   });
 
+  it("steps no frame until the server has sent the config", async () => {
+    await import("./init.ts");
+
+    expect(app.animationFrame).not.toHaveBeenCalled();
+    expect(requestAnimationFrame).toHaveBeenCalledOnce();
+
+    const { setDataConfig } = await import("@colony-builder/shared");
+    setDataConfig(defaultDataConfig);
+    nextFrame();
+
+    expect(app.animationFrame).toHaveBeenCalledOnce();
+  });
+
   it("updates the clock on every frame", async () => {
     await load();
 
     // Short enough not to be capped, and a whole number, as the clock counts.
-    const stepMs = Math.floor((MAX_DT * 1000) / 2);
+    const stepMs = Math.floor((defaultDataConfig.time.maxDelta * 1000) / 2);
     vi.setSystemTime(NOW_MS + stepMs);
     nextFrame();
 
@@ -192,12 +209,12 @@ describe("animation loop", () => {
   it("steps no further than MAX_DT at once", async () => {
     await load();
 
-    const gapMs = Math.ceil(10 * MAX_DT * 1000);
+    const gapMs = Math.ceil(10 * defaultDataConfig.time.maxDelta * 1000);
     vi.setSystemTime(NOW_MS + gapMs);
     nextFrame();
 
     const { time } = frameCtx();
-    expect(time.delta).toBe(MAX_DT);
+    expect(time.delta).toBe(defaultDataConfig.time.maxDelta);
     expect(time.now).toBe((NOW_MS + gapMs) / 1000);
   });
 

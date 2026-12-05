@@ -1,6 +1,6 @@
 import { tuple, type Tagged } from "niall-utils/core";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { encWithConfig } from "../../config/index.ts";
 import {
   encArrayOf,
   encNumber,
@@ -28,7 +28,7 @@ export const encTileId = encTagged<TileId>(
 export const tileToId = (tile: Tile): TileId => tiles.indexOf(tile) as TileId;
 export const idToTile = (id: TileId): Tile => tiles[id] as Tile;
 
-export const encRegionTiles = encArrayOf(encTileId, {
-  fixedLength: REGION_SIDE_LENGTH ** 2,
-});
+export const encRegionTiles = encWithConfig(({ world }) =>
+  encArrayOf(encTileId, { fixedLength: world.regionSideLength ** 2 })
+);
 export type RegionTiles = EncodableType<typeof encRegionTiles>;

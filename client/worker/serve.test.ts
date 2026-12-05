@@ -1,12 +1,10 @@
 import type * as ServerCore from "@colony-builder/server-core";
 import {
+  defaultDataConfig,
   encClientMessage,
   encServerMessage,
-  PLAYER_SPEED,
-  REGION_SIDE_LENGTH,
   tiles,
   tileToId,
-  TPS,
   type WorldGenerator,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -28,8 +26,9 @@ import { serveGame, type WorkerScope } from "./serve.ts";
 vi.mock("@colony-builder/server-core", async importOriginal => {
   const original = await importOriginal<typeof ServerCore>();
   const flatGenerator: WorldGenerator = () => ({
-    tiles: Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
-      tileToId(tiles[0])
+    tiles: Array.from(
+      { length: defaultDataConfig.world.regionSideLength ** 2 },
+      () => tileToId(tiles[0])
     ),
     structures: new Map(),
   });
@@ -37,7 +36,7 @@ vi.mock("@colony-builder/server-core", async importOriginal => {
   return { ...original, createGame: () => original.createGame(flatGenerator) };
 });
 
-const TICK_MS = 1000 / TPS;
+const TICK_MS = 1000 / defaultDataConfig.time.tps;
 
 interface Served {
   postMessage: Mock<WorkerScope["postMessage"]>;
@@ -90,8 +89,8 @@ afterEach(() => {
 });
 
 describe("serveGame", () => {
-  it("tells the page its player id straight away", () => {
-    expect(messageTypes(serve())).toEqual(["init"]);
+  it("tells the page its player id, and what is around it, straight away", () => {
+    expect(messageTypes(serve())).toEqual(["init", "load", "entities"]);
   });
 
   it("hands each message's buffer over instead of copying it", () => {
@@ -106,12 +105,17 @@ describe("serveGame", () => {
 
   it("ticks the game on a timer", () => {
     const served = serve();
+    // Something to move, so that each tick has a change to send.
+    served.receive(
+      encClientMessage.encode({ type: "move", position: Vector.create(100, 0) })
+    );
+    const before = messageTypes(served).length;
 
     vi.advanceTimersByTime(TICK_MS - 1);
-    expect(messageTypes(served)).toEqual(["init"]);
+    expect(messageTypes(served)).toHaveLength(before);
 
     vi.advanceTimersByTime(1);
-    expect(messageTypes(served)).toEqual(["init", "load", "entities"]);
+    expect(messageTypes(served)).toHaveLength(before + 1);
   });
 
   it("moves the player when the page sends bytes", () => {
@@ -122,7 +126,9 @@ describe("serveGame", () => {
     );
     vi.advanceTimersByTime(TICK_MS);
 
-    expect(playerX(served)).toBeCloseTo(PLAYER_SPEED / TPS);
+    expect(playerX(served)).toBeCloseTo(
+      defaultDataConfig.player.speed / defaultDataConfig.time.tps
+    );
   });
 
   it("ignores messages that are not bytes", () => {

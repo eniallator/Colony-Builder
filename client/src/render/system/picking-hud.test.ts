@@ -1,9 +1,9 @@
 import {
   createPlayer,
   createRobot,
+  defaultDataConfig,
   itemIds,
   placeables,
-  REGION_SIDE_LENGTH,
   regionPosToId,
   tiles,
   tileToId,
@@ -309,7 +309,10 @@ describe("renderPickingHud", () => {
         raise(new Error("Every tile is water"));
       world.terrain.add(
         regionPosToId(0, 0),
-        Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(ground))
+        Array.from(
+          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          () => tileToId(ground)
+        )
       );
       world.entities.add(picking.playerId, "inventory", {
         [pileItem]: { count },

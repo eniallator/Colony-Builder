@@ -1,4 +1,4 @@
-export * from "./constants.ts";
+export * from "./config/index.ts";
 export * from "./encoding/index.ts";
 export * from "./facing.ts";
 export * from "./item/index.ts";

@@ -1,6 +1,6 @@
 import { tuple } from "niall-utils/core";
 
-import { LOADED_SIDE_LENGTH } from "../constants.ts";
+import { getDataConfig } from "../config/index.ts";
 import {
   EntityStore,
   type ComponentName,
@@ -85,7 +85,8 @@ export class World {
   }
 
   loadWorld(x: number, y: number, generator: WorldGenerator): RegionId[] {
-    const ids = regionsAround(...worldToRegionPos(x, y), LOADED_SIDE_LENGTH);
+    const { loadedSideLength } = getDataConfig().world;
+    const ids = regionsAround(...worldToRegionPos(x, y), loadedSideLength);
     for (const id of ids) {
       if (this.terrainStore.optGet(id) == null) {
         const { tiles, structures } = generator(id);

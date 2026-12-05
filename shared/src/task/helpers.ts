@@ -1,4 +1,4 @@
-import { MAX_TASKS } from "../constants.ts";
+import { getDataConfig } from "../config/index.ts";
 import {
   unsafeTaskId,
   type Task,
@@ -15,7 +15,8 @@ export const cleanTask = (task: Task): Task => {
 };
 
 export const addTasks = (list: TaskList, tasks: Task[]): void => {
-  for (const task of tasks.slice(0, MAX_TASKS - list.tasks.size)) {
+  const { maxTasks } = getDataConfig().tasks;
+  for (const task of tasks.slice(0, maxTasks - list.tasks.size)) {
     let id: TaskId;
     do {
       id = list.nextId;

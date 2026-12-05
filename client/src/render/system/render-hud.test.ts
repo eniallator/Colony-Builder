@@ -3,7 +3,7 @@ import {
   createPile,
   createPlayer,
   createRobot,
-  REGION_SIDE_LENGTH,
+  defaultDataConfig,
   regionPosToId,
   tiles,
   tileToId,
@@ -429,8 +429,9 @@ describe("renderHUD", () => {
     beforeEach(() => {
       world.terrain.add(
         regionPosToId(0, 0),
-        Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
-          tileToId(groundTile)
+        Array.from(
+          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          () => tileToId(groundTile)
         )
       );
       world.terrain.addTile(5, 5, tileToId("iron_deposit"));

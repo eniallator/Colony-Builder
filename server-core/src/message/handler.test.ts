@@ -3,9 +3,9 @@ import {
   createPile,
   createPlayer,
   createRobot,
+  defaultDataConfig,
   IDLE_PROCESS,
   itemIds,
-  PICKUP_SQR_RADIUS,
   processorRecipes,
   recipeIds,
   recipes,
@@ -615,7 +615,7 @@ describe("messageHandler", () => {
         [itemId]: { count: 1 },
       });
       expect(world.entities.get(item, "position").distTo(feet)).toBeLessThan(
-        Math.sqrt(PICKUP_SQR_RADIUS)
+        Math.sqrt(defaultDataConfig.items.pickupSqrRadius)
       );
       expect(world.entities.get(item, "pickupDenied")).toBe(player);
       expect(world.entities.flushDirtyEntities()).toEqual(

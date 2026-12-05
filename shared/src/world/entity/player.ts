@@ -1,6 +1,6 @@
 import { Vector } from "vectyped";
 
-import { PLAYER_SPEED } from "../../constants.ts";
+import { getDataConfig } from "../../config/index.ts";
 import { unsafeTaskId } from "../../task/types.ts";
 import type { World } from "../index.ts";
 import type { EntityId } from "./types.ts";
@@ -13,7 +13,7 @@ export const createPlayer = (
     type: "player",
     position,
     facing: "down",
-    speed: PLAYER_SPEED,
+    speed: getDataConfig().player.speed,
     inventory: { robot: { count: 1 } },
     taskList: {
       tasks: new Map(),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import { facingDirOf, FACINGS, type Facing } from "../../facing.ts";
 import {
   conveyorFootprint,
@@ -10,7 +10,8 @@ import {
 } from "./helpers.ts";
 import type { ConveyorData } from "./types.ts";
 
-const stepsOf = (tiles: number) => tiles * REGION_SIDE_LENGTH;
+const stepsOf = (tiles: number) =>
+  tiles * defaultDataConfig.world.regionSideLength;
 const belt = (facing: Facing, tiles: number): ConveyorData => ({
   facing,
   length: stepsOf(tiles),
@@ -94,8 +95,8 @@ describe("conveyorSpan", () => {
 });
 
 describe("splitConveyor", () => {
-  const boundary = REGION_SIDE_LENGTH;
-  const across = REGION_SIDE_LENGTH / 2 + 0.5;
+  const boundary = defaultDataConfig.world.regionSideLength;
+  const across = defaultDataConfig.world.regionSideLength / 2 + 0.5;
 
   // A belt starting `before` tiles upstream of the region boundary.
   const startingBefore = (facing: Facing, before: number) => {
@@ -129,7 +130,7 @@ describe("splitConveyor", () => {
   });
 
   it.each(FACINGS)("keeps the whole length across the cuts (%s)", facing => {
-    const tiles = 2.5 * REGION_SIDE_LENGTH;
+    const tiles = 2.5 * defaultDataConfig.world.regionSideLength;
     const pieces = splitConveyor(startingBefore(facing, 4), facing, tiles);
 
     expect(pieces?.reduce((sum, { data }) => sum + data.length, 0)).toBe(
@@ -139,13 +140,18 @@ describe("splitConveyor", () => {
 
   it("makes pieces no longer than a region", () => {
     const pieces = splitConveyor(
-      startingBefore(FACINGS[0], 0.5 * REGION_SIDE_LENGTH),
+      startingBefore(
+        FACINGS[0],
+        0.5 * defaultDataConfig.world.regionSideLength
+      ),
       FACINGS[0],
-      3 * REGION_SIDE_LENGTH
+      3 * defaultDataConfig.world.regionSideLength
     );
 
     for (const { data } of pieces ?? []) {
-      expect(data.length).toBeLessThanOrEqual(stepsOf(REGION_SIDE_LENGTH));
+      expect(data.length).toBeLessThanOrEqual(
+        stepsOf(defaultDataConfig.world.regionSideLength)
+      );
     }
   });
 

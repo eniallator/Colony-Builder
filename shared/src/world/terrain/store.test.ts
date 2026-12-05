@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import { regionPosToId } from "../region.ts";
 import { tiles, tileToId, type RegionTiles, type Tile } from "./index.ts";
 import { TerrainStore } from "./store.ts";
@@ -10,8 +10,15 @@ const [baseTile, altTile, markerTile] = tiles;
 const region = (
   tileAt: (x: number, y: number) => Tile = () => baseTile
 ): RegionTiles =>
-  Array.from({ length: REGION_SIDE_LENGTH ** 2 }, (_, i) =>
-    tileToId(tileAt(i % REGION_SIDE_LENGTH, Math.floor(i / REGION_SIDE_LENGTH)))
+  Array.from(
+    { length: defaultDataConfig.world.regionSideLength ** 2 },
+    (_, i) =>
+      tileToId(
+        tileAt(
+          i % defaultDataConfig.world.regionSideLength,
+          Math.floor(i / defaultDataConfig.world.regionSideLength)
+        )
+      )
   );
 
 const baseRegion = region();
@@ -103,7 +110,10 @@ describe("TerrainStore", () => {
       const store = storeWith([1, 2, marked]);
 
       expect(
-        store.tileAt(REGION_SIDE_LENGTH + 3, 2 * REGION_SIDE_LENGTH + 5)
+        store.tileAt(
+          defaultDataConfig.world.regionSideLength + 3,
+          2 * defaultDataConfig.world.regionSideLength + 5
+        )
       ).toBe(markerTile);
       expect(store.optTileAt(3, 5)).toBeUndefined();
     });
@@ -111,9 +121,12 @@ describe("TerrainStore", () => {
     it("handles negative positions", () => {
       const store = storeWith([-1, -1, marked]);
 
-      expect(store.tileAt(3 - REGION_SIDE_LENGTH, 5 - REGION_SIDE_LENGTH)).toBe(
-        markerTile
-      );
+      expect(
+        store.tileAt(
+          3 - defaultDataConfig.world.regionSideLength,
+          5 - defaultDataConfig.world.regionSideLength
+        )
+      ).toBe(markerTile);
       expect(store.optTileAt(-1, -1)).toBe(baseTile);
     });
 

@@ -1,5 +1,5 @@
 import { createGame } from "@colony-builder/server-core";
-import { TPS } from "@colony-builder/shared";
+import { getDataConfig } from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 
 const isBytes = isInstance(Uint8Array);
@@ -29,9 +29,11 @@ export const serveGame = (scope: WorkerScope): void => {
   });
 
   let last = Date.now();
-  setInterval(() => {
+  const tick = () => {
     const now = Date.now();
     game.tick((now - last) / 1000);
     last = now;
-  }, 1000 / TPS);
+    setTimeout(tick, 1000 / getDataConfig().time.tps);
+  };
+  tick();
 };

@@ -1,4 +1,4 @@
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { encWithConfig } from "../../config/index.ts";
 import {
   encMapOf,
   encNumber,
@@ -15,15 +15,16 @@ import { encSubRegionId } from "../region.ts";
 
 // Belt lengths count steps the size of a `SubRegionId` step, so a belt can end
 // anywhere a structure can sit. A segment never leaves its region.
-const MAX_LENGTH = REGION_SIDE_LENGTH ** 2;
-
 // A belt is at least one step long, so it is stored as its length minus one.
-export const encConveyorLength = encTransform(
-  encNumber("uChoose", MAX_LENGTH - 1),
-  isIntegerIn(1, MAX_LENGTH),
-  stored => stored + 1,
-  length => length - 1
-);
+export const encConveyorLength = encWithConfig(({ world }) => {
+  const maxLength = world.regionSideLength ** 2;
+  return encTransform(
+    encNumber("uChoose", maxLength - 1),
+    isIntegerIn(1, maxLength),
+    stored => stored + 1,
+    length => length - 1
+  );
+});
 
 export const encConveyor = encObjectOf({
   facing: encFacing,

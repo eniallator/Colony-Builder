@@ -1,4 +1,4 @@
-import { TEXTURE_BASE_URL } from "@colony-builder/shared";
+import { getDataConfig } from "@colony-builder/shared";
 import {
   isArrayOf,
   isInteger,
@@ -70,10 +70,11 @@ const fetchOk = async (url: string): Promise<Response> => {
 };
 
 export const loadAtlas = async (): Promise<Atlas> => {
-  const jsonUrl = `${TEXTURE_BASE_URL}atlas.json`;
+  const { baseUrl } = getDataConfig().textures;
+  const jsonUrl = `${baseUrl}atlas.json`;
   const [json, sheet] = await Promise.all([
     fetchOk(jsonUrl).then((response): Promise<unknown> => response.json()),
-    fetchOk(`${TEXTURE_BASE_URL}atlas.png`).then(async response =>
+    fetchOk(`${baseUrl}atlas.png`).then(async response =>
       createImageBitmap(await response.blob(), {
         colorSpaceConversion: "none",
       })

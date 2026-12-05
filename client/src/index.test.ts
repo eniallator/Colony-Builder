@@ -1,16 +1,12 @@
 import {
   createPlayer,
+  defaultDataConfig,
   encClientMessage,
   encServerMessage,
-  INITIAL_ZOOM,
-  MAX_ZOOM,
-  MIN_ZOOM,
-  REGION_SIDE_LENGTH,
   regionPosToId,
   SOCKET_PORT,
   tiles,
   tileToId,
-  UNLOADED_SIDE_LENGTH,
   unsafeEntityId,
   World,
   type ClientMessage,
@@ -54,9 +50,11 @@ const { systems } = vi.hoisted((): { systems: Mock<ClientSystem>[] } => ({
 vi.mock("./system.ts", () => ({ clientSystems: systems }));
 
 class FakeWebSocket extends EventTarget {
+  static readonly OPEN = 1;
   static instances: FakeWebSocket[] = [];
 
   binaryType = "blob";
+  readyState = FakeWebSocket.OPEN;
   readonly send = vi.fn();
 
   readonly url: string;
@@ -110,7 +108,7 @@ const serverMessage = (serverMsg: ServerMessage) =>
 const serverTime: Time = { start: 1, lastFrame: 2, now: 3, delta: 1 };
 
 const flatRegion: RegionTiles = Array.from(
-  { length: REGION_SIDE_LENGTH ** 2 },
+  { length: defaultDataConfig.world.regionSideLength ** 2 },
   () => tileToId(tiles[0])
 );
 
@@ -128,13 +126,12 @@ afterEach(() => {
 });
 
 describe("app.init", () => {
-  it("starts with an empty world and a zoomed in, centred camera", () => {
+  it("starts with an empty world and a centred camera", () => {
     const state = app.init(createAppContext());
 
     expect(state.world.entities.query("position")).toEqual([]);
     expect([...state.world.terrain.ids]).toEqual([]);
     expect(state.camera.center.toArray()).toEqual([0, 0]);
-    expect(state.camera.zoom).toBe(INITIAL_ZOOM);
     expect(state.playerId).toBeUndefined();
   });
 
@@ -174,6 +171,7 @@ describe("app.init", () => {
             type: "init",
             id: unsafeEntityId(4),
             time: serverTime,
+            config: defaultDataConfig,
           })
         )
       );
@@ -213,7 +211,12 @@ describe("app.init", () => {
       const state = app.init(createAppContext());
 
       lastSocket().dispatchEvent(
-        serverMessage({ type: "init", id: unsafeEntityId(4), time: serverTime })
+        serverMessage({
+          type: "init",
+          id: unsafeEntityId(4),
+          time: serverTime,
+          config: defaultDataConfig,
+        })
       );
 
       expect(state.playerId).toBe(4);
@@ -244,7 +247,12 @@ describe("app.init", () => {
       const state = app.init(createAppContext());
       const id = unsafeEntityId(1);
       lastSocket().dispatchEvent(
-        serverMessage({ type: "init", id, time: serverTime })
+        serverMessage({
+          type: "init",
+          id,
+          time: serverTime,
+          config: defaultDataConfig,
+        })
       );
 
       document.querySelector<HTMLButtonElement>("#inventory-btn")?.click();
@@ -351,7 +359,7 @@ describe("app.init", () => {
       const ctx = createAppContext();
       const state = app.init(ctx);
       // Clear of both limits, so it can move either way.
-      const zoom = MIN_ZOOM + 1;
+      const zoom = defaultDataConfig.camera.minZoom + 1;
       state.camera.zoom = zoom;
 
       press(ctx, code);
@@ -359,9 +367,22 @@ describe("app.init", () => {
       expect(state.camera.zoom).toBe(zoom + change);
     });
 
+    it("does nothing until the server has sent the config", async () => {
+      vi.resetModules();
+      // A fresh copy of the app has no config yet.
+      const { app: freshApp } = await import("./index.ts");
+      const ctx = createAppContext();
+      const state = freshApp.init(ctx);
+
+      press(ctx, "Equal");
+
+      expect(state.camera.zoom).toBe(0);
+    });
+
     it("ignores other keys", () => {
       const ctx = createAppContext();
       const state = app.init(ctx);
+      state.camera.zoom = defaultDataConfig.camera.minZoom + 1;
       const { zoom } = state.camera;
 
       press(ctx, "KeyA");
@@ -373,20 +394,28 @@ describe("app.init", () => {
       const ctx = createAppContext();
       const state = app.init(ctx);
 
-      for (let i = 0; i <= MAX_ZOOM; i++) press(ctx, "Equal");
+      for (let i = 0; i <= defaultDataConfig.camera.maxZoom; i++)
+        press(ctx, "Equal");
 
-      expect(state.camera.zoom).toBe(MAX_ZOOM);
+      expect(state.camera.zoom).toBe(defaultDataConfig.camera.maxZoom);
     });
 
     it("stops at the minimum zoom", () => {
       const ctx = createAppContext();
       const state = app.init(ctx);
 
-      for (let i = 0; i <= INITIAL_ZOOM - MIN_ZOOM + 1; i++) {
+      for (
+        let i = 0;
+        i <=
+        defaultDataConfig.camera.initialZoom -
+          defaultDataConfig.camera.minZoom +
+          1;
+        i++
+      ) {
         press(ctx, "Minus");
       }
 
-      expect(state.camera.zoom).toBe(MIN_ZOOM);
+      expect(state.camera.zoom).toBe(defaultDataConfig.camera.minZoom);
     });
   });
 });
@@ -453,7 +482,7 @@ describe("app.animationFrame", () => {
   });
 
   describe("when the player has no position yet", () => {
-    const far = regionPosToId(UNLOADED_SIDE_LENGTH, 0);
+    const far = regionPosToId(defaultDataConfig.world.unloadedSideLength, 0);
 
     const stateWithout = (playerId?: EntityId): State => {
       const world = new World();
@@ -497,9 +526,9 @@ describe("app.animationFrame", () => {
   });
 
   describe("unloading entities", () => {
-    const half = UNLOADED_SIDE_LENGTH / 2;
+    const half = defaultDataConfig.world.unloadedSideLength / 2;
     const atRegion = (x: number) =>
-      Vector.create((x + 0.5) * REGION_SIDE_LENGTH, 0);
+      Vector.create((x + 0.5) * defaultDataConfig.world.regionSideLength, 0);
 
     it("drops entities outside the unload square and tells the server", () => {
       const state = createState();
@@ -529,7 +558,9 @@ describe("app.animationFrame", () => {
     });
 
     it("is centred on the region the player is in", () => {
-      const state = createState(Vector.create(5.5 * REGION_SIDE_LENGTH, 0));
+      const state = createState(
+        Vector.create(5.5 * defaultDataConfig.world.regionSideLength, 0)
+      );
       const behind = state.world.entities.spawn({
         position: atRegion(5 - half - 1),
       });
@@ -552,7 +583,7 @@ describe("app.animationFrame", () => {
   });
 
   describe("unloading terrain", () => {
-    const half = UNLOADED_SIDE_LENGTH / 2;
+    const half = defaultDataConfig.world.unloadedSideLength / 2;
 
     it("drops regions outside the unload square and tells the server", () => {
       const state = createState();
@@ -593,7 +624,9 @@ describe("app.animationFrame", () => {
     });
 
     it("is centred on the region the player is in", () => {
-      const state = createState(Vector.create(5.5 * REGION_SIDE_LENGTH, 0));
+      const state = createState(
+        Vector.create(5.5 * defaultDataConfig.world.regionSideLength, 0)
+      );
       const behind = regionPosToId(5 - half - 1, 0);
       state.world.terrain.add(regionPosToId(0, 0), flatRegion);
       state.world.terrain.add(behind, flatRegion);

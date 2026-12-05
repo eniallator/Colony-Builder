@@ -1,13 +1,15 @@
 import {
   createItem,
   createPlayer,
+  defaultDataConfig,
+  getDataConfig,
   itemIds,
-  REGION_SIDE_LENGTH,
   regionPosToId,
   tiles,
   tileToId,
   unsafeEntityId,
   World,
+  type DataConfig,
   type RegionTiles,
   type Tile,
 } from "@colony-builder/shared";
@@ -31,7 +33,9 @@ const createState = (): State => ({
 });
 
 const region = (tile: Tile): RegionTiles =>
-  Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile));
+  Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+    tileToId(tile)
+  );
 
 const loaded = (regionTiles: RegionTiles) => ({
   tiles: regionTiles,
@@ -47,10 +51,36 @@ describe("messageHandler", () => {
 
     const time = { start: 1, lastFrame: 2, now: 3, delta: 1 };
 
-    messageHandler(state, { type: "init", id: unsafeEntityId(3), time });
+    messageHandler(state, {
+      type: "init",
+      id: unsafeEntityId(3),
+      time,
+      config: defaultDataConfig,
+    });
 
     expect(state.playerId).toBe(3);
     expect(state.serverTime).toEqual(time);
+  });
+
+  it("makes the config from an init message the one in force", () => {
+    const config: DataConfig = {
+      ...defaultDataConfig,
+      camera: {
+        ...defaultDataConfig.camera,
+        initialZoom: defaultDataConfig.camera.initialZoom + 1,
+      },
+    };
+    const state = createState();
+
+    messageHandler(state, {
+      type: "init",
+      id: unsafeEntityId(3),
+      time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
+      config,
+    });
+
+    expect(getDataConfig()).toBe(config);
+    expect(state.camera.zoom).toBe(config.camera.initialZoom);
   });
 
   it("applies the entities from an entities message", () => {

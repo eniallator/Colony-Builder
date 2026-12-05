@@ -1,5 +1,5 @@
 import {
-  REGION_SIDE_LENGTH,
+  defaultDataConfig,
   regionPosToId,
   tiles,
   tileToId,
@@ -33,7 +33,9 @@ const worldOf = (...changes: [x: number, y: number, tile: Tile][]) => {
   const world = new World();
   world.terrain.add(
     regionPosToId(0, 0),
-    Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tileA))
+    Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+      tileToId(tileA)
+    )
   );
   for (const [x, y, tile] of changes) {
     world.terrain.addTile(x, y, tileToId(tile));
@@ -44,8 +46,8 @@ const worldOf = (...changes: [x: number, y: number, tile: Tile][]) => {
 // The camera is on the middle of the region, so at the zooms below the canvas
 // shows all of it (2px per tile) or a part of it (8px per tile).
 const regionCentre = Vector.create(
-  REGION_SIDE_LENGTH / 2,
-  REGION_SIDE_LENGTH / 2
+  defaultDataConfig.world.regionSideLength / 2,
+  defaultDataConfig.world.regionSideLength / 2
 );
 const camera = (zoom: number) => ({ center: regionCentre.copy(), zoom });
 
@@ -105,9 +107,19 @@ describe("renderTiles", () => {
       // The origin is at (34, 9) on the canvas, and a row is a region's width
       // of 2px tiles.
       const rects = rectsOf(painted[0]?.shape);
-      expect(rects).toHaveLength(REGION_SIDE_LENGTH);
-      expect(rects[0]).toEqual([34, 9, 2 * REGION_SIDE_LENGTH, 2]);
-      expect(rects[1]).toEqual([34, 11, 2 * REGION_SIDE_LENGTH, 2]);
+      expect(rects).toHaveLength(defaultDataConfig.world.regionSideLength);
+      expect(rects[0]).toEqual([
+        34,
+        9,
+        2 * defaultDataConfig.world.regionSideLength,
+        2,
+      ]);
+      expect(rects[1]).toEqual([
+        34,
+        11,
+        2 * defaultDataConfig.world.regionSideLength,
+        2,
+      ]);
     });
 
     it("splits a row where the tile changes, with one fill per look", () => {

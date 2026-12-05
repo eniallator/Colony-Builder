@@ -1,10 +1,8 @@
 import {
   encClientMessage,
   encServerMessage,
-  INITIAL_ZOOM,
-  MAX_ZOOM,
-  MIN_ZOOM,
-  UNLOADED_SIDE_LENGTH,
+  getDataConfig,
+  hasDataConfig,
   World,
   worldToRegionPos,
 } from "@colony-builder/shared";
@@ -42,7 +40,8 @@ export const app = appMethods<State>({
       : connectWebSocket();
 
     const state: State = {
-      camera: { center: Vector.zero(2), zoom: INITIAL_ZOOM },
+      // Zoomed to the config's initial zoom once the server has sent it.
+      camera: { center: Vector.zero(2), zoom: 0 },
       world: new World({ trackChanges: false }),
       dialog: createStateful<Dialog | null>(null),
       picking: createStateful<Picking | null>(null),
@@ -75,8 +74,11 @@ export const app = appMethods<State>({
     });
 
     keyboard.setOnDown(({ code }) => {
+      if (!hasDataConfig()) return;
+
+      const { minZoom, maxZoom } = getDataConfig().camera;
       const step = ZOOM_STEPS[code] ?? 0;
-      state.camera.zoom = clamp(state.camera.zoom + step, MIN_ZOOM, MAX_ZOOM);
+      state.camera.zoom = clamp(state.camera.zoom + step, minZoom, maxZoom);
     });
 
     return state;
@@ -85,6 +87,7 @@ export const app = appMethods<State>({
   animationFrame: ({ getState, canvas, ctx, time, mouse, keyboard }) => {
     const state = getState();
     const { playerId, world, send } = state;
+    const { unloadedSideLength } = getDataConfig().world;
 
     const playerPos =
       playerId != null
@@ -94,13 +97,13 @@ export const app = appMethods<State>({
     if (playerPos != null) {
       const regIds = world.unloadOutside(
         ...worldToRegionPos(...playerPos.toArray()),
-        UNLOADED_SIDE_LENGTH
+        unloadedSideLength
       );
       if (regIds.length > 0) send({ type: "unload", ids: regIds });
 
       const entIds = world.unloadEntitiesOutside(
         ...worldToRegionPos(...playerPos.toArray()),
-        UNLOADED_SIDE_LENGTH
+        unloadedSideLength
       );
       if (entIds.length > 0) send({ type: "unloadEntities", ids: entIds });
     }

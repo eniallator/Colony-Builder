@@ -1,4 +1,4 @@
-import type { ServerMessage } from "@colony-builder/shared";
+import { setDataConfig, type ServerMessage } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";
@@ -8,6 +8,8 @@ export const messageHandler = (state: State, message: ServerMessage): void => {
     case "init":
       state.playerId = message.id;
       state.serverTime = message.time;
+      setDataConfig(message.config);
+      state.camera.zoom = message.config.camera.initialZoom;
       break;
 
     case "entities":

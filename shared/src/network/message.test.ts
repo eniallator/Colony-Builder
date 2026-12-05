@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { REGION_SIDE_LENGTH } from "../constants.ts";
+import { defaultDataConfig, encDataConfig } from "../config/index.ts";
 import { itemIds } from "../item/types.ts";
 import { unsafeTaskId } from "../task/types.ts";
 import { encTime, type Time } from "../time.ts";
@@ -54,7 +54,7 @@ const entities: EntitySnapshot = new Map([
   [itemEntityId, item],
 ]);
 
-const REGION_TILE_COUNT = REGION_SIDE_LENGTH ** 2;
+const REGION_TILE_COUNT = defaultDataConfig.world.regionSideLength ** 2;
 
 const region = (tileAt: (i: number) => TileId): RegionTiles =>
   Array.from({ length: REGION_TILE_COUNT }, (_, i) => tileAt(i));
@@ -194,7 +194,13 @@ describe("encClientMessage", () => {
 
 describe("encServerMessage", () => {
   const time: Time = { start: 1, lastFrame: 2, now: 3.5, delta: 1.5 };
-  const init: ServerMessage = { type: "init", id: unsafeEntityId(7), time };
+  const config = defaultDataConfig;
+  const init: ServerMessage = {
+    type: "init",
+    id: unsafeEntityId(7),
+    time,
+    config,
+  };
   const entitiesMessage: ServerMessage = {
     type: "entities",
     snapshot: entities,
@@ -228,9 +234,16 @@ describe("encServerMessage", () => {
     expect(new Set(tags).size).toBe(tags.length);
   });
 
-  it("encodes an init message as a tag, a u32 id and the time", () => {
+  it("encodes an init message as a tag, a u32 id, the time and the config", () => {
     expect(encServerMessage.encode(init).slice(1)).toEqual(
-      Uint8Array.of(7, 0, 0, 0, ...encTime.encode(time))
+      Uint8Array.of(
+        7,
+        0,
+        0,
+        0,
+        ...encTime.encode(time),
+        ...encDataConfig.encode(config)
+      )
     );
     expect(encInitMessage.guard(init)).toBe(true);
   });

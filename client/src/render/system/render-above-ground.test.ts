@@ -3,12 +3,11 @@ import {
   createPile,
   createPlayer,
   createRobot,
+  defaultDataConfig,
   FACINGS,
-  ITEM_TILES,
   itemIds,
   recipeIds,
   recipes,
-  REGION_SIDE_LENGTH,
   World,
   worldPosToRegionIds,
   type EntityId,
@@ -124,7 +123,10 @@ const structureAt = (
   return { regionId, subRegionId, pos: Vector.create(...worldPos) };
 };
 
-const beltData = { facing, length: REGION_SIDE_LENGTH } as const;
+const beltData = {
+  facing,
+  length: defaultDataConfig.world.regionSideLength,
+} as const;
 
 describe("renderAboveGround", () => {
   beforeEach(() => {
@@ -451,7 +453,7 @@ describe("renderAboveGround", () => {
 
   describe("dropped items", () => {
     const item = { id: itemId, count: 1 } as const;
-    const size = ITEM_TILES * PX_PER_TILE;
+    const size = defaultDataConfig.items.tiles * PX_PER_TILE;
 
     it("draws what the item holds, small, on its own shadow", () => {
       const world = new World();

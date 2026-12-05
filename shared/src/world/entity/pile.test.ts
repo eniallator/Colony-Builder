@@ -2,7 +2,7 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import { itemIds } from "../../item/types.ts";
 import { World } from "../index.ts";
 import { worldPosToRegionIds } from "../region.ts";
@@ -24,7 +24,9 @@ const worldOf = (tile: Tile = ground) => {
   const [regionId] = worldPosToRegionIds(...spot.toArray());
   world.terrain.add(
     regionId,
-    Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile))
+    Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+      tileToId(tile)
+    )
   );
   return world;
 };
@@ -65,7 +67,10 @@ describe("canPlacePile", () => {
     // belt's length is in sixteenths of a region.
     world.structures.addStructureAt(18.5, 6.5, {
       type: "conveyor",
-      data: { facing: "right", length: 4 * REGION_SIDE_LENGTH },
+      data: {
+        facing: "right",
+        length: 4 * defaultDataConfig.world.regionSideLength,
+      },
     });
 
     expect(canPlacePile(world, spot)).toBe(false);

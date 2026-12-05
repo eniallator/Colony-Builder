@@ -1,6 +1,6 @@
 import { Vector } from "vectyped";
 
-import { ROBOT_SPEED } from "../../constants.ts";
+import { getDataConfig } from "../../config/index.ts";
 import { unsafeTaskId, type Task } from "../../task/types.ts";
 import type { World } from "../index.ts";
 import type { EntityId } from "./types.ts";
@@ -14,7 +14,7 @@ export const createRobot = (
     type: "robot",
     position,
     facing: "down",
-    speed: ROBOT_SPEED,
+    speed: getDataConfig().robot.speed,
     inventory: {},
     taskList: {
       tasks: new Map(tasks.map((task, i) => [unsafeTaskId(i), task])),

@@ -1,7 +1,7 @@
 import {
-  CONVEYOR_SPEED,
   conveyorLengthToTiles,
   conveyorSpan,
+  getDataConfig,
   type ConveyorData,
 } from "@colony-builder/shared";
 import { Vector } from "vectyped";
@@ -213,6 +213,7 @@ export const paintConveyor = (
   pxPerTile: number
 ) => {
   const { ctx, atlas, textured, now } = painter;
+  const { speed } = getDataConfig().conveyor;
   const anchor = Vector.create(...worldPos);
   const tiles = conveyorLengthToTiles(data.length);
   const screenOf = (world: Vector<2>) =>
@@ -230,13 +231,7 @@ export const paintConveyor = (
     if (sprite == null || to <= from) continue;
 
     if (textured) {
-      const frame = frameOf(
-        sprite,
-        sprite.frames,
-        atlas.tileSize,
-        now,
-        CONVEYOR_SPEED
-      );
+      const frame = frameOf(sprite, sprite.frames, atlas.tileSize, now, speed);
       if (frame == null) continue;
 
       const pattern = patternFor(ctx, frame);

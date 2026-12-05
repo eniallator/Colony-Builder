@@ -1,8 +1,8 @@
 import {
   createPile,
+  defaultDataConfig,
   itemIds,
   placeables,
-  REGION_SIDE_LENGTH,
   regionPosToId,
   tiles,
   tileToId,
@@ -50,7 +50,9 @@ const worldOf = (tile: (typeof tiles)[number]) => {
   const world = new World();
   world.terrain.add(
     regionPosToId(0, 0),
-    Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile))
+    Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+      tileToId(tile)
+    )
   );
   return world;
 };

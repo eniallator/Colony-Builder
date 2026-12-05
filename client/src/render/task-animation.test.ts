@@ -1,9 +1,9 @@
 import {
   createPile,
   createRobot,
+  defaultDataConfig,
   itemIds,
   recipeIds,
-  TASK_RADIUS,
   unsafeEntityId,
   World,
   worldPosToRegionIds,
@@ -114,7 +114,11 @@ describe("taskAnimation on working a process", () => {
     const { world, work, beside } = setup(active);
 
     expect(
-      taskAnimation(world, beside.add(Vector.create(TASK_RADIUS * 2, 0)), work)
+      taskAnimation(
+        world,
+        beside.add(Vector.create(defaultDataConfig.tasks.radius * 2, 0)),
+        work
+      )
     ).toBeUndefined();
   });
 

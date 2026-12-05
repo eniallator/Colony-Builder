@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { PLAYER_SPEED } from "../../constants.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import { World } from "../index.ts";
 import { createPlayer } from "./player.ts";
 
@@ -12,7 +12,9 @@ describe("createPlayer", () => {
 
     expect(world.entities.get(id, "type")).toBe("player");
     expect(world.entities.get(id, "position").toArray()).toEqual([0, 0]);
-    expect(world.entities.get(id, "speed")).toBe(PLAYER_SPEED);
+    expect(world.entities.get(id, "speed")).toBe(
+      defaultDataConfig.player.speed
+    );
     expect(world.entities.optGet(id, "conveyable")).toBeUndefined();
   });
 

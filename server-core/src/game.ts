@@ -1,9 +1,11 @@
 import {
   createPlayer,
+  defaultDataConfig,
   encClientMessage,
   encServerMessage,
-  MAX_DT,
+  setDataConfig,
   World,
+  type DataConfig,
   type ServerMessage,
   type WorldGenerator,
 } from "@colony-builder/shared";
@@ -30,10 +32,15 @@ export interface Game {
 
 const randomSeed = (): string => Math.random().toString(36).slice(2);
 
-/** Takes the `worldGenerator` so tests can swap the costly real one for a cheap one. */
+/**
+ * Takes the `worldGenerator` so tests can swap the costly real one for a cheap
+ * one. The `config` is what the game runs on and what each player is sent.
+ */
 export const createGame = (
-  worldGenerator: WorldGenerator = createWorldGenerator(randomSeed())
+  worldGenerator: WorldGenerator = createWorldGenerator(randomSeed()),
+  config: DataConfig = defaultDataConfig
 ): Game => {
+  setDataConfig(config);
   const state: State = {
     world: new World({ trackChanges: true }),
     time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
@@ -53,7 +60,7 @@ export const createGame = (
         loadedRegions: new Set(),
         loadedEntities: new Set(),
       });
-      send({ type: "init", id: playerId, time: state.time });
+      send({ type: "init", id: playerId, time: state.time, config });
 
       return {
         receive: bytes => {
@@ -69,7 +76,7 @@ export const createGame = (
 
     tick: dt => {
       state.time.lastFrame = state.time.now;
-      state.time.delta = Math.min(dt, MAX_DT);
+      state.time.delta = Math.min(dt, config.time.maxDelta);
       state.time.now += state.time.delta;
 
       for (const system of serverSystems) system(state);

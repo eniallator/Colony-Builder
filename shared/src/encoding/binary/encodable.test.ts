@@ -1,8 +1,8 @@
-import { isNumber, isString } from "deep-guards";
+import { isNumber } from "deep-guards";
 import { unsafeTag, type Tagged } from "niall-utils/core";
 import { describe, expect, it } from "vitest";
 
-import { codStringOf, codU8 } from "./codec.ts";
+import { codU8 } from "./codec.ts";
 import {
   binaryEncodable,
   encArrayOf,
@@ -14,6 +14,7 @@ import {
   encOptional,
   encRecordOf,
   encSetOf,
+  encString,
   encTagged,
   encTransform,
   encTupleOf,
@@ -23,7 +24,23 @@ import {
 } from "./encodable.ts";
 
 const byte = binaryEncodable(isNumber, codU8);
-const text = binaryEncodable(isString, codStringOf());
+const text = encString();
+
+describe("encString", () => {
+  it("writes the length in bytes, then the text", () => {
+    expect(text.encode("hi")).toEqual(Uint8Array.of(2, 0, 0, 0, 0x68, 0x69));
+    expect(text.decode(text.encode("héllo"))).toBe("héllo");
+  });
+
+  it("uses the given precision for the length", () => {
+    expect(encString("u8").encode("hi")).toEqual(Uint8Array.of(2, 0x68, 0x69));
+  });
+
+  it("only accepts strings", () => {
+    expect(text.guard("a")).toBe(true);
+    expect(text.guard(1)).toBe(false);
+  });
+});
 
 describe("encodable", () => {
   it("encodes and decodes through the codec", () => {

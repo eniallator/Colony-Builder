@@ -16,6 +16,6 @@ it("serves the game on the worker's own scope", async () => {
 
   await import("./index.ts");
 
-  expect(postMessage).toHaveBeenCalledOnce();
+  expect(postMessage).toHaveBeenCalled();
   expect(postMessage.mock.calls[0]?.[0]).toBeInstanceOf(Uint8Array);
 });

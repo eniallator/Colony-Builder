@@ -4,20 +4,16 @@ import {
   createPile,
   createPlayer,
   createRobot,
+  defaultDataConfig,
   FACINGS,
   IDLE_PROCESS,
   itemIds,
   PILE_ROCK,
-  PLACE_RADIUS,
   placeables,
-  PROCESS_DURATION,
   recipeIds,
   recipes,
-  REGION_SIDE_LENGTH,
   regionIdsToWorldPos,
   regionPosToId,
-  TASK_DURATION,
-  TASK_RADIUS,
   tiles,
   tileToId,
   World,
@@ -66,7 +62,7 @@ const taskSystem = ({ world, dt }: { world: World; dt: number }) => {
 // once the duration has elapsed.
 const runGather = (world: World) => {
   taskSystem({ world, dt: 0 });
-  taskSystem({ world, dt: TASK_DURATION });
+  taskSystem({ world, dt: defaultDataConfig.tasks.duration });
 };
 
 const target = Vector.create(5.5, 5.5);
@@ -92,7 +88,9 @@ const worldWithTile = (tile: Tile) => {
   const world = new World();
   world.terrain.add(
     regionPosToId(0, 0),
-    Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile))
+    Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+      tileToId(tile)
+    )
   );
   return world;
 };
@@ -203,8 +201,13 @@ describe("taskSystem", () => {
         taskSystem({ world, dt: 1 });
 
         const destination = world.entities.get(id, "destination");
-        expect(destination.distTo(centre())).toBeCloseTo(TASK_RADIUS, 2);
-        expect(destination.distTo(centre())).toBeLessThan(TASK_RADIUS);
+        expect(destination.distTo(centre())).toBeCloseTo(
+          defaultDataConfig.tasks.radius,
+          2
+        );
+        expect(destination.distTo(centre())).toBeLessThan(
+          defaultDataConfig.tasks.radius
+        );
         // The task still says where was clicked.
         expect(task.target.toArray()).toEqual([x, y]);
       }
@@ -220,7 +223,7 @@ describe("taskSystem", () => {
       world.entities.delete(id, "destination");
       taskSystem({ world, dt: 1 });
 
-      expect(task.endsAt).toBe(time.now + TASK_DURATION);
+      expect(task.endsAt).toBe(time.now + defaultDataConfig.tasks.duration);
       expect(world.entities.optGet(id, "destination")).toBeUndefined();
     });
 
@@ -242,7 +245,7 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(task.endsAt).toBe(time.now + TASK_DURATION);
+      expect(task.endsAt).toBe(time.now + defaultDataConfig.tasks.duration);
       expect(world.entities.get(id, "inventory")).toEqual({});
       expect(world.entities.optGet(id, "destination")).toBeUndefined();
     });
@@ -252,7 +255,7 @@ describe("taskSystem", () => {
       const id = createRobot(world, nearTarget(), [gather()]);
 
       taskSystem({ world, dt: 0 });
-      taskSystem({ world, dt: TASK_DURATION / 2 });
+      taskSystem({ world, dt: defaultDataConfig.tasks.duration / 2 });
 
       expect(world.entities.get(id, "inventory")).toEqual({});
     });
@@ -346,8 +349,13 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: 1 });
 
       const destination = world.entities.get(gatherer, "destination");
-      expect(destination.distTo(target)).toBeCloseTo(TASK_RADIUS, 2);
-      expect(destination.distTo(target)).toBeLessThan(TASK_RADIUS);
+      expect(destination.distTo(target)).toBeCloseTo(
+        defaultDataConfig.tasks.radius,
+        2
+      );
+      expect(destination.distTo(target)).toBeLessThan(
+        defaultDataConfig.tasks.radius
+      );
     });
 
     it("keeps its destination while the target stays put", () => {
@@ -370,7 +378,7 @@ describe("taskSystem", () => {
 
       expect(
         world.entities.get(gatherer, "destination").distTo(moved)
-      ).toBeLessThan(TASK_RADIUS);
+      ).toBeLessThan(defaultDataConfig.tasks.radius);
     });
 
     it("gathers the entity on the first tick in reach, removing it", () => {
@@ -568,8 +576,13 @@ describe("taskSystem", () => {
         // As far as it need go: just in reach, on the straight line there.
         const stands = Vector.create(x, y);
         const destination = world.entities.get(id, "destination");
-        expect(destination.distTo(stands)).toBeCloseTo(TASK_RADIUS, 2);
-        expect(destination.distTo(stands)).toBeLessThan(TASK_RADIUS);
+        expect(destination.distTo(stands)).toBeCloseTo(
+          defaultDataConfig.tasks.radius,
+          2
+        );
+        expect(destination.distTo(stands)).toBeLessThan(
+          defaultDataConfig.tasks.radius
+        );
         expect(destination.distTo(start)).toBeLessThan(stands.distTo(start));
       }
     );
@@ -594,7 +607,9 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(gathering.endsAt).toBe(time.now + TASK_DURATION);
+      expect(gathering.endsAt).toBe(
+        time.now + defaultDataConfig.tasks.duration
+      );
       expect(world.entities.get(id, "inventory")).toEqual({});
       expect(world.entities.optGet(id, "destination")).toBeUndefined();
     });
@@ -652,7 +667,7 @@ describe("taskSystem", () => {
       createRobot(world, position.copy(), [task()]);
 
       taskSystem({ world, dt: 0 });
-      taskSystem({ world, dt: TASK_DURATION / 2 });
+      taskSystem({ world, dt: defaultDataConfig.tasks.duration / 2 });
 
       expect(
         world.structures.optGetStructure(regionId, subRegionId)
@@ -663,10 +678,14 @@ describe("taskSystem", () => {
       it("marks the region it was in dirty once gathered, and only that one", () => {
         const world = new World();
         const { position, task, regionId } = structureOf(world, "tree");
-        world.structures.addStructureAt(30 + REGION_SIDE_LENGTH, 40, {
-          type: "cactus",
-          data: undefined,
-        });
+        world.structures.addStructureAt(
+          30 + defaultDataConfig.world.regionSideLength,
+          40,
+          {
+            type: "cactus",
+            data: undefined,
+          }
+        );
         createRobot(world, position.copy(), [task()]);
         world.flushAllDirtyRegions();
 
@@ -681,7 +700,7 @@ describe("taskSystem", () => {
         createRobot(world, position.copy(), [task()]);
         world.flushAllDirtyRegions();
 
-        taskSystem({ world, dt: TASK_DURATION / 2 });
+        taskSystem({ world, dt: defaultDataConfig.tasks.duration / 2 });
 
         expect(world.flushAllDirtyRegions()).toEqual([]);
       });
@@ -696,7 +715,7 @@ describe("taskSystem", () => {
         world.structures.deleteStructure(regionId, subRegionId);
         world.flushAllDirtyRegions();
 
-        taskSystem({ world, dt: TASK_DURATION });
+        taskSystem({ world, dt: defaultDataConfig.tasks.duration });
 
         expect(world.flushAllDirtyRegions()).toEqual([]);
       });
@@ -741,7 +760,7 @@ describe("taskSystem", () => {
 
       expect(
         world.entities.get(id, "destination").distTo(centre())
-      ).toBeLessThan(TASK_RADIUS);
+      ).toBeLessThan(defaultDataConfig.tasks.radius);
       expect(Object.keys(world.entities.get(id, "inventory"))).toHaveLength(1);
     });
 
@@ -813,8 +832,8 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: 1 });
 
       const distance = world.entities.get(id, "destination").distTo(target);
-      expect(distance).toBeCloseTo(PLACE_RADIUS, 2);
-      expect(distance).toBeLessThan(PLACE_RADIUS);
+      expect(distance).toBeCloseTo(defaultDataConfig.placing.radius, 2);
+      expect(distance).toBeLessThan(defaultDataConfig.placing.radius);
       expect(placed()).toEqual([]);
       expect(held()).toBe(1);
     });
@@ -851,7 +870,7 @@ describe("taskSystem", () => {
     });
 
     it("places it on the target from anywhere within the radius", () => {
-      const from = target.copy().sub([PLACE_RADIUS, 0]);
+      const from = target.copy().sub([defaultDataConfig.placing.radius, 0]);
       const { world, id, task, placed } = placer(from);
 
       taskSystem({ world, dt: 1 });
@@ -951,7 +970,7 @@ describe("taskSystem", () => {
   });
 
   describe("workProcess", () => {
-    const dt = PROCESS_DURATION / 4;
+    const dt = defaultDataConfig.processing.duration / 4;
 
     const progressOf = (world: World, processor: EntityId) => {
       const process = world.entities.get(processor, "process");
@@ -1035,7 +1054,7 @@ describe("taskSystem", () => {
       const { world, processor } = withProcess(0.9);
       addWorker(world, processor);
 
-      taskSystem({ world, dt: PROCESS_DURATION });
+      taskSystem({ world, dt: defaultDataConfig.processing.duration });
 
       expect(progressOf(world, processor)).toBe(1);
     });
@@ -1216,7 +1235,7 @@ describe("taskSystem", () => {
       // Off to the latest target, not gathering where it already stands.
       expect(
         world.entities.get(id, "destination").distTo(latest.copy().add(0.5))
-      ).toBeLessThan(TASK_RADIUS);
+      ).toBeLessThan(defaultDataConfig.tasks.radius);
     });
 
     it("discards a finished task when not repeating", () => {
@@ -1272,7 +1291,7 @@ describe("taskSystem", () => {
         taskSystem({ world, dt: 0 });
         world.entities.flushDirtyEntities();
 
-        taskSystem({ world, dt: TASK_DURATION / 2 });
+        taskSystem({ world, dt: defaultDataConfig.tasks.duration / 2 });
 
         expect(world.entities.flushDirtyEntities()).toEqual([]);
       });
@@ -1282,7 +1301,7 @@ describe("taskSystem", () => {
         taskSystem({ world, dt: 0 });
         world.entities.flushDirtyEntities();
 
-        taskSystem({ world, dt: TASK_DURATION });
+        taskSystem({ world, dt: defaultDataConfig.tasks.duration });
 
         expect(world.entities.flushDirtyEntities()).toEqual([id]);
       });

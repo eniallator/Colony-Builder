@@ -1,7 +1,7 @@
 import {
   facingOf,
+  getDataConfig,
   mergeInventories,
-  PICKUP_SQR_RADIUS,
   predictionSystems,
   type System,
 } from "@colony-builder/shared";
@@ -15,6 +15,8 @@ export type ServerSystem = System<State>;
 export type ServerSystemContext = Parameters<ServerSystem>[0];
 
 export const pickupSystem: ServerSystem = ({ world }) => {
+  const { pickupSqrRadius } = getDataConfig().items;
+
   // Whoever dropped an item can pick it up again once they've left it.
   for (const id of world.entities.query("pickupDenied", "position")) {
     const dropper = world.entities.optGet(
@@ -23,7 +25,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
     );
     const position = world.entities.get(id, "position");
     // A dropper who has gone altogether counts as having left.
-    if (dropper == null || dropper.sqrDistTo(position) > PICKUP_SQR_RADIUS) {
+    if (dropper == null || dropper.sqrDistTo(position) > pickupSqrRadius) {
       world.entities.delete(id, "pickupDenied");
     }
   }
@@ -45,7 +47,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
       const pickupPos = world.entities.get(pickupId, "position");
       const pickupInventory = world.entities.get(pickupId, "inventory");
 
-      if (pos.sqrDistTo(pickupPos) <= PICKUP_SQR_RADIUS) {
+      if (pos.sqrDistTo(pickupPos) <= pickupSqrRadius) {
         const remainingInventory = mergeInventories(pickupInventory, inventory);
         world.entities.add(id, "inventory", inventory);
 

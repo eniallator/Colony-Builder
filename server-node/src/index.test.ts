@@ -1,15 +1,12 @@
 import { EventEmitter } from "node:events";
 import type * as ServerCore from "@colony-builder/server-core";
 import {
+  defaultDataConfig,
   encClientMessage,
   encServerMessage,
-  MAX_DT,
-  PLAYER_SPEED,
-  REGION_SIDE_LENGTH,
   SOCKET_PORT,
   tiles,
   tileToId,
-  TPS,
   type WorldGenerator,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -45,8 +42,9 @@ vi.mock("ws", async () => {
 vi.mock("@colony-builder/server-core", async importOriginal => {
   const original = await importOriginal<typeof ServerCore>();
   const flatGenerator: WorldGenerator = () => ({
-    tiles: Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
-      tileToId(tiles[0])
+    tiles: Array.from(
+      { length: defaultDataConfig.world.regionSideLength ** 2 },
+      () => tileToId(tiles[0])
     ),
     structures: new Map(),
   });
@@ -60,9 +58,12 @@ class FakeSocket extends EventEmitter {
   readonly send = vi.fn<(data: Uint8Array) => void>();
 }
 
-const TICK_MS = 1000 / TPS;
+const TICK_MS = 1000 / defaultDataConfig.time.tps;
 
 const load = async () => {
+  // A fresh copy of the module is loaded, which has no config yet.
+  const { setDataConfig } = await import("@colony-builder/shared");
+  setDataConfig(defaultDataConfig);
   await import("./index.ts");
   return servers.at(-1) ?? raise(new Error("No server was created"));
 };
@@ -161,10 +162,12 @@ describe("ticking", () => {
     const socket = connect(await load());
     socket.emit("message", moveBytes([1000, 0]));
 
-    vi.setSystemTime(Date.now() + 10 * MAX_DT * 1000);
+    vi.setSystemTime(Date.now() + 10 * defaultDataConfig.time.maxDelta * 1000);
     tick();
 
-    expect(playerX(socket)).toBeCloseTo(MAX_DT * PLAYER_SPEED);
+    expect(playerX(socket)).toBeCloseTo(
+      defaultDataConfig.time.maxDelta * defaultDataConfig.player.speed
+    );
   });
 });
 
@@ -175,7 +178,9 @@ describe("client messages", () => {
     socket.emit("message", moveBytes([100, 0]));
     tick();
 
-    expect(playerX(socket)).toBeCloseTo(PLAYER_SPEED / TPS);
+    expect(playerX(socket)).toBeCloseTo(
+      defaultDataConfig.player.speed / defaultDataConfig.time.tps
+    );
   });
 
   it("accepts a message split across buffers", async () => {

@@ -1,8 +1,4 @@
-import {
-  TEXTURE_BASE_URL,
-  type Item,
-  type ItemId,
-} from "@colony-builder/shared";
+import { getDataConfig, type Item, type ItemId } from "@colony-builder/shared";
 import { getElement } from "niall-utils/ui";
 
 import { getAtlas } from "../render/atlas.ts";
@@ -44,7 +40,8 @@ export const paintItemIcon = (container: HTMLElement, id: ItemId): void => {
   if (atlas == null || sprite == null || cell == null) return;
 
   const { tileSize, sheet } = atlas;
-  icon.style.setProperty("--atlas-url", `url("${TEXTURE_BASE_URL}atlas.png")`);
+  const { baseUrl } = getDataConfig().textures;
+  icon.style.setProperty("--atlas-url", `url("${baseUrl}atlas.png")`);
   icon.style.setProperty("--cell-x", `${cell[0]}`);
   icon.style.setProperty("--cell-y", `${cell[1]}`);
   icon.style.setProperty("--sheet-cols", `${sheet.width / tileSize}`);

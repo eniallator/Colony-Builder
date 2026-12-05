@@ -1,5 +1,5 @@
 import {
-  REGION_SIDE_LENGTH,
+  getDataConfig,
   regionIdToPos,
   regionToWorldPos,
   relativePosToSubRegionPos,
@@ -50,18 +50,19 @@ interface TerrainCell {
   biome: Biome;
 }
 
-const idxToDeltaXY = (idx: number): [x: number, y: number] => [
-  idx % REGION_SIDE_LENGTH,
-  Math.floor(idx / REGION_SIDE_LENGTH),
-];
+const idxToDeltaXY = (idx: number): [x: number, y: number] => {
+  const { regionSideLength } = getDataConfig().world;
+  return [idx % regionSideLength, Math.floor(idx / regionSideLength)];
+};
 
 /** Generates a region's tiles, each with the biome it belongs to. */
 const generateTerrain = (
   id: RegionId,
   terrainAt: (x: number, y: number) => TerrainCell
 ): TerrainCell[] => {
+  const { regionSideLength } = getDataConfig().world;
   const [originX, originY] = regionToWorldPos(...regionIdToPos(id));
-  return Array.from({ length: REGION_SIDE_LENGTH ** 2 }, (_, idx) => {
+  return Array.from({ length: regionSideLength ** 2 }, (_, idx) => {
     const [dx, dy] = idxToDeltaXY(idx);
     return terrainAt(originX + dx, originY + dy);
   });

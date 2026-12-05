@@ -2,7 +2,7 @@ import { raise } from "niall-utils/core";
 import { mapFind } from "niall-utils/functional";
 import { Vector } from "vectyped";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { getDataConfig } from "../../config/index.ts";
 import { DirtyTracker } from "../dirty.ts";
 import {
   regionIdsToWorldPos,
@@ -77,13 +77,14 @@ export class StructureStore {
     worldY: number,
     sideLength: number
   ): LocatedStructure[] {
+    const { regionSideLength } = getDataConfig().world;
     const [regionX, regionY] = worldToRegionPos(worldX, worldY);
     // The half region centres the window on that region, rather than on its
     // corner, so it reaches as far right and down as it does left and up.
     return regionsAround(
       regionX + 0.5,
       regionY + 0.5,
-      Math.ceil(sideLength / REGION_SIDE_LENGTH)
+      Math.ceil(sideLength / regionSideLength)
     ).flatMap(
       regionId =>
         this.regions

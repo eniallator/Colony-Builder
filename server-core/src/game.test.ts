@@ -1,18 +1,15 @@
 import {
+  defaultDataConfig,
   encClientMessage,
   encServerMessage,
-  LOADED_SIDE_LENGTH,
-  MAX_DT,
-  PLAYER_SPEED,
-  REGION_SIDE_LENGTH,
+  getDataConfig,
   regionIdToPos,
   regionPosToId,
   subRegionPosToId,
-  TASK_DURATION,
   tiles,
   tileToId,
-  TPS,
   unsafeEntityId,
+  type DataConfig,
   type EntityId,
   type RegionId,
   type ServerMessage,
@@ -36,12 +33,13 @@ interface Client {
   session: PlayerSession;
 }
 
-const DT = 1 / TPS;
+const DT = 1 / defaultDataConfig.time.tps;
 
 /** One flat tile and no structures. Most tests are not about the terrain, and the real generator is slow. */
 const flatGenerator: WorldGenerator = () => ({
-  tiles: Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () =>
-    tileToId(tiles[0])
+  tiles: Array.from(
+    { length: defaultDataConfig.world.regionSideLength ** 2 },
+    () => tileToId(tiles[0])
   ),
   structures: new Map(),
 });
@@ -110,7 +108,9 @@ const latestEntities = (client: Client) =>
   snapshots(client).at(-1) ?? raise(new Error("No snapshot was sent"));
 
 const ticksToTravel = (distance: number) =>
-  Math.ceil((distance * TPS) / PLAYER_SPEED);
+  Math.ceil(
+    (distance * defaultDataConfig.time.tps) / defaultDataConfig.player.speed
+  );
 
 describe("connections", () => {
   it("tells a new player their id", () => {
@@ -121,8 +121,21 @@ describe("connections", () => {
         type: "init",
         id: playerIdOf(client),
         time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
+        config: defaultDataConfig,
       },
     ]);
+  });
+
+  it("runs on the config it is given, and tells the player it", () => {
+    const config: DataConfig = {
+      ...defaultDataConfig,
+      player: { speed: defaultDataConfig.player.speed + 1 },
+    };
+
+    const client = connect(createGame(flatGenerator, config));
+
+    expect(getDataConfig()).toBe(config);
+    expect(client.received[0]).toMatchObject({ type: "init", config });
   });
 
   it("tells a player who connects later how far the game has got", () => {
@@ -137,12 +150,16 @@ describe("connections", () => {
 
   it("steps no further than MAX_DT at once", () => {
     const game = createTestGame();
-    game.tick(10 * MAX_DT);
+    game.tick(10 * defaultDataConfig.time.maxDelta);
 
     const [init] = connect(game).received;
 
-    expect(init?.type === "init" && init.time.delta).toBeCloseTo(MAX_DT);
-    expect(init?.type === "init" && init.time.now).toBeCloseTo(MAX_DT);
+    expect(init?.type === "init" && init.time.delta).toBeCloseTo(
+      defaultDataConfig.time.maxDelta
+    );
+    expect(init?.type === "init" && init.time.now).toBeCloseTo(
+      defaultDataConfig.time.maxDelta
+    );
   });
 
   it("gives each player a different id", () => {
@@ -301,7 +318,9 @@ describe("snapshots", () => {
     requestDestination(traveller, [10_000, 0]);
 
     // Walk far enough to leave the loaded square of regions around the stayer.
-    const outside = (LOADED_SIDE_LENGTH / 2 + 1) * REGION_SIDE_LENGTH;
+    const outside =
+      (defaultDataConfig.world.loadedSideLength / 2 + 1) *
+      defaultDataConfig.world.regionSideLength;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
     const newcomer = connect(game);
     tick(game);
@@ -317,7 +336,7 @@ describe("snapshots", () => {
 });
 
 describe("terrain", () => {
-  const half = LOADED_SIDE_LENGTH / 2;
+  const half = defaultDataConfig.world.loadedSideLength / 2;
 
   it("is not sent before the first tick", () => {
     const client = connect(createTestGame());
@@ -345,7 +364,7 @@ describe("terrain", () => {
     tick(game);
 
     const [first] = terrainSnapshots(client);
-    expect(first?.size).toBe(LOADED_SIDE_LENGTH ** 2);
+    expect(first?.size).toBe(defaultDataConfig.world.loadedSideLength ** 2);
     expect(first?.has(regionPosToId(-half, -half))).toBe(true);
     expect(first?.has(regionPosToId(half - 1, half - 1))).toBe(true);
     expect(first?.has(regionPosToId(half, 0))).toBe(false);
@@ -379,7 +398,9 @@ describe("terrain", () => {
 
     expect(terrainSnapshots(early)).toHaveLength(1);
     expect(terrainSnapshots(late)).toHaveLength(1);
-    expect(terrainSnapshots(late)[0]?.size).toBe(LOADED_SIDE_LENGTH ** 2);
+    expect(terrainSnapshots(late)[0]?.size).toBe(
+      defaultDataConfig.world.loadedSideLength ** 2
+    );
   });
 
   it("sends only the newly in-range regions when the player crosses into a new region", () => {
@@ -388,11 +409,18 @@ describe("terrain", () => {
     requestDestination(client, [100, 0]);
 
     // Walk just far enough to step into region 1.
-    for (let i = 0; i < ticksToTravel(REGION_SIDE_LENGTH); i++) tick(game);
+    for (
+      let i = 0;
+      i < ticksToTravel(defaultDataConfig.world.regionSideLength);
+      i++
+    )
+      tick(game);
 
     const snapshotsSent = terrainSnapshots(client);
     expect(snapshotsSent).toHaveLength(2);
-    expect(snapshotsSent[1]?.size).toBe(LOADED_SIDE_LENGTH);
+    expect(snapshotsSent[1]?.size).toBe(
+      defaultDataConfig.world.loadedSideLength
+    );
     expect(
       [...(snapshotsSent[1]?.keys() ?? [])].every(
         id => regionIdToPos(id)[0] === half
@@ -444,7 +472,7 @@ describe("changed regions", () => {
   const origin = regionPosToId(0, 0);
   const northWest = regionPosToId(-1, -1);
   // Sub-regions step in fractions of a tile, and this is a region's last step.
-  const lastStep = REGION_SIDE_LENGTH ** 2 - 1;
+  const lastStep = defaultDataConfig.world.regionSideLength ** 2 - 1;
   // Players start at the world's origin, equally far from `corner` of the origin
   // region and `opposite` in the north west one, and from `east` and `south`.
   const corner = subRegionPosToId(1, 1);
@@ -487,7 +515,10 @@ describe("changed regions", () => {
 
   // Time to walk to the tree and start the timer, plus the timer itself.
   const startTicks = 5;
-  const gatherTicks = startTicks + Math.ceil(TASK_DURATION * TPS) + 2;
+  const gatherTicks =
+    startTicks +
+    Math.ceil(defaultDataConfig.tasks.duration * defaultDataConfig.time.tps) +
+    2;
 
   const finishGathering = (game: Game) => {
     for (let i = 0; i < gatherTicks; i++) tick(game);
@@ -593,7 +624,9 @@ describe("changed regions", () => {
     const game = createTreeGame();
     const [stayer, traveller] = [connect(game), connect(game)];
     requestDestination(traveller, [100_000, 0]);
-    const outside = (LOADED_SIDE_LENGTH / 2 + 1) * REGION_SIDE_LENGTH;
+    const outside =
+      (defaultDataConfig.world.loadedSideLength / 2 + 1) *
+      defaultDataConfig.world.regionSideLength;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
 
     requestGather(stayer);
@@ -607,7 +640,9 @@ describe("changed regions", () => {
     const game = createTreeGame();
     const [stayer, traveller] = [connect(game), connect(game)];
     requestDestination(traveller, [100_000, 0]);
-    const outside = (LOADED_SIDE_LENGTH / 2 + 1) * REGION_SIDE_LENGTH;
+    const outside =
+      (defaultDataConfig.world.loadedSideLength / 2 + 1) *
+      defaultDataConfig.world.regionSideLength;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
     requestGather(stayer);
     finishGathering(game);
@@ -635,8 +670,10 @@ describe("changed regions", () => {
       ?.taskList?.tasks.values()
       .next().value;
     const endsAt = task?.type === "gatherStructure" ? task.endsAt : undefined;
-    expect(endsAt).toBeGreaterThan(TASK_DURATION);
-    expect(endsAt).toBeLessThanOrEqual(TASK_DURATION + startTicks * DT);
+    expect(endsAt).toBeGreaterThan(defaultDataConfig.tasks.duration);
+    expect(endsAt).toBeLessThanOrEqual(
+      defaultDataConfig.tasks.duration + startTicks * DT
+    );
   });
 
   it("does not resend the player while it is gathering", () => {
@@ -647,7 +684,15 @@ describe("changed regions", () => {
     for (let i = 0; i < startTicks; i++) tick(game);
     const sentBefore = snapshots(client).length;
 
-    for (let i = 0; i < Math.floor((TASK_DURATION * TPS) / 2); i++) tick(game);
+    for (
+      let i = 0;
+      i <
+      Math.floor(
+        (defaultDataConfig.tasks.duration * defaultDataConfig.time.tps) / 2
+      );
+      i++
+    )
+      tick(game);
 
     expect(snapshots(client)).toHaveLength(sentBefore);
   });
@@ -689,7 +734,9 @@ describe("client messages", () => {
     requestDestination(client, [100, 0]);
     tick(game);
 
-    expect(playerX(client)).toBeCloseTo(PLAYER_SPEED / TPS);
+    expect(playerX(client)).toBeCloseTo(
+      defaultDataConfig.player.speed / defaultDataConfig.time.tps
+    );
   });
 
   it("ignores messages it cannot decode", () => {

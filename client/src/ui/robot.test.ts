@@ -1,9 +1,9 @@
 import {
   createPile,
   createRobot,
+  defaultDataConfig,
   itemIds,
   placeables,
-  REGION_SIDE_LENGTH,
   regionPosToId,
   TASK_MODES,
   tiles,
@@ -56,7 +56,10 @@ describe("describeTask", () => {
     const world = new World();
     world.terrain.add(
       regionPosToId(0, 0),
-      Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile))
+      Array.from(
+        { length: defaultDataConfig.world.regionSideLength ** 2 },
+        () => tileToId(tile)
+      )
     );
     return world;
   };

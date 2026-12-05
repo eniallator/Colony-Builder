@@ -1,7 +1,7 @@
 import type { Tagged } from "niall-utils/core";
 import { positiveMod } from "niall-utils/math";
 
-import { REGION_SIDE_LENGTH } from "../constants.ts";
+import { getDataConfig } from "../config/index.ts";
 import {
   encNumber,
   encTagged,
@@ -35,18 +35,21 @@ export const encRegionId = encTransform(
 export const worldToRegionPos = (
   worldX: number,
   worldY: number
-): [regionX: number, regionY: number] => [
-  Math.floor(worldX / REGION_SIDE_LENGTH),
-  Math.floor(worldY / REGION_SIDE_LENGTH),
-];
+): [regionX: number, regionY: number] => {
+  const { regionSideLength } = getDataConfig().world;
+  return [
+    Math.floor(worldX / regionSideLength),
+    Math.floor(worldY / regionSideLength),
+  ];
+};
 
 export const regionToWorldPos = (
   regionX: number,
   regionY: number
-): [worldX: number, worldY: number] => [
-  regionX * REGION_SIDE_LENGTH,
-  regionY * REGION_SIDE_LENGTH,
-];
+): [worldX: number, worldY: number] => {
+  const { regionSideLength } = getDataConfig().world;
+  return [regionX * regionSideLength, regionY * regionSideLength];
+};
 
 export const regionsAround = (
   centerX: number,
@@ -74,31 +77,37 @@ export const subRegionPosToId = (x: number, y: number): SubRegionId =>
 export const subRegionPosToRelativePos = (
   subRegionX: number,
   subRegionY: number
-): [relativeX: number, relativeY: number] => [
-  subRegionX / REGION_SIDE_LENGTH,
-  subRegionY / REGION_SIDE_LENGTH,
-];
+): [relativeX: number, relativeY: number] => {
+  const { regionSideLength } = getDataConfig().world;
+  return [subRegionX / regionSideLength, subRegionY / regionSideLength];
+};
 
 export const relativePosToSubRegionPos = (
   relativeX: number,
   relativeY: number
-): [subRegionX: number, subRegionY: number] => [
-  Math.floor(relativeX * REGION_SIDE_LENGTH),
-  Math.floor(relativeY * REGION_SIDE_LENGTH),
-];
+): [subRegionX: number, subRegionY: number] => {
+  const { regionSideLength } = getDataConfig().world;
+  return [
+    Math.floor(relativeX * regionSideLength),
+    Math.floor(relativeY * regionSideLength),
+  ];
+};
 
 export const worldPosToRegionIds = (
   worldX: number,
   worldY: number
-): [RegionId, SubRegionId] => [
-  regionPosToId(...worldToRegionPos(worldX, worldY)),
-  subRegionPosToId(
-    ...relativePosToSubRegionPos(
-      positiveMod(worldX, REGION_SIDE_LENGTH),
-      positiveMod(worldY, REGION_SIDE_LENGTH)
-    )
-  ),
-];
+): [RegionId, SubRegionId] => {
+  const { regionSideLength } = getDataConfig().world;
+  return [
+    regionPosToId(...worldToRegionPos(worldX, worldY)),
+    subRegionPosToId(
+      ...relativePosToSubRegionPos(
+        positiveMod(worldX, regionSideLength),
+        positiveMod(worldY, regionSideLength)
+      )
+    ),
+  ];
+};
 
 export const regionIdsToWorldPos = (
   reg: RegionId,

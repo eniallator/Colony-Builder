@@ -1,15 +1,14 @@
 import { Vector } from "vectyped";
 
-import {
-  CONVEYOR_CENTER_SNAP_DISTANCE,
-  CONVEYOR_SPEED,
-} from "../../constants.ts";
+import { getDataConfig } from "../../config/index.ts";
 import { facingDirOf } from "../../facing.ts";
 import type { System } from "../../system/index.ts";
 
 const TURN_RADIUS = 0.5;
 
 export const conveyorMovementSystem: System = ({ world, time }) => {
+  const { speed, centerSnapDistance } = getDataConfig().conveyor;
+
   for (const id of world.entities.query("conveyable", "position")) {
     const position = world.entities.get(id, "position");
 
@@ -26,13 +25,13 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
       .map((n, i) => (direction.valueOf(i) === 0 ? n : 0));
     const distFromCenter = Math.abs(toCenter.sum());
 
-    if (distFromCenter <= CONVEYOR_CENTER_SNAP_DISTANCE) {
+    if (distFromCenter <= centerSnapDistance) {
       world.entities.add(
         id,
         "position",
         position
           .copy()
-          .add(toCenter, direction.copy().multiply(time.delta, CONVEYOR_SPEED))
+          .add(toCenter, direction.copy().multiply(time.delta, speed))
       );
     } else {
       const turn = Math.min(1, distFromCenter / TURN_RADIUS);
@@ -43,7 +42,7 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
       world.entities.add(
         id,
         "position",
-        position.copy().add(heading.multiply(time.delta, CONVEYOR_SPEED))
+        position.copy().add(heading.multiply(time.delta, speed))
       );
     }
   }

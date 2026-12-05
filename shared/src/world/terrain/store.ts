@@ -1,7 +1,7 @@
 import { raise } from "niall-utils/core";
 import { positiveMod } from "niall-utils/math";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { getDataConfig } from "../../config/index.ts";
 import { DirtyTracker } from "../dirty.ts";
 import {
   regionIdToPos,
@@ -11,9 +11,13 @@ import {
 } from "../region.ts";
 import { idToTile, type RegionTiles, type Tile, type TileId } from "./types.ts";
 
-const flatRegionIdx = (x: number, y: number): number =>
-  positiveMod(Math.floor(y), REGION_SIDE_LENGTH) * REGION_SIDE_LENGTH +
-  positiveMod(Math.floor(x), REGION_SIDE_LENGTH);
+const flatRegionIdx = (x: number, y: number): number => {
+  const { regionSideLength } = getDataConfig().world;
+  return (
+    positiveMod(Math.floor(y), regionSideLength) * regionSideLength +
+    positiveMod(Math.floor(x), regionSideLength)
+  );
+};
 
 export class TerrainStore {
   private readonly regions: Map<RegionId, RegionTiles> = new Map();

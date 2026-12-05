@@ -1,8 +1,7 @@
 import {
   conveyorFootprint,
-  ITEM_TILES,
+  getDataConfig,
   recipes,
-  REGION_SIDE_LENGTH,
   type EntityId,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -55,6 +54,10 @@ export const renderAboveGround: ClientSystem = ({
   const atlas = getAtlas();
   if (atlas == null) return;
 
+  const {
+    world: { regionSideLength },
+    items: { tiles: itemTiles },
+  } = getDataConfig();
   const pxPerTile = 2 ** camera.zoom;
   const origin = screenOrigin(canvas, camera);
   const painter: Painter = {
@@ -101,7 +104,7 @@ export const renderAboveGround: ClientSystem = ({
   for (const structure of world.structures.structuresAround(
     ...camera.center.toArray(),
     // A region of margin each side, since structures stick out of their tile.
-    viewSide + 2 * REGION_SIDE_LENGTH
+    viewSide + 2 * regionSideLength
   )) {
     if (structure.type === "conveyor") {
       const bend = conveyorBend(world.structures, structure);
@@ -200,7 +203,7 @@ export const renderAboveGround: ClientSystem = ({
             { domain: "entity", type: entityType, id },
             `item_${itemId}`,
             raised,
-            ITEM_TILES * pxPerTile
+            itemTiles * pxPerTile
           );
           aboveGround.push({
             depth: pos.y(),
@@ -210,7 +213,7 @@ export const renderAboveGround: ClientSystem = ({
                 "shadow_small",
                 `item_${itemId}`,
                 footOf(raised),
-                ITEM_TILES * pxPerTile
+                itemTiles * pxPerTile
               );
             },
           });

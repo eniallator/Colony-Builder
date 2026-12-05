@@ -1,5 +1,5 @@
 import {
-  REGION_SIDE_LENGTH,
+  defaultDataConfig,
   type ConveyorData,
   type Facing,
 } from "@colony-builder/shared";
@@ -409,7 +409,7 @@ describe("paintConveyor", () => {
     tiles: number
   ): { worldPos: [number, number]; data: ConveyorData } => ({
     worldPos: [10, 5],
-    data: { facing, length: tiles * REGION_SIDE_LENGTH },
+    data: { facing, length: tiles * defaultDataConfig.world.regionSideLength },
   });
   const origin = Vector.zero(2);
   const pxPerTile = 4;

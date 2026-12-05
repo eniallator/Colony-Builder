@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { LOADED_SIDE_LENGTH, REGION_SIDE_LENGTH } from "../constants.ts";
+import { defaultDataConfig } from "../config/index.ts";
 import { EntityStore } from "./entity/index.ts";
 import { regionPosToId, type RegionId } from "./region.ts";
 import { StructureStore } from "./structure/index.ts";
@@ -18,7 +18,9 @@ import { World } from "./world.ts";
 const [generatedTile, otherTile] = tiles;
 
 const flatTiles = (tile: Tile): RegionTiles =>
-  Array.from({ length: REGION_SIDE_LENGTH ** 2 }, () => tileToId(tile));
+  Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+    tileToId(tile)
+  );
 
 /** Generates flat regions of one tile with no structures. */
 const flatGenerator: WorldGenerator = () => ({
@@ -40,7 +42,10 @@ describe("World", () => {
       const world = new World();
       const near = world.entities.spawn({ position: Vector.create(1, 1) });
       world.entities.spawn({
-        position: Vector.create(REGION_SIDE_LENGTH * 10, 0),
+        position: Vector.create(
+          defaultDataConfig.world.regionSideLength * 10,
+          0
+        ),
       });
       world.indexEntities();
 
@@ -74,12 +79,12 @@ describe("World", () => {
   });
 
   describe("loadWorld", () => {
-    const half = LOADED_SIDE_LENGTH / 2;
+    const half = defaultDataConfig.world.loadedSideLength / 2;
 
     it("returns the ids of the square of regions around the position", () => {
       const ids = new World().loadWorld(0, 0, flatGenerator);
 
-      expect(ids).toHaveLength(LOADED_SIDE_LENGTH ** 2);
+      expect(ids).toHaveLength(defaultDataConfig.world.loadedSideLength ** 2);
       expect(ids).toContain(regionPosToId(-half, -half));
       expect(ids).toContain(regionPosToId(half - 1, half - 1));
       expect(ids).not.toContain(regionPosToId(half, 0));
@@ -88,8 +93,8 @@ describe("World", () => {
 
     it("centres the square on the region containing the position", () => {
       const ids = new World().loadWorld(
-        2.5 * REGION_SIDE_LENGTH,
-        -0.5 * REGION_SIDE_LENGTH,
+        2.5 * defaultDataConfig.world.regionSideLength,
+        -0.5 * defaultDataConfig.world.regionSideLength,
         flatGenerator
       );
 
@@ -129,7 +134,9 @@ describe("World", () => {
         return flatGenerator(id);
       });
 
-      expect(generated).toHaveLength(LOADED_SIDE_LENGTH ** 2 - 1);
+      expect(generated).toHaveLength(
+        defaultDataConfig.world.loadedSideLength ** 2 - 1
+      );
       expect(generated).not.toContain(regionPosToId(0, 0));
     });
 
@@ -145,10 +152,15 @@ describe("World", () => {
       const world = new World();
       world.loadWorld(0, 0, flatGenerator);
 
-      world.loadWorld(REGION_SIDE_LENGTH, 0, flatGenerator);
+      world.loadWorld(
+        defaultDataConfig.world.regionSideLength,
+        0,
+        flatGenerator
+      );
 
       expect(world.terrain.ids.toArray()).toHaveLength(
-        LOADED_SIDE_LENGTH * (LOADED_SIDE_LENGTH + 1)
+        defaultDataConfig.world.loadedSideLength *
+          (defaultDataConfig.world.loadedSideLength + 1)
       );
     });
   });
@@ -176,10 +188,14 @@ describe("World", () => {
       const world = new World();
       world.loadWorld(0, 0, flatGenerator);
       world.terrain.addTile(1, 1, tileToId(otherTile));
-      world.structures.addStructureAt(REGION_SIDE_LENGTH + 1.5, 1.5, {
-        type: "tree",
-        data: undefined,
-      });
+      world.structures.addStructureAt(
+        defaultDataConfig.world.regionSideLength + 1.5,
+        1.5,
+        {
+          type: "tree",
+          data: undefined,
+        }
+      );
 
       expect(dirtyAfter(world)).toEqual(
         new Set([regionPosToId(0, 0), regionPosToId(1, 0)])

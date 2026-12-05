@@ -225,6 +225,9 @@ describe("loadAtlas", () => {
     // imports a fresh copy.
     const freshGetAtlas = async () => {
       vi.resetModules();
+      const { defaultDataConfig, setDataConfig } =
+        await import("@colony-builder/shared");
+      setDataConfig(defaultDataConfig);
       return (await import("./atlas.ts")).getAtlas;
     };
 

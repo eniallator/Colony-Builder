@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REGION_SIDE_LENGTH } from "../../constants.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import {
   encRegionTiles,
   encTileId,
@@ -64,7 +64,7 @@ describe("encTileId", () => {
 });
 
 describe("encRegionTiles", () => {
-  const count = REGION_SIDE_LENGTH ** 2;
+  const count = defaultDataConfig.world.regionSideLength ** 2;
   const region = (tileAt: (i: number) => TileId): RegionTiles =>
     Array.from({ length: count }, (_, i) => tileAt(i));
 

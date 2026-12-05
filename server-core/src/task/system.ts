@@ -2,15 +2,13 @@ import {
   addItemToInventory,
   cleanTask,
   dropInventory,
+  getDataConfig,
   mergeInventories,
   PILE_ROCK,
-  PLACE_RADIUS,
   placeableAt,
-  PROCESS_DURATION,
   recipes,
   regionIdsToWorldPos,
   takeFromInventory,
-  TASK_RADIUS,
   type DropInventory,
   type EntityId,
   type EntityType,
@@ -130,10 +128,11 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   const targetPos = world.entities.optGet(task.id, "position");
   if (targetPos == null) return { done: true };
 
+  const { radius } = getDataConfig().tasks;
   const inRange = isInRange(entity, targetPos);
   if (
     !inRange &&
-    (srcDest == null || srcDest.sqrDistTo(targetPos) > TASK_RADIUS ** 2)
+    (srcDest == null || srcDest.sqrDistTo(targetPos) > radius ** 2)
   ) {
     world.entities.add(
       entity.id,
@@ -226,7 +225,7 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
     return { done: true };
   }
 
-  if (!approach(world, entity, target, PLACE_RADIUS)) {
+  if (!approach(world, entity, target, getDataConfig().placing.radius)) {
     return { done: false, changed: false };
   }
 
@@ -267,7 +266,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   workers.set(processor, numWorkers);
   const progress =
     (process.type === "active" ? process.progress : 0) +
-    time.delta / PROCESS_DURATION / numWorkers;
+    time.delta / getDataConfig().processing.duration / numWorkers;
   world.entities.add(processor, "process", {
     type: "active",
     recipe: process.recipe,

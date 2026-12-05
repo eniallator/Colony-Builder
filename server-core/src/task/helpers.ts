@@ -1,7 +1,6 @@
 import {
   dropInventory,
-  TASK_DURATION,
-  TASK_RADIUS,
+  getDataConfig,
   type Inventory,
   type World,
 } from "@colony-builder/shared";
@@ -23,13 +22,13 @@ export const centreOf = (tile: Vector<2>): Vector<2> =>
 export const isInRange = (
   entity: EntityParams,
   point: Vector<2>,
-  radius: number = TASK_RADIUS
+  radius: number = getDataConfig().tasks.radius
 ): boolean => entity.position.sqrDistTo(point) <= radius ** 2;
 
 export const destinationFor = (
   entity: EntityParams,
   point: Vector<2>,
-  radius: number = TASK_RADIUS
+  radius: number = getDataConfig().tasks.radius
 ): Vector<2> =>
   point
     .copy()
@@ -63,7 +62,7 @@ export const tickTimer = (
   task: { endsAt?: number | undefined },
   inRange: boolean,
   now: number,
-  duration: number = TASK_DURATION
+  duration: number = getDataConfig().tasks.duration
 ): { done: boolean; changed: boolean } => {
   if (!inRange) {
     const changed = task.endsAt != null;

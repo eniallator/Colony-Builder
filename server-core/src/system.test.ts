@@ -2,11 +2,11 @@ import {
   createItem,
   createPlayer,
   createRobot,
+  defaultDataConfig,
   facingDirOf,
   FACINGS,
   itemIds,
   mergeInventories,
-  PICKUP_SQR_RADIUS,
   selfMovementSystem,
   World,
   type Inventory,
@@ -209,7 +209,14 @@ describe("pickupSystem", () => {
     const item = createItem(
       world,
       itemOf(1),
-      here.copy().add(Vector.create(Math.sqrt(PICKUP_SQR_RADIUS) + 0.5, 0))
+      here
+        .copy()
+        .add(
+          Vector.create(
+            Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
+            0
+          )
+        )
     );
 
     runPickup(world);
@@ -219,7 +226,10 @@ describe("pickupSystem", () => {
   });
 
   describe("of a dropped item", () => {
-    const away = Vector.create(Math.sqrt(PICKUP_SQR_RADIUS) + 0.5, 0);
+    const away = Vector.create(
+      Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
+      0
+    );
 
     /** A player standing on an item they dropped. */
     const dropper = () => {
@@ -308,7 +318,14 @@ describe("pickupSystem", () => {
     createItem(
       world,
       itemOf(1),
-      here.copy().add(Vector.create(Math.sqrt(PICKUP_SQR_RADIUS) + 0.5, 0))
+      here
+        .copy()
+        .add(
+          Vector.create(
+            Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
+            0
+          )
+        )
     );
     world.entities.flushDirtyEntities();
 

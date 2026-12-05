@@ -1,5 +1,5 @@
 import { createGame } from "@colony-builder/server-core";
-import { SOCKET_PORT, TPS } from "@colony-builder/shared";
+import { getDataConfig, SOCKET_PORT } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
 const game = createGame();
@@ -22,8 +22,10 @@ server.on("connection", socket => {
 });
 
 let last = Date.now();
-setInterval(() => {
+const tick = () => {
   const now = Date.now();
   game.tick((now - last) / 1000);
   last = now;
-}, 1000 / TPS);
+  setTimeout(tick, 1000 / getDataConfig().time.tps);
+};
+tick();

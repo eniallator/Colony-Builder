@@ -1,4 +1,4 @@
-import { MAX_DT } from "@colony-builder/shared";
+import { getDataConfig, hasDataConfig } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
@@ -58,15 +58,21 @@ window.onresize = evt => {
 
 const animate = () => {
   if (app.animationFrame != null) {
-    const { time } = statefulCtx;
-    time.lastFrame = time.now;
-    time.now = Date.now() / 1000;
-    // Capped, so a long pause (a background tab) isn't stepped through at once.
-    time.delta = Math.min(time.now - time.lastFrame, MAX_DT);
+    // Nothing is stepped until the server has sent the config.
+    if (hasDataConfig()) {
+      const { time } = statefulCtx;
+      time.lastFrame = time.now;
+      time.now = Date.now() / 1000;
+      // Capped, so a long pause (a background tab) isn't stepped through at once.
+      time.delta = Math.min(
+        time.now - time.lastFrame,
+        getDataConfig().time.maxDelta
+      );
 
-    app.animationFrame(statefulCtx);
-    statefulCtx.keyboard.endFrame();
-    statefulCtx.mouse.endFrame();
+      app.animationFrame(statefulCtx);
+      statefulCtx.keyboard.endFrame();
+      statefulCtx.mouse.endFrame();
+    }
     requestAnimationFrame(animate);
   }
 };

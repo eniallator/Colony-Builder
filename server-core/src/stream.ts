@@ -1,5 +1,5 @@
 import {
-  LOADED_SIDE_LENGTH,
+  getDataConfig,
   type EntityId,
   type WorldGenerator,
 } from "@colony-builder/shared";
@@ -11,6 +11,8 @@ export const streamToPlayers = (
   worldGenerator: WorldGenerator,
   dirtyEntities: ReadonlySet<EntityId>
 ): void => {
+  const { loadedSideLength } = getDataConfig().world;
+
   for (const [id, player] of players) {
     const position = world.entities.get(id, "position");
 
@@ -36,7 +38,7 @@ export const streamToPlayers = (
     const upToDate = player.loadedEntities.difference(dirtyEntities);
 
     const unsentEntities = new Set(
-      world.entitiesAround(position.x(), position.y(), LOADED_SIDE_LENGTH)
+      world.entitiesAround(position.x(), position.y(), loadedSideLength)
     ).difference(upToDate);
 
     if (unsentEntities.size > 0 || despawned.size > 0) {
