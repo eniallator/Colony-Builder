@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { defaultDataConfig } from "./defaults.ts";
 import type { DataConfig } from "./types.ts";
 
-// A fresh module has had no config set, which the shared test setup always does.
+// A fresh module has had no config set.
 const freshHolder = async () => {
   vi.resetModules();
   return import("./holder.ts");

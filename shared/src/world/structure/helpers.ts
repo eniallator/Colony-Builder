@@ -12,7 +12,7 @@ export interface Footprint {
 }
 
 export const conveyorLengthToTiles = (length: number): number =>
-  length / getDataConfig().world.regionSideLength;
+  length / getDataConfig().world.subRegionSideLength;
 
 export const conveyorSpan = (
   facing: Facing,
@@ -41,7 +41,7 @@ export const splitConveyor = (
   facing: Facing,
   tiles: number
 ): { worldPos: [x: number, y: number]; data: ConveyorData }[] | null => {
-  const { regionSideLength } = getDataConfig().world;
+  const { regionSideLength, subRegionSideLength } = getDataConfig().world;
   const step = facingDirOf[facing];
   const axis = step.x() !== 0 ? 0 : 1;
   const sign = step.valueOf(axis);
@@ -68,7 +68,7 @@ export const splitConveyor = (
     const along = edge + sign * 0.5;
     return {
       worldPos: axis === 0 ? [along, anchor[1]] : [anchor[0], along],
-      data: { facing, length: Math.round(length * regionSideLength) },
+      data: { facing, length: Math.round(length * subRegionSideLength) },
     };
   });
 };

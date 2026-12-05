@@ -1,7 +1,6 @@
 import {
   conveyorFootprint,
   getDataConfig,
-  recipes,
   type EntityId,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -57,6 +56,7 @@ export const renderAboveGround: ClientSystem = ({
   const {
     world: { regionSideLength },
     items: { tiles: itemTiles },
+    processing: { recipes },
   } = getDataConfig();
   const pxPerTile = 2 ** camera.zoom;
   const origin = screenOrigin(canvas, camera);

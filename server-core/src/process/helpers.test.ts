@@ -1,7 +1,7 @@
 import {
   createPile,
+  defaultDataConfig,
   recipeIds,
-  recipes,
   unsafeEntityId,
   World,
 } from "@colony-builder/shared";
@@ -13,7 +13,8 @@ import { holdsMaterials } from "./helpers.ts";
 
 const [recipeId] = recipeIds;
 const { id, count } =
-  recipes[recipeId].inputs[0] ?? raise(new Error("A recipe has no materials"));
+  defaultDataConfig.processing.recipes[recipeId].inputs[0] ??
+  raise(new Error("A recipe has no materials"));
 
 // A pile holding `held` of the recipe's first material.
 const pileHolding = (held: number) => {

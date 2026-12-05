@@ -1,8 +1,7 @@
 import {
   createPile,
+  defaultDataConfig,
   IDLE_PROCESS,
-  processorRecipes,
-  recipes,
   unsafeEntityId,
   World,
   type ClientMessage,
@@ -26,7 +25,8 @@ import { createSystemArgs } from "#test/render";
 
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const offered = [...(processorRecipes.pile ?? [])];
+const { recipes, processors } = defaultDataConfig.processing;
+const offered = [...(processors.get("pile") ?? [])];
 const recipe = offered[0] ?? raise(new Error("A pile has no recipes"));
 const other = offered[1] ?? raise(new Error("A pile has only one recipe"));
 const [made] = recipes[recipe].outputs;

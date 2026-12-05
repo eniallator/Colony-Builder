@@ -4,22 +4,16 @@ import {
   dropInventory,
   getDataConfig,
   mergeInventories,
-  PILE_ROCK,
   placeableAt,
-  recipes,
   regionIdsToWorldPos,
   takeFromInventory,
   type DropInventory,
   type EntityId,
-  type EntityType,
   type GatherEntity,
   type GatherStructure,
   type GatherTile,
-  type Item,
   type PlaceItem,
-  type StructureType,
   type Task,
-  type Tile,
   type WorkProcess,
   type World,
 } from "@colony-builder/shared";
@@ -34,7 +28,7 @@ import {
   collect,
   destinationFor,
   isInRange,
-  randIntRange,
+  rollDrop,
   tickTimer,
 } from "./helpers.ts";
 import type {
@@ -45,39 +39,21 @@ import type {
   TaskRunners,
 } from "./types.ts";
 
-const tileDrops: Partial<Record<Tile, () => Item>> = {
-  iron_deposit: () => ({ id: "iron_ore", count: randIntRange(1, 3) }),
-  copper_deposit: () => ({ id: "copper_ore", count: randIntRange(1, 3) }),
-  stone: () => ({ id: "rock", count: randIntRange(1, 3) }),
-};
-
-const structureDrops: Partial<Record<StructureType, () => Item>> = {
-  tree: () => ({ id: "log", count: randIntRange(1, 4, 1.5) }),
-  cactus: () => ({ id: "cactus", count: randIntRange(1, 4, 1.5) }),
-  mushroom: () => ({ id: "mushroom", count: randIntRange(1, 3) }),
-  fern: () => ({ id: "fibre", count: randIntRange(1, 3) }),
-};
-
-/** What picking an entity up gives, besides whatever it holds. */
-const entityDrops: Partial<Record<EntityType, () => Item>> = {
-  robot: () => ({ id: "robot", count: 1 }),
-  pile: () => ({ id: "rock", count: PILE_ROCK }),
-};
-
 /**
  * Whether `task` can be carried out: gathering needs a target that drops
  * something, and placing a spot which allows what's placed.
  */
 export const isValidTask = (world: World, task: Task): boolean => {
+  const { drops } = getDataConfig();
   switch (task.type) {
     case "gatherTile": {
       const tile = world.terrain.optTileAt(task.target.x(), task.target.y());
-      return tile != null && tileDrops[tile] != null;
+      return tile != null && drops.tiles.has(tile);
     }
 
     case "gatherEntity": {
       const type = world.entities.optGet(task.id, "type");
-      return type != null && entityDrops[type] != null;
+      return type != null && drops.entities.has(type);
     }
 
     case "gatherStructure": {
@@ -85,7 +61,7 @@ export const isValidTask = (world: World, task: Task): boolean => {
         task.regionId,
         task.subRegionId
       );
-      return structure != null && structureDrops[structure.type] != null;
+      return structure != null && drops.structures.has(structure.type);
     }
 
     case "dropInventory":
@@ -110,12 +86,13 @@ const gatherTileTask: TaskRunner<GatherTile> = ctx => {
 
   const { done, changed } = tickTimer(task, inRange, time.now);
   const targetTile = world.terrain.optTileAt(task.target.x(), task.target.y());
-  const gatheredItem = targetTile != null ? tileDrops[targetTile] : null;
+  const drop =
+    targetTile != null ? getDataConfig().drops.tiles.get(targetTile) : null;
 
   if (done) {
-    if (gatheredItem != null) {
+    if (drop != null) {
       collect(entity, centre, world, into => {
-        addItemToInventory(into, gatheredItem());
+        addItemToInventory(into, rollDrop(drop));
       });
     }
     return { done: true };
@@ -128,11 +105,11 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   const targetPos = world.entities.optGet(task.id, "position");
   if (targetPos == null) return { done: true };
 
-  const { radius } = getDataConfig().tasks;
+  const { tasks, processing } = getDataConfig();
   const inRange = isInRange(entity, targetPos);
   if (
     !inRange &&
-    (srcDest == null || srcDest.sqrDistTo(targetPos) > radius ** 2)
+    (srcDest == null || srcDest.sqrDistTo(targetPos) > tasks.radius ** 2)
   ) {
     world.entities.add(
       entity.id,
@@ -144,19 +121,20 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   // Entities are picked up instantly.
   const { done, changed } = tickTimer(task, inRange, time.now, 0);
   const targetType = world.entities.optGet(task.id, "type");
-  const gatheredItem = targetType != null ? entityDrops[targetType] : null;
+  const drop =
+    targetType != null ? getDataConfig().drops.entities.get(targetType) : null;
 
   if (done) {
-    if (gatheredItem != null) {
+    if (drop != null) {
       collect(entity, targetPos, world, into => {
-        addItemToInventory(into, gatheredItem());
+        addItemToInventory(into, rollDrop(drop));
         // Whatever it was holding comes with it.
         const held = world.entities.optGet(task.id, "inventory");
         if (held != null) mergeInventories(held, into);
         // So does the work under way on it.
         const process = world.entities.optGet(task.id, "process");
         if (process?.type === "active") {
-          for (const item of recipes[process.recipe].inputs) {
+          for (const item of processing.recipes[process.recipe].inputs) {
             addItemToInventory(into, item);
           }
         }
@@ -182,12 +160,12 @@ const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
   const inRange = approach(world, entity, position);
 
   const { done, changed } = tickTimer(task, inRange, time.now);
-  const gatheredItem = structureDrops[structure.type];
+  const drop = getDataConfig().drops.structures.get(structure.type);
 
   if (done) {
-    if (gatheredItem != null) {
+    if (drop != null) {
       collect(entity, position, world, into => {
-        addItemToInventory(into, gatheredItem());
+        addItemToInventory(into, rollDrop(drop));
       });
     }
     world.structures.deleteStructure(task.regionId, task.subRegionId);
@@ -237,6 +215,7 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
 const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   const { entity, task, world, time, workers } = ctx;
   const { processor } = task;
+  const { processing } = getDataConfig();
   const process = world.entities.optGet(processor, "process");
   // Nothing to make yet, so it is skipped.
   if (
@@ -255,7 +234,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   // The materials go into the work as it starts.
   if (process.type === "queued") {
     const inventory = world.entities.get(processor, "inventory");
-    for (const { id, count } of recipes[process.recipe].inputs) {
+    for (const { id, count } of processing.recipes[process.recipe].inputs) {
       takeFromInventory(inventory, id, count);
     }
     world.entities.add(processor, "inventory", inventory);
@@ -266,7 +245,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   workers.set(processor, numWorkers);
   const progress =
     (process.type === "active" ? process.progress : 0) +
-    time.delta / getDataConfig().processing.duration / numWorkers;
+    time.delta / processing.duration / numWorkers;
   world.entities.add(processor, "process", {
     type: "active",
     recipe: process.recipe,

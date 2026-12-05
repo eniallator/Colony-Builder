@@ -1,8 +1,8 @@
 import {
   createPile,
+  defaultDataConfig,
   IDLE_PROCESS,
   recipeIds,
-  recipes,
   World,
   type ActiveProcess,
 } from "@colony-builder/shared";
@@ -44,10 +44,11 @@ describe("processSystem", () => {
     const dropped = world.entities
       .query("canPickup")
       .map(id => world.entities.get(id, "inventory"));
-    expect(dropped).toHaveLength(recipes[recipe].outputs.length);
+    const { outputs } = defaultDataConfig.processing.recipes[recipe];
+    expect(dropped).toHaveLength(outputs.length);
     expect(dropped).toEqual(
       expect.arrayContaining(
-        recipes[recipe].outputs.map(({ id, count }) => ({ [id]: { count } }))
+        outputs.map(({ id, count }) => ({ [id]: { count } }))
       )
     );
   });

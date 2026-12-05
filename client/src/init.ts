@@ -63,7 +63,7 @@ const animate = () => {
       const { time } = statefulCtx;
       time.lastFrame = time.now;
       time.now = Date.now() / 1000;
-      // Capped, so a long pause (a background tab) isn't stepped through at once.
+      // Capped, so a long pause isn't stepped through at once.
       time.delta = Math.min(
         time.now - time.lastFrame,
         getDataConfig().time.maxDelta

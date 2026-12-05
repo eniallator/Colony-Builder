@@ -33,8 +33,8 @@ export interface Game {
 const randomSeed = (): string => Math.random().toString(36).slice(2);
 
 /**
- * Takes the `worldGenerator` so tests can swap the costly real one for a cheap
- * one. The `config` is what the game runs on and what each player is sent.
+ * Creates a game from a `worldGenerator`. The `config` is what the game runs
+ * on and what each player is sent.
  */
 export const createGame = (
   worldGenerator: WorldGenerator = createWorldGenerator(randomSeed()),

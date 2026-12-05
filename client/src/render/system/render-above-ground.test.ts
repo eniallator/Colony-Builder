@@ -7,7 +7,6 @@ import {
   FACINGS,
   itemIds,
   recipeIds,
-  recipes,
   World,
   worldPosToRegionIds,
   type EntityId,
@@ -570,7 +569,7 @@ describe("renderAboveGround", () => {
 
     describe("making something", () => {
       const [recipe] = recipeIds;
-      const outputName = `item_${recipes[recipe].outputs[0].id}`;
+      const outputName = `item_${defaultDataConfig.processing.recipes[recipe].outputs[0].id}`;
       const CHUNKS = (TILE_SIZE / 2) ** 2;
 
       const making = (process: Process, held: Inventory = {}) => {
@@ -612,7 +611,8 @@ describe("renderAboveGround", () => {
 
       it("does not fill in as materials are added", () => {
         const held: Inventory = {};
-        for (const { id, count } of recipes[recipe].inputs) {
+        for (const { id, count } of defaultDataConfig.processing.recipes[recipe]
+          .inputs) {
           held[id] = { count };
         }
         const { world } = making({ type: "queued", recipe }, held);

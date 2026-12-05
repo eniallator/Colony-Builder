@@ -1,4 +1,4 @@
-import { encDataConfig } from "../config/index.ts";
+import { encDataConfig } from "../config/types.ts";
 import {
   encArrayOf,
   encExact,

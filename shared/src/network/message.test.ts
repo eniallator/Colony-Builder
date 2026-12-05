@@ -1,7 +1,8 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig, encDataConfig } from "../config/index.ts";
+import { defaultDataConfig } from "../config/index.ts";
+import { encDataConfig } from "../config/types.ts";
 import { itemIds } from "../item/types.ts";
 import { unsafeTaskId } from "../task/types.ts";
 import { encTime, type Time } from "../time.ts";

@@ -1,7 +1,9 @@
 import {
   dropInventory,
   getDataConfig,
+  type Drop,
   type Inventory,
+  type Item,
   type World,
 } from "@colony-builder/shared";
 import { Vector } from "vectyped";
@@ -15,6 +17,15 @@ export const randIntRange = (
   end: number,
   exp: number = 1
 ): number => Math.round(start + Math.random() ** exp * (end - start));
+
+/** The item a drop gives this time. */
+export const rollDrop = ({ id, count }: Drop): Item => ({
+  id,
+  count:
+    count.type === "constant"
+      ? count.value
+      : randIntRange(count.min, count.max, count.exponent),
+});
 
 export const centreOf = (tile: Vector<2>): Vector<2> =>
   Vector.fill(2, 0.5).add(tile);

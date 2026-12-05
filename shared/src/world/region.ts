@@ -1,7 +1,7 @@
-import type { Tagged } from "niall-utils/core";
+import { raise, type Tagged } from "niall-utils/core";
 import { positiveMod } from "niall-utils/math";
 
-import { getDataConfig } from "../config/index.ts";
+import { encWithConfig, getDataConfig } from "../config/index.ts";
 import {
   encNumber,
   encTagged,
@@ -13,6 +13,7 @@ import {
 export type RegionId = Tagged<bigint, "RegionId">;
 
 const I32_BITS = 32;
+const U32_MAX = 2 ** 32 - 1;
 const U64_LIMIT = 1n << 64n;
 
 export const regionIdToPos = (id: RegionId): [x: number, y: number] => [
@@ -64,32 +65,45 @@ export const regionsAround = (
   );
 
 export type SubRegionId = Tagged<number, "SubRegionId">;
-export const encSubRegionId = encTagged<SubRegionId>(encNumber("u16"));
 
-export const subRegionIdToPos = (id: SubRegionId): [x: number, y: number] => [
-  (id >> 8) & 0xff,
-  id & 0xff,
-];
+// A sub-region is a step along each axis of a region, and its id counts them
+// row by row, so how many fit in a region sets how wide the id is.
+export const encSubRegionId = encWithConfig(({ world }) => {
+  const extent = world.regionSideLength * world.subRegionSideLength;
+  const maxId = extent ** 2 - 1;
+  if (maxId > U32_MAX) {
+    raise(new RangeError(`${extent} steps per region side is too many`));
+  }
+  return encTagged<SubRegionId>(encNumber("uChoose", maxId));
+});
 
-export const subRegionPosToId = (x: number, y: number): SubRegionId =>
-  ((x << 8) | y) as SubRegionId;
+export const subRegionIdToPos = (id: SubRegionId): [x: number, y: number] => {
+  const { regionSideLength, subRegionSideLength } = getDataConfig().world;
+  const extent = regionSideLength * subRegionSideLength;
+  return [Math.floor(id / extent), id % extent];
+};
+
+export const subRegionPosToId = (x: number, y: number): SubRegionId => {
+  const { regionSideLength, subRegionSideLength } = getDataConfig().world;
+  return (x * regionSideLength * subRegionSideLength + y) as SubRegionId;
+};
 
 export const subRegionPosToRelativePos = (
   subRegionX: number,
   subRegionY: number
 ): [relativeX: number, relativeY: number] => {
-  const { regionSideLength } = getDataConfig().world;
-  return [subRegionX / regionSideLength, subRegionY / regionSideLength];
+  const { subRegionSideLength } = getDataConfig().world;
+  return [subRegionX / subRegionSideLength, subRegionY / subRegionSideLength];
 };
 
 export const relativePosToSubRegionPos = (
   relativeX: number,
   relativeY: number
 ): [subRegionX: number, subRegionY: number] => {
-  const { regionSideLength } = getDataConfig().world;
+  const { subRegionSideLength } = getDataConfig().world;
   return [
-    Math.floor(relativeX * regionSideLength),
-    Math.floor(relativeY * regionSideLength),
+    Math.floor(relativeX * subRegionSideLength),
+    Math.floor(relativeY * subRegionSideLength),
   ];
 };
 

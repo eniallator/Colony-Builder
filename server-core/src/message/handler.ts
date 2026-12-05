@@ -3,10 +3,9 @@ import {
   addTasks,
   cleanTask,
   dropItem,
+  getDataConfig,
   IDLE_PROCESS,
   pileAt,
-  processorRecipes,
-  recipes,
   takeFromInventory,
   type ClientMessage,
   type EntityId,
@@ -164,7 +163,7 @@ export const messageHandler = (
         type != null &&
         process != null &&
         process.type !== "active" &&
-        processorRecipes[type]?.has(recipe) === true
+        getDataConfig().processing.processors.get(type)?.has(recipe) === true
       ) {
         world.entities.add(processor, "process", { type: "queued", recipe });
       }
@@ -180,6 +179,7 @@ export const messageHandler = (
 
       if (process.type === "active") {
         const position = world.entities.get(processor, "position");
+        const { recipes } = getDataConfig().processing;
         for (const item of recipes[process.recipe].inputs) {
           dropItem(item, position, world, processor);
         }

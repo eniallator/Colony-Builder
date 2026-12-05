@@ -1,7 +1,6 @@
 import {
-  processorRecipes,
+  getDataConfig,
   recipeIds,
-  recipes,
   type EntityId,
   type World,
 } from "@colony-builder/shared";
@@ -37,7 +36,8 @@ const renderRecipes = (world: World, id: EntityId) => {
 
   const held = world.entities.optGet(id, "inventory") ?? {};
   const { list, end } = getRecipeElements();
-  const available = processorRecipes[world.entities.get(id, "type")] ?? [];
+  const { processors, recipes } = getDataConfig().processing;
+  const available = processors.get(world.entities.get(id, "type")) ?? [];
   reconcileRows(
     list,
     [...available].map(recipe => tuple(recipe, recipes[recipe])),

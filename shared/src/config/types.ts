@@ -1,15 +1,49 @@
 import {
+  encExact,
+  encMapOf,
   encNumber,
   encObjectOf,
+  encOneOf,
+  encRecordOf,
+  encSetOf,
   encString,
-  type BinaryEncodable,
-  type CodecValue,
+  encTransform,
+  encUnionOf,
+  isIntegerIn,
   type EncodableType,
 } from "../encoding/index.ts";
-import { getDataConfig } from "./holder.ts";
+import { encItemId } from "../item/types.ts";
+import { encRecipe, encRecipeId } from "../process/recipes.ts";
+import { allEntityTypes } from "../world/entity/types.ts";
+import { structureTypes } from "../world/structure/types.ts";
+import { tiles } from "../world/terrain/types.ts";
 
 const encFloat = encNumber("f64");
 const encCount = encNumber("u32");
+
+const encU32AtLeast = (min: number) =>
+  encTransform(
+    encNumber("u32"),
+    isIntegerIn(min, 2 ** 32 - 1),
+    value => value,
+    value => value
+  );
+
+/** How many of an item a drop gives. */
+const encDropCount = encUnionOf(
+  encObjectOf({ type: encExact("constant"), value: encCount }),
+  encObjectOf({
+    type: encExact("range"),
+    min: encCount,
+    max: encCount,
+    /** Above 1 makes the smaller counts likelier. */
+    exponent: encFloat,
+  })
+);
+
+/** What gathering something gives. */
+const encDrop = encObjectOf({ id: encItemId, count: encDropCount });
+export type Drop = EncodableType<typeof encDrop>;
 
 /**
  * Every tunable value of the game, by domain. The server owns it and sends it
@@ -25,7 +59,9 @@ export const encDataConfig = encObjectOf({
 
   world: encObjectOf({
     /** Tiles along one side of a region. */
-    regionSideLength: encNumber("u8"),
+    regionSideLength: encU32AtLeast(2),
+    /** Steps along one side of a tile, which is what a sub-region is. */
+    subRegionSideLength: encU32AtLeast(1),
     /** Regions along one side of what a player has loaded. */
     loadedSideLength: encNumber("u8"),
     /** Regions along one side of what a player keeps before it is unloaded. */
@@ -71,6 +107,9 @@ export const encDataConfig = encObjectOf({
   processing: encObjectOf({
     /** Seconds a recipe takes. */
     duration: encFloat,
+    recipes: encRecordOf(encRecipeId, encRecipe),
+    /** The recipes each type of processor can make. */
+    processors: encMapOf(encOneOf(allEntityTypes), encSetOf(encRecipeId)),
   }),
 
   placing: encObjectOf({
@@ -78,37 +117,15 @@ export const encDataConfig = encObjectOf({
     radius: encFloat,
   }),
 
+  drops: encObjectOf({
+    tiles: encMapOf(encOneOf(tiles), encDrop),
+    structures: encMapOf(encOneOf(structureTypes), encDrop),
+    /** What picking an entity up gives, besides whatever it holds. */
+    entities: encMapOf(encOneOf(allEntityTypes), encDrop),
+  }),
+
   textures: encObjectOf({
     baseUrl: encString("u16"),
   }),
 });
 export type DataConfig = EncodableType<typeof encDataConfig>;
-
-/**
- * An encoding built from the config in force, once there is one. It is built on
- * first use and again whenever the config changes, so it can be declared where
- * the config is not yet known.
- */
-export const encWithConfig = <const T extends CodecValue>(
-  build: (config: DataConfig) => BinaryEncodable<T>
-): BinaryEncodable<T> => {
-  let built: { config: DataConfig; enc: BinaryEncodable<T> } | null = null;
-  const current = (): BinaryEncodable<T> => {
-    const config = getDataConfig();
-    if (built?.config !== config) built = { config, enc: build(config) };
-    return built.enc;
-  };
-
-  return {
-    guard: (value): value is T => current().guard(value),
-    codec: {
-      size: value => current().codec.size(value),
-      write: (cursor, value) => {
-        current().codec.write(cursor, value);
-      },
-      read: cursor => current().codec.read(cursor),
-    },
-    encode: value => current().encode(value),
-    decode: bytes => current().decode(bytes),
-  };
-};

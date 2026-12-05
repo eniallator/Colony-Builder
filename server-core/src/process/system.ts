@@ -1,4 +1,4 @@
-import { dropItem, recipes } from "@colony-builder/shared";
+import { dropItem, getDataConfig } from "@colony-builder/shared";
 
 import type { ServerSystem } from "../system.ts";
 
@@ -7,6 +7,7 @@ import type { ServerSystem } from "../system.ts";
  * The recipe stays queued, to be made again.
  */
 export const processSystem: ServerSystem = ({ world }) => {
+  const { recipes } = getDataConfig().processing;
   for (const id of world.entities.query("process", "position")) {
     const process = world.entities.get(id, "process");
     if (process.type !== "active" || process.progress < 1) continue;

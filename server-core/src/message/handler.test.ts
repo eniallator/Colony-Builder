@@ -6,9 +6,7 @@ import {
   defaultDataConfig,
   IDLE_PROCESS,
   itemIds,
-  processorRecipes,
   recipeIds,
-  recipes,
   regionPosToId,
   TASK_MODES,
   unsafeEntityId,
@@ -17,6 +15,7 @@ import {
   type ActiveProcess,
   type ClientMessage,
   type EntityId,
+  type RecipeId,
   type RegionId,
   type Task,
   type Time,
@@ -663,7 +662,11 @@ describe("messageHandler", () => {
   describe("chooseRecipe", () => {
     const [recipe] = recipeIds;
 
-    const choose = (world: World, processor: EntityId, id = recipe) => {
+    const choose = (
+      world: World,
+      processor: EntityId,
+      id: RecipeId = recipe
+    ) => {
       const player = createPlayer(world);
       messageHandler(stateWith(world, [player, []]), player, {
         type: "chooseRecipe",
@@ -688,9 +691,9 @@ describe("messageHandler", () => {
       const world = new World();
       const pile = createPile(world, Vector.zero(2));
       choose(world, pile);
-      const other = [...(processorRecipes.pile ?? [])].find(
-        id => id !== recipe
-      );
+      const other = [
+        ...(defaultDataConfig.processing.processors.get("pile") ?? []),
+      ].find(id => id !== recipe);
 
       choose(world, pile, other);
 
@@ -763,7 +766,9 @@ describe("messageHandler", () => {
           .query("canPickup")
           .map(id => world.entities.get(id, "inventory"))
       ).toEqual(
-        recipes[recipe].inputs.map(({ id, count }) => ({ [id]: { count } }))
+        defaultDataConfig.processing.recipes[recipe].inputs.map(
+          ({ id, count }) => ({ [id]: { count } })
+        )
       );
     });
 

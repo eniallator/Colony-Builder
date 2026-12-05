@@ -11,7 +11,6 @@ import {
   PILE_ROCK,
   placeables,
   recipeIds,
-  recipes,
   regionIdsToWorldPos,
   regionPosToId,
   tiles,
@@ -511,7 +510,7 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: 1 });
 
       const expected: Inventory = { rock: { count: PILE_ROCK } };
-      for (const item of recipes[recipe].inputs) {
+      for (const item of defaultDataConfig.processing.recipes[recipe].inputs) {
         addItemToInventory(expected, item);
       }
       expect(world.entities.get(gatherer, "inventory")).toEqual(expected);
@@ -997,7 +996,8 @@ describe("taskSystem", () => {
       const processor = createPile(world, target.copy());
       const recipe = recipeIds[0];
       const inventory: Inventory = {};
-      for (const { id } of recipes[recipe].inputs) {
+      for (const { id } of defaultDataConfig.processing.recipes[recipe]
+        .inputs) {
         inventory[id] = { count: held };
       }
       world.entities.add(processor, "inventory", inventory);
@@ -1092,7 +1092,8 @@ describe("taskSystem", () => {
 
       expect(progressOf(world, processor)).toBeCloseTo(0.25);
       const inventory = world.entities.get(processor, "inventory");
-      for (const { id, count } of recipes[recipe].inputs) {
+      for (const { id, count } of defaultDataConfig.processing.recipes[recipe]
+        .inputs) {
         expect(inventory[id]?.count).toBe(10 - count);
       }
     });
