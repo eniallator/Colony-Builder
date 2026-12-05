@@ -29,6 +29,11 @@ export const PALETTE = {
     moss: ["#0e3427", "#134031"],
   },
 
+  // --- Fog (where the world isn't known) ---
+  // Neutral greys, dim and clear of every ground's hue, so it reads as beyond
+  // the world.
+  fog: ["#2a2a2c", "#363638", "#444446"],
+
   // --- Resources ---
   ore: ["#6c7f93", "#9fb4c8", "#cbd9e5"],
   oreDark: "#46556a", // deep shade for the underside of ore chunks

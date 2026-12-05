@@ -1,8 +1,8 @@
 import { clamp } from "niall-utils/math";
 import { addListener, toElement } from "niall-utils/ui";
 
-/** Used when the page has not set `--art-px`. */
-const DEFAULT_ART_PX = 2;
+import { artPxOf } from "./ui-textures.ts";
+
 /** How far the caret reaches past the tooltip's box, and the space after it. */
 const CARET_ART_PX = 4;
 const GAP_ART_PX = 1;
@@ -10,13 +10,6 @@ const GAP_ART_PX = 1;
 const CARET_HALF_ART_PX = 5;
 /** The least space kept between a tooltip and the edge of the window. */
 const EDGE_ART_PX = 4;
-
-const artPxOf = (): number => {
-  const size = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue("--art-px")
-  );
-  return Number.isNaN(size) ? DEFAULT_ART_PX : size;
-};
 
 /**
  * Has the text of an element's `data-tip` shown in a tooltip while the pointer

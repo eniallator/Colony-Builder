@@ -221,5 +221,15 @@ export const encDataConfig = encObjectOf({
   textures: encObjectOf({
     baseUrl: encString("u16"),
   }),
+
+  fog: encObjectOf({
+    /** Seconds the fog the game starts under takes to clear a step. */
+    fadeStepSeconds: encFloat,
+    /**
+     * Tiles (a sprite's size, on the screen) from the middle of the view that
+     * the fog the game starts under clears by with each step.
+     */
+    introCellsPerStep: encFloat,
+  }),
 });
 export type DataConfig = EncodableType<typeof encDataConfig>;

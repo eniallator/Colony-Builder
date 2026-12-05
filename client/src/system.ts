@@ -4,6 +4,9 @@ import {
   prepareRender,
   renderAboveGround,
   renderDialog,
+  renderFogBackdrop,
+  renderFogEdge,
+  renderFogIntro,
   renderHUD,
   renderTiles,
 } from "./render/system/index.ts";
@@ -25,8 +28,11 @@ export type ClientSystemContext = Parameters<ClientSystem>[0];
 export const clientSystems: ClientSystem[] = [
   ...predictionSystems(),
   prepareRender,
+  renderFogBackdrop,
   renderTiles,
+  renderFogEdge,
   renderAboveGround,
+  renderFogIntro,
   renderHUD,
   renderDialog,
 ];

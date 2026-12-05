@@ -94,6 +94,22 @@ describe("paintUiTextures", () => {
   });
 });
 
+describe("artPxOf", () => {
+  beforeEach(() => {
+    document.documentElement.removeAttribute("style");
+  });
+
+  it("is the size the page has set for an art pixel", async () => {
+    document.documentElement.style.setProperty("--art-px", "3px");
+
+    expect((await import("./ui-textures.ts")).artPxOf()).toBe(3);
+  });
+
+  it("is two, as the page's own default, when it has set none", async () => {
+    expect((await import("./ui-textures.ts")).artPxOf()).toBe(2);
+  });
+});
+
 describe("setupUiScale", () => {
   const setupAt = async (devicePixelRatio: number) => {
     vi.stubGlobal("devicePixelRatio", devicePixelRatio);

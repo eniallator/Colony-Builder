@@ -145,4 +145,5 @@ export const defaultDataConfig: DataConfig = {
     },
   },
   textures: { baseUrl: "textures/" },
+  fog: { fadeStepSeconds: 0.1, introCellsPerStep: 3 },
 };

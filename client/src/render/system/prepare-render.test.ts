@@ -44,17 +44,17 @@ describe("prepareRender", () => {
     expect(args.camera.center.toArray()).toEqual(start.toArray());
   });
 
-  it("paints the whole canvas white", () => {
-    const { ctx, painted } = createFakeContext();
+  it("clears the whole canvas, leaving the fog behind it showing", () => {
+    const { ctx, context } = createFakeContext();
     const args = createSystemArgs({ ctx });
 
     prepareRender(args);
 
-    expect(painted).toEqual([
-      {
-        style: "white",
-        shape: [0, 0, args.canvas.width, args.canvas.height],
-      },
-    ]);
+    expect(context.clearRect).toHaveBeenCalledExactlyOnceWith(
+      0,
+      0,
+      args.canvas.width,
+      args.canvas.height
+    );
   });
 });

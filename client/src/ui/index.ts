@@ -9,5 +9,6 @@ export * from "./picking.ts";
 export * from "./pile.ts";
 export * from "./robot.ts";
 export * from "./rows.ts";
+export * from "./screen.ts";
 export * from "./tooltip.ts";
 export * from "./types.ts";

@@ -21,43 +21,51 @@
   </head>
 
   <body>
-    <main>
-      <canvas></canvas>
-      <section id="credit">
-        <a href="https://cdrn.cc" target="_blank">
-          <img src="./logo.webp" alt="cdrn.cc logo" width="50" height="32" />
-        </a>
+    <!-- Only the section named by data-screen is shown. -->
+    <main data-screen="loading">
+      <section data-screen="loading">
+        <output>Loading</output>
       </section>
-      <div class="overlay-buttons">
-        <button
-          id="fullscreen-btn"
-          class="secondary"
-          data-tip="Fullscreen"
-          aria-label="Fullscreen"
-        >
+      <section data-screen="game">
+        <!-- The fog which shows where the canvas has nothing drawn. -->
+        <div id="fog"></div>
+        <canvas></canvas>
+        <div id="credit">
+          <a href="https://cdrn.cc" target="_blank">
+            <img src="./logo.webp" alt="cdrn.cc logo" width="50" height="32" />
+          </a>
+        </div>
+        <div class="overlay-buttons">
+          <button
+            id="fullscreen-btn"
+            class="secondary"
+            data-tip="Fullscreen"
+            aria-label="Fullscreen"
+          >
+            <span class="px-icon"></span>
+          </button>
+          <button
+            id="inventory-btn"
+            class="secondary"
+            data-tip="Inventory"
+            aria-label="Inventory"
+          >
+            <span class="px-icon"></span>
+          </button>
+        </div>
+        <output id="alert" hidden>
           <span class="px-icon"></span>
-        </button>
-        <button
-          id="inventory-btn"
-          class="secondary"
-          data-tip="Inventory"
-          aria-label="Inventory"
-        >
-          <span class="px-icon"></span>
-        </button>
-      </div>
-      <output id="alert" hidden>
-        <span class="px-icon"></span>
-        <span class="message"></span>
-      </output>
-      <dialog id="dialog">
-        <form>
-          <div class="tabs" role="tablist"></div>
-          <div class="dialog-actions">
-            <button class="secondary" formmethod="dialog">Close</button>
-          </div>
-        </form>
-      </dialog>
+          <span class="message"></span>
+        </output>
+        <dialog id="dialog">
+          <form>
+            <div class="tabs" role="tablist"></div>
+            <div class="dialog-actions">
+              <button class="secondary" formmethod="dialog">Close</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
     </main>
     <script src="bundle.js"></script>
   </body>

@@ -101,8 +101,12 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
   const pairsOf = (list: readonly Look[]) =>
     list.flatMap((a, i) => list.slice(i + 1).map((b): [Look, Look] => [a, b]));
 
+  // The fog lies beside every terrain, past the edge of what is known.
+  const fog: Look = { id: "fog", sprites: ["fog"] };
+
   return [
     ...pairsOf(terrain),
+    ...terrain.map((ground): [Look, Look] => [fog, ground]),
     ...things.flatMap(thing =>
       terrain
         .filter(({ id }) => thing.grounds.includes(id))

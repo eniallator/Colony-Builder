@@ -59,7 +59,12 @@ export interface FakeContext {
     >;
     fill: Mock<(path: unknown) => void>;
     fillRect: Mock<(...rect: number[]) => void>;
+    clearRect: Mock<(...rect: number[]) => void>;
     drawImage: Mock<DrawImage>;
+    save: Mock<() => void>;
+    restore: Mock<() => void>;
+    translate: Mock<(x: number, y: number) => void>;
+    scale: Mock<(x: number, y: number) => void>;
   };
   /** Each `fill` and `fillRect`, in order, with the fill style it used. */
   painted: { style: unknown; shape: unknown }[];
@@ -85,7 +90,12 @@ export const createFakeContext = (): FakeContext => {
     fillRect: vi.fn((...rect: number[]) => {
       painted.push({ style: context.fillStyle, shape: rect });
     }),
+    clearRect: vi.fn<(...rect: number[]) => void>(),
     drawImage: vi.fn<DrawImage>(),
+    save: vi.fn<() => void>(),
+    restore: vi.fn<() => void>(),
+    translate: vi.fn<(x: number, y: number) => void>(),
+    scale: vi.fn<(x: number, y: number) => void>(),
   };
   return {
     ctx: context as unknown as CanvasRenderingContext2D,

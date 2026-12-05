@@ -49,6 +49,17 @@ export const paintUiTextures = (): void => {
   }
 };
 
+/** Used when the page has not set `--art-px`. */
+const DEFAULT_ART_PX = 2;
+
+/** The CSS size of one art pixel, as `setupUiScale` has set it. */
+export const artPxOf = (): number => {
+  const size = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--art-px")
+  );
+  return Number.isNaN(size) ? DEFAULT_ART_PX : size;
+};
+
 /** Device pixels per art pixel the interface aims for (CSS pixels at 100% scale). */
 const ART_PX_TARGET = 2;
 

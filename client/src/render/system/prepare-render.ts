@@ -11,6 +11,6 @@ export const prepareRender: ClientSystem = ({
     playerId != null ? world.entities.optGet(playerId, "position") : undefined;
   if (playerPos != null) camera.center = playerPos;
 
-  ctx.fillStyle = "white";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Left clear, so the fog behind the canvas shows where nothing is drawn.
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 };

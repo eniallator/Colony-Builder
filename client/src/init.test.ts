@@ -28,17 +28,23 @@ interface MockApp {
   onResize?: Mock<(evt: UIEvent, ctx: StatefulAppContext<State>) => void>;
 }
 
-const { app, requestAnimationFrame } = vi.hoisted(
+const { app, requestAnimationFrame, getAtlas, paintUiTextures } = vi.hoisted(
   (): {
     app: MockApp;
     requestAnimationFrame: Mock<(cb: () => void) => number>;
+    getAtlas: Mock<() => object | undefined>;
+    paintUiTextures: Mock<() => void>;
   } => ({
     app: { init: vi.fn(), animationFrame: vi.fn(), onResize: vi.fn() },
     requestAnimationFrame: vi.fn(() => 0),
+    getAtlas: vi.fn(),
+    paintUiTextures: vi.fn(),
   })
 );
 
 vi.mock("./index.ts", () => ({ app }));
+vi.mock("./render/atlas.ts", () => ({ getAtlas }));
+vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
 
 const NOW_MS = 1_000_000;
 
@@ -78,11 +84,13 @@ beforeEach(() => {
 
   document.head.innerHTML = "";
   document.body.innerHTML = `
-    <main>
+    <main data-screen="loading">
       <canvas></canvas>
       <button id="fullscreen-btn"></button>
     </main>`;
 
+  getAtlas.mockReset().mockReturnValue({});
+  paintUiTextures.mockReset();
   app.init.mockReset().mockReturnValue(createState());
   app.animationFrame = vi.fn();
   app.onResize = vi.fn();
@@ -189,6 +197,52 @@ describe("animation loop", () => {
     nextFrame();
 
     expect(app.animationFrame).toHaveBeenCalledOnce();
+  });
+
+  it("steps no frame until the textures have loaded", async () => {
+    getAtlas.mockReturnValue(undefined);
+    await load();
+
+    expect(app.animationFrame).not.toHaveBeenCalled();
+
+    getAtlas.mockReturnValue({});
+    nextFrame();
+
+    expect(app.animationFrame).toHaveBeenCalledOnce();
+  });
+
+  it("does not ask for the textures before the config is there", async () => {
+    await import("./init.ts");
+
+    expect(getAtlas).not.toHaveBeenCalled();
+  });
+
+  it("shows the game once it is ready, not before", async () => {
+    getAtlas.mockReturnValue(undefined);
+    await load();
+    const main = getElement("main");
+    expect(main.dataset["screen"]).toBe("loading");
+
+    getAtlas.mockReturnValue({});
+    nextFrame();
+
+    expect(main.dataset["screen"]).toBe("game");
+  });
+
+  it("paints the interface and sizes the canvas as the game is shown, once", async () => {
+    getAtlas.mockReturnValue(undefined);
+    await load();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 320, 200)
+    );
+
+    getAtlas.mockReturnValue({});
+    nextFrame();
+    nextFrame();
+
+    const canvas = getElement<HTMLCanvasElement>("canvas");
+    expect([canvas.width, canvas.height]).toEqual([320, 200]);
+    expect(paintUiTextures).toHaveBeenCalledOnce();
   });
 
   it("updates the clock on every frame", async () => {

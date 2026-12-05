@@ -6,6 +6,7 @@ import { conveyors } from "./conveyors.ts";
 import type { Sprite } from "./define.ts";
 import { effects } from "./effects.ts";
 import { entities } from "./entities.ts";
+import { fog } from "./fog.ts";
 import { items } from "./items.ts";
 import { piles } from "./piles.ts";
 import { structures } from "./structures.ts";
@@ -15,6 +16,7 @@ import { ui } from "./ui.ts";
 export const SPRITES: Sprite[] = [
   ...terrain,
   ...effects,
+  ...fog,
   ...items,
   ...piles,
   ...conveyors,

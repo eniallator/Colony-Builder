@@ -174,6 +174,11 @@ export const writeAtlas = (
     new URL("atlas.png", OUT_DIR),
     encodePng(width, height, pixels)
   );
+  // The loading screen shows the fog before the atlas can be fetched (where
+  // that is comes from the config the server sends), so it has a file to itself.
+  const [fogTile = raise(new Error("There is no fog sprite"))] =
+    sprites.find(({ name }) => name === "fog")?.frames ?? [];
+  writeFileSync(new URL("fog.png", OUT_DIR), encodePng(TILE, TILE, fogTile));
   // atlas.json: `sprites[name] = { mode, cells: [[col, row], ...], colour:
   // "#rrggbb", ground, rows?, frameSec?, stepPx?, raise? }`. `rows` is how many tiles
   // tall each frame is (left out when 1); a cell is the frame's top-left tile.

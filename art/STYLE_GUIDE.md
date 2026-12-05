@@ -201,6 +201,23 @@ A tile is built in three layers, in this order:
 - **Judge it in bulk**: look at a large area, zoomed out, not one tile. If a
   repeating pattern or busy texture shows, remove shapes or lower contrast.
 
+### Fog
+
+- Fog is what shows where the world isn't known: past the loaded ground, and on
+  the loading screen. It is neutral grey (`PALETTE.fog`), clear of every
+  ground's hue, and it is checked against each terrain for zoomed-out contrast
+  like any other neighbour.
+- `fog` is a tileable tile of broad drifts, light above darker hollows. Their
+  rims are dithered with a checkerboard, so the fog is the one place the "no
+  dithering" rule is set aside.
+- `fog_veil_1` to `fog_veil_3` are the fog's base tone on an ordered (Bayer)
+  scatter of pixels, thickest first, and clear elsewhere. The game lays them
+  over the ground beside unloaded ground, thicker the nearer it is, so the world
+  fades out. At the start, the fog the loading screen is made of dithers away
+  through them from the middle of the view outwards.
+- The loading screen is up before the atlas can be fetched, so `pnpm atlas`
+  also writes the fog tile as `fog.png`, which the page's CSS uses.
+
 ### Machines and conveyors
 
 - Machines are warmer and more saturated than terrain and always outlined.
