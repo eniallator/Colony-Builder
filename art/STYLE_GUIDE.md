@@ -217,6 +217,11 @@ A tile is built in three layers, in this order:
   through them from the middle of the view outwards.
 - The loading screen is up before the atlas can be fetched, so `pnpm atlas`
   also writes the fog tile as `fog.png`, which the page's CSS uses.
+- Zoomed out too far for the fog tile, the fog is `fog_clouds.png`, a seamless
+  map of cloud with a pixel to each tile, in steps through all of
+  `PALETTE.fog` with an ordered (Bayer) dither between them, so it is as
+  pixelated as the ground. `pnpm atlas` writes it,
+  `fog.cloudTiles` in the data config sets its size, and the CSS shows it.
 
 ### Machines and conveyors
 

@@ -2,7 +2,7 @@ import {
   createPile,
   createRobot,
   defaultDataConfig,
-  itemIds,
+  itemTypes,
   regionPosToId,
   TASK_MODES,
   tiles,
@@ -135,15 +135,15 @@ describe("describeTask", () => {
   });
 
   it("says what will be placed, and where", () => {
-    const [itemId] = itemIds;
+    const [itemType] = itemTypes;
 
     expect(
       describeTask(new World(), {
         type: "placeItem",
-        itemId,
+        itemType,
         target: Vector.create(7.5, 0),
       })
-    ).toEqual(["Place", `${itemId.replaceAll("_", " ")} at 7, 0`]);
+    ).toEqual(["Place", `${itemType.replaceAll("_", " ")} at 7, 0`]);
   });
 
   it("names the processor to work and where it is", () => {
@@ -295,14 +295,14 @@ describe("tasksTab setup", () => {
       ?.click();
   };
   /** What a robot can be told to place: anything but a pile. */
-  const forRobots = itemIds.filter(id => {
-    const placeable = defaultDataConfig.placing.placeables.get(id);
+  const forRobots = itemTypes.filter(tpe => {
+    const placeable = defaultDataConfig.placing.placeables.get(tpe);
     return placeable != null && placeable.type !== "pile";
   });
-  const placeableId =
-    itemIds.find(id => forRobots.includes(id)) ??
+  const placeableType =
+    itemTypes.find(tpe => forRobots.includes(tpe)) ??
     raise(new Error("Robots can place nothing"));
-  const placeLabel = `Place ${itemLabels[placeableId]}`;
+  const placeLabel = `Place ${itemLabels[placeableType]}`;
 
   it("offers each kind of new task, and each item but a pile's", () => {
     setup();
@@ -316,7 +316,7 @@ describe("tasksTab setup", () => {
       "Work",
     ]);
     expect(place.toSorted()).toEqual(
-      forRobots.map(id => `Place ${itemLabels[id]}`).toSorted()
+      forRobots.map(tpe => `Place ${itemLabels[tpe]}`).toSorted()
     );
     for (const option of options()) {
       expect(option.getAttribute("popovertargetaction")).toBe("hide");
@@ -327,7 +327,7 @@ describe("tasksTab setup", () => {
     ["Gather", { type: "gather" }],
     ["Drop inventory", { type: "dropInventory" }],
     ["Work", { type: "workProcess" }],
-    [placeLabel, { type: "placeItem", itemId: placeableId }],
+    [placeLabel, { type: "placeItem", itemType: placeableType }],
   ])("has the player pick a target for %s", (label, task) => {
     const send = setup();
     element.open = true;

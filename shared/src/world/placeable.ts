@@ -6,7 +6,7 @@ import {
   type Placeable,
   type PlacementRule,
 } from "../config/index.ts";
-import type { ItemId } from "../item/types.ts";
+import type { ItemType } from "../item/types.ts";
 import { createPile, pileAt } from "./entity/pile.ts";
 import { createRobot } from "./entity/robot.ts";
 import type { EntityType } from "./entity/types.ts";
@@ -67,16 +67,16 @@ const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
 };
 
 /**
- * What placing `itemId` at `position` would put there, if that's allowed: with
+ * What placing `itemType` at `position` would put there, if that's allowed: with
  * no structure or pile already there, and within every rule of the item. A
  * tile which isn't loaded is within none.
  */
 export const placeableAt = (
   world: World,
-  itemId: ItemId,
+  itemType: ItemType,
   position: Vector<2>
 ): Placeable | null => {
-  const placeable = getDataConfig().placing.placeables.get(itemId);
+  const placeable = getDataConfig().placing.placeables.get(itemType);
   if (placeable == null || creatorOf(placeable) == null) return null;
 
   const spot = position.copy().floor();

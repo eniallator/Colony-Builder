@@ -30,7 +30,7 @@ import {
 vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
 const { regionSideLength: side } = defaultDataConfig.world;
-const { fadeStepSeconds } = defaultDataConfig.fog;
+const { fadeStepSeconds, cloudTiles } = defaultDataConfig.fog;
 const [tile] = tiles;
 const [fogColour, thickColour, thinColour] = ["#101010", "#202020", "#303030"];
 
@@ -150,11 +150,30 @@ describe("renderFogBackdrop", () => {
     expect(backdrop.style.getPropertyValue("--fog-colour")).toBe(fogColour);
   });
 
-  it("shows the flat colour alone when zoomed out", () => {
+  it("shows the map of cloud, over the flat colour, when zoomed out", () => {
     place(atlas, 1, Vector.zero(2));
 
-    expect(backdrop.style.getPropertyValue("--fog-image")).toBe("none");
+    expect(backdrop.style.getPropertyValue("--fog-image")).toBe(
+      "var(--fog-clouds)"
+    );
     expect(backdrop.style.getPropertyValue("--fog-colour")).toBe(fogColour);
+  });
+
+  it("sizes the map of cloud to a pixel a tile when zoomed out", () => {
+    place(atlas, 1, Vector.zero(2));
+
+    expect(backdrop.style.getPropertyValue("--fog-px")).toBe(
+      `${2 * cloudTiles}px`
+    );
+  });
+
+  it("slides the map of cloud by how far into it the world's origin is", () => {
+    // At 2px a tile, the canvas's middle (50) is 25 tiles along, well inside a
+    // map of cloud.
+    place(atlas, 1, Vector.zero(2));
+
+    expect(backdrop.style.getPropertyValue("--fog-x")).toBe("50px");
+    expect(backdrop.style.getPropertyValue("--fog-y")).toBe("50px");
   });
 });
 

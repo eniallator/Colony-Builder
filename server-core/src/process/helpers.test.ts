@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { holdsMaterials } from "./helpers.ts";
 
 const [recipeId] = recipeIds;
-const { id, count } =
+const { type: itemType, count } =
   defaultDataConfig.processing.recipes[recipeId].inputs[0] ??
   raise(new Error("A recipe has no materials"));
 
@@ -23,7 +23,7 @@ const pileHolding = (held: number) => {
   world.entities.add(
     pile,
     "inventory",
-    held > 0 ? { [id]: { count: held } } : {}
+    held > 0 ? { [itemType]: { count: held } } : {}
   );
   return { world, pile };
 };

@@ -6,7 +6,7 @@ import {
   type Tagged,
   type Untag,
 } from "niall-utils/core";
-import { typedToEntries } from "niall-utils/data";
+import { pick, typedToEntries } from "niall-utils/data";
 
 import type { Codec } from "../format.ts";
 
@@ -53,127 +53,58 @@ export const codTagged = <T extends Tagged<CodecValue, string>>(
 
 const LITTLE_ENDIAN = true;
 
-const fixedCodec = (
+type DataViewNumber = Exclude<
+  keyof {
+    [K in keyof DataView as K extends `get${infer Num}` ? Num : never]: unknown;
+  },
+  "BigUint64" | "BigInt64"
+>;
+
+const dataViewCodec = (
   bytes: number,
-  write: (view: DataView, pos: number, value: number) => void,
-  read: (view: DataView, pos: number) => number
+  num: DataViewNumber
 ): BinaryCodec<number> => ({
   size: () => bytes,
   write: (cursor, value) => {
-    write(cursor.view, cursor.pos, value);
+    cursor.view[`set${num}`](cursor.pos, value, LITTLE_ENDIAN);
     cursor.pos += bytes;
   },
   read: cursor => {
-    const value = read(cursor.view, cursor.pos);
+    const value = cursor.view[`get${num}`](cursor.pos, LITTLE_ENDIAN);
     cursor.pos += bytes;
     return value;
   },
 });
 
-export const codI8 = fixedCodec(
-  1,
-  (view, pos, value) => {
-    view.setInt8(pos, value);
-  },
-  (view, pos) => view.getInt8(pos)
-);
-
-export const codI16 = fixedCodec(
-  2,
-  (view, pos, value) => {
-    view.setInt16(pos, value, LITTLE_ENDIAN);
-  },
-  (view, pos) => view.getInt16(pos, LITTLE_ENDIAN)
-);
-
-export const codI32 = fixedCodec(
-  4,
-  (view, pos, value) => {
-    view.setInt32(pos, value, LITTLE_ENDIAN);
-  },
-  (view, pos) => view.getInt32(pos, LITTLE_ENDIAN)
-);
-
-export const codU8 = fixedCodec(
-  1,
-  (view, pos, value) => {
-    view.setUint8(pos, value);
-  },
-  (view, pos) => view.getUint8(pos)
-);
-
-export const codU16 = fixedCodec(
-  2,
-  (view, pos, value) => {
-    view.setUint16(pos, value, LITTLE_ENDIAN);
-  },
-  (view, pos) => view.getUint16(pos, LITTLE_ENDIAN)
-);
-
-export const codU32 = fixedCodec(
-  4,
-  (view, pos, value) => {
-    view.setUint32(pos, value, LITTLE_ENDIAN);
-  },
-  (view, pos) => view.getUint32(pos, LITTLE_ENDIAN)
-);
-
-export const codF16 = fixedCodec(
-  2,
-  (view, pos, value) => {
-    view.setFloat16(pos, value, LITTLE_ENDIAN);
-  },
-  (view, pos) => view.getFloat16(pos, LITTLE_ENDIAN)
-);
-
-export const codF32 = fixedCodec(
-  4,
-  (view, pos, value) => {
-    view.setFloat32(pos, value, LITTLE_ENDIAN);
-  },
-  (view, pos) => view.getFloat32(pos, LITTLE_ENDIAN)
-);
-
-export const codF64 = fixedCodec(
-  8,
-  (view, pos, value) => {
-    view.setFloat64(pos, value, LITTLE_ENDIAN);
-  },
-  (view, pos) => view.getFloat64(pos, LITTLE_ENDIAN)
-);
-
-const numberCodecs = {
-  i8: codI8,
-  i16: codI16,
-  i32: codI32,
-  u8: codU8,
-  u16: codU16,
-  u32: codU32,
-  f16: codF16,
-  f32: codF32,
-  f64: codF64,
+export const codNumber = {
+  i8: dataViewCodec(1, "Int8"),
+  i16: dataViewCodec(2, "Int16"),
+  i32: dataViewCodec(4, "Int32"),
+  u8: dataViewCodec(1, "Uint8"),
+  u16: dataViewCodec(2, "Uint16"),
+  u32: dataViewCodec(4, "Uint32"),
+  f16: dataViewCodec(2, "Float16"),
+  f32: dataViewCodec(4, "Float32"),
+  f64: dataViewCodec(8, "Float64"),
 };
-export type NumberCodec = keyof typeof numberCodecs;
-export const codNumber = (tpe: NumberCodec): BinaryCodec<number> =>
-  numberCodecs[tpe];
+export type NumberCodec = keyof typeof codNumber;
 
 const U8_MAX = 2 ** 8 - 1;
 const U16_MAX = 2 ** 16 - 1;
 export const chooseUIntCod = (value: number): BinaryCodec<number> =>
-  value <= U8_MAX ? codU8 : value <= U16_MAX ? codU16 : codU32;
+  codNumber[value <= U8_MAX ? "u8" : value <= U16_MAX ? "u16" : "u32"];
 
-export const codBoolean = codTransform(codU8, v => !!v, Number);
+export const codBoolean = codTransform(codNumber.u8, v => !!v, Number);
 
 const PRECISIONS = tuple("u8", "u16", "u32");
 export const isPrecision = isOneOf(...PRECISIONS);
 /** Width of the unsigned integer used for a length prefix or run length. */
 export type Precision = TypeFromGuard<typeof isPrecision>;
 
-const PRECISION_CODECS: Record<Precision, BinaryCodec<number>> = {
-  u8: codU8,
-  u16: codU16,
-  u32: codU32,
-};
+const PRECISION_CODECS: Record<Precision, BinaryCodec<number>> = pick(
+  codNumber,
+  ["u8", "u16", "u32"]
+);
 
 const precisionMax = (precision: Precision): number =>
   2 ** (8 * PRECISION_CODECS[precision].size(0)) - 1;
@@ -256,10 +187,11 @@ export const codOptional = <const T extends CodecValue>(
 ): BinaryCodec<T | undefined> => ({
   size: value => 1 + (value === undefined ? 0 : codec.size(value)),
   write: (cursor, value) => {
-    codU8.write(cursor, value === undefined ? 0 : 1);
+    codNumber.u8.write(cursor, value === undefined ? 0 : 1);
     if (value !== undefined) codec.write(cursor, value);
   },
-  read: cursor => (codU8.read(cursor) === 0 ? undefined : codec.read(cursor)),
+  read: cursor =>
+    codNumber.u8.read(cursor) === 0 ? undefined : codec.read(cursor),
 });
 
 export const codOneOf = <

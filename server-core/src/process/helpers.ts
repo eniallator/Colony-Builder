@@ -15,7 +15,7 @@ export const holdsMaterials = (
   return (
     inventory != null &&
     getDataConfig().processing.recipes[recipe].inputs.every(
-      ({ id, count }) => (inventory[id]?.count ?? 0) >= count
+      ({ type: tpe, count }) => (inventory[tpe]?.count ?? 0) >= count
     )
   );
 };

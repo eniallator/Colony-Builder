@@ -1,7 +1,7 @@
 import {
   createRobot,
   defaultDataConfig,
-  itemIds,
+  itemTypes,
   World,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -59,10 +59,10 @@ describe("renderDialog", () => {
     own => {
       const world = new World();
       const entityId = createRobot(world);
-      const itemId =
-        itemIds.find(id => defaultDataConfig.placing.placeables.has(id)) ??
+      const itemType =
+        itemTypes.find(tpe => defaultDataConfig.placing.placeables.has(tpe)) ??
         raise(new Error("Nothing can be placed"));
-      world.entities.get(entityId, "inventory")[itemId] = { count: 1 };
+      world.entities.get(entityId, "inventory")[itemType] = { count: 1 };
 
       renderDialog(
         createSystemArgs({

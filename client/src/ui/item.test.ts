@@ -1,23 +1,25 @@
-import { itemIds } from "@colony-builder/shared";
+import { itemTypes } from "@colony-builder/shared";
 import { toElement } from "niall-utils/ui";
 import { describe, expect, it } from "vitest";
 
 import { amountOf, itemLabels } from "./item.ts";
 
-const [id] = itemIds;
+const [itemType] = itemTypes;
 
 describe("itemLabels", () => {
-  it.each(itemIds)("names %s", itemId => {
-    expect(itemLabels[itemId]).not.toBe("");
+  it.each(itemTypes)("names %s", tpe => {
+    expect(itemLabels[tpe]).not.toBe("");
   });
 
   it("gives each item a different name", () => {
-    expect(new Set(Object.values(itemLabels)).size).toBe(itemIds.length);
+    expect(new Set(Object.values(itemLabels)).size).toBe(itemTypes.length);
   });
 });
 
 describe("amountOf", () => {
-  const amount = toElement(`<div>${amountOf({ id, count: 3 })}</div>`);
+  const amount = toElement(
+    `<div>${amountOf({ type: itemType, count: 3 })}</div>`
+  );
 
   it("shows the count, then the icon, then the name", () => {
     expect(
@@ -30,6 +32,8 @@ describe("amountOf", () => {
   });
 
   it("names the item", () => {
-    expect(amount.querySelector(".label")?.textContent).toBe(itemLabels[id]);
+    expect(amount.querySelector(".label")?.textContent).toBe(
+      itemLabels[itemType]
+    );
   });
 });

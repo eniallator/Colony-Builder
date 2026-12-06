@@ -50,7 +50,7 @@ const renderRecipes = (world: World, id: EntityId) => {
             <span class="chips">${inputs
               .map(
                 input =>
-                  `<span class="chip" data-item="${input.id}">${amountOf(input)}</span>`
+                  `<span class="chip" data-item="${input.type}">${amountOf(input)}</span>`
               )
               .join("")}</span>
           </button>
@@ -58,7 +58,7 @@ const renderRecipes = (world: World, id: EntityId) => {
       ),
     (row, recipe, { inputs, outputs: [output] }) => {
       // The row is tinted by what it makes, which its first icon shows.
-      paintItemIcon(row, output.id);
+      paintItemIcon(row, output.type);
       const button = getElement<HTMLButtonElement>(".choose", row);
       button.setAttribute(
         "aria-pressed",
@@ -67,11 +67,11 @@ const renderRecipes = (world: World, id: EntityId) => {
       button.disabled = process.type === "active";
 
       for (const input of inputs) {
-        const chip = getElement(`.chip[data-item="${input.id}"]`, row);
-        paintItemIcon(chip, input.id);
+        const chip = getElement(`.chip[data-item="${input.type}"]`, row);
+        paintItemIcon(chip, input.type);
         chip.classList.toggle(
           "met",
-          (held[input.id]?.count ?? 0) >= input.count
+          (held[input.type]?.count ?? 0) >= input.count
         );
       }
     }

@@ -1,10 +1,6 @@
 import { getDataConfig } from "../../config/index.ts";
 import { facingDirOf, type Facing } from "../../facing.ts";
-import type {
-  ConveyorData,
-  StructureDataByType,
-  StructureType,
-} from "./types.ts";
+import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
 
 export interface Footprint {
   from: [x: number, y: number];
@@ -33,7 +29,7 @@ export const conveyorFootprint = (data: ConveyorData): Footprint =>
   conveyorSpan(data.facing, 0, conveyorLengthToTiles(data.length));
 
 export const structureFootprints: {
-  [T in StructureType]?: (data: StructureDataByType[T]) => Footprint;
+  [T in StructureType]?: (data: StructureOf<T>["data"]) => Footprint;
 } = { conveyor: conveyorFootprint };
 
 export const splitConveyor = (

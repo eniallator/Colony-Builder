@@ -30,9 +30,9 @@ const newTasks = (): [label: string, task: PickedTask][] => [
   ...getDataConfig()
     .placing.placeables.entries()
     .filter(([, placeable]) => placeable.type !== "pile")
-    .map(([itemId]): [string, PickedTask] => [
-      `Place ${itemLabels[itemId]}`,
-      { type: "placeItem", itemId },
+    .map(([itemType]): [string, PickedTask] => [
+      `Place ${itemLabels[itemType]}`,
+      { type: "placeItem", itemType },
     ])
     .toArray(),
 ];
@@ -83,7 +83,7 @@ export const describeTask = (
       ];
 
     case "placeItem":
-      return ["Place", placed(task.itemId, task.target.toArray())];
+      return ["Place", placed(task.itemType, task.target.toArray())];
 
     case "workProcess": {
       const type = world.entities.optGet(task.processor, "type");

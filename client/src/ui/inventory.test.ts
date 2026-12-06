@@ -1,11 +1,11 @@
 import {
   createItem,
   defaultDataConfig,
-  itemIds,
+  itemTypes,
   unsafeEntityId,
   World,
   type Inventory,
-  type ItemId,
+  type ItemType,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
@@ -26,11 +26,11 @@ import { createSystemArgs } from "#test/render";
 
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const [itemB] = itemIds;
+const [itemB] = itemTypes;
 const labelB = itemLabels[itemB];
 // Searching for B's label mustn't find A as well.
 const itemA =
-  itemIds.find(
+  itemTypes.find(
     id => !itemLabels[id].toLowerCase().includes(labelB.toLowerCase())
   ) ?? raise(new Error("Every label contains the one searched for"));
 const labelA = itemLabels[itemA];
@@ -54,12 +54,12 @@ const fullList = [
 
 const { placeables } = defaultDataConfig.placing;
 
-const itemWhich = (placeable: boolean): ItemId =>
-  itemIds.find(id => placeables.has(id) === placeable) ??
+const itemWhich = (placeable: boolean): ItemType =>
+  itemTypes.find(id => placeables.has(id) === placeable) ??
   raise(new Error(`No item with placeable: ${placeable}`));
 
 /** A stack of `id` big enough to place one, if it can be placed. */
-const enoughOf = (id: ItemId) =>
+const enoughOf = (id: ItemType) =>
   stackOf(placeables.get(id)?.cost ?? smallCount);
 
 const atlasWith = (sprites: Atlas["sprites"]): Atlas => ({
@@ -141,9 +141,9 @@ describe("renderInventoryList place buttons", () => {
   it.each([true, false])(
     "can be used if the item is placeable: %s",
     placeable => {
-      const itemId = itemWhich(placeable);
+      const itemType = itemWhich(placeable);
 
-      renderInventoryList(list, "", { [itemId]: enoughOf(itemId) });
+      renderInventoryList(list, "", { [itemType]: enoughOf(itemType) });
 
       expect(button().disabled).toBe(!placeable);
       expect(button().classList.contains("short")).toBe(false);
@@ -152,7 +152,7 @@ describe("renderInventoryList place buttons", () => {
 
   // An item which takes more than one to place.
   const costly =
-    itemIds.find(id => (placeables.get(id)?.cost ?? 0) > 1) ??
+    itemTypes.find(id => (placeables.get(id)?.cost ?? 0) > 1) ??
     raise(new Error("Nothing takes more than one to place"));
   const { cost, type } =
     placeables.get(costly) ?? raise(new Error("Not placeable"));
@@ -181,8 +181,8 @@ describe("renderInventoryList place buttons", () => {
   });
 
   it("cannot be used while the inventory is read only", () => {
-    const itemId = itemWhich(true);
-    const held = { [itemId]: enoughOf(itemId) };
+    const itemType = itemWhich(true);
+    const held = { [itemType]: enoughOf(itemType) };
 
     renderInventoryList(list, "", held, true);
     expect(button().disabled).toBe(true);
@@ -341,7 +341,7 @@ describe("inventoryTab render", () => {
     // A dropped item, so the inventory starts with only what is put in it here.
     const id = createItem(
       world,
-      { id: itemA, ...stackOf(bigCount) },
+      { type: itemA, ...stackOf(bigCount) },
       Vector.zero(2)
     );
 
@@ -399,7 +399,7 @@ describe("inventory dialog setup", () => {
   });
 
   /** A row of the open dialog's list, holding `id`. */
-  const listed = (id: ItemId) => {
+  const listed = (id: ItemType) => {
     const list = getElement<HTMLUListElement>("ul", element);
     renderInventoryList(list, "", { [id]: enoughOf(id) });
     element.open = true;
@@ -412,13 +412,13 @@ describe("inventory dialog setup", () => {
   it("has the player pick where to place an item, closing the dialog", () => {
     const entityId = unsafeEntityId(1);
     state.playerId = entityId;
-    const itemId = itemWhich(true);
+    const itemType = itemWhich(true);
 
-    clickOn(getElement(".place .px-icon", listed(itemId)));
+    clickOn(getElement(".place .px-icon", listed(itemType)));
 
     expect(state.picking.value).toEqual({
       type: "placeItem",
-      itemId,
+      itemType,
       entityId,
     });
     expect(element.open).toBe(false);
@@ -453,13 +453,13 @@ describe("inventory dialog setup", () => {
 
   it("has the player drop an item, keeping the dialog open", () => {
     state.playerId = unsafeEntityId(1);
-    const itemId = itemWhich(false);
+    const itemType = itemWhich(false);
 
-    clickOn(getElement(".drop .px-icon", listed(itemId)));
+    clickOn(getElement(".drop .px-icon", listed(itemType)));
 
     expect(state.send).toHaveBeenCalledExactlyOnceWith({
       type: "dropItem",
-      itemId,
+      itemType,
     });
     expect(state.picking.value).toBeNull();
     expect(element.open).toBe(true);

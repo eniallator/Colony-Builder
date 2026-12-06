@@ -9,7 +9,7 @@ import {
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
-import { encItemId } from "../item/types.ts";
+import { encItemType } from "../item/types.ts";
 import { encRecipeId } from "../process/recipes.ts";
 import { encTask, encTaskId, encTaskMode } from "../task/types.ts";
 import { encTime } from "../time.ts";
@@ -74,7 +74,7 @@ export type SetTaskMode = EncodableType<typeof encSetTaskMode>;
 // Has the player drop one of an item at their feet.
 export const encDropItemMessage = encObjectOf({
   type: encExact("dropItem"),
-  itemId: encItemId,
+  itemType: encItemType,
 });
 export type DropItemMessage = EncodableType<typeof encDropItemMessage>;
 

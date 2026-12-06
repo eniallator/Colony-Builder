@@ -2,7 +2,7 @@ import {
   getDataConfig,
   placeableAt,
   type EntityId,
-  type ItemId,
+  type ItemType,
   type Task,
   type Tile,
   type World,
@@ -16,7 +16,7 @@ import { itemLabels } from "./item.ts";
 export type PickedTask =
   | { type: "gather" }
   | { type: "dropInventory" }
-  | { type: "placeItem"; itemId: ItemId }
+  | { type: "placeItem"; itemType: ItemType }
   | { type: "workProcess" };
 
 /** What the player is picking a target for, and whose task list it will join. */
@@ -94,9 +94,9 @@ export const pickedTask = (
         : null;
 
     case "placeItem": {
-      const { itemId } = picking;
-      return worldPos != null && placeableAt(world, itemId, worldPos) != null
-        ? { type: "placeItem", itemId, target: worldPos }
+      const { itemType } = picking;
+      return worldPos != null && placeableAt(world, itemType, worldPos) != null
+        ? { type: "placeItem", itemType, target: worldPos }
         : null;
     }
 
@@ -123,11 +123,11 @@ export const describePicking = (picked: PickedTask): string => {
       return "Picking where to drop";
 
     case "placeItem": {
-      const { itemId } = picked;
+      const { itemType } = picked;
       // Rock goes down as a pile, so that's what's being placed.
-      return getDataConfig().placing.placeables.get(itemId)?.type === "pile"
+      return getDataConfig().placing.placeables.get(itemType)?.type === "pile"
         ? "Placing Pile"
-        : `Placing ${itemLabels[itemId]}`;
+        : `Placing ${itemLabels[itemType]}`;
     }
 
     case "workProcess":

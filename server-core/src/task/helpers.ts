@@ -19,8 +19,8 @@ export const randIntRange = (
 ): number => Math.round(start + Math.random() ** exp * (end - start));
 
 /** The item a drop gives this time. */
-export const rollDrop = ({ id, count }: Drop): Item => ({
-  id,
+export const rollDrop = ({ type: tpe, count }: Drop): Item => ({
+  type: tpe,
   count:
     count.type === "constant"
       ? count.value

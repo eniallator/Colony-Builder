@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { itemIds } from "../../item/types.ts";
+import { itemTypes } from "../../item/types.ts";
 import { World } from "../index.ts";
 import { createItem } from "./item.ts";
 import { createPile, pileAt } from "./pile.ts";
@@ -24,8 +24,8 @@ describe("pileAt", () => {
   it("finds no pile beside one, nor in whatever else lies there", () => {
     const world = new World();
     createPile(world, spot.copy().add([1, 0]));
-    const [itemId] = itemIds;
-    createItem(world, { id: itemId, count: 1 }, centre.copy());
+    const [itemType] = itemTypes;
+    createItem(world, { type: itemType, count: 1 }, centre.copy());
 
     expect(pileAt(world, spot)).toBeUndefined();
   });

@@ -2,7 +2,7 @@ import {
   createPlayer,
   createRobot,
   defaultDataConfig,
-  itemIds,
+  itemTypes,
   regionPosToId,
   tiles,
   tileToId,
@@ -46,23 +46,23 @@ vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 const { placeables } = defaultDataConfig.placing;
 
 // One which goes anywhere, and is previewed where the pointer is.
-const itemId =
-  itemIds.find(id => {
-    const found = placeables.get(id);
+const itemType =
+  itemTypes.find(tpe => {
+    const found = placeables.get(tpe);
     return found?.rules.length === 0 && found.type !== "pile";
   }) ?? raise(new Error("Nothing can be placed anywhere"));
-const placeable = placeables.get(itemId) ?? raise(new Error("Not placeable"));
+const placeable = placeables.get(itemType) ?? raise(new Error("Not placeable"));
 const [, sprite] = previewSpritesOf(placeable);
-const placing: PickedTask = { type: "placeItem", itemId };
+const placing: PickedTask = { type: "placeItem", itemType };
 
 /** The item which goes down as a pile, and what placing it takes. */
 const pileItem =
-  itemIds.find(id => placeables.get(id)?.type === "pile") ??
+  itemTypes.find(tpe => placeables.get(tpe)?.type === "pile") ??
   raise(new Error("Nothing places a pile"));
 const pileCost =
   placeables.get(pileItem)?.cost ?? raise(new Error("Not placeable"));
 const unplaceable =
-  itemIds.find(id => !placeables.has(id)) ??
+  itemTypes.find(tpe => !placeables.has(tpe)) ??
   raise(new Error("Everything can be placed"));
 
 describe("previewSpritesOf", () => {
@@ -119,7 +119,7 @@ describe("renderPickingHud", () => {
     const world = new World();
     const playerId = createPlayer(world);
     world.entities.add(playerId, "inventory", {
-      [itemId]: { count: placeable.cost },
+      [itemType]: { count: placeable.cost },
     });
     const entityId = forRobot ? createRobot(world) : playerId;
     const picking: Picking = { ...picked, entityId };
@@ -222,7 +222,7 @@ describe("renderPickingHud", () => {
     expect(send).toHaveBeenCalledExactlyOnceWith({
       type: "addTasks",
       id: playerId,
-      tasks: [{ type: "placeItem", itemId, target: worldPos }],
+      tasks: [{ type: "placeItem", itemType, target: worldPos }],
     });
     expect(args.picking.value).toBeNull();
     expect(alert.hidden).toBe(true);
@@ -291,11 +291,11 @@ describe("renderPickingHud", () => {
   });
 
   it("stops for an item which can't be placed at all", () => {
-    expectStopped(setup({ type: "placeItem", itemId: unplaceable }));
+    expectStopped(setup({ type: "placeItem", itemType: unplaceable }));
   });
 
   describe("placing a pile", () => {
-    const pile: PickedTask = { type: "placeItem", itemId: pileItem };
+    const pile: PickedTask = { type: "placeItem", itemType: pileItem };
 
     /** The player picking where to put a pile, holding `count` of its item. */
     const holding = (count: number, zoom: number = 4) => {

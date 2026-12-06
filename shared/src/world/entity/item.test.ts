@@ -1,13 +1,13 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { itemIds, type Item } from "../../item/types.ts";
+import { itemTypes, type Item } from "../../item/types.ts";
 import { World } from "../index.ts";
 import { createItem } from "./item.ts";
 
 describe("createItem", () => {
-  const [itemId] = itemIds;
-  const item: Item = { id: itemId, count: 1 };
+  const [itemType] = itemTypes;
+  const item: Item = { type: itemType, count: 1 };
 
   it("spawns a pickable, conveyable item holding the given item", () => {
     const world = new World();
@@ -18,7 +18,7 @@ describe("createItem", () => {
     expect(world.entities.get(id, "canPickup")).toBe(true);
     expect(world.entities.get(id, "conveyable")).toBe(true);
     expect(world.entities.get(id, "inventory")).toEqual({
-      [itemId]: { count: item.count },
+      [itemType]: { count: item.count },
     });
     expect(world.entities.optGet(id, "speed")).toBeUndefined();
   });

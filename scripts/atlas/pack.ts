@@ -3,9 +3,11 @@ import type { TypeFromGuard } from "deep-guards";
 import { raise } from "niall-utils/core";
 
 import type { Cell, isAtlasJson } from "../../client/src/render/atlas.ts";
+import { defaultDataConfig } from "../../shared/src/index.ts";
 import { byteAt, TILE, tilesTall, type Pixels } from "./core.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
+import { cloudMap } from "./sprites/fog.ts";
 
 /** What `atlas.json` holds, as the client checks it. */
 type AtlasJson = TypeFromGuard<typeof isAtlasJson>;
@@ -179,6 +181,13 @@ export const writeAtlas = (
   const [fogTile = raise(new Error("There is no fog sprite"))] =
     sprites.find(({ name }) => name === "fog")?.frames ?? [];
   writeFileSync(new URL("fog.png", OUT_DIR), encodePng(TILE, TILE, fogTile));
+  // Zoomed too far out for the fog tile, the fog is this map of cloud instead,
+  // a pixel to each tile.
+  const { cloudTiles } = defaultDataConfig.fog;
+  writeFileSync(
+    new URL("fog_clouds.png", OUT_DIR),
+    encodePng(cloudTiles, cloudTiles, cloudMap(cloudTiles))
+  );
   // atlas.json: `sprites[name] = { mode, cells: [[col, row], ...], colour:
   // "#rrggbb", ground, rows?, frameSec?, stepPx?, raise? }`. `rows` is how many tiles
   // tall each frame is (left out when 1); a cell is the frame's top-left tile.

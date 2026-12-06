@@ -31,8 +31,9 @@ export const PALETTE = {
 
   // --- Fog (where the world isn't known) ---
   // Neutral greys, dim and clear of every ground's hue, so it reads as beyond
-  // the world.
-  fog: ["#2a2a2c", "#363638", "#444446"],
+  // the world. Deep to light: the fog tile uses the ends and the middle, and
+  // the clouds it shows zoomed far out step through all five.
+  fog: ["#2a2a2c", "#303032", "#363638", "#3d3d3f", "#444446"],
 
   // --- Resources ---
   ore: ["#6c7f93", "#9fb4c8", "#cbd9e5"],

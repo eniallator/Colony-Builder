@@ -72,7 +72,7 @@ describe("recipesTab render", () => {
     shown(IDLE_PROCESS);
 
     expect(text(getElement(".made", rowOf(recipe)))).toBe(
-      `${made.count}x ${itemLabels[made.id]}`
+      `${made.count}x ${itemLabels[made.type]}`
     );
   });
 
@@ -85,7 +85,7 @@ describe("recipesTab render", () => {
 
     expect(chips).toEqual(
       recipes[recipe].inputs.map(
-        ({ id, count }) => `${count}x ${itemLabels[id]}`
+        ({ type: tpe, count }) => `${count}x ${itemLabels[tpe]}`
       )
     );
   });
@@ -110,18 +110,18 @@ describe("recipesTab render", () => {
   });
 
   it("marks the materials which are held", () => {
-    const { id: itemId, count } = firstInput;
-    shown(IDLE_PROCESS, { [itemId]: { count } });
+    const { type: itemType, count } = firstInput;
+    shown(IDLE_PROCESS, { [itemType]: { count } });
 
-    const chip = getElement(`.chip[data-item="${itemId}"]`, rowOf(recipe));
+    const chip = getElement(`.chip[data-item="${itemType}"]`, rowOf(recipe));
     expect(chip.classList.contains("met")).toBe(true);
   });
 
   it("leaves the materials which aren't held unmarked", () => {
-    const { id: itemId, count } = firstInput;
-    shown(IDLE_PROCESS, { [itemId]: { count: count - 1 } });
+    const { type: itemType, count } = firstInput;
+    shown(IDLE_PROCESS, { [itemType]: { count: count - 1 } });
 
-    const chip = getElement(`.chip[data-item="${itemId}"]`, rowOf(recipe));
+    const chip = getElement(`.chip[data-item="${itemType}"]`, rowOf(recipe));
     expect(chip.classList.contains("met")).toBe(false);
   });
 

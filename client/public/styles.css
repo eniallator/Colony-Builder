@@ -91,16 +91,16 @@ main[data-screen="game"] > section[data-screen="game"] {
 /* The fog which shows wherever the canvas has nothing drawn. The canvas is clear
    there, and the browser repeats and moves the texture, rather than the canvas
    filling the whole view with it each frame. renderFogBackdrop sets where the
-   world's origin is (--fog-x, --fog-y) and the size of a tile (--fog-px); the
-   defaults are the loading screen's. */
+   world's origin is (--fog-x, --fog-y) and the size the image repeats at
+   (--fog-px); the defaults are the loading screen's. */
 #fog {
   --fog-px: calc(var(--art-px) * 16);
   --fog-x: 0px;
   --fog-y: 0px;
   --fog-image: var(--fog-tile);
   position: absolute;
-  /* A tile larger each way than the view, so sliding it by how far into a tile
-     the origin is always covers the view. */
+  /* A repeat larger each way than the view, so sliding it by how far into a
+     repeat the origin is always covers the view. */
   inset: calc(var(--fog-px) * -1) 0 0 calc(var(--fog-px) * -1);
   transform: translate(var(--fog-x), var(--fog-y));
   will-change: transform;
@@ -246,6 +246,8 @@ canvas {
   /* The fog tile has a file of its own, as the loading screen is up before the
      atlas, whose location the server's config gives, can be fetched. */
   --fog-tile: url("./textures/fog.png");
+  /* The map of cloud the fog is when zoomed too far out for its tile. */
+  --fog-clouds: url("./textures/fog_clouds.png");
   /* CSS size of one art pixel. Set from the display scale by
      ui/ui-textures.ts so it is a whole number of device pixels. */
   --art-px: 2px;

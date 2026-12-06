@@ -1,3 +1,4 @@
+import type { ReadonlyNonEmptyArray } from "niall-utils/core";
 import { mapObject } from "niall-utils/data";
 
 import {
@@ -29,41 +30,49 @@ export const itemRegistry = {
 } as const satisfies Record<string, BinaryEncodable>;
 
 type ItemRegistry = typeof itemRegistry;
-export type ItemData<Id extends keyof ItemRegistry> = EncodableType<
-  ItemRegistry[Id]
+export type ItemData<T extends keyof ItemRegistry> = EncodableType<
+  ItemRegistry[T]
 >;
 
-type RegistryItemId = keyof typeof itemRegistry;
+type RegistryItemType = keyof typeof itemRegistry;
 
-export const itemIds = Object.keys(itemRegistry) as unknown as readonly [
-  RegistryItemId,
-  RegistryItemId,
-  ...RegistryItemId[],
-];
+export const itemTypes = Object.keys(
+  itemRegistry
+) as unknown as ReadonlyNonEmptyArray<RegistryItemType>;
 
-export const encItemId = encOneOf(itemIds);
-export type ItemId = EncodableType<typeof encItemId>;
+export const encItemType = encOneOf(itemTypes);
+export type ItemType = EncodableType<typeof encItemType>;
 
 const encCount = encNumber("u32");
 
-const encItemOf = <const Id extends ItemId>(id: Id) =>
-  encObjectOf({ id: encExact(id), count: encCount, data: itemRegistry[id] });
+const encItemOf = <const T extends ItemType>(tpe: T) =>
+  encObjectOf({
+    type: encExact(tpe),
+    count: encCount,
+    data: itemRegistry[tpe],
+  });
 
-type ItemOf<Id extends ItemId> = Id extends ItemId
-  ? // no-named-type: nothing exported names the item of one id, which is what encItemOf gives.
-    EncodableType<ReturnType<typeof encItemOf<Id>>>
+type ItemOf<T extends ItemType> = T extends ItemType
+  ? // no-named-type: nothing exported names the item of one type, which is what encItemOf gives.
+    EncodableType<ReturnType<typeof encItemOf<T>>>
   : never;
 
-export const encItem = encUnionOf<ItemOf<ItemId>[]>(...itemIds.map(encItemOf));
+export const encItem = encUnionOf<ItemOf<ItemType>[]>(
+  ...itemTypes.map(encItemOf)
+);
 export type Item = EncodableType<typeof encItem>;
 
 export type Inventory = {
-  [Id in ItemId]?: Omit<Extract<Item, { id: Id }>, "id"> | undefined;
+  [T in ItemType]?: Omit<Extract<Item, { type: T }>, "type"> | undefined;
 };
 export const encInventory = encObjectOf(
   mapObject<
     ItemRegistry,
-    { [Id in ItemId]: OptionalEncodable<Omit<Extract<Item, { id: Id }>, "id">> }
+    {
+      [T in ItemType]: OptionalEncodable<
+        Omit<Extract<Item, { type: T }>, "type">
+      >;
+    }
   >(itemRegistry, ([key, encData]) => [
     key,
     encOptional(encObjectOf({ count: encCount, data: encData })),

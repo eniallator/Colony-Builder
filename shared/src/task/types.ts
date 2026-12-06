@@ -3,7 +3,7 @@ import { tuple, unsafeTag, type Tagged } from "niall-utils/core";
 
 import {
   binaryEncodable,
-  codF32,
+  codNumber,
   encExact,
   encMapOf,
   encNumber,
@@ -15,7 +15,7 @@ import {
   encVec2,
   type EncodableWritableType,
 } from "../encoding/index.ts";
-import { encItemId } from "../item/types.ts";
+import { encItemType } from "../item/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { encRegionId, encSubRegionId } from "../world/region.ts";
 
@@ -23,7 +23,7 @@ const encEndsAt = encOptional(
   binaryEncodable(
     (value): value is number =>
       isNumber(value) && Number.isFinite(value) && value >= 0,
-    codF32
+    codNumber.f32
   )
 );
 
@@ -57,7 +57,7 @@ export type DropInventory = EncodableWritableType<typeof encDropInventory>;
 
 export const encPlaceItem = encObjectOf({
   type: encExact("placeItem"),
-  itemId: encItemId,
+  itemType: encItemType,
   target: encVec2,
 });
 export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;

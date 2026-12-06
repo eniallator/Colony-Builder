@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
-import { itemIds } from "../item/index.ts";
+import { itemTypes } from "../item/index.ts";
 import { allEntityTypes } from "../world/index.ts";
 import { encRecipeId, recipeIds } from "./recipes.ts";
 
@@ -13,8 +13,8 @@ describe("the default recipes", () => {
 
     expect(inputs.length).toBeGreaterThan(0);
     expect(outputs.length).toBeGreaterThan(0);
-    for (const { id: itemId, count } of [...inputs, ...outputs]) {
-      expect(itemIds).toContain(itemId);
+    for (const { type: itemType, count } of [...inputs, ...outputs]) {
+      expect(itemTypes).toContain(itemType);
       expect(count).toBeGreaterThan(0);
     }
   });

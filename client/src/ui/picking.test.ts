@@ -1,7 +1,7 @@
 import {
   createPile,
   defaultDataConfig,
-  itemIds,
+  itemTypes,
   regionPosToId,
   tiles,
   tileToId,
@@ -25,14 +25,14 @@ import {
 const { placeables } = defaultDataConfig.placing;
 
 // One which goes anywhere.
-const itemId =
-  itemIds.find(id => {
-    const found = placeables.get(id);
+const itemType =
+  itemTypes.find(tpe => {
+    const found = placeables.get(tpe);
     return found?.rules.length === 0 && found.type !== "pile";
   }) ?? raise(new Error("Nothing can be placed anywhere"));
 /** The item which goes down as a pile. */
 const pileItem =
-  itemIds.find(id => placeables.get(id)?.type === "pile") ??
+  itemTypes.find(tpe => placeables.get(tpe)?.type === "pile") ??
   raise(new Error("Nothing places a pile"));
 const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
@@ -157,20 +157,22 @@ describe("pickedTask", () => {
   });
 
   it("places the item on the spot picked", () => {
-    expect(picked({ type: "placeItem", itemId }, at())).toEqual({
+    expect(picked({ type: "placeItem", itemType }, at())).toEqual({
       type: "placeItem",
-      itemId,
+      itemType,
       target: worldPos,
     });
-    expect(picked({ type: "placeItem", itemId }, at(null, null))).toBeNull();
+    expect(picked({ type: "placeItem", itemType }, at(null, null))).toBeNull();
   });
 
   it("places nothing where it is not allowed", () => {
     const unplaceable =
-      itemIds.find(id => !placeables.has(id)) ??
+      itemTypes.find(tpe => !placeables.has(tpe)) ??
       raise(new Error("Everything can be placed"));
 
-    expect(picked({ type: "placeItem", itemId: unplaceable }, at())).toBeNull();
+    expect(
+      picked({ type: "placeItem", itemType: unplaceable }, at())
+    ).toBeNull();
   });
 
   it("works what is picked if it can process", () => {
@@ -211,8 +213,8 @@ describe("describePicking", () => {
   it.each([
     [{ type: "gather" }, "Picking what to gather"],
     [{ type: "dropInventory" }, "Picking where to drop"],
-    [{ type: "placeItem", itemId }, `Placing ${itemLabels[itemId]}`],
-    [{ type: "placeItem", itemId: pileItem }, "Placing Pile"],
+    [{ type: "placeItem", itemType }, `Placing ${itemLabels[itemType]}`],
+    [{ type: "placeItem", itemType: pileItem }, "Placing Pile"],
     [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {
     expect(describePicking(task)).toBe(text);

@@ -2,12 +2,14 @@ import type { ReadonlyNonEmptyArray } from "niall-utils/core";
 
 import { encWithConfig } from "../../config/index.ts";
 import {
+  encExact,
   encMapOf,
   encNumber,
   encObjectOf,
-  encRegistryValues,
+  encOneOf,
   encTransform,
   encUndefined,
+  encUnionOf,
   isIntegerIn,
   type BinaryEncodable,
   type EncodableType,
@@ -43,28 +45,38 @@ export const structureRegistry = {
   conveyor: encConveyor,
 } as const satisfies Record<string, BinaryEncodable>;
 
-export const encStructureData = encRegistryValues(structureRegistry);
-export type StructureData = EncodableType<typeof encStructureData>;
+type StructureRegistry = typeof structureRegistry;
+export type StructureTypeData<T extends keyof StructureRegistry> =
+  EncodableType<StructureRegistry[T]>;
 
-export type StructureType = StructureData["type"];
+type RegistryStructureType = keyof typeof structureRegistry;
 
 export const structureTypes = Object.keys(
   structureRegistry
-) as unknown as ReadonlyNonEmptyArray<StructureType>;
+) as unknown as ReadonlyNonEmptyArray<RegistryStructureType>;
 
-export type StructureDataByType = {
-  [T in StructureType]: Extract<StructureData, { type: T }>["data"];
-};
+export const encStructureType = encOneOf(structureTypes);
+export type StructureType = EncodableType<typeof encStructureType>;
 
-export type StructureOf<T extends StructureType> = StructureData & {
-  type: T;
-  data: StructureDataByType[T];
-};
+const encStructureOf = <const T extends StructureType>(tpe: T) =>
+  encObjectOf({ type: encExact(tpe), data: structureRegistry[tpe] });
+
+export type StructureOf<T extends StructureType> = T extends StructureType
+  ? // no-named-type: nothing exported names the structure of one type, which is what encStructureOf gives.
+    EncodableType<ReturnType<typeof encStructureOf<T>>>
+  : never;
+
+export const encStructureData = encUnionOf<StructureOf<StructureType>[]>(
+  ...(structureTypes.map(encStructureOf) as unknown as BinaryEncodable<
+    StructureOf<StructureType>
+  >[])
+);
+export type StructureData = EncodableType<typeof encStructureData>;
 
 export const isStructureOfType = <T extends StructureType>(
   structure: StructureData,
-  type: T
-): structure is StructureOf<T> => structure.type === type;
+  tpe: T
+): structure is StructureOf<T> => structure.type === tpe;
 
 export const encRegionStructures = encMapOf(encSubRegionId, encStructureData);
 export type RegionStructures = EncodableType<typeof encRegionStructures>;

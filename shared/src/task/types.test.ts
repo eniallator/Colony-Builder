@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { itemIds } from "../item/types.ts";
+import { itemTypes } from "../item/types.ts";
 import { regionPosToId, subRegionPosToId } from "../world/region.ts";
 import {
   encGatherStructure,
@@ -37,7 +37,7 @@ const dropInventory: Task = {
 
 const placeItem: Task = {
   type: "placeItem",
-  itemId: itemIds[0],
+  itemType: itemTypes[0],
   target: Vector.create(5.5, 6),
 };
 

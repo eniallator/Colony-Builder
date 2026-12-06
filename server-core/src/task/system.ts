@@ -69,7 +69,7 @@ export const isValidTask = (world: World, task: Task): boolean => {
       return true;
 
     case "placeItem":
-      return placeableAt(world, task.itemId, task.target) != null;
+      return placeableAt(world, task.itemType, task.target) != null;
 
     case "workProcess":
       return world.entities.optGet(task.processor, "process") != null;
@@ -190,10 +190,10 @@ const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
 
 const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   const { entity, task, world } = ctx;
-  const { itemId, target } = task;
+  const { itemType, target } = task;
   const { inventory } = entity;
-  const held = inventory?.[itemId];
-  const placeable = placeableAt(world, itemId, target);
+  const held = inventory?.[itemType];
+  const placeable = placeableAt(world, itemType, target);
   // Not enough left to place, or the spot no longer allows it.
   if (
     inventory == null ||
@@ -208,7 +208,7 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
     return { done: false, changed: false };
   }
 
-  takeFromInventory(inventory, itemId, placeable.cost);
+  takeFromInventory(inventory, itemType, placeable.cost);
   place(world, placeable, target.copy());
   return { done: true };
 };
@@ -235,8 +235,9 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   // The materials go into the work as it starts.
   if (process.type === "queued") {
     const inventory = world.entities.get(processor, "inventory");
-    for (const { id, count } of processing.recipes[process.recipe].inputs) {
-      takeFromInventory(inventory, id, count);
+    for (const { type: tpe, count } of processing.recipes[process.recipe]
+      .inputs) {
+      takeFromInventory(inventory, tpe, count);
     }
     world.entities.add(processor, "inventory", inventory);
   }

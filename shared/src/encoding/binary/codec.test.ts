@@ -6,12 +6,6 @@ import {
   codBoolean,
   codEntries,
   codExact,
-  codF16,
-  codF32,
-  codF64,
-  codI8,
-  codI16,
-  codI32,
   codMapOf,
   codNumber,
   codObjectOf,
@@ -23,9 +17,6 @@ import {
   codTagged,
   codTransform,
   codTupleOf,
-  codU8,
-  codU16,
-  codU32,
   codUInt,
   codUnionOf,
   isPrecision,
@@ -47,96 +38,115 @@ const read = <T extends CodecValue>(codec: BinaryCodec<T>, bytes: number[]) => {
 };
 
 describe("codNumber", () => {
-  it("gives the codec with the given name", () => {
-    expect(codNumber("i8")).toBe(codI8);
-    expect(codNumber("i16")).toBe(codI16);
-    expect(codNumber("i32")).toBe(codI32);
-    expect(codNumber("u8")).toBe(codU8);
-    expect(codNumber("u16")).toBe(codU16);
-    expect(codNumber("u32")).toBe(codU32);
-    expect(codNumber("f16")).toBe(codF16);
-    expect(codNumber("f32")).toBe(codF32);
-    expect(codNumber("f64")).toBe(codF64);
+  it("has a codec as wide as each name says", () => {
+    expect(
+      Object.entries(codNumber).map(([name, codec]) => [name, codec.size(0)])
+    ).toEqual([
+      ["i8", 1],
+      ["i16", 2],
+      ["i32", 4],
+      ["u8", 1],
+      ["u16", 2],
+      ["u32", 4],
+      ["f16", 2],
+      ["f32", 4],
+      ["f64", 8],
+    ]);
   });
 });
 
-describe("codU8", () => {
+describe("codNumber.u8", () => {
   it("is one byte wide", () => {
-    expect(codU8.size(0)).toBe(1);
-    expect(write(codU8, 0xab)).toEqual([0xab]);
+    expect(codNumber.u8.size(0)).toBe(1);
+    expect(write(codNumber.u8, 0xab)).toEqual([0xab]);
   });
 
   it("reads a byte and advances the cursor", () => {
-    expect(read(codU8, [200])).toEqual({ value: 200, pos: 1 });
+    expect(read(codNumber.u8, [200])).toEqual({ value: 200, pos: 1 });
   });
 });
 
 describe("signed integer codecs", () => {
   it("are as wide as their name says, little-endian", () => {
-    expect([codI8.size(0), codI16.size(0), codI32.size(0)]).toEqual([1, 2, 4]);
-    expect(write(codI8, -1)).toEqual([0xff]);
-    expect(write(codI16, -2)).toEqual([0xfe, 0xff]);
-    expect(write(codI32, -2)).toEqual([0xfe, 0xff, 0xff, 0xff]);
+    expect([
+      codNumber.i8.size(0),
+      codNumber.i16.size(0),
+      codNumber.i32.size(0),
+    ]).toEqual([1, 2, 4]);
+    expect(write(codNumber.i8, -1)).toEqual([0xff]);
+    expect(write(codNumber.i16, -2)).toEqual([0xfe, 0xff]);
+    expect(write(codNumber.i32, -2)).toEqual([0xfe, 0xff, 0xff, 0xff]);
   });
 
   it("reads negative values and advances the cursor", () => {
-    expect(read(codI8, [0x80])).toEqual({ value: -128, pos: 1 });
-    expect(read(codI16, [0x00, 0x80])).toEqual({ value: -32768, pos: 2 });
-    expect(read(codI32, [0, 0, 0, 0x80])).toEqual({
+    expect(read(codNumber.i8, [0x80])).toEqual({ value: -128, pos: 1 });
+    expect(read(codNumber.i16, [0x00, 0x80])).toEqual({
+      value: -32768,
+      pos: 2,
+    });
+    expect(read(codNumber.i32, [0, 0, 0, 0x80])).toEqual({
       value: -(2 ** 31),
       pos: 4,
     });
   });
 });
 
-describe("codU16", () => {
+describe("codNumber.u16", () => {
   it("is two bytes wide, little-endian", () => {
-    expect(codU16.size(0)).toBe(2);
-    expect(write(codU16, 0x0102)).toEqual([2, 1]);
+    expect(codNumber.u16.size(0)).toBe(2);
+    expect(write(codNumber.u16, 0x0102)).toEqual([2, 1]);
   });
 
   it("reads little-endian and advances the cursor", () => {
-    expect(read(codU16, [2, 1])).toEqual({ value: 0x0102, pos: 2 });
+    expect(read(codNumber.u16, [2, 1])).toEqual({ value: 0x0102, pos: 2 });
   });
 
   it("round-trips the full range", () => {
-    expect(read(codU16, write(codU16, 0xffff)).value).toBe(0xffff);
-    expect(read(codU16, write(codU16, 0)).value).toBe(0);
+    expect(read(codNumber.u16, write(codNumber.u16, 0xffff)).value).toBe(
+      0xffff
+    );
+    expect(read(codNumber.u16, write(codNumber.u16, 0)).value).toBe(0);
   });
 
   it("throws when reading past the end of the buffer", () => {
-    expect(() => read(codU16, [1])).toThrow(RangeError);
+    expect(() => read(codNumber.u16, [1])).toThrow(RangeError);
   });
 });
 
-describe("codF16", () => {
+describe("codNumber.f16", () => {
   it("is two bytes wide, little-endian", () => {
-    expect(codF16.size(0)).toBe(2);
-    expect(write(codF16, 1)).toEqual([0x00, 0x3c]);
+    expect(codNumber.f16.size(0)).toBe(2);
+    expect(write(codNumber.f16, 1)).toEqual([0x00, 0x3c]);
   });
 
   it("reads little-endian and advances the cursor", () => {
-    expect(read(codF16, [0x00, 0x3e])).toEqual({ value: 1.5, pos: 2 });
+    expect(read(codNumber.f16, [0x00, 0x3e])).toEqual({ value: 1.5, pos: 2 });
   });
 
   it("round-trips non-finite values", () => {
-    expect(read(codF16, write(codF16, -Infinity)).value).toBe(-Infinity);
-    expect(read(codF16, write(codF16, Number.NaN)).value).toBeNaN();
+    expect(read(codNumber.f16, write(codNumber.f16, -Infinity)).value).toBe(
+      -Infinity
+    );
+    expect(
+      read(codNumber.f16, write(codNumber.f16, Number.NaN)).value
+    ).toBeNaN();
   });
 
   it("loses precision beyond half-float range", () => {
-    expect(read(codF16, write(codF16, 0.1)).value).not.toBe(0.1);
-    expect(read(codF16, write(codF16, 70000)).value).toBe(Infinity);
+    expect(read(codNumber.f16, write(codNumber.f16, 0.1)).value).not.toBe(0.1);
+    expect(read(codNumber.f16, write(codNumber.f16, 70000)).value).toBe(
+      Infinity
+    );
   });
 });
 
 describe("chooseUIntCod", () => {
   it.each([
-    [0, codU8],
-    [255, codU8],
-    [256, codU16],
-    [65535, codU16],
-    [65536, codU32],
+    [0, codNumber.u8],
+    [255, codNumber.u8],
+    [256, codNumber.u16],
+    [65535, codNumber.u16],
+    [65536, codNumber.u32],
   ])("picks the narrowest codec for %i", (value, expected) => {
     expect(chooseUIntCod(value)).toBe(expected);
   });
@@ -180,61 +190,71 @@ describe("codOneOf", () => {
   });
 });
 
-describe("codU32", () => {
+describe("codNumber.u32", () => {
   it("is four bytes wide, little-endian", () => {
-    expect(codU32.size(0)).toBe(4);
-    expect(write(codU32, 0x01020304)).toEqual([4, 3, 2, 1]);
+    expect(codNumber.u32.size(0)).toBe(4);
+    expect(write(codNumber.u32, 0x01020304)).toEqual([4, 3, 2, 1]);
   });
 
   it("reads little-endian and advances the cursor", () => {
-    expect(read(codU32, [4, 3, 2, 1])).toEqual({ value: 0x01020304, pos: 4 });
+    expect(read(codNumber.u32, [4, 3, 2, 1])).toEqual({
+      value: 0x01020304,
+      pos: 4,
+    });
   });
 
   it("writes consecutive values from the cursor position", () => {
     const cursor = { view: new DataView(new ArrayBuffer(5)), pos: 0 };
-    codU8.write(cursor, 7);
-    codU32.write(cursor, 9);
+    codNumber.u8.write(cursor, 7);
+    codNumber.u32.write(cursor, 9);
 
     expect(cursor.pos).toBe(5);
     expect([...new Uint8Array(cursor.view.buffer)]).toEqual([7, 9, 0, 0, 0]);
   });
 
   it("throws when reading past the end of the buffer", () => {
-    expect(() => read(codU32, [1, 2])).toThrow(RangeError);
+    expect(() => read(codNumber.u32, [1, 2])).toThrow(RangeError);
   });
 });
 
-describe("codF32", () => {
+describe("codNumber.f32", () => {
   it("is four bytes wide, little-endian", () => {
-    expect(codF32.size(0)).toBe(4);
-    expect(write(codF32, 1)).toEqual([0, 0, 0x80, 0x3f]);
+    expect(codNumber.f32.size(0)).toBe(4);
+    expect(write(codNumber.f32, 1)).toEqual([0, 0, 0x80, 0x3f]);
   });
 
   it("reads little-endian and advances the cursor", () => {
-    expect(read(codF32, [0, 0, 0xc0, 0x3f])).toEqual({ value: 1.5, pos: 4 });
+    expect(read(codNumber.f32, [0, 0, 0xc0, 0x3f])).toEqual({
+      value: 1.5,
+      pos: 4,
+    });
   });
 
   it("round-trips non-finite values", () => {
-    expect(read(codF32, write(codF32, Infinity)).value).toBe(Infinity);
-    expect(read(codF32, write(codF32, Number.NaN)).value).toBeNaN();
+    expect(read(codNumber.f32, write(codNumber.f32, Infinity)).value).toBe(
+      Infinity
+    );
+    expect(
+      read(codNumber.f32, write(codNumber.f32, Number.NaN)).value
+    ).toBeNaN();
   });
 });
 
-describe("codF64", () => {
+describe("codNumber.f64", () => {
   it("is eight bytes wide, little-endian", () => {
-    expect(codF64.size(0)).toBe(8);
-    expect(write(codF64, 1)).toEqual([0, 0, 0, 0, 0, 0, 0xf0, 0x3f]);
+    expect(codNumber.f64.size(0)).toBe(8);
+    expect(write(codNumber.f64, 1)).toEqual([0, 0, 0, 0, 0, 0, 0xf0, 0x3f]);
   });
 
   it("reads little-endian and advances the cursor", () => {
-    expect(read(codF64, [0, 0, 0, 0, 0, 0, 0xf8, 0x3f])).toEqual({
+    expect(read(codNumber.f64, [0, 0, 0, 0, 0, 0, 0xf8, 0x3f])).toEqual({
       value: 1.5,
       pos: 8,
     });
   });
 
   it("keeps precision that f32 would lose", () => {
-    expect(read(codF64, write(codF64, 0.1)).value).toBe(0.1);
+    expect(read(codNumber.f64, write(codNumber.f64, 0.1)).value).toBe(0.1);
   });
 });
 
@@ -253,7 +273,7 @@ describe("codBoolean", () => {
 
 describe("codTransform", () => {
   const doubled = codTransform(
-    codU8,
+    codNumber.u8,
     stored => stored / 2,
     value => value * 2
   );
@@ -269,8 +289,9 @@ describe("codTransform", () => {
 });
 
 describe("codUnionOf", () => {
-  const either = codUnionOf([codU8, codString], (value: number | string) =>
-    typeof value === "number" ? 0 : 1
+  const either = codUnionOf(
+    [codNumber.u8, codString],
+    (value: number | string) => (typeof value === "number" ? 0 : 1)
   );
 
   it("writes the index of the variant before the value", () => {
@@ -279,7 +300,7 @@ describe("codUnionOf", () => {
   });
 
   it("sizes the index and the value", () => {
-    expect(either.size(5)).toBe(1 + codU8.size(5));
+    expect(either.size(5)).toBe(1 + codNumber.u8.size(5));
     expect(either.size("hi")).toBe(1 + codString.size("hi"));
   });
 
@@ -290,7 +311,7 @@ describe("codUnionOf", () => {
 
   it("reads a variant whose value is undefined", () => {
     const maybe = codUnionOf(
-      [codU8, codOptional(codU8)],
+      [codNumber.u8, codOptional(codNumber.u8)],
       (value: number | undefined) => (value === undefined ? 1 : 0)
     );
 
@@ -298,7 +319,7 @@ describe("codUnionOf", () => {
   });
 
   it("throws when no variant writes the value", () => {
-    const none = codUnionOf([codU8], () => -1);
+    const none = codUnionOf([codNumber.u8], () => -1);
 
     expect(() => none.size(1)).toThrow("Value matches no union variant");
     expect(() => write(none, 1)).toThrow("Value matches no union variant");
@@ -309,7 +330,7 @@ describe("codUnionOf", () => {
   });
 
   it("widens the index past 256 variants", () => {
-    const codecs = Array.from({ length: 300 }, () => codU8);
+    const codecs = Array.from({ length: 300 }, () => codNumber.u8);
     const many = codUnionOf(codecs, () => 299);
 
     expect(write(many, 7)).toEqual([0x2b, 0x01, 7]);
@@ -319,12 +340,12 @@ describe("codUnionOf", () => {
 
 describe("codTagged", () => {
   it("returns the same codec", () => {
-    expect(codTagged(codU32)).toBe(codU32);
+    expect(codTagged(codNumber.u32)).toBe(codNumber.u32);
   });
 });
 
 describe("codRecordOf", () => {
-  const record = codRecordOf(codString, codU8);
+  const record = codRecordOf(codString, codNumber.u8);
 
   it("prefixes the entries with a u32 count", () => {
     expect(write(record, {})).toEqual([0, 0, 0, 0]);
@@ -347,7 +368,7 @@ describe("codRecordOf", () => {
   });
 
   it("round-trips numeric keys", () => {
-    const byId = codRecordOf(codU8, codU8);
+    const byId = codRecordOf(codNumber.u8, codNumber.u8);
 
     expect(write(byId, { 5: 9 })).toEqual([1, 0, 0, 0, 5, 9]);
     expect(read(byId, [1, 0, 0, 0, 5, 9]).value).toEqual({ 5: 9 });
@@ -361,7 +382,7 @@ describe("codRecordOf", () => {
 });
 
 describe("codMapOf", () => {
-  const map = codMapOf(codU8, codString);
+  const map = codMapOf(codNumber.u8, codString);
 
   it("prefixes the entries with a u32 count", () => {
     expect(write(map, new Map())).toEqual([0, 0, 0, 0]);
@@ -455,19 +476,23 @@ describe("codUInt", () => {
 describe("length precision", () => {
   it("is honoured by every length-prefixed codec", () => {
     expect(write(codStringOf("u8"), "a")).toEqual([1, 0x61]);
-    expect(write(codArrayOf(codU8, { lengthPrecision: "u8" }), [1])).toEqual([
-      0, 1, 1,
-    ]);
-    expect(write(codEntries(codU8, codU8, "u8"), [[1, 2]])).toEqual([1, 1, 2]);
-    expect(write(codRecordOf(codU8, codU8, "u8"), { 1: 2 })).toEqual([1, 1, 2]);
-    expect(write(codMapOf(codU8, codU8, "u8"), new Map([[1, 2]]))).toEqual([
-      1, 1, 2,
-    ]);
+    expect(
+      write(codArrayOf(codNumber.u8, { lengthPrecision: "u8" }), [1])
+    ).toEqual([0, 1, 1]);
+    expect(
+      write(codEntries(codNumber.u8, codNumber.u8, "u8"), [[1, 2]])
+    ).toEqual([1, 1, 2]);
+    expect(
+      write(codRecordOf(codNumber.u8, codNumber.u8, "u8"), { 1: 2 })
+    ).toEqual([1, 1, 2]);
+    expect(
+      write(codMapOf(codNumber.u8, codNumber.u8, "u8"), new Map([[1, 2]]))
+    ).toEqual([1, 1, 2]);
   });
 });
 
 describe("codEntries", () => {
-  const cod = codEntries(codU8, codU8);
+  const cod = codEntries(codNumber.u8, codNumber.u8);
   const value: [number, number][] = [
     [1, 2],
     [3, 4],
@@ -508,7 +533,7 @@ describe("codExact", () => {
 });
 
 describe("codOptional", () => {
-  const optional = codOptional(codU8);
+  const optional = codOptional(codNumber.u8);
 
   it("writes a presence byte before a defined value", () => {
     expect(write(optional, undefined)).toEqual([0]);
@@ -527,7 +552,7 @@ describe("codOptional", () => {
 });
 
 describe("codTupleOf", () => {
-  const tuple = codTupleOf<[number, number]>(codU8, codU16);
+  const tuple = codTupleOf<[number, number]>(codNumber.u8, codNumber.u16);
 
   it("writes the members in order with no prefix", () => {
     expect(write(tuple, [1, 2])).toEqual([1, 2, 0]);
@@ -544,8 +569,8 @@ describe("codTupleOf", () => {
 
 describe("codObjectOf", () => {
   const obj = codObjectOf<{ a: number; b: number | undefined }>({
-    a: codU8,
-    b: codOptional(codU8),
+    a: codNumber.u8,
+    b: codOptional(codNumber.u8),
   });
 
   it("writes the fields in declaration order", () => {
@@ -571,7 +596,7 @@ describe("codArrayOf", () => {
   const long = Array<number>(300).fill(1);
 
   describe("without a fixed length", () => {
-    const arr = codArrayOf(codU8);
+    const arr = codArrayOf(codNumber.u8);
 
     it("writes the dynamic mode, a u32 count, then the items", () => {
       expect(write(arr, [])).toEqual([0, 0, 0, 0, 0]);
@@ -617,7 +642,7 @@ describe("codArrayOf", () => {
     });
 
     it("only merges values that are strictly equal", () => {
-      const objects = codArrayOf(codObjectOf({ a: codU8 }));
+      const objects = codArrayOf(codObjectOf({ a: codNumber.u8 }));
 
       expect(write(objects, [{ a: 1 }, { a: 1 }, { a: 1 }])[0]).toBe(0);
     });
@@ -646,7 +671,7 @@ describe("codArrayOf", () => {
   });
 
   describe("with a fixed length", () => {
-    const four = codArrayOf(codU8, { fixedLength: 4 });
+    const four = codArrayOf(codNumber.u8, { fixedLength: 4 });
 
     it("writes the fixed mode and the items with no count", () => {
       expect(write(four, [1, 2, 3, 4])).toEqual([2, 1, 2, 3, 4]);
@@ -662,8 +687,8 @@ describe("codArrayOf", () => {
     });
 
     it("splits runs longer than the run precision allows", () => {
-      const wide = codArrayOf(codU8, { fixedLength: 300 });
-      const wider = codArrayOf(codU8, {
+      const wide = codArrayOf(codNumber.u8, { fixedLength: 300 });
+      const wider = codArrayOf(codNumber.u8, {
         fixedLength: 300,
         runPrecision: "u16",
       });
@@ -704,7 +729,7 @@ describe("codArrayOf", () => {
     });
 
     it("round-trips an empty array", () => {
-      const empty = codArrayOf(codU8, { fixedLength: 0 });
+      const empty = codArrayOf(codNumber.u8, { fixedLength: 0 });
 
       expect(write(empty, [])).toEqual([2]);
       expect(read(empty, [2])).toEqual({ value: [], pos: 1 });
@@ -746,7 +771,7 @@ describe("codArrayOf", () => {
 
   describe("options", () => {
     it("sets the width of the item and run count", () => {
-      const narrow = codArrayOf(codU8, { lengthPrecision: "u8" });
+      const narrow = codArrayOf(codNumber.u8, { lengthPrecision: "u8" });
 
       expect(write(narrow, [1])).toEqual([0, 1, 1]);
       expect(write(narrow, [4, 4, 4, 4, 4, 4])).toEqual([1, 1, 6, 4]);
@@ -754,7 +779,7 @@ describe("codArrayOf", () => {
     });
 
     it("sets the width of each run length", () => {
-      const wide = codArrayOf(codU8, { runPrecision: "u16" });
+      const wide = codArrayOf(codNumber.u8, { runPrecision: "u16" });
 
       expect(write(wide, long)).toEqual([1, 1, 0, 0, 0, 0x2c, 0x01, 1]);
       expect(read(wide, [1, 1, 0, 0, 0, 0x2c, 0x01, 1]).value).toEqual(long);
@@ -764,7 +789,7 @@ describe("codArrayOf", () => {
       const distinct = Array.from({ length: 256 }, (_, i) => i);
 
       expect(() =>
-        write(codArrayOf(codU8, { lengthPrecision: "u8" }), distinct)
+        write(codArrayOf(codNumber.u8, { lengthPrecision: "u8" }), distinct)
       ).toThrow(RangeError);
     });
   });
@@ -774,27 +799,33 @@ describe("length precision reading", () => {
   it("reads every length-prefixed codec with a custom precision", () => {
     expect(read(codStringOf("u8"), [1, 0x61])).toEqual({ value: "a", pos: 2 });
     expect(
-      read(codArrayOf(codU8, { lengthPrecision: "u16" }), [0, 1, 0, 9])
+      read(codArrayOf(codNumber.u8, { lengthPrecision: "u16" }), [0, 1, 0, 9])
     ).toEqual({ value: [9], pos: 4 });
-    expect(read(codEntries(codU8, codU8, "u8"), [1, 1, 2])).toEqual({
+    expect(
+      read(codEntries(codNumber.u8, codNumber.u8, "u8"), [1, 1, 2])
+    ).toEqual({
       value: [[1, 2]],
       pos: 3,
     });
-    expect(read(codRecordOf(codU8, codU8, "u8"), [1, 1, 2])).toEqual({
+    expect(
+      read(codRecordOf(codNumber.u8, codNumber.u8, "u8"), [1, 1, 2])
+    ).toEqual({
       value: { 1: 2 },
       pos: 3,
     });
-    expect(read(codMapOf(codU8, codU8, "u8"), [1, 1, 2])).toEqual({
-      value: new Map([[1, 2]]),
-      pos: 3,
-    });
+    expect(read(codMapOf(codNumber.u8, codNumber.u8, "u8"), [1, 1, 2])).toEqual(
+      {
+        value: new Map([[1, 2]]),
+        pos: 3,
+      }
+    );
   });
 
   it("throws when a string or array overflows its precision", () => {
     expect(() => write(codStringOf("u8"), "a".repeat(256))).toThrow(RangeError);
-    expect(() => write(codMapOf(codU8, codU8, "u8"), bigMap())).toThrow(
-      RangeError
-    );
+    expect(() =>
+      write(codMapOf(codNumber.u8, codNumber.u8, "u8"), bigMap())
+    ).toThrow(RangeError);
   });
 
   it("throws when entries or records overflow their precision", () => {
@@ -803,31 +834,36 @@ describe("length precision reading", () => {
       i,
     ]);
 
-    expect(() => write(codEntries(codU8, codU8, "u8"), entries)).toThrow(
-      RangeError
-    );
     expect(() =>
-      write(codRecordOf(codU8, codU8, "u8"), Object.fromEntries(entries))
+      write(codEntries(codNumber.u8, codNumber.u8, "u8"), entries)
+    ).toThrow(RangeError);
+    expect(() =>
+      write(
+        codRecordOf(codNumber.u8, codNumber.u8, "u8"),
+        Object.fromEntries(entries)
+      )
     ).toThrow(RangeError);
   });
 });
 
 describe("codSetOf", () => {
   it("writes a u8 length then each member", () => {
-    const set = codSetOf(codU8);
+    const set = codSetOf(codNumber.u8);
 
     expect(write(set, new Set([7, 9]))).toEqual([2, 7, 9]);
     expect(read(set, [2, 7, 9]).value).toEqual(new Set([7, 9]));
   });
 
   it("honours the length precision", () => {
-    expect(write(codSetOf(codU8, "u16"), new Set([7]))).toEqual([1, 0, 7]);
+    expect(write(codSetOf(codNumber.u8, "u16"), new Set([7]))).toEqual([
+      1, 0, 7,
+    ]);
   });
 
   it("throws when it overflows its length precision", () => {
     const big = new Set(Array.from({ length: 256 }, (_, i) => i));
 
-    expect(() => write(codSetOf(codU8, "u8"), big)).toThrow(RangeError);
+    expect(() => write(codSetOf(codNumber.u8, "u8"), big)).toThrow(RangeError);
   });
 });
 
@@ -838,12 +874,12 @@ describe("collection sizes", () => {
       [3, 4],
     ];
     const cases = [
-      [codSetOf(codU16), new Set([1, 2, 3])],
-      [codMapOf(codU8, codU16), new Map([[1, 2]])],
-      [codEntries(codU8, codU16), entries],
-      [codRecordOf(codU8, codU16), { 1: 2, 3: 4 }],
-      [codArrayOf(codU16), [1, 2, 3]],
-      [codObjectOf({ a: codU8, b: codU16 }), { a: 1, b: 2 }],
+      [codSetOf(codNumber.u16), new Set([1, 2, 3])],
+      [codMapOf(codNumber.u8, codNumber.u16), new Map([[1, 2]])],
+      [codEntries(codNumber.u8, codNumber.u16), entries],
+      [codRecordOf(codNumber.u8, codNumber.u16), { 1: 2, 3: 4 }],
+      [codArrayOf(codNumber.u16), [1, 2, 3]],
+      [codObjectOf({ a: codNumber.u8, b: codNumber.u16 }), { a: 1, b: 2 }],
     ] as const;
 
     for (const [codec, value] of cases) {
@@ -858,27 +894,27 @@ describe("remaining-bytes guard", () => {
   const hugeU32 = [0xff, 0xff, 0xff, 0xff];
 
   it("rejects a set length that cannot fit", () => {
-    expect(() => read(codSetOf(codU8, "u32"), hugeU32)).toThrow(
+    expect(() => read(codSetOf(codNumber.u8, "u32"), hugeU32)).toThrow(
       "Set length exceeds remaining bytes"
     );
   });
 
   it("rejects a map length that cannot fit", () => {
-    expect(() => read(codMapOf(codU8, codU8), hugeU32)).toThrow(
+    expect(() => read(codMapOf(codNumber.u8, codNumber.u8), hugeU32)).toThrow(
       "Map length exceeds remaining bytes"
     );
   });
 
   it("rejects an entries length that cannot fit", () => {
-    expect(() => read(codEntries(codU8, codU8), hugeU32)).toThrow(
+    expect(() => read(codEntries(codNumber.u8, codNumber.u8), hugeU32)).toThrow(
       "Entries length exceeds remaining bytes"
     );
   });
 
   it("rejects a record length that cannot fit", () => {
-    expect(() => read(codRecordOf(codU8, codU8), hugeU32)).toThrow(
-      "Record length exceeds remaining bytes"
-    );
+    expect(() =>
+      read(codRecordOf(codNumber.u8, codNumber.u8), hugeU32)
+    ).toThrow("Record length exceeds remaining bytes");
   });
 });
 

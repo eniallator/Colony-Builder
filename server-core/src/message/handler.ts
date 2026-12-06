@@ -137,7 +137,7 @@ export const messageHandler = (
     case "dropItem": {
       const { world } = state;
       const inventory = world.entities.get(playerId, "inventory");
-      const item = takeFromInventory(inventory, message.itemId, 1);
+      const item = takeFromInventory(inventory, message.itemType, 1);
       if (item == null) break;
       world.entities.add(playerId, "inventory", inventory);
 

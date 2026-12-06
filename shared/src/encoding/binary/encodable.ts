@@ -18,10 +18,9 @@ import {
   type NonEmptyArray,
   type ReadonlyNonEmptyArray,
   type Tagged,
-  type UnionToTuple,
   type Untag,
 } from "niall-utils/core";
-import { mapObject, typedToEntries } from "niall-utils/data";
+import { mapObject } from "niall-utils/data";
 import { Vector } from "vectyped";
 
 import type { Encodable } from "../format.ts";
@@ -141,7 +140,7 @@ export const encNumber: {
         isIntegerIn(0, value as number),
         chooseUIntCod(value as number)
       )
-    : binaryEncodable(numberGuards[tpe], codNumber(tpe));
+    : binaryEncodable(numberGuards[tpe], codNumber[tpe]);
 
 /** UTF-8 text, led by its length in bytes. */
 export const encString = (
@@ -168,15 +167,10 @@ export const encExact = <const T extends string | number | boolean>(
   value: T
 ): BinaryEncodable<T> => binaryEncodable(isExact(value), codExact(value));
 
-/**
- * An encoding of a value which can be left out: of an object, or from the end
- * of a tuple.
- */
+type IsOptional = { readonly optional: true };
+
 export type OptionalEncodable<T extends CodecValue = CodecValue> =
   BinaryEncodable<T | undefined> & IsOptional;
-
-/** What marks an encoding as one of a value which can be left out. */
-type IsOptional = { readonly optional: true };
 
 export const encOptional = <const T extends CodecValue>(
   inner: BinaryEncodable<T>
@@ -261,7 +255,6 @@ export const encArrayOf = <const T extends CodecValue>(
   );
 };
 
-/** An array with at least one element. */
 export const encNonEmptyArray = <const T extends CodecValue>(
   inner: BinaryEncodable<T>,
   opts?: ArrayOptions
@@ -344,21 +337,3 @@ export const encUnionOf = <const T extends readonly CodecValue[]>(
       value => encs.findIndex(({ guard }) => guard(value))
     )
   );
-
-type RegistryValues<
-  Reg extends Record<string, BinaryEncodable>,
-  Types = UnionToTuple<keyof Reg>,
-> = Types extends [infer Tpe extends keyof Reg, ...infer Rest]
-  ? { type: Tpe; data: EncodableType<Reg[Tpe]> } | RegistryValues<Reg, Rest>
-  : never;
-
-export const encRegistryValues = <
-  const Reg extends Record<string, BinaryEncodable>,
->(
-  registry: Reg
-): BinaryEncodable<RegistryValues<Reg>> =>
-  encUnionOf(
-    ...(typedToEntries(registry).map(([type, data]) =>
-      encObjectOf({ type: encExact(type as string), data })
-    ) as NonEmptyArray<BinaryEncodable>)
-  ) as BinaryEncodable<RegistryValues<Reg>>;

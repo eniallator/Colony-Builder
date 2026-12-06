@@ -5,7 +5,7 @@ import {
   createRobot,
   defaultDataConfig,
   IDLE_PROCESS,
-  itemIds,
+  itemTypes,
   recipeIds,
   regionPosToId,
   TASK_MODES,
@@ -585,25 +585,25 @@ describe("messageHandler", () => {
       const player = createPlayer(world, feet.copy());
       const inventory = world.entities.get(player, "inventory");
       // Not one a new player starts with, so all that's held is set here.
-      const itemId =
-        itemIds.find(id => inventory[id] == null) ??
+      const itemType =
+        itemTypes.find(tpe => inventory[tpe] == null) ??
         raise(new Error("New players hold every item"));
-      inventory[itemId] = { count };
+      inventory[itemType] = { count };
       world.entities.flushDirtyEntities();
 
       const drop = () => {
         messageHandler(stateWith(world, [player, []]), player, {
           type: "dropItem",
-          itemId,
+          itemType,
         });
       };
-      const held = () => inventory[itemId];
+      const held = () => inventory[itemType];
       const lying = () => world.entities.query("canPickup");
-      return { world, player, itemId, drop, held, lying };
+      return { world, player, itemType, drop, held, lying };
     };
 
     it("puts one of the item on the ground at the player's feet", () => {
-      const { world, player, itemId, drop, held, lying } = holder(2);
+      const { world, player, itemType, drop, held, lying } = holder(2);
 
       drop();
 
@@ -611,7 +611,7 @@ describe("messageHandler", () => {
       const [item = player, ...others] = lying();
       expect(others).toEqual([]);
       expect(world.entities.get(item, "inventory")).toEqual({
-        [itemId]: { count: 1 },
+        [itemType]: { count: 1 },
       });
       expect(world.entities.get(item, "position").distTo(feet)).toBeLessThan(
         Math.sqrt(defaultDataConfig.items.pickupSqrRadius)
@@ -631,7 +631,7 @@ describe("messageHandler", () => {
     });
 
     it("adds it to the pile the player is standing on", () => {
-      const { world, itemId, drop, lying } = holder(2);
+      const { world, itemType, drop, lying } = holder(2);
       const pile = createPile(world, feet);
       world.entities.flushDirtyEntities();
 
@@ -642,7 +642,7 @@ describe("messageHandler", () => {
       drop();
 
       expect(world.entities.get(pile, "inventory")).toEqual({
-        [itemId]: { count: 2 },
+        [itemType]: { count: 2 },
       });
       expect(lying()).toEqual([]);
     });
@@ -767,7 +767,7 @@ describe("messageHandler", () => {
           .map(id => world.entities.get(id, "inventory"))
       ).toEqual(
         defaultDataConfig.processing.recipes[recipe].inputs.map(
-          ({ id, count }) => ({ [id]: { count } })
+          ({ type: tpe, count }) => ({ [tpe]: { count } })
         )
       );
     });

@@ -186,9 +186,9 @@ export const renderAboveGround: ClientSystem = ({
       }
 
       case "item": {
-        const itemId = heldBy(id);
+        const itemType = heldBy(id);
 
-        if (itemId != null) {
+        if (itemType != null) {
           // Resting on a belt, it is held above the ground.
           const belt = world.structures.structureAt(
             "conveyor",
@@ -201,7 +201,7 @@ export const renderAboveGround: ClientSystem = ({
           const raised = pos.copy().sub([0, (raise ?? 0) / atlas.tileSize]);
           considerTarget(
             { domain: "entity", type: entityType, id },
-            `item_${itemId}`,
+            `item_${itemType}`,
             raised,
             itemTiles * pxPerTile
           );
@@ -211,7 +211,7 @@ export const renderAboveGround: ClientSystem = ({
               paintWithShadow(
                 painter,
                 "shadow_small",
-                `item_${itemId}`,
+                `item_${itemType}`,
                 footOf(raised),
                 itemTiles * pxPerTile
               );
@@ -245,7 +245,7 @@ export const renderAboveGround: ClientSystem = ({
 
         if (making) {
           // The first of what it makes is the one shown.
-          const made = `item_${recipes[process.recipe].outputs[0].id}`;
+          const made = `item_${recipes[process.recipe].outputs[0].type}`;
           const raised = foot
             .copy()
             .sub([0, (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize]);

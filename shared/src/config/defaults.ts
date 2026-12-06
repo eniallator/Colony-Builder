@@ -1,35 +1,33 @@
-import type { ItemId } from "../item/types.ts";
+import type { ItemType } from "../item/types.ts";
 import type { StructureType } from "../world/structure/types.ts";
 import type { Tile } from "../world/terrain/types.ts";
 import type { DataConfig, Drop } from "./types.ts";
 
-const TPS = 20;
-
 /** A drop of `min` to `max` of an item, favouring fewer as `exponent` grows. */
 const dropRange = (
-  id: ItemId,
+  tpe: ItemType,
   min: number,
   max: number,
   exponent: number = 1
-): Drop => ({ id, count: { type: "range", min, max, exponent } });
+): Drop => ({ type: tpe, count: { type: "range", min, max, exponent } });
 
 /** A drop of exactly `value` of an item. */
-const dropConstant = (id: ItemId, value: number): Drop => ({
-  id,
+const dropConstant = (tpe: ItemType, value: number): Drop => ({
+  type: tpe,
   count: { type: "constant", value },
 });
 
 /** The configuration a server starts with unless it is given another. */
 export const defaultDataConfig: DataConfig = {
-  time: { tps: TPS, maxDelta: 2 / TPS },
+  time: { tps: 20, maxDelta: 1 / 10 },
   world: {
     regionSideLength: 16,
     subRegionSideLength: 16,
     loadedSideLength: 16,
     unloadedSideLength: 20,
   },
-  camera: { initialZoom: 6, minZoom: 2, maxZoom: 6 },
-  player: { speed: 10 },
+  camera: { initialZoom: 6, minZoom: 1, maxZoom: 6 },
+  player: { speed: 7 },
   robot: { speed: 5 },
   conveyor: { speed: 2, centerSnapDistance: 0.08 },
   items: { pickupSqrRadius: 1, tiles: 0.5 },
@@ -38,20 +36,20 @@ export const defaultDataConfig: DataConfig = {
     duration: 5,
     recipes: {
       chop_log: {
-        inputs: [{ id: "log", count: 1 }],
-        outputs: [{ id: "split_logs", count: 4 }],
+        inputs: [{ type: "log", count: 1 }],
+        outputs: [{ type: "split_logs", count: 4 }],
       },
       spin_twine: {
-        inputs: [{ id: "fibre", count: 5 }],
-        outputs: [{ id: "twine", count: 1 }],
+        inputs: [{ type: "fibre", count: 5 }],
+        outputs: [{ type: "twine", count: 1 }],
       },
       craft_mallet: {
         inputs: [
-          { id: "split_logs", count: 1 },
-          { id: "rock", count: 2 },
-          { id: "twine", count: 2 },
+          { type: "split_logs", count: 1 },
+          { type: "rock", count: 2 },
+          { type: "twine", count: 2 },
         ],
-        outputs: [{ id: "mallet", count: 1 }],
+        outputs: [{ type: "mallet", count: 1 }],
       },
     },
     processors: new Map([
@@ -107,22 +105,10 @@ export const defaultDataConfig: DataConfig = {
         jungle: { centre: [0.2, 0.25], tile: "moss" },
       },
       structures: new Map([
-        [
-          "plains",
-          { structure: { type: "tree", data: undefined }, chance: 0.005 },
-        ],
-        [
-          "desert",
-          { structure: { type: "cactus", data: undefined }, chance: 0.02 },
-        ],
-        [
-          "swamp",
-          { structure: { type: "mushroom", data: undefined }, chance: 0.01 },
-        ],
-        [
-          "jungle",
-          { structure: { type: "fern", data: undefined }, chance: 0.02 },
-        ],
+        ["plains", { structure: { type: "tree" }, chance: 0.005 }],
+        ["desert", { structure: { type: "cactus" }, chance: 0.02 }],
+        ["swamp", { structure: { type: "mushroom" }, chance: 0.01 }],
+        ["jungle", { structure: { type: "fern" }, chance: 0.02 }],
       ]),
       growsOn: new Map<StructureType, Set<Tile>>([
         ["tree", new Set(["grass", "marsh", "moss"])],
@@ -145,5 +131,5 @@ export const defaultDataConfig: DataConfig = {
     },
   },
   textures: { baseUrl: "textures/" },
-  fog: { fadeStepSeconds: 0.1, introCellsPerStep: 3 },
+  fog: { fadeStepSeconds: 0.1, introCellsPerStep: 3, cloudTiles: 384 },
 };

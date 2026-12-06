@@ -5,7 +5,7 @@ import {
   createRobot,
   defaultDataConfig,
   FACINGS,
-  itemIds,
+  itemTypes,
   recipeIds,
   World,
   worldPosToRegionIds,
@@ -41,7 +41,7 @@ vi.mock("../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
 const structure: StructureData = { type: "tree", data: undefined };
 const otherStructure: StructureData = { type: "cactus", data: undefined };
-const [itemId] = itemIds;
+const [itemType] = itemTypes;
 const [facing] = FACINGS;
 
 /** The sprite's pixels are scaled by this: 16px per tile is the art's own size. */
@@ -68,7 +68,7 @@ const spriteNames = [
   otherStructure.type,
   ...FACINGS.map(dir => conveyorSpriteName(dir)),
   ...entitySprites,
-  ...itemIds.map(id => `item_${id}`),
+  ...itemTypes.map(tpe => `item_${tpe}`),
   PILE_SPRITE,
 ];
 const FRAMES = 2;
@@ -451,7 +451,7 @@ describe("renderAboveGround", () => {
   });
 
   describe("dropped items", () => {
-    const item = { id: itemId, count: 1 } as const;
+    const item = { type: itemType, count: 1 } as const;
     const size = defaultDataConfig.items.tiles * PX_PER_TILE;
 
     it("draws what the item holds, small, on its own shadow", () => {
@@ -460,7 +460,7 @@ describe("renderAboveGround", () => {
 
       const { context } = run(world, here);
 
-      expect(drawnNames(context)).toEqual(["shadow_small", `item_${itemId}`]);
+      expect(drawnNames(context)).toEqual(["shadow_small", `item_${itemType}`]);
       expect(context.drawImage.mock.calls[1]?.slice(5)).toEqual([
         middleX - size / 2,
         middleY - size,
@@ -471,18 +471,18 @@ describe("renderAboveGround", () => {
 
     it("draws what is held, past an emptied slot", () => {
       const world = new World();
-      const heldId =
-        itemIds.find(id => id !== itemId) ??
+      const heldType =
+        itemTypes.find(tpe => tpe !== itemType) ??
         raise(new Error("There is only one item"));
       const id = createItem(world, item, here.copy());
       world.entities.add(id, "inventory", {
-        [itemId]: undefined,
-        [heldId]: { count: 1 },
+        [itemType]: undefined,
+        [heldType]: { count: 1 },
       });
 
       const { context } = run(world, here);
 
-      expect(drawnNames(context)).toEqual(["shadow_small", `item_${heldId}`]);
+      expect(drawnNames(context)).toEqual(["shadow_small", `item_${heldType}`]);
     });
 
     it("draws nothing for an item that holds nothing", () => {
@@ -549,7 +549,7 @@ describe("renderAboveGround", () => {
       const id = createPile(world, here.copy());
       if (held) {
         world.entities.add(id, "inventory", {
-          [itemId]: { count: 1 },
+          [itemType]: { count: 1 },
         });
       }
       return { world, id };
@@ -569,7 +569,7 @@ describe("renderAboveGround", () => {
 
     describe("making something", () => {
       const [recipe] = recipeIds;
-      const outputName = `item_${defaultDataConfig.processing.recipes[recipe].outputs[0].id}`;
+      const outputName = `item_${defaultDataConfig.processing.recipes[recipe].outputs[0].type}`;
       const CHUNKS = (TILE_SIZE / 2) ** 2;
 
       const making = (process: Process, held: Inventory = {}) => {
@@ -611,9 +611,10 @@ describe("renderAboveGround", () => {
 
       it("does not fill in as materials are added", () => {
         const held: Inventory = {};
-        for (const { id, count } of defaultDataConfig.processing.recipes[recipe]
-          .inputs) {
-          held[id] = { count };
+        for (const { type: tpe, count } of defaultDataConfig.processing.recipes[
+          recipe
+        ].inputs) {
+          held[tpe] = { count };
         }
         const { world } = making({ type: "queued", recipe }, held);
 
@@ -808,7 +809,7 @@ describe("renderAboveGround", () => {
 
     it("targets a dropped item clicked", () => {
       const world = new World();
-      const id = createItem(world, { id: itemId, count: 1 }, here.copy());
+      const id = createItem(world, { type: itemType, count: 1 }, here.copy());
 
       const details = clickAt(world, here, [middleX, middleY - 1]);
 

@@ -5,7 +5,7 @@ import {
   defaultDataConfig,
   facingDirOf,
   FACINGS,
-  itemIds,
+  itemTypes,
   mergeInventories,
   selfMovementSystem,
   World,
@@ -141,7 +141,7 @@ describe("facingSystem", () => {
 
   it("remembers nothing of an entity which doesn't face any way", () => {
     const { world, lastPositions, tick } = setup();
-    const id = createItem(world, { id: itemIds[0], count: 1 }, here.copy());
+    const id = createItem(world, { type: itemTypes[0], count: 1 }, here.copy());
 
     tick();
 
@@ -165,11 +165,11 @@ describe("pickupSystem", () => {
     return world.entities.get(createPlayer(world), "inventory");
   })();
   // New players don't start with it, so all they hold is what a test gives them.
-  const itemId =
-    itemIds.find(id => newPlayerInventory[id] == null) ??
+  const itemType =
+    itemTypes.find(tpe => newPlayerInventory[tpe] == null) ??
     raise(new Error("New players hold every item"));
   const here = Vector.create(5, 5);
-  const itemOf = (count: number): Item => ({ id: itemId, count });
+  const itemOf = (count: number): Item => ({ type: itemType, count });
   const contentsOf = (count: number): { count: number } => ({ count });
 
   it("moves nearby items into the player's inventory and despawns them", () => {
@@ -180,7 +180,7 @@ describe("pickupSystem", () => {
 
     runPickup(world);
 
-    expect(world.entities.get(player, "inventory")[itemId]).toEqual(
+    expect(world.entities.get(player, "inventory")[itemType]).toEqual(
       contentsOf(dropped.count)
     );
     expect(world.entities.optGet(item, "position")).toBeUndefined();
@@ -190,12 +190,12 @@ describe("pickupSystem", () => {
     const [held, dropped] = [1, 2];
     const world = new World();
     const player = createPlayer(world, here.copy());
-    world.entities.get(player, "inventory")[itemId] = contentsOf(held);
+    world.entities.get(player, "inventory")[itemType] = contentsOf(held);
     createItem(world, itemOf(dropped), here.copy());
 
     runPickup(world);
 
-    expect(world.entities.get(player, "inventory")[itemId]).toEqual(
+    expect(world.entities.get(player, "inventory")[itemType]).toEqual(
       contentsOf(held + dropped)
     );
   });
@@ -240,7 +240,8 @@ describe("pickupSystem", () => {
         world.entities.add(player, "position", position);
         runPickup(world);
       };
-      const held = (id = player) => world.entities.get(id, "inventory")[itemId];
+      const held = (id = player) =>
+        world.entities.get(id, "inventory")[itemType];
       return { world, player, item, standAt, held };
     };
 
@@ -295,7 +296,7 @@ describe("pickupSystem", () => {
 
     runPickup(world);
 
-    expect(world.entities.get(holder, "inventory")[itemId]).toEqual(
+    expect(world.entities.get(holder, "inventory")[itemType]).toEqual(
       contentsOf(heldCount)
     );
     expect(world.entities.optGet(other, "position")).toBeDefined();
@@ -338,7 +339,7 @@ describe("pickupSystem", () => {
     const world = new World();
     createPlayer(world, Vector.zero(2));
     const item = createItem(world, itemOf(2), Vector.zero(2));
-    const leftover: Inventory = { [itemId]: contentsOf(1) };
+    const leftover: Inventory = { [itemType]: contentsOf(1) };
     vi.mocked(mergeInventories).mockReturnValueOnce(leftover);
 
     runPickup(world);

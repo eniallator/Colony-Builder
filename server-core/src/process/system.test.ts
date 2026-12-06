@@ -48,7 +48,7 @@ describe("processSystem", () => {
     expect(dropped).toHaveLength(outputs.length);
     expect(dropped).toEqual(
       expect.arrayContaining(
-        outputs.map(({ id, count }) => ({ [id]: { count } }))
+        outputs.map(({ type: tpe, count }) => ({ [tpe]: { count } }))
       )
     );
   });

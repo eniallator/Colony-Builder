@@ -3,7 +3,7 @@ import {
   createPlayer,
   defaultDataConfig,
   getDataConfig,
-  itemIds,
+  itemTypes,
   regionPosToId,
   tiles,
   tileToId,
@@ -43,7 +43,7 @@ const loaded = (regionTiles: RegionTiles) => ({
 });
 
 const [firstTile, secondTile] = tiles;
-const [itemId] = itemIds;
+const [itemType] = itemTypes;
 
 describe("messageHandler", () => {
   it("stores the player id from an init message", () => {
@@ -88,7 +88,7 @@ describe("messageHandler", () => {
     const player = createPlayer(server, Vector.create(1, 2));
     const item = createItem(
       server,
-      { id: itemId, count: 1 },
+      { type: itemType, count: 1 },
       Vector.create(3, 4)
     );
     const state = createState();

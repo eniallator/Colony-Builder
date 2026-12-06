@@ -8,7 +8,7 @@ import {
   type Placeable,
   type PlacementRule,
 } from "../config/index.ts";
-import { itemIds } from "../item/types.ts";
+import { itemTypes } from "../item/types.ts";
 import { createItem } from "./entity/item.ts";
 import { createPile } from "./entity/pile.ts";
 import { place, placeableAt } from "./placeable.ts";
@@ -17,7 +17,10 @@ import { structureTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
 import { World } from "./world.ts";
 
-const [itemId, otherId] = itemIds;
+const [itemType] = itemTypes;
+const otherType =
+  itemTypes.find(tpe => tpe !== itemType) ??
+  raise(new Error("There is only one item type"));
 const ground =
   tiles.find(tile => tile !== "water") ??
   raise(new Error("Every tile is water"));
@@ -29,7 +32,7 @@ const otherGround =
 const spot = Vector.create(20.75, 6.25);
 const centre = Vector.create(20.5, 6.5);
 
-/** What `itemId` places in the tests, under the rules a test gives. */
+/** What `itemType` places in the tests, under the rules a test gives. */
 const placing = (rules: PlacementRule[] = []): Placeable => ({
   domain: "entity",
   type: "robot",
@@ -37,13 +40,13 @@ const placing = (rules: PlacementRule[] = []): Placeable => ({
   rules,
 });
 
-/** The default config, placing only `placeable` for `itemId`. */
+/** The default config, placing only `placeable` for `itemType`. */
 const placingOnly = (placeable: Placeable): void => {
   setDataConfig({
     ...defaultDataConfig,
     placing: {
       ...defaultDataConfig.placing,
-      placeables: new Map([[itemId, placeable]]),
+      placeables: new Map([[itemType, placeable]]),
     },
   });
 };
@@ -70,13 +73,13 @@ describe("placeableAt", () => {
     const placeable = placing();
     placingOnly(placeable);
 
-    expect(placeableAt(worldOf(), itemId, spot)).toBe(placeable);
+    expect(placeableAt(worldOf(), itemType, spot)).toBe(placeable);
   });
 
   it("gives nothing for an item which can't be placed", () => {
     placingOnly(placing());
 
-    expect(placeableAt(worldOf(), otherId, spot)).toBeNull();
+    expect(placeableAt(worldOf(), otherType, spot)).toBeNull();
   });
 
   it("gives nothing for something nothing can put into the world", () => {
@@ -87,20 +90,20 @@ describe("placeableAt", () => {
       rules: [],
     });
 
-    expect(placeableAt(worldOf(), itemId, spot)).toBeNull();
+    expect(placeableAt(worldOf(), itemType, spot)).toBeNull();
   });
 
   it("gives nothing where a rule applies and the terrain isn't loaded", () => {
     placingOnly(placing([{ type: "deniedTiles", tiles: new Set() }]));
 
-    expect(placeableAt(new World(), itemId, spot)).toBeNull();
+    expect(placeableAt(new World(), itemType, spot)).toBeNull();
   });
 
   it("gives what it places with no rules, wherever the terrain is", () => {
     const placeable = placing();
     placingOnly(placeable);
 
-    expect(placeableAt(new World(), itemId, spot)).toBe(placeable);
+    expect(placeableAt(new World(), itemType, spot)).toBe(placeable);
   });
 
   it.each([
@@ -111,7 +114,7 @@ describe("placeableAt", () => {
     const world = worldOf();
     world.structures.addStructureAt(x, y, { type: "tree", data: undefined });
 
-    expect(placeableAt(world, itemId, spot)).toBeNull();
+    expect(placeableAt(world, itemType, spot)).toBeNull();
   });
 
   it("gives what it places beside a structure", () => {
@@ -119,7 +122,7 @@ describe("placeableAt", () => {
     const world = worldOf();
     world.structures.addStructureAt(21, 6, { type: "tree", data: undefined });
 
-    expect(placeableAt(world, itemId, spot)).not.toBeNull();
+    expect(placeableAt(world, itemType, spot)).not.toBeNull();
   });
 
   it("gives nothing where a belt runs, but does beside it", () => {
@@ -134,8 +137,10 @@ describe("placeableAt", () => {
       },
     });
 
-    expect(placeableAt(world, itemId, spot)).toBeNull();
-    expect(placeableAt(world, itemId, spot.copy().add([0, 1]))).not.toBeNull();
+    expect(placeableAt(world, itemType, spot)).toBeNull();
+    expect(
+      placeableAt(world, itemType, spot.copy().add([0, 1]))
+    ).not.toBeNull();
   });
 
   it("gives nothing where a pile already is, but does beside it", () => {
@@ -143,30 +148,32 @@ describe("placeableAt", () => {
     const world = worldOf();
     createPile(world, spot);
 
-    expect(placeableAt(world, itemId, centre)).toBeNull();
-    expect(placeableAt(world, itemId, spot.copy().add([1, 0]))).not.toBeNull();
+    expect(placeableAt(world, itemType, centre)).toBeNull();
+    expect(
+      placeableAt(world, itemType, spot.copy().add([1, 0]))
+    ).not.toBeNull();
   });
 
   it("gives what it places where something else lies", () => {
     placingOnly(placing());
     const world = worldOf();
-    createItem(world, { id: otherId, count: 1 }, centre.copy());
+    createItem(world, { type: otherType, count: 1 }, centre.copy());
 
-    expect(placeableAt(world, itemId, spot)).not.toBeNull();
+    expect(placeableAt(world, itemType, spot)).not.toBeNull();
   });
 
   it("gives what it places only on the tiles an allowed rule lists", () => {
     placingOnly(placing([{ type: "allowedTiles", tiles: new Set([ground]) }]));
 
-    expect(placeableAt(worldOf(ground), itemId, spot)).not.toBeNull();
-    expect(placeableAt(worldOf(otherGround), itemId, spot)).toBeNull();
+    expect(placeableAt(worldOf(ground), itemType, spot)).not.toBeNull();
+    expect(placeableAt(worldOf(otherGround), itemType, spot)).toBeNull();
   });
 
   it("gives what it places except on the tiles a denied rule lists", () => {
     placingOnly(placing([{ type: "deniedTiles", tiles: new Set([ground]) }]));
 
-    expect(placeableAt(worldOf(ground), itemId, spot)).toBeNull();
-    expect(placeableAt(worldOf(otherGround), itemId, spot)).not.toBeNull();
+    expect(placeableAt(worldOf(ground), itemType, spot)).toBeNull();
+    expect(placeableAt(worldOf(otherGround), itemType, spot)).not.toBeNull();
   });
 
   it("gives nothing where any one rule refuses", () => {
@@ -177,7 +184,7 @@ describe("placeableAt", () => {
       ])
     );
 
-    expect(placeableAt(worldOf(ground), itemId, spot)).toBeNull();
+    expect(placeableAt(worldOf(ground), itemType, spot)).toBeNull();
   });
 });
 
@@ -188,7 +195,7 @@ describe("placeableAt with a rule it does not know", () => {
   it("throws", () => {
     placingOnly(placing([unknownRule]));
 
-    expect(() => placeableAt(worldOf(), itemId, spot)).toThrow();
+    expect(() => placeableAt(worldOf(), itemType, spot)).toThrow();
   });
 });
 

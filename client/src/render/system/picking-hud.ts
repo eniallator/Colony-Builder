@@ -69,13 +69,13 @@ export const renderPickingHud = (
   const { entityId } = picked;
   const placeable =
     picked.type === "placeItem"
-      ? getDataConfig().placing.placeables.get(picked.itemId)
+      ? getDataConfig().placing.placeables.get(picked.itemType)
       : undefined;
   // The player has to hold enough to place it; a robot may yet gather it.
   const outOfStock =
     picked.type === "placeItem" &&
     entityId === playerId &&
-    (world.entities.optGet(entityId, "inventory")?.[picked.itemId]?.count ??
+    (world.entities.optGet(entityId, "inventory")?.[picked.itemType]?.count ??
       0) < (placeable?.cost ?? 1);
   // Giving up, or the one the task is for has gone.
   if (

@@ -1,7 +1,7 @@
 import { isNumber } from "deep-guards";
 import { describe, expect, it } from "vitest";
 
-import { codU8 } from "./binary/codec.ts";
+import { codNumber } from "./binary/codec.ts";
 import { binaryEncodable } from "./binary/encodable.ts";
 import { jsonArrayOf, jsonNumber } from "./json/codec.ts";
 import { jsonEncodable } from "./json/encodable.ts";
@@ -9,7 +9,7 @@ import { jsonEncodable } from "./json/encodable.ts";
 describe("formats", () => {
   it("only let a combinator take codecs of its own format", () => {
     // @ts-expect-error a binary codec is not a JSON codec
-    const array = jsonArrayOf(codU8);
+    const array = jsonArrayOf(codNumber.u8);
 
     expect(array).toBeDefined();
   });

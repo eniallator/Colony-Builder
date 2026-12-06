@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { itemIds } from "../../item/types.ts";
+import { itemTypes } from "../../item/types.ts";
 import { unsafeTaskId } from "../../task/types.ts";
 import {
   allEntityTypes,
@@ -14,7 +14,7 @@ import {
 } from "./types.ts";
 import { entityComponents } from "#test/entity";
 
-const [heldItem] = itemIds;
+const [heldItem] = itemTypes;
 
 const player = entityComponents({
   type: "player",

@@ -2,11 +2,22 @@
 // it the renderer lays over the known ground beside it so the world fades out.
 // Not game content, so `pnpm atlas:check` doesn't require them.
 
-import { blank, mod, put, TILE, type Pixels } from "../core.ts";
+import { clamp, positiveMod } from "niall-utils/math";
+
+import {
+  blank,
+  hash,
+  hex,
+  mod,
+  mulberry32,
+  put,
+  TILE,
+  type Pixels,
+} from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { still } from "./define.ts";
 
-const [DEEP, BASE, LIGHT] = PALETTE.fog;
+const [DEEP, , BASE, , LIGHT] = PALETTE.fog;
 
 /** The Bayer 4x4 thresholds, so a veil's pixels are spread evenly. */
 const BAYER = [
@@ -64,6 +75,81 @@ const veil = (step: number): Pixels => {
     }
   }
   return s;
+};
+
+/** Cells across the coarsest layer of cloud, which each finer layer doubles. */
+const CLOUD_CELLS = 4;
+const CLOUD_LAYERS = 3;
+
+const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** Smooth noise over a grid of `values`, `cells` square, which wraps round. */
+const wrappedNoise = (
+  values: readonly number[],
+  cells: number,
+  x: number,
+  y: number
+): number => {
+  const [left, top] = [Math.floor(x), Math.floor(y)];
+  const at = (dx: number, dy: number) =>
+    values[
+      positiveMod(top + dy, cells) * cells + positiveMod(left + dx, cells)
+    ] ?? 0;
+  const across = smooth(x - left);
+  return lerp(
+    lerp(at(0, 0), at(1, 0), across),
+    lerp(at(0, 1), at(1, 1), across),
+    smooth(y - top)
+  );
+};
+
+/**
+ * Cloud for the fog zoomed too far out for its tile: a pixel to each tile, the
+ * map `side` tiles square and seamless so it repeats (`side` is a multiple of
+ * the Bayer scatter's width). Soft drifts of the palette's fog tones, dithered
+ * where one steps to the next, so it is as pixelated as the ground.
+ */
+export const cloudMap = (side: number): Pixels => {
+  const random = mulberry32(hash("fog-clouds"));
+  const layers = Array.from({ length: CLOUD_LAYERS }, (_, i) => {
+    const cells = CLOUD_CELLS * 2 ** i;
+    return {
+      cells,
+      weight: 0.5 ** i,
+      values: Array.from({ length: cells ** 2 }, random),
+    };
+  });
+  const total = layers.reduce((sum, { weight }) => sum + weight, 0);
+
+  const steps = PALETTE.fog.length - 1;
+  const pixels = new Uint8Array(side ** 2 * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const height = layers.reduce(
+        (sum, { cells, weight, values }) =>
+          sum +
+          (wrappedNoise(
+            values,
+            cells,
+            ((x + 0.5) / side) * cells,
+            ((y + 0.5) / side) * cells
+          ) *
+            weight) /
+            total,
+        0
+      );
+      // The noise sits about the middle, so stretch it over every tone.
+      const level = clamp((height - 0.25) * 2, 0, 1) * steps;
+      const lower = Math.floor(level);
+      // Between two tones, the nearer one scatters over the other.
+      const threshold =
+        ((BAYER[y % BAYER_SIDE]?.[x % BAYER_SIDE] ?? 0) + 0.5) / BAYER_STEPS;
+      const step = lower + (level - lower > threshold ? 1 : 0);
+      pixels.set([...hex(PALETTE.fog[step] ?? DEEP), 255], (y * side + x) * 4);
+    }
+  }
+  return pixels;
 };
 
 export const fog = [

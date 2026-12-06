@@ -2,7 +2,7 @@ import {
   createPile,
   createRobot,
   defaultDataConfig,
-  itemIds,
+  itemTypes,
   recipeIds,
   unsafeEntityId,
   World,
@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import { currentTask, taskAnimation } from "./task-animation.ts";
 
 const [recipe] = recipeIds;
-const [itemId] = itemIds;
+const [itemType] = itemTypes;
 const active: Process = { type: "active", recipe, progress: 0.5 };
 const [regionId, subRegionId] = worldPosToRegionIds(3, 4);
 const here = Vector.zero(2);
@@ -73,7 +73,7 @@ describe("taskAnimation on tasks which play none", () => {
   it.each<Task>([
     { type: "gatherEntity", id: unsafeEntityId(1) },
     drop,
-    { type: "placeItem", itemId, target: Vector.zero(2) },
+    { type: "placeItem", itemType, target: Vector.zero(2) },
   ])("does nothing for a $type", task => {
     expect(taskAnimation(new World(), here, task)).toBeUndefined();
   });

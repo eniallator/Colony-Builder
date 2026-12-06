@@ -14,7 +14,7 @@ import {
   isIntegerIn,
   type EncodableType,
 } from "../encoding/index.ts";
-import { encItemId } from "../item/types.ts";
+import { encItemType } from "../item/types.ts";
 import { encRecipe, encRecipeId } from "../process/recipes.ts";
 import { allEntityTypes } from "../world/entity/types.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
@@ -44,7 +44,7 @@ const encDropCount = encUnionOf(
 );
 
 /** What gathering something gives. */
-const encDrop = encObjectOf({ id: encItemId, count: encDropCount });
+const encDrop = encObjectOf({ type: encItemType, count: encDropCount });
 export type Drop = EncodableType<typeof encDrop>;
 
 /** The shape of a fractal noise. */
@@ -163,7 +163,7 @@ export const encDataConfig = encObjectOf({
   placing: encObjectOf({
     /** How near, in tiles, an entity must be to a spot to place an item there. */
     radius: encFloat,
-    placeables: encMapOf(encItemId, encPlaceable),
+    placeables: encMapOf(encItemType, encPlaceable),
   }),
 
   drops: encObjectOf({
@@ -230,6 +230,8 @@ export const encDataConfig = encObjectOf({
      * the fog the game starts under clears by with each step.
      */
     introCellsPerStep: encFloat,
+    /** Tiles along one side of the repeating map of cloud, as the fog zoomed far out. */
+    cloudTiles: encU32AtLeast(1),
   }),
 });
 export type DataConfig = EncodableType<typeof encDataConfig>;

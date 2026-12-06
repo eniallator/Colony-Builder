@@ -3,7 +3,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { itemIds, type Inventory, type Item } from "../../item/types.ts";
+import { itemTypes, type Inventory, type Item } from "../../item/types.ts";
 import { World } from "../index.ts";
 import {
   createItem,
@@ -26,7 +26,7 @@ const b = unsafeEntityId(1);
 const c = unsafeEntityId(2);
 
 const [typeA, typeB] = allEntityTypes;
-const [itemId] = itemIds;
+const [itemType] = itemTypes;
 const speed = 1;
 
 const component = (overrides: Partial<Components> = {}): Components =>
@@ -36,8 +36,8 @@ const component = (overrides: Partial<Components> = {}): Components =>
     ...overrides,
   });
 
-const sampleItem: Item = { id: itemId, count: 1 };
-const { id: _id, ...sampleContents } = sampleItem;
+const sampleItem: Item = { type: itemType, count: 1 };
+const { type: _type, ...sampleContents } = sampleItem;
 
 const snapshotOf = (...entities: [EntityId, Components][]): EntitySnapshot =>
   new Map(entities);
@@ -206,7 +206,7 @@ describe("EntityStore", () => {
               canPickup: true,
               pickupDenied: undefined,
               conveyable: true,
-              inventory: { [itemId]: sampleContents },
+              inventory: { [itemType]: sampleContents },
               taskList: undefined,
             },
           ],
@@ -466,7 +466,7 @@ describe("EntityStore", () => {
       it("stores and then clears an inventory", () => {
         const store = populated();
         const inventory: Inventory = {
-          [itemId]: { ...sampleContents, count: 2 },
+          [itemType]: { ...sampleContents, count: 2 },
         };
 
         store.applySnapshot(

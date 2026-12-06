@@ -7,7 +7,7 @@ import {
   defaultDataConfig,
   FACINGS,
   IDLE_PROCESS,
-  itemIds,
+  itemTypes,
   recipeIds,
   regionIdsToWorldPos,
   regionPosToId,
@@ -20,7 +20,7 @@ import {
   type GatherStructure,
   type GatherTile,
   type Inventory,
-  type ItemId,
+  type ItemType,
   type PlaceItem,
   type StructureData,
   type StructureType,
@@ -76,7 +76,7 @@ const barrenTile =
   raise(new Error("Every tile drops something"));
 
 // Checks that only `item` was gathered. How many is random, but never none.
-const expectOnlyGathered = (inventory: Inventory, item: ItemId) => {
+const expectOnlyGathered = (inventory: Inventory, item: ItemType) => {
   expect(Object.keys(inventory)).toEqual([item]);
   expect(inventory[item]?.count).toBeGreaterThan(0);
 };
@@ -145,15 +145,15 @@ const nearTarget = centre;
 const { placeables } = defaultDataConfig.placing;
 
 // One which goes anywhere, and takes just one of the item.
-const placeableId =
-  itemIds.find(id => {
-    const placeable = placeables.get(id);
+const placeableType =
+  itemTypes.find(tpe => {
+    const placeable = placeables.get(tpe);
     return placeable?.cost === 1 && placeable.rules.length === 0;
   }) ?? raise(new Error("Nothing can be placed anywhere for one item"));
 
 /** The item which goes down as a pile. */
 const pileItem =
-  itemIds.find(id => placeables.get(id)?.type === "pile") ??
+  itemTypes.find(tpe => placeables.get(tpe)?.type === "pile") ??
   raise(new Error("Nothing places a pile"));
 
 /** How much of the item a pile takes to place. */
@@ -171,15 +171,15 @@ const pileGathered = (() => {
 })();
 
 // Placing acts on the target itself, which is out of reach of the origin.
-const placing = (itemId: ItemId = placeableId): PlaceItem => ({
+const placing = (itemType: ItemType = placeableType): PlaceItem => ({
   type: "placeItem",
-  itemId,
+  itemType,
   target: target.copy(),
 });
 
 /** Has every spot refuse the placeable, until the returned function is run. */
 const refuseEverywhere = () => {
-  const rules = placeables.get(placeableId)?.rules;
+  const rules = placeables.get(placeableType)?.rules;
   rules?.push({ type: "allowedTiles", tiles: new Set() });
   return () => rules?.pop();
 };
@@ -831,10 +831,10 @@ describe("taskSystem", () => {
       const task = placing();
       const id = createRobot(world, position, [task]);
       if (count > 0) {
-        world.entities.get(id, "inventory")[placeableId] = { count };
+        world.entities.get(id, "inventory")[placeableType] = { count };
       }
       const held = () =>
-        world.entities.get(id, "inventory")[placeableId]?.count ?? 0;
+        world.entities.get(id, "inventory")[placeableType]?.count ?? 0;
       const placed = () =>
         world.entities.query("position").filter(other => other !== id);
       return { world, id, task, held, placed };
@@ -901,7 +901,9 @@ describe("taskSystem", () => {
 
       taskSystem({ world, dt: 1 });
 
-      expect(world.entities.get(id, "inventory")[placeableId]).toBeUndefined();
+      expect(
+        world.entities.get(id, "inventory")[placeableType]
+      ).toBeUndefined();
     });
 
     it("takes only one of the item", () => {
@@ -1011,9 +1013,9 @@ describe("taskSystem", () => {
       const processor = createPile(world, target.copy());
       const recipe = recipeIds[0];
       const inventory: Inventory = {};
-      for (const { id } of defaultDataConfig.processing.recipes[recipe]
+      for (const { type: tpe } of defaultDataConfig.processing.recipes[recipe]
         .inputs) {
-        inventory[id] = { count: held };
+        inventory[tpe] = { count: held };
       }
       world.entities.add(processor, "inventory", inventory);
       world.entities.add(processor, "process", { type: "queued", recipe });
@@ -1107,9 +1109,10 @@ describe("taskSystem", () => {
 
       expect(progressOf(world, processor)).toBeCloseTo(0.25);
       const inventory = world.entities.get(processor, "inventory");
-      for (const { id, count } of defaultDataConfig.processing.recipes[recipe]
-        .inputs) {
-        expect(inventory[id]?.count).toBe(10 - count);
+      for (const { type: tpe, count } of defaultDataConfig.processing.recipes[
+        recipe
+      ].inputs) {
+        expect(inventory[tpe]?.count).toBe(10 - count);
       }
     });
 
@@ -1420,7 +1423,7 @@ describe("isValidTask", () => {
 
   it("allows placing only a placeable item, where the spot allows it", () => {
     const other =
-      itemIds.find(id => !placeables.has(id)) ??
+      itemTypes.find(tpe => !placeables.has(tpe)) ??
       raise(new Error("Everything can be placed"));
 
     expect(isValidTask(new World(), placing())).toBe(true);

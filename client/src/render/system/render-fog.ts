@@ -86,17 +86,22 @@ export const renderFogBackdrop: ClientSystem = ({ canvas, camera }) => {
 
   const pxPerTile = 2 ** camera.zoom;
   const [originX, originY] = screenOrigin(canvas, camera).toArray();
+  const isTextured = usesTextures(pxPerTile);
+  // Zoomed out too far for textures, the fog is a map of cloud a pixel a tile.
+  const repeatPx = isTextured
+    ? pxPerTile
+    : pxPerTile * getDataConfig().fog.cloudTiles;
   const { style } = getElement("#fog");
-  // The element is a tile larger each way than the view, and slid by how far
-  // into a tile the origin is, so it never has to be bigger than that.
-  style.setProperty("--fog-px", `${pxPerTile}px`);
-  style.setProperty("--fog-x", `${positiveMod(originX, pxPerTile)}px`);
-  style.setProperty("--fog-y", `${positiveMod(originY, pxPerTile)}px`);
-  // Zoomed out too far for textures, the fog is its flat colour.
+  // The element is a repeat larger each way than the view, and slid by how far
+  // into a repeat the origin is, so it never has to be bigger than that.
+  style.setProperty("--fog-px", `${repeatPx}px`);
+  style.setProperty("--fog-x", `${positiveMod(originX, repeatPx)}px`);
+  style.setProperty("--fog-y", `${positiveMod(originY, repeatPx)}px`);
+  // The flat colour shows until the image has loaded.
   style.setProperty("--fog-colour", fog.colour);
   style.setProperty(
     "--fog-image",
-    usesTextures(pxPerTile) ? "var(--fog-tile)" : "none"
+    isTextured ? "var(--fog-tile)" : "var(--fog-clouds)"
   );
 };
 

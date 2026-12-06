@@ -2,7 +2,7 @@ import { isNumber } from "deep-guards";
 import { unsafeTag, type Tagged } from "niall-utils/core";
 import { describe, expect, it } from "vitest";
 
-import { codU8 } from "./codec.ts";
+import { codNumber } from "./codec.ts";
 import {
   binaryEncodable,
   encArrayOf,
@@ -23,7 +23,7 @@ import {
   isIntegerIn,
 } from "./encodable.ts";
 
-const byte = binaryEncodable(isNumber, codU8);
+const byte = binaryEncodable(isNumber, codNumber.u8);
 const text = encString();
 
 describe("encString", () => {
@@ -63,7 +63,7 @@ describe("encodable", () => {
   it("returns undefined when the decoded value fails the guard", () => {
     const small = binaryEncodable(
       (v): v is number => isNumber(v) && v < 10,
-      codU8
+      codNumber.u8
     );
 
     expect(small.decode(Uint8Array.of(9))).toBe(9);
@@ -72,7 +72,7 @@ describe("encodable", () => {
 
   it("exposes the guard and codec it was built from", () => {
     expect(byte.guard).toBe(isNumber);
-    expect(byte.codec).toBe(codU8);
+    expect(byte.codec).toBe(codNumber.u8);
   });
 });
 
@@ -493,7 +493,7 @@ describe("encUnionOf", () => {
   });
 
   it("uses the first variant whose guard accepts the value", () => {
-    const first = encUnionOf(byte, binaryEncodable(isNumber, codU8));
+    const first = encUnionOf(byte, binaryEncodable(isNumber, codNumber.u8));
 
     expect(first.encode(1)).toEqual(Uint8Array.of(0, 1));
   });

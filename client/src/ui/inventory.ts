@@ -1,8 +1,8 @@
 import {
   getDataConfig,
-  itemIds,
+  itemTypes,
   type Inventory,
-  type ItemId,
+  type ItemType,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
@@ -21,13 +21,13 @@ import { reconcileRows, setText } from "./rows.ts";
  */
 const updatePlaceButton = (
   button: HTMLButtonElement,
-  id: ItemId,
+  tpe: ItemType,
   count: number,
   readOnly: boolean
 ) => {
   const offered = readOnly
     ? undefined
-    : getDataConfig().placing.placeables.get(id);
+    : getDataConfig().placing.placeables.get(tpe);
   const missing = offered != null ? Math.max(0, offered.cost - count) : 0;
 
   button.disabled = offered == null || missing > 0;
@@ -36,7 +36,7 @@ const updatePlaceButton = (
     offered == null
       ? "Place"
       : missing > 0
-        ? `Need ${missing} more ${itemLabels[id]} to place a ${offered.type}`
+        ? `Need ${missing} more ${itemLabels[tpe]} to place a ${offered.type}`
         : `Place ${offered.type}`;
 };
 
@@ -53,41 +53,41 @@ export const renderInventoryList = (
   readOnly: boolean = false
 ) => {
   const query = search.trim().toLowerCase();
-  const held = mapFilter(typedKeys(inventory), id => {
-    const value = inventory[id];
-    return value != null ? tuple(id, value) : null;
+  const held = mapFilter(typedKeys(inventory), tpe => {
+    const value = inventory[tpe];
+    return value != null ? tuple(tpe, value) : null;
   });
-  const matches = held.filter(([id]) =>
-    itemLabels[id].toLowerCase().includes(query)
+  const matches = held.filter(([tpe]) =>
+    itemLabels[tpe].toLowerCase().includes(query)
   );
 
   reconcileRows(
     list,
     matches,
     held.length > 0 ? "No matching items" : "Empty",
-    id =>
+    tpe =>
       toElement(
         `<li class="item">
           <div class="item-body">
             <span class="icon"></span>
-            <span class="label">${itemLabels[id]}</span>
+            <span class="label">${itemLabels[tpe]}</span>
             <span class="count"></span>
           </div>
-          <button type="button" class="place" aria-label="Place ${itemLabels[id]}">
+          <button type="button" class="place" aria-label="Place ${itemLabels[tpe]}">
             <span class="px-icon"></span>
           </button>
-          <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${itemLabels[id]}">
+          <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${itemLabels[tpe]}">
             <span class="px-icon"></span>
           </button>
         </li>`
       ),
-    (row, id, { count }) => {
-      paintItemIcon(row, id);
+    (row, tpe, { count }) => {
+      paintItemIcon(row, tpe);
       setText(getElement(".count", row), count.toLocaleString());
       // Rows outlast the inventory shown, so this is set every time.
       updatePlaceButton(
         getElement<HTMLButtonElement>(".place", row),
-        id,
+        tpe,
         count,
         readOnly
       );
@@ -135,17 +135,17 @@ export const inventoryTab: DialogTab = {
       const button =
         target instanceof Element ? target.closest("button:enabled") : null;
       const key = button?.closest("li")?.dataset["key"];
-      const itemId = itemIds.find(id => id === key);
+      const itemType = itemTypes.find(tpe => tpe === key);
       const { playerId: entityId } = state;
-      if (itemId == null || entityId == null) return;
+      if (itemType == null || entityId == null) return;
 
       // Dropped at the player's feet, so the dialog can stay open for more.
       if (button?.matches(".drop") === true) {
-        state.send({ type: "dropItem", itemId });
+        state.send({ type: "dropItem", itemType });
         return;
       }
 
-      state.picking.setValue({ type: "placeItem", itemId, entityId });
+      state.picking.setValue({ type: "placeItem", itemType, entityId });
       // Out of the way, to show the world to place it in.
       getElement<HTMLDialogElement>("#dialog").close();
     });

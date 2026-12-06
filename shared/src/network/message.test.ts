@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { encDataConfig } from "../config/types.ts";
-import { itemIds } from "../item/types.ts";
+import { itemTypes } from "../item/types.ts";
 import { unsafeTaskId } from "../task/types.ts";
 import { encTime, type Time } from "../time.ts";
 import {
@@ -32,7 +32,7 @@ import { entityComponents } from "#test/entity";
 const playerId = unsafeEntityId(1);
 const itemEntityId = unsafeEntityId(2);
 
-const [heldItem] = itemIds;
+const [heldItem] = itemTypes;
 
 const player = entityComponents({
   type: "player",
@@ -136,8 +136,8 @@ describe("encClientMessage", () => {
   });
 
   it("round-trips a drop item message", () => {
-    const [itemId] = itemIds;
-    const dropItem: ClientMessage = { type: "dropItem", itemId };
+    const [itemType] = itemTypes;
+    const dropItem: ClientMessage = { type: "dropItem", itemType };
 
     expect(encClientMessage.decode(encClientMessage.encode(dropItem))).toEqual(
       dropItem
