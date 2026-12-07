@@ -62,7 +62,7 @@ describe("renderDialog", () => {
       const itemType =
         itemTypes.find(tpe => defaultDataConfig.placing.placeables.has(tpe)) ??
         raise(new Error("Nothing can be placed"));
-      world.entities.get(entityId, "inventory")[itemType] = { count: 1 };
+      world.entities.get(entityId, "inventory").items[itemType] = { count: 1 };
 
       renderDialog(
         createSystemArgs({

@@ -1,5 +1,6 @@
 import {
   createPile,
+  createSite,
   defaultDataConfig,
   getRecipe,
   IDLE_PROCESS,
@@ -31,7 +32,8 @@ const offered = [
 ];
 const recipe = offered[0] ?? raise(new Error("A pile has no recipes"));
 const other = offered[1] ?? raise(new Error("A pile has only one recipe"));
-const [made] = getRecipe(recipe).outputs;
+const [made = raise(new Error("A recipe makes nothing"))] =
+  getRecipe(recipe).outputs;
 const firstInput =
   getRecipe(recipe).inputs[0] ?? raise(new Error("A recipe takes nothing"));
 
@@ -54,11 +56,11 @@ const endButton = () => getElement<HTMLButtonElement>(".end-process", element);
 const text = (el: Element) => el.textContent.replaceAll(/\s+/g, " ").trim();
 
 /** A pile in the process, holding what is given, which the dialog shows. */
-const shown = (process: Process, held: Inventory = {}) => {
+const shown = (process: Process, held: Inventory["items"] = {}) => {
   const world = new World();
   const id = createPile(world, Vector.zero(2));
   world.entities.add(id, "process", process);
-  world.entities.add(id, "inventory", held);
+  world.entities.add(id, "inventory", { items: held });
   recipesTab.render(world, id, undefined);
   return { world, id };
 };
@@ -186,9 +188,9 @@ describe("recipesTab render", () => {
 });
 
 /** A pile and a player, each holding what is given, which the dialog shows. */
-const shownTo = (own: Inventory, held: Inventory = {}) => {
+const shownTo = (own: Inventory["items"], held: Inventory["items"] = {}) => {
   const { world, id } = shown(IDLE_PROCESS, held);
-  const playerId = world.entities.spawn({ inventory: own });
+  const playerId = world.entities.spawn({ inventory: { items: own } });
   recipesTab.render(world, id, playerId);
   return { world, id, playerId };
 };
@@ -230,7 +232,7 @@ describe("recipesTab chips", () => {
               !getRecipe(recipe).inputs.some(({ type }) => type === input.type)
           )
         ) ?? raise(new Error("Every recipe takes the same materials"));
-      const materials: Inventory = {};
+      const materials: Inventory["items"] = {};
       for (const { type, count } of getRecipe(ready).inputs) {
         materials[type] = { count };
       }
@@ -241,6 +243,85 @@ describe("recipesTab chips", () => {
       expect(rows()[0]).toBe(rowOf(ready));
     }
   );
+});
+
+describe("recipesTab on a site", () => {
+  const { recipe: building } =
+    defaultDataConfig.processing.construction.get("carpenter") ??
+    raise(new Error("A carpenter can't be built"));
+  const [needed = raise(new Error("Building takes nothing"))] =
+    getRecipe(building).inputs;
+
+  /** A site holding `inside` of what it needs, shown to a player with `own`. */
+  const showSite = (inside: number, own: number) => {
+    const world = new World();
+    const id = createSite(world, Vector.zero(2), {
+      type: "carpenter",
+      facing: "right",
+    });
+    world.entities.add(id, "inventory", {
+      items: { [needed.type]: { count: inside } },
+    });
+    const playerId = world.entities.spawn({
+      inventory: { items: { [needed.type]: { count: own } } },
+    });
+    recipesTab.render(world, id, playerId);
+    return getElement<HTMLButtonElement>(
+      `.chip[data-item="${needed.type}"]`,
+      rowOf(building)
+    );
+  };
+
+  it("lists just what it is building, with nothing to choose or end", () => {
+    showSite(0, 0);
+
+    expect(rows()).toHaveLength(1);
+    expect(text(getElement(".made", rowOf(building)))).toBe("Build carpenter");
+    expect(choose(building).disabled).toBe(true);
+    expect(endButton().hidden).toBe(true);
+  });
+
+  it("asks only for what it still lacks", () => {
+    const chip = showSite(1, needed.count);
+
+    expect(text(getElement(".count", chip))).toBe(`${needed.count - 1}x`);
+    expect(chip.dataset["count"]).toBe(`${needed.count - 1}`);
+    expect(chip.disabled).toBe(false);
+  });
+
+  it("asks for nothing while it is being built", () => {
+    const world = new World();
+    const id = createSite(world, Vector.zero(2), {
+      type: "carpenter",
+      facing: "right",
+    });
+    world.entities.add(id, "process", {
+      type: "active",
+      recipe: building,
+      progress: 0,
+    });
+    const playerId = world.entities.spawn({
+      inventory: { items: { [needed.type]: { count: needed.count } } },
+    });
+
+    recipesTab.render(world, id, playerId);
+
+    expect(
+      getElement<HTMLButtonElement>(
+        `.chip[data-item="${needed.type}"]`,
+        rowOf(building)
+      ).disabled
+    ).toBe(true);
+  });
+
+  it("asks for no more once it has enough", () => {
+    const chip = showSite(needed.count, needed.count);
+
+    expect(chip.disabled).toBe(true);
+    expect(chip.dataset["tip"]).toBe(
+      `Enough ${itemLabels[needed.type]}. The site holds ${needed.count}`
+    );
+  });
 });
 
 describe("recipesTab setup", () => {
@@ -286,6 +367,22 @@ describe("recipesTab setup", () => {
         },
       ],
     });
+  });
+
+  it("chooses nothing for a recipe no processor makes", () => {
+    const send = setup();
+    const world = new World();
+    const site = createSite(world, Vector.zero(2), {
+      type: "carpenter",
+      facing: "right",
+    });
+    recipesTab.render(world, site, undefined);
+    const button = getElement<HTMLButtonElement>(".choose", element);
+    button.disabled = false;
+
+    click(button);
+
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("moves nothing before the player is known", () => {

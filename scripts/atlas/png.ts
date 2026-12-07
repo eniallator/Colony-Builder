@@ -45,12 +45,17 @@ export const blit = (
   sprite: Pixels,
   ox: number,
   oy: number,
-  { scale = 1, copy = false }: { scale?: number; copy?: boolean } = {}
+  {
+    scale = 1,
+    copy = false,
+    cols = 1,
+  }: { scale?: number; copy?: boolean; cols?: number } = {}
 ): void => {
-  const height = sprite.length / (TILE * 4);
+  const width = TILE * cols;
+  const height = sprite.length / (width * 4);
   for (let y = 0; y < height; y++) {
-    for (let x = 0; x < TILE; x++) {
-      const from = (y * TILE + x) * 4;
+    for (let x = 0; x < width; x++) {
+      const from = (y * width + x) * 4;
       const a = byteAt(sprite, from + 3) / 255;
       if (a === 0 && !copy) continue;
       for (let sy = 0; sy < scale; sy++) {

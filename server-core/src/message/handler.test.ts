@@ -3,6 +3,7 @@ import {
   createPile,
   createPlayer,
   createRobot,
+  createSite,
   defaultDataConfig,
   getRecipe,
   IDLE_PROCESS,
@@ -643,6 +644,25 @@ describe("messageHandler", () => {
     });
   });
 
+  describe("endProcess on a site", () => {
+    it("leaves it waiting, as it only has the one thing to do", () => {
+      const world = new World();
+      const player = createPlayer(world);
+      const site = createSite(world, Vector.zero(2), {
+        type: "carpenter",
+        facing: "right",
+      });
+      const before = world.entities.get(site, "process");
+
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "endProcess",
+        processor: site,
+      });
+
+      expect(world.entities.get(site, "process")).toBe(before);
+    });
+  });
+
   describe("chooseRecipe", () => {
     const recipe = findRecipeId(
       id =>
@@ -755,7 +775,7 @@ describe("messageHandler", () => {
           .map(id => world.entities.get(id, "inventory"))
       ).toEqual(
         getRecipe(recipe).inputs.map(({ type: tpe, count }) => ({
-          [tpe]: { count },
+          items: { [tpe]: { count } },
         }))
       );
     });

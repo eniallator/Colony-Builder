@@ -1,4 +1,9 @@
-import type { Task, World } from "@colony-builder/shared";
+import {
+  getDataConfig,
+  isWorkable,
+  type Task,
+  type World,
+} from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
@@ -168,20 +173,22 @@ const entityRunFor = (
   order: (task: Task) => void,
   dialog: Stateful<Dialog | null>
 ) => {
-  if (target.type !== "robot" && target.type !== "pile") {
+  const { type, id } = target;
+  if (type === "player" || type === "item") {
     return clickableCallback(() => {
-      console.log(target.type, target.id);
+      console.log(type, id);
     });
   }
-  const options: SelectOption<() => void>[] = [
-    {
+  const options: SelectOption<() => void>[] = [];
+  if (getDataConfig().drops.entities.has(type)) {
+    options.push({
       label: "Pick up",
       value: () => {
-        order({ type: "gatherEntity", id: target.id });
+        order({ type: "gatherEntity", id });
       },
-    },
-  ];
-  if (world.entities.optGet(target.id, "process") != null) {
+    });
+  }
+  if (isWorkable(world, id)) {
     options.push({
       label: "Work",
       value: () => {
@@ -189,7 +196,6 @@ const entityRunFor = (
       },
     });
   }
-  const { type, id } = target;
   options.push({
     label: "Details",
     value: () => {

@@ -17,7 +17,7 @@ describe("createItem", () => {
     expect(world.entities.get(id, "canPickup")).toBe(true);
     expect(world.entities.get(id, "conveyable")).toBe(true);
     expect(world.entities.get(id, "inventory")).toEqual({
-      [itemType]: { count: item.count },
+      items: { [itemType]: { count: item.count } },
     });
     expect(world.entities.optGet(id, "speed")).toBeUndefined();
   });

@@ -42,10 +42,12 @@ const smallCount = 2;
 
 const stackOf = (count: number): { count: number } => ({ count });
 
-const inventory: Inventory = {
+const holding = (items: Inventory["items"] = {}): Inventory => ({ items });
+
+const inventory = holding({
   [itemA]: stackOf(bigCount),
   [itemB]: stackOf(smallCount),
-};
+});
 
 // What a full list reads as, row by row.
 const fullList = [
@@ -85,7 +87,7 @@ const texts = (list: HTMLUListElement) =>
 describe("renderInventoryList rows", () => {
   const rowOf = (count: number) => {
     const list = toElement("<ul></ul>");
-    renderInventoryList(list, "", { [itemA]: stackOf(count) });
+    renderInventoryList(list, "", holding({ [itemA]: stackOf(count) }));
     return getElement("li", list);
   };
 
@@ -117,9 +119,11 @@ describe("renderInventoryList drop buttons", () => {
   it.each([true, false])(
     "can be used whether or not the item is placeable: %s",
     placeable => {
-      renderInventoryList(list, "", {
-        [itemWhich(placeable)]: stackOf(smallCount),
-      });
+      renderInventoryList(
+        list,
+        "",
+        holding({ [itemWhich(placeable)]: stackOf(smallCount) })
+      );
 
       expect(button().disabled).toBe(false);
     }
@@ -144,7 +148,11 @@ describe("renderInventoryList place buttons", () => {
     placeable => {
       const itemType = itemWhich(placeable);
 
-      renderInventoryList(list, "", { [itemType]: enoughOf(itemType) });
+      renderInventoryList(
+        list,
+        "",
+        holding({ [itemType]: enoughOf(itemType) })
+      );
 
       expect(button().disabled).toBe(!placeable);
       expect(button().classList.contains("short")).toBe(false);
@@ -159,7 +167,7 @@ describe("renderInventoryList place buttons", () => {
     placeables.get(costly) ?? raise(new Error("Not placeable"));
 
   it("says how many more are needed, until there are enough", () => {
-    renderInventoryList(list, "", { [costly]: stackOf(cost - 1) });
+    renderInventoryList(list, "", holding({ [costly]: stackOf(cost - 1) }));
 
     expect(button().disabled).toBe(true);
     expect(button().classList.contains("short")).toBe(true);
@@ -167,7 +175,7 @@ describe("renderInventoryList place buttons", () => {
       `Need 1 more ${itemLabels[costly]} to place a ${type}`
     );
 
-    renderInventoryList(list, "", { [costly]: stackOf(cost) });
+    renderInventoryList(list, "", holding({ [costly]: stackOf(cost) }));
 
     expect(button().disabled).toBe(false);
     expect(button().classList.contains("short")).toBe(false);
@@ -175,7 +183,9 @@ describe("renderInventoryList place buttons", () => {
   });
 
   it("says nothing is missing from a read only inventory", () => {
-    renderInventoryList(list, "", { [costly]: stackOf(cost - 1) }, true);
+    const held = holding({ [costly]: stackOf(cost - 1) });
+
+    renderInventoryList(list, "", held, true);
 
     expect(button().classList.contains("short")).toBe(false);
     expect(button().dataset["tip"]).toBe("Place");
@@ -183,7 +193,7 @@ describe("renderInventoryList place buttons", () => {
 
   it("cannot be used while the inventory is read only", () => {
     const itemType = itemWhich(true);
-    const held = { [itemType]: enoughOf(itemType) };
+    const held = holding({ [itemType]: enoughOf(itemType) });
 
     renderInventoryList(list, "", held, true);
     expect(button().disabled).toBe(true);
@@ -195,7 +205,7 @@ describe("renderInventoryList place buttons", () => {
 });
 
 describe("renderInventoryList icons", () => {
-  const held: Inventory = { [itemA]: stackOf(smallCount) };
+  const held = holding({ [itemA]: stackOf(smallCount) });
   const icon = (list: HTMLUListElement) => getElement(".icon", list);
 
   beforeEach(() => {
@@ -276,13 +286,29 @@ describe("renderInventoryList", () => {
   });
 
   it("says when the inventory is empty", () => {
-    renderInventoryList(list, "", {});
+    renderInventoryList(list, "", holding());
 
     expect(texts(list)).toEqual(["Empty"]);
   });
 
+  it.each([true, false])(
+    "lists a type none is held of if asked to: %s",
+    showEmpty => {
+      renderInventoryList(list, "", {
+        items: { [itemA]: stackOf(smallCount) },
+        types: [itemA, itemB],
+        showEmpty,
+      });
+
+      expect(texts(list)).toEqual([
+        `${labelA} ${smallCount}`,
+        ...(showEmpty ? [`${labelB} 0`] : []),
+      ]);
+    }
+  );
+
   it("shows nothing for an emptied slot", () => {
-    renderInventoryList(list, "", { [itemA]: undefined });
+    renderInventoryList(list, "", holding({ [itemA]: undefined }));
 
     expect(texts(list)).toEqual(["Empty"]);
   });
@@ -301,17 +327,21 @@ describe("renderInventoryList", () => {
   });
 
   it("updates existing rows in place", () => {
-    renderInventoryList(list, "", { [itemB]: stackOf(smallCount) });
+    renderInventoryList(list, "", holding({ [itemB]: stackOf(smallCount) }));
     const row = list.children[0];
 
-    renderInventoryList(list, "", { [itemB]: stackOf(smallCount + 1) });
+    renderInventoryList(
+      list,
+      "",
+      holding({ [itemB]: stackOf(smallCount + 1) })
+    );
 
     expect(list.children[0]).toBe(row);
     expect(texts(list)).toEqual([`${labelB} ${smallCount + 1}`]);
   });
 
   it("adds rows for new items without touching existing ones", () => {
-    renderInventoryList(list, "", { [itemB]: stackOf(smallCount) });
+    renderInventoryList(list, "", holding({ [itemB]: stackOf(smallCount) }));
     const row = list.children[0];
 
     renderInventoryList(list, "", inventory);
@@ -321,11 +351,11 @@ describe("renderInventoryList", () => {
   });
 
   it("replaces the placeholder once items arrive", () => {
-    renderInventoryList(list, "", {});
+    renderInventoryList(list, "", holding());
     renderInventoryList(list, "", inventory);
 
     expect(list.querySelector(".empty")).toBeNull();
-    expect(list.children).toHaveLength(Object.keys(inventory).length);
+    expect(list.children).toHaveLength(Object.keys(inventory.items).length);
   });
 });
 
@@ -347,7 +377,7 @@ describe("inventoryTab render", () => {
     );
 
     inventoryTab.render(world, id, id);
-    world.entities.get(id, "inventory")[itemA] = stackOf(smallCount);
+    world.entities.get(id, "inventory").items[itemA] = stackOf(smallCount);
     inventoryTab.render(world, id, id);
 
     expect(texts(list)).toEqual([`${labelA} ${smallCount}`]);
@@ -380,12 +410,16 @@ describe("moving items between two inventories", () => {
       }),
       send: vi.fn(),
     };
-    state.world.entities.add(targetId, "inventory", {
-      [itemA]: stackOf(held),
-    });
-    state.world.entities.add(playerId, "inventory", {
-      [itemB]: stackOf(held),
-    });
+    state.world.entities.add(
+      targetId,
+      "inventory",
+      holding({ [itemA]: stackOf(held) })
+    );
+    state.world.entities.add(
+      playerId,
+      "inventory",
+      holding({ [itemB]: stackOf(held) })
+    );
     inventoryTab.setup?.(state);
     inventoryTab.render(state.world, targetId, playerId);
   });
@@ -510,7 +544,7 @@ describe("moving items between two inventories", () => {
   });
 
   it("moves nothing of a stack which has since gone", () => {
-    state.world.entities.add(playerId, "inventory", {});
+    state.world.entities.add(playerId, "inventory", holding());
 
     dragTo(rowIn("own"), listOf("shown"));
 
@@ -560,7 +594,7 @@ describe("inventory dialog setup", () => {
   /** A row of the open dialog's list, holding `id`. */
   const listed = (id: ItemType) => {
     const list = getElement<HTMLUListElement>("ul", element);
-    renderInventoryList(list, "", { [id]: enoughOf(id) });
+    renderInventoryList(list, "", holding({ [id]: enoughOf(id) }));
     element.open = true;
     return getElement("li", list);
   };

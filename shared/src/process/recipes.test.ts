@@ -5,19 +5,29 @@ import { itemTypes } from "../item/index.ts";
 import { allEntityTypes } from "../world/index.ts";
 import { encRecipeId, getRecipe, type RecipeId } from "./recipes.ts";
 
-const { recipes, processors } = defaultDataConfig.processing;
+const { recipes, processors, construction } = defaultDataConfig.processing;
 const ids = recipes.map((_recipe, index) => index as RecipeId);
 const unknown = recipes.length as RecipeId;
 
 describe("the default recipes", () => {
-  it.each(recipes)("have materials and a result of real items", recipe => {
+  it.each(recipes)("have materials, and only real items", recipe => {
     const { inputs, outputs } = recipe;
 
     expect(inputs.length).toBeGreaterThan(0);
-    expect(outputs.length).toBeGreaterThan(0);
     for (const { type: itemType, count } of [...inputs, ...outputs]) {
       expect(itemTypes).toContain(itemType);
       expect(count).toBeGreaterThan(0);
+    }
+  });
+
+  it("make something for a processor, and nothing for a building", () => {
+    for (const { recipes: offered } of processors.values()) {
+      for (const id of offered) {
+        expect(getRecipe(id).outputs.length).toBeGreaterThan(0);
+      }
+    }
+    for (const { recipe } of construction.values()) {
+      expect(getRecipe(recipe).outputs).toEqual([]);
     }
   });
 });

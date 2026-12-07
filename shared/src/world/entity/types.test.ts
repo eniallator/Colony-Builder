@@ -22,7 +22,7 @@ const player = entityComponents({
   facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
-  inventory: { [heldItem]: { count: 5 } },
+  inventory: { items: { [heldItem]: { count: 5 } } },
 });
 
 const robot = entityComponents({
@@ -30,7 +30,7 @@ const robot = entityComponents({
   position: Vector.create(2, 3),
   facing: "up",
   speed: 2,
-  inventory: {},
+  inventory: { items: {} },
   taskList: {
     tasks: new Map([
       [
@@ -78,10 +78,12 @@ describe("encEntityId", () => {
 describe("encEntityType", () => {
   it("lists every entity type", () => {
     expect(allEntityTypes.toSorted()).toEqual([
+      "carpenter",
       "item",
       "pile",
       "player",
       "robot",
+      "site",
     ]);
   });
 
@@ -115,7 +117,7 @@ describe("encComponents", () => {
   });
 
   it("round-trips an empty inventory", () => {
-    const empty = { ...item, inventory: {} };
+    const empty = { ...item, inventory: { items: {} } };
 
     expect(encComponents.decode(encComponents.encode(empty))).toEqual(empty);
   });
@@ -123,7 +125,7 @@ describe("encComponents", () => {
   it("rejects an unknown item id or a negative item count", () => {
     const withItem = (id: string, count: number) => ({
       ...item,
-      inventory: { [id]: { count } },
+      inventory: { items: { [id]: { count } } },
     });
 
     expect(encComponents.guard(withItem("not an item id", 1))).toBe(false);

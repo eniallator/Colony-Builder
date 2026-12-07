@@ -98,7 +98,7 @@ export const collect = (
   world: World,
   fill: (into: Inventory) => void
 ): void => {
-  const into = inventory ?? {};
+  const into = inventory ?? { items: {} };
   fill(into);
   if (inventory == null) dropInventory(into, position, world, id);
 };

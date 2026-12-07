@@ -2,7 +2,10 @@ import type { ReadonlyNonEmptyArray } from "niall-utils/core";
 import { mapObject } from "niall-utils/data";
 
 import {
+  encArrayOf,
+  encBoolean,
   encExact,
+  encMapOf,
   encNumber,
   encObjectOf,
   encOneOf,
@@ -62,19 +65,30 @@ export const encItem = encUnionOf<ItemOf<ItemType>[]>(
 );
 export type Item = EncodableType<typeof encItem>;
 
+export const encInventory = encObjectOf({
+  items: encObjectOf(
+    mapObject<
+      ItemRegistry,
+      {
+        [T in ItemType]: OptionalEncodable<
+          Omit<Extract<Item, { type: T }>, "type">
+        >;
+      }
+    >(itemRegistry, ([key, encData]) => [
+      key,
+      encOptional(encObjectOf({ count: encCount, data: encData })),
+    ])
+  ),
+  /** The only types it can be given, if not any. */
+  types: encOptional(encArrayOf(encItemType)),
+  /** The most of each type it can be given. One not named has no limit. */
+  max: encOptional(encMapOf(encItemType, encCount)),
+  /** Whether each of `types` is listed even while none of it is held. */
+  showEmpty: encOptional(encBoolean),
+});
+/** What is held, and the limits on it, which never change. */
 export type Inventory = {
-  [T in ItemType]?: Omit<Extract<Item, { type: T }>, "type"> | undefined;
-};
-export const encInventory = encObjectOf(
-  mapObject<
-    ItemRegistry,
-    {
-      [T in ItemType]: OptionalEncodable<
-        Omit<Extract<Item, { type: T }>, "type">
-      >;
-    }
-  >(itemRegistry, ([key, encData]) => [
-    key,
-    encOptional(encObjectOf({ count: encCount, data: encData })),
-  ])
-);
+  items: {
+    [T in ItemType]?: Omit<Extract<Item, { type: T }>, "type"> | undefined;
+  };
+} & Readonly<Omit<EncodableType<typeof encInventory>, "items">>;

@@ -12,9 +12,11 @@ import {
   type Placeable,
   type PlacementRule,
 } from "../config/index.ts";
+import type { Facing } from "../facing.ts";
 import type { ItemType } from "../item/types.ts";
 import { createPile } from "./entity/pile.ts";
 import { createRobot } from "./entity/robot.ts";
+import { createSite } from "./entity/site.ts";
 import type { EntityType } from "./entity/types.ts";
 import type { World } from "./index.ts";
 import type { StructureType } from "./structure/types.ts";
@@ -22,17 +24,23 @@ import type { Tile } from "./terrain/types.ts";
 
 /** The kind of thing which gets placed. */
 export type PlacedKind =
-  | { domain: "entity"; type: EntityType }
+  | { domain: "entity"; type: Extract<Placeable, { domain: "entity" }>["type"] }
   | { domain: "structure"; type: StructureType };
 
-type Creator = (world: World, position: Vector<2>) => unknown;
+type Creator = (world: World, position: Vector<2>, facing: Facing) => unknown;
 
 /** What puts each kind of thing into the world. */
 const creators: {
   entity: Partial<Record<EntityType, Creator>>;
   structure: Partial<Record<StructureType, Creator>>;
 } = {
-  entity: { robot: createRobot, pile: createPile },
+  entity: {
+    robot: (world, position) => createRobot(world, position),
+    pile: createPile,
+    // A building starts as its site.
+    carpenter: (world, position, facing) =>
+      createSite(world, position, { type: "carpenter", facing }),
+  },
   structure: {},
 };
 
@@ -60,6 +68,8 @@ const blocksPlacing: Record<EntityType, boolean> = {
   robot: false,
   item: false,
   pile: true,
+  carpenter: true,
+  site: true,
 };
 
 /**
@@ -113,11 +123,12 @@ export const placeableAt = (
   return free && allowed ? placeable : null;
 };
 
-/** Puts what `placeable` places into the world at `position`. */
+/** Puts what `placeable` places into the world at `position`, turned to `facing`. */
 export const place = (
   world: World,
   placeable: Placeable,
-  position: Vector<2>
+  position: Vector<2>,
+  facing: Facing
 ): void => {
-  creatorOf(placeable)?.(world, placedAt(placeable, position).position);
+  creatorOf(placeable)?.(world, placedAt(placeable, position).position, facing);
 };

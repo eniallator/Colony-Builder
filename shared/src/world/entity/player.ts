@@ -15,7 +15,7 @@ export const createPlayer = (
     bounds: getDataConfig().entities.bounds.player,
     facing: "down",
     speed: getDataConfig().player.speed,
-    inventory: { robot: { count: 1 } },
+    inventory: { items: { robot: { count: 1 } } },
     taskList: {
       tasks: new Map(),
       nextId: unsafeTaskId(0),

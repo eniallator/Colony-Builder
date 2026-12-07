@@ -6,11 +6,19 @@ export const PILE_SPRITE = "pile";
 /** How many tiles wide a pile's flat square is, zoomed out. */
 const FLAT_PILE_TILES = 0.5;
 
-/** Where a pile centred on `centre` stands, and how many tiles wide it draws. */
-export const pileStance = (centre: Vector<2>, textured: boolean) => {
-  // Its art covers its tile. Zoomed out it's an opaque square, so a smaller
-  // one, leaving the ground in view round it.
-  const tiles = textured ? 1 : FLAT_PILE_TILES;
-  // Centred on the tile, so standing on its own bottom edge.
-  return { foot: centre.copy().add([0, tiles / 2]), tiles };
+/**
+ * Where something which covers whole tiles stands, when centred on `centre` and
+ * `height` tiles tall, and how many tiles it draws to each tile of its art.
+ */
+export const stanceOf = (
+  type: string,
+  centre: Vector<2>,
+  height: number,
+  textured: boolean
+) => {
+  // Its art covers its tiles. Zoomed out a pile is an opaque square, so a
+  // smaller one, leaving the ground in view round it.
+  const tiles = type === "pile" && !textured ? FLAT_PILE_TILES : 1;
+  // Centred on its tiles, so standing on its own bottom edge.
+  return { foot: centre.copy().add([0, (height * tiles) / 2]), tiles };
 };

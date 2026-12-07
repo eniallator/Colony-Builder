@@ -19,7 +19,15 @@ import { encEntityId } from "./id.ts";
 
 export * from "./id.ts";
 
-export const allEntityTypes = tuple("player", "robot", "item", "pile");
+export const allEntityTypes = tuple(
+  "player",
+  "robot",
+  "item",
+  "pile",
+  "carpenter",
+  // Something not yet built.
+  "site"
+);
 export const encEntityType = encOneOf(allEntityTypes);
 export type EntityType = EncodableType<typeof encEntityType>;
 
@@ -48,6 +56,10 @@ export const encComponents = encObjectOf({
   taskList: encOptional(encTaskList),
   // Work under way on this entity, which holds the items it uses.
   process: encOptional(encProcess),
+  // What a site becomes once its work is done.
+  result: encOptional(
+    encObjectOf({ type: encOneOf(["carpenter"]), facing: encFacing })
+  ),
 });
 export type Components = EncodableType<typeof encComponents>;
 
@@ -86,7 +98,8 @@ export const componentNames = tuple(
   "conveyable",
   "inventory",
   "taskList",
-  "process"
+  "process",
+  "result"
 );
 type _ComponentNamesComplete = AssertTrue<
   IsCompleteTuple<typeof componentNames, ComponentName>
@@ -101,7 +114,8 @@ export const optionalComponentNames = tuple(
   "conveyable",
   "inventory",
   "taskList",
-  "process"
+  "process",
+  "result"
 );
 type _OptionalComponentNamesComplete = AssertTrue<
   IsCompleteTuple<typeof optionalComponentNames, OptionalComponentName>

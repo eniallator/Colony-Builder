@@ -4,7 +4,6 @@ import { encWithConfig } from "../config/encoding.ts";
 import { getDataConfig } from "../config/holder.ts";
 import {
   encArrayOf,
-  encNonEmptyArray,
   encNumber,
   encObjectOf,
   encTagged,
@@ -14,7 +13,8 @@ import { encItem } from "../item/types.ts";
 
 export const encRecipe = encObjectOf({
   inputs: encArrayOf(encItem),
-  outputs: encNonEmptyArray(encItem),
+  /** None, for one which builds something. */
+  outputs: encArrayOf(encItem),
 });
 export type Recipe = EncodableType<typeof encRecipe>;
 

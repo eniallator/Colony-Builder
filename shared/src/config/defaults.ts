@@ -30,7 +30,7 @@ export const defaultDataConfig: DataConfig = {
   camera: { initialZoom: 6, minZoom: 1, maxZoom: 6 },
   player: { speed: 7 },
   robot: { speed: 5 },
-  conveyor: { speed: 2, centerSnapDistance: 0.08 },
+  conveyor: { speed: 2, centerSnapDistance: 0.08, spacing: 0.6 },
   items: { pickupSqrRadius: 1 },
   entities: {
     bounds: {
@@ -38,6 +38,7 @@ export const defaultDataConfig: DataConfig = {
       robot: { width: 0.625, height: 0.625 },
       item: { width: 0.5, height: 0.5 },
       pile: { width: 1, height: 1 },
+      carpenter: { width: 2, height: 2 },
     },
   },
   tasks: { duration: 3, radius: 0.5, maxTasks: 255 },
@@ -59,9 +60,20 @@ export const defaultDataConfig: DataConfig = {
         ],
         outputs: [{ type: "mallet", count: 1 }],
       },
+      build_carpenter: {
+        inputs: [
+          { type: "split_logs", count: 8 },
+          { type: "rock", count: 4 },
+          { type: "twine", count: 6 },
+        ],
+        outputs: [],
+      },
     },
     processors: {
       pile: { duration: 7, recipes: ["chop_log", "spin_twine", "mallet"] },
+    },
+    construction: {
+      carpenter: { duration: 20, recipe: "build_carpenter" },
     },
   }),
   structures: {
@@ -82,6 +94,15 @@ export const defaultDataConfig: DataConfig = {
           domain: "entity",
           type: "pile",
           cost: 4,
+          rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+        },
+      ],
+      [
+        "mallet",
+        {
+          domain: "entity",
+          type: "carpenter",
+          cost: 1,
           rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
         },
       ],

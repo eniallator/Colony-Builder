@@ -13,12 +13,16 @@ type ProcessingDefinition<K extends string> = {
   processors: Partial<
     Record<EntityType, { duration: number; recipes: NoInfer<K>[] }>
   >;
+  construction: Partial<
+    Record<EntityType, { duration: number; recipe: NoInfer<K> }>
+  >;
 };
 
 /** Builds the processing config, replacing each recipe's key with its id. */
 export const createProcessingConfig = <K extends string>({
   recipes,
   processors,
+  construction,
 }: ProcessingDefinition<K>): Processing => {
   const keys = typedKeys(recipes);
   const idOf = (key: K) => keys.indexOf(key) as RecipeId;
@@ -33,6 +37,11 @@ export const createProcessingConfig = <K extends string>({
             ...processor,
             recipes: new Set(processor.recipes.map(idOf)),
           })
+      )
+    ),
+    construction: new Map(
+      typedToEntries(construction as Required<typeof construction>).map(
+        ([type, site]) => tuple(type, { ...site, recipe: idOf(site.recipe) })
       )
     ),
   };

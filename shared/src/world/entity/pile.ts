@@ -14,6 +14,6 @@ export const createPile = (world: World, position: Vector<2>): EntityId =>
     type: "pile",
     position,
     bounds: getDataConfig().entities.bounds.pile,
-    inventory: {},
+    inventory: { items: {} },
     process: IDLE_PROCESS,
   });

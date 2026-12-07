@@ -29,6 +29,8 @@ export interface SpriteMeta {
   ground?: number;
   raise?: number;
   colour?: string;
+  /** How many tiles wide each frame is, when more than 1. */
+  cols?: number;
 }
 
 export interface Sprite extends SpriteMeta {

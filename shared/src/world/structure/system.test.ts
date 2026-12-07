@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
 import { facingDirOf, type Facing } from "../../facing.ts";
+import type { EntityId } from "../entity/id.ts";
 import { World } from "../index.ts";
 import { conveyorMovementSystem } from "./system.ts";
 import { timeStep } from "#test/time";
@@ -262,5 +263,108 @@ describe("conveyorMovementSystem", () => {
     conveyorMovementSystem({ world, time: timeStep(1) });
 
     expect(world.entities.get(id, "position").toArray()).toEqual([1.5, 1.5]);
+  });
+});
+
+describe("conveyorMovementSystem with one thing in front of another", () => {
+  const { spacing, speed } = defaultDataConfig.conveyor;
+  const bounds = defaultDataConfig.entities.bounds.item;
+  const dt = 0.05;
+  const step = dt * speed;
+
+  const spawnAt = (world: World, x: number, conveyable = true) =>
+    world.entities.spawn({
+      position: Vector.create(x, 1.5),
+      bounds,
+      ...(conveyable && { conveyable: true }),
+    });
+  const xOf = (world: World, id: EntityId) =>
+    world.entities.get(id, "position").x();
+  const run = (world: World) => {
+    conveyorMovementSystem({ world, time: timeStep(dt) });
+  };
+
+  /** A belt which ends at x = 4, with something stopped just past it. */
+  const blockedEnd = () => {
+    const world = new World();
+    addBelt(
+      world,
+      [0.5, 1.5],
+      "right",
+      4 * defaultDataConfig.world.subRegionSideLength
+    );
+    return { world, stopped: spawnAt(world, 4.05) };
+  };
+
+  it("waits rather than come too close to it", () => {
+    const { world, stopped } = blockedEnd();
+    const start = xOf(world, stopped) - spacing - step / 2;
+    const id = spawnAt(world, start);
+
+    run(world);
+
+    expect(xOf(world, id)).toBe(start);
+  });
+
+  it("moves while there is still room", () => {
+    const { world, stopped } = blockedEnd();
+    const start = xOf(world, stopped) - spacing - 2 * step;
+    const id = spawnAt(world, start);
+
+    run(world);
+
+    expect(xOf(world, id)).toBeCloseTo(start + step);
+  });
+
+  it("queues up behind it, spaced out", () => {
+    const { world, stopped } = blockedEnd();
+    const second = spawnAt(world, 2);
+    const third = spawnAt(world, 0.5);
+
+    for (let tick = 0; tick < 100; tick++) run(world);
+
+    expect(xOf(world, stopped) - xOf(world, second)).toBeGreaterThanOrEqual(
+      spacing
+    );
+    expect(xOf(world, second) - xOf(world, third)).toBeGreaterThanOrEqual(
+      spacing
+    );
+    expect(xOf(world, second) - xOf(world, third)).toBeLessThan(spacing + step);
+  });
+
+  it("pays no attention to what is behind, or can't be carried", () => {
+    const world = worldWithBelt();
+    const id = spawnAt(world, 2);
+    spawnAt(world, 2 - spacing / 2);
+    spawnAt(world, 2 + spacing / 2, false);
+
+    run(world);
+
+    expect(xOf(world, id)).toBeCloseTo(2 + step);
+  });
+
+  it("holds the newer of two in the same spot, whichever is seen first", () => {
+    const world = worldWithBelt();
+    const older = spawnAt(world, 2);
+    const newer = spawnAt(world, 2);
+    // Added again, so the older one is looked at last.
+    world.entities.delete(older, "conveyable");
+    world.entities.add(older, "conveyable", true);
+
+    run(world);
+
+    expect(xOf(world, newer)).toBe(2);
+    expect(xOf(world, older)).toBeCloseTo(2 + step);
+  });
+
+  it("moves the older of two in the same spot first", () => {
+    const world = worldWithBelt();
+    const older = spawnAt(world, 2);
+    const newer = spawnAt(world, 2);
+
+    run(world);
+
+    expect(xOf(world, older)).toBeCloseTo(2 + step);
+    expect(xOf(world, newer)).toBe(2);
   });
 });

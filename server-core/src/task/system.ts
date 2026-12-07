@@ -4,11 +4,13 @@ import {
   dropInventory,
   getDataConfig,
   getRecipe,
+  holdsMaterials,
+  isWorkable,
   mergeInventories,
+  moveItems,
   place,
   placeableAt,
   takeFromInventory,
-  takeItems,
   type DropInventory,
   type EntityId,
   type GatherEntity,
@@ -23,7 +25,6 @@ import {
 import { checkExhausted, tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 
-import { holdsMaterials } from "../process/helpers.ts";
 import type { ServerSystem } from "../system.ts";
 import {
   approach,
@@ -95,7 +96,7 @@ export const isValidTask = (
       return !repeat && placeableAt(world, task.itemType, task.target) != null;
 
     case "workProcess":
-      return world.entities.optGet(task.processor, "process") != null;
+      return isWorkable(world, task.processor);
 
     default:
       return checkExhausted(task);
@@ -227,7 +228,7 @@ const transferInventoryTask: TaskRunner<TransferInventory> = ctx => {
     task.direction === "give"
       ? tuple(inventory, theirs)
       : tuple(theirs, inventory);
-  for (const item of takeItems(from, task.items)) addItemToInventory(to, item);
+  moveItems(from, to, task.items);
   world.entities.add(task.targetId, "inventory", theirs);
   return { done: true };
 };
@@ -236,7 +237,7 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   const { entity, task, world } = ctx;
   const { itemType, target } = task;
   const { inventory } = entity;
-  const held = inventory?.[itemType];
+  const held = inventory?.items[itemType];
   const placeable = placeableAt(world, itemType, target);
   // Not enough left to place, or the spot no longer allows it.
   if (
@@ -253,7 +254,8 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   }
 
   takeFromInventory(inventory, itemType, placeable.cost);
-  place(world, placeable, target.copy());
+  // Unturned, things start at their top left and run right, so face that way.
+  place(world, placeable, target.copy(), task.facing ?? "right");
   return { done: true };
 };
 
@@ -262,8 +264,15 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   const { processor } = task;
   const process = world.entities.optGet(processor, "process");
   const type = world.entities.optGet(processor, "type");
+  const result = world.entities.optGet(processor, "result");
+  const { processors, construction } = getDataConfig().processing;
+  // A site is worked as what it will be is built.
   const config =
-    type != null ? getDataConfig().processing.processors.get(type) : undefined;
+    result != null
+      ? construction.get(result.type)
+      : type != null
+        ? processors.get(type)
+        : undefined;
   // Nothing to make yet, so it is skipped.
   if (
     config == null ||
@@ -285,7 +294,12 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
     for (const { type: tpe, count } of getRecipe(process.recipe).inputs) {
       takeFromInventory(inventory, tpe, count);
     }
-    world.entities.add(processor, "inventory", inventory);
+    // A site being built has all it needs, so takes no more.
+    world.entities.add(
+      processor,
+      "inventory",
+      result != null ? { items: inventory.items, types: [] } : inventory
+    );
   }
 
   // The nth worker adds 1/n of the first's speed.

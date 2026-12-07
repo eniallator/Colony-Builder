@@ -9,6 +9,7 @@ import {
   dropInventory,
   dropItem,
   mergeInventories,
+  moveItems,
   takeFromInventory,
   takeItems,
 } from "./inventory.ts";
@@ -24,41 +25,43 @@ const itemOf = (tpe: Item["type"], count: number): Item => ({
   count,
 });
 
+const inventoryOf = (items: Inventory["items"] = {}): Inventory => ({ items });
+
 describe("addItemToInventory", () => {
   it("stores a copy rather than the item it was given", () => {
-    const inventory: Inventory = {};
+    const inventory = inventoryOf();
     const item = itemOf(typeA, 1);
 
     addItemToInventory(inventory, item);
 
-    expect(inventory[typeA]).toEqual({ count: item.count });
-    expect(inventory[typeA]).not.toBe(item);
+    expect(inventory.items[typeA]).toEqual({ count: item.count });
+    expect(inventory.items[typeA]).not.toBe(item);
   });
 
   it("does not change the item it was given when stacking", () => {
     const [held, added] = [1, 2];
-    const inventory: Inventory = { [typeA]: { count: held } };
+    const inventory = inventoryOf({ [typeA]: { count: held } });
     const item = itemOf(typeA, added);
 
     addItemToInventory(inventory, item);
 
-    expect(inventory[typeA]).toEqual({ count: held + added });
+    expect(inventory.items[typeA]).toEqual({ count: held + added });
     expect(item).toEqual(itemOf(typeA, added));
   });
 
   it("does not multiply a shared item when picked up repeatedly", () => {
     const count = 1;
     const source = itemOf(typeA, count);
-    const first: Inventory = {};
-    const second: Inventory = {};
-    const player: Inventory = {};
+    const first = inventoryOf();
+    const second = inventoryOf();
+    const player = inventoryOf();
 
     addItemToInventory(first, source);
     addItemToInventory(second, source);
     mergeInventories(first, player);
     mergeInventories(second, player);
 
-    expect(player[typeA]).toEqual({ count: 2 * count });
+    expect(player.items[typeA]).toEqual({ count: 2 * count });
     expect(source).toEqual(itemOf(typeA, count));
   });
 });
@@ -66,40 +69,42 @@ describe("addItemToInventory", () => {
 describe("mergeInventories", () => {
   it("adds counts of items already in the target", () => {
     const [fromCount, toCount] = [1, 2];
-    const from: Inventory = { [typeA]: { count: fromCount } };
-    const to: Inventory = { [typeA]: { count: toCount } };
+    const from = inventoryOf({ [typeA]: { count: fromCount } });
+    const to = inventoryOf({ [typeA]: { count: toCount } });
 
     mergeInventories(from, to);
 
-    expect(to[typeA]).toEqual({ count: fromCount + toCount });
+    expect(to.items[typeA]).toEqual({ count: fromCount + toCount });
   });
 
   it("moves over items the target does not have", () => {
     const [fromCount, toCount] = [1, 2];
-    const from: Inventory = { [typeA]: { count: fromCount } };
-    const to: Inventory = { [typeB]: { count: toCount } };
+    const from = inventoryOf({ [typeA]: { count: fromCount } });
+    const to = inventoryOf({ [typeB]: { count: toCount } });
 
     mergeInventories(from, to);
 
-    expect(to[typeA]).toEqual({ count: fromCount });
-    expect(to[typeB]).toEqual({ count: toCount });
+    expect(to.items[typeA]).toEqual({ count: fromCount });
+    expect(to.items[typeB]).toEqual({ count: toCount });
   });
 
   it("leaves nothing remaining", () => {
-    expect(mergeInventories({ [typeA]: { count: 1 } }, {})).toBeNull();
+    expect(
+      mergeInventories(inventoryOf({ [typeA]: { count: 1 } }), inventoryOf())
+    ).toBeNull();
   });
 
   it("moves nothing from an emptied slot", () => {
-    const to: Inventory = {};
+    const to = inventoryOf();
 
-    mergeInventories({ [typeA]: undefined }, to);
+    mergeInventories(inventoryOf({ [typeA]: undefined }), to);
 
-    expect(to).toStrictEqual({});
+    expect(to).toStrictEqual(inventoryOf());
   });
 });
 
 describe("takeFromInventory", () => {
-  const holding = (count: number): Inventory => ({ [typeA]: { count } });
+  const holding = (count: number) => inventoryOf({ [typeA]: { count } });
 
   it("takes as many as asked for, leaving the rest", () => {
     const [held, wanted] = [3, 1];
@@ -120,7 +125,7 @@ describe("takeFromInventory", () => {
       expect(takeFromInventory(inventory, typeA, held + extra)).toEqual(
         itemOf(typeA, held)
       );
-      expect(inventory[typeA]).toBeUndefined();
+      expect(inventory.items[typeA]).toBeUndefined();
     }
   );
 
@@ -135,34 +140,80 @@ describe("takeFromInventory", () => {
   });
 });
 
-describe("takeItems", () => {
-  const holding = (): Inventory => ({
-    [typeA]: { count: 3 },
-    [typeB]: { count: 1 },
-  });
+const holdingBoth = () =>
+  inventoryOf({ [typeA]: { count: 3 }, [typeB]: { count: 1 } });
 
+describe("takeItems", () => {
   it("takes everything when no items are named", () => {
-    const inventory = holding();
+    const inventory = holdingBoth();
 
     expect(takeItems(inventory)).toEqual(
       expect.arrayContaining([itemOf(typeA, 3), itemOf(typeB, 1)])
     );
-    expect(inventory).toEqual({});
+    expect(inventory).toEqual(inventoryOf());
   });
 
   it("takes only the items named, up to the count of each", () => {
-    const inventory = holding();
+    const inventory = holdingBoth();
 
     expect(takeItems(inventory, [itemOf(typeA, 2)])).toEqual([
       itemOf(typeA, 2),
     ]);
-    expect(inventory).toEqual({ ...holding(), [typeA]: { count: 1 } });
+    expect(inventory.items).toEqual({
+      ...holdingBoth().items,
+      [typeA]: { count: 1 },
+    });
   });
 
   it("takes what there is of an item asked for in greater number", () => {
-    expect(takeItems(holding(), [itemOf(typeB, 5)])).toEqual([
+    expect(takeItems(holdingBoth(), [itemOf(typeB, 5)])).toEqual([
       itemOf(typeB, 1),
     ]);
+  });
+});
+
+describe("moveItems", () => {
+  it("moves everything into an inventory without limits", () => {
+    const from = holdingBoth();
+    const to = inventoryOf();
+
+    moveItems(from, to);
+
+    expect(to).toEqual(holdingBoth());
+    expect(from).toEqual(inventoryOf());
+  });
+
+  it("moves only the types which are taken", () => {
+    const from = holdingBoth();
+    const to: Inventory = { items: {}, types: [typeA] };
+
+    expect(moveItems(from, to)).toEqual([itemOf(typeA, 3)]);
+    expect(to.items).toEqual({ [typeA]: { count: 3 } });
+    expect(from.items).toEqual({ [typeB]: { count: 1 } });
+  });
+
+  it("moves no more than there is room for", () => {
+    const from = holdingBoth();
+    const to: Inventory = {
+      items: { [typeA]: { count: 1 } },
+      max: new Map([[typeA, 2]]),
+    };
+
+    // Asked for twice, the room is only filled once.
+    moveItems(from, to, [itemOf(typeA, 1), itemOf(typeA, 1)]);
+
+    expect(to.items[typeA]).toEqual({ count: 2 });
+    expect(from.items[typeA]).toEqual({ count: 2 });
+  });
+
+  it("moves none into an inventory already over its limit", () => {
+    const to: Inventory = {
+      items: { [typeA]: { count: 5 } },
+      max: new Map([[typeA, 2]]),
+    };
+
+    expect(moveItems(holdingBoth(), to, [itemOf(typeA, 1)])).toEqual([]);
+    expect(to.items[typeA]).toEqual({ count: 5 });
   });
 });
 
@@ -193,7 +244,7 @@ describe("dropInventory", () => {
     const held = { count: 1 };
 
     dropInventory(
-      { [typeA]: undefined, [typeB]: held },
+      inventoryOf({ [typeA]: undefined, [typeB]: held }),
       Vector.zero(2),
       world,
       unsafeEntityId(1)
@@ -202,6 +253,6 @@ describe("dropInventory", () => {
     const dropped = world.entities
       .query("inventory")
       .map(id => world.entities.get(id, "inventory"));
-    expect(dropped).toStrictEqual([{ [typeB]: held }]);
+    expect(dropped).toStrictEqual([inventoryOf({ [typeB]: held })]);
   });
 });

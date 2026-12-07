@@ -33,6 +33,8 @@ const isSpriteJson = isObjectOf({
   ground: isNumber,
   // How many tiles tall each frame is (1 when left out).
   rows: isOptional(isInteger),
+  // How many tiles wide each frame is (1 when left out).
+  cols: isOptional(isInteger),
   // How long each animation frame shows, in seconds.
   frameSec: isOptional(isNumber),
   // How many art pixels the animation moves per frame, for animations that
@@ -92,7 +94,7 @@ export const loadAtlas = async (): Promise<Atlas> => {
             createImageBitmap(
               sheet,
               ...Vector.create(x, y).multiply(tileSize).toArray(),
-              tileSize,
+              tileSize * (rest.cols ?? 1),
               tileSize * (rest.rows ?? 1)
             )
           )

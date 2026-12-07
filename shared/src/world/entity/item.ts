@@ -22,5 +22,5 @@ export const createItem = (
     canPickup: true,
     pickupDenied: droppedBy,
     conveyable: true,
-    inventory: { [tpe]: value },
+    inventory: { items: { [tpe]: value } },
   });

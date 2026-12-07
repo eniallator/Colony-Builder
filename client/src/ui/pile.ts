@@ -1,6 +1,7 @@
 import {
   getDataConfig,
   getRecipe,
+  itemTypes,
   type EntityId,
   type Recipe,
   type World,
@@ -41,14 +42,19 @@ const renderRecipes = (
     return;
   }
 
-  const held = world.entities.optGet(id, "inventory") ?? {};
+  const held = world.entities.optGet(id, "inventory")?.items ?? {};
   const { list, end } = getRecipeElements();
   const own =
     (playerId != null
-      ? world.entities.optGet(playerId, "inventory")
+      ? world.entities.optGet(playerId, "inventory")?.items
       : undefined) ?? {};
   const type = world.entities.get(id, "type");
-  const { processors } = getDataConfig().processing;
+  // A site has the one thing to make: itself.
+  const result = world.entities.optGet(id, "result");
+  const offered =
+    result != null && process.type !== "idle"
+      ? [process.recipe]
+      : [...(getDataConfig().processing.processors.get(type)?.recipes ?? [])];
   const isReady = ({ inputs }: Recipe) =>
     inputs.every(
       ({ type: tpe, count }) =>
@@ -56,7 +62,7 @@ const renderRecipes = (
     );
   reconcileRows(
     list,
-    [...(processors.get(type)?.recipes ?? [])]
+    offered
       .map(recipe => tuple(recipe, getRecipe(recipe)))
       .toSorted(([, a], [, b]) => Number(isReady(b)) - Number(isReady(a))),
     "No recipes",
@@ -65,7 +71,7 @@ const renderRecipes = (
         `<li class="item recipe">
           <div class="item-body">
             <button type="button" class="choose">
-              <span class="made">${amountOf(output)}</span>
+              <span class="made">${output != null ? amountOf(output) : `<span class="label">Build ${result?.type}</span>`}</span>
             </button>
             <span class="chips">${inputs
               .map(
@@ -78,13 +84,13 @@ const renderRecipes = (
       ),
     (row, recipe, { inputs, outputs: [output] }) => {
       // The row is tinted by what it makes, which its first icon shows.
-      paintItemIcon(row, output.type);
+      if (output != null) paintItemIcon(row, output.type);
       const button = getElement<HTMLButtonElement>(".choose", row);
       button.setAttribute(
         "aria-pressed",
         `${process.type !== "idle" && process.recipe === recipe}`
       );
-      button.disabled = process.type === "active";
+      button.disabled = process.type === "active" || result != null;
 
       for (const input of inputs) {
         const chip = getElement<HTMLButtonElement>(
@@ -93,21 +99,30 @@ const renderRecipes = (
         );
         paintItemIcon(chip, input.type);
         const inside = held[input.type]?.count ?? 0;
-        const missing = Math.max(
-          0,
-          input.count - (own[input.type]?.count ?? 0)
-        );
+        // A site is built just the once, so only wants what it still lacks.
+        const wanted =
+          result == null
+            ? input.count
+            : process.type === "active"
+              ? 0
+              : Math.max(0, input.count - inside);
+        const missing = Math.max(0, wanted - (own[input.type]?.count ?? 0));
+        setText(getElement(".count", chip), `${wanted}x`);
+        chip.dataset["count"] = `${wanted}`;
         chip.classList.toggle("met", inside >= input.count);
-        chip.disabled = missing > 0;
+        chip.disabled = wanted === 0 || missing > 0;
         const label = itemLabels[input.type];
         const tip =
-          missing > 0
-            ? `Need ${missing} more ${label}`
-            : `Move ${input.count} ${label} in`;
+          wanted === 0
+            ? `Enough ${label}`
+            : missing > 0
+              ? `Need ${missing} more ${label}`
+              : `Move ${wanted} ${label} in`;
         chip.dataset["tip"] = `${tip}. The ${type} holds ${inside}`;
       }
     }
   );
+  end.hidden = result != null;
   end.disabled = process.type === "idle";
   setText(end, process.type === "active" ? "Stop" : "Clear");
 };
@@ -123,20 +138,20 @@ const setupRecipes = (state: State): void => {
       target instanceof Element
         ? target.closest<HTMLButtonElement>("button:enabled")
         : null;
-    const key = button?.closest("li")?.dataset["key"];
-    const recipe = getDataConfig()
-      .processing.processors.values()
-      .flatMap(({ recipes }) => recipes)
-      .find(id => `${id}` === key);
-    if (processor == null || recipe == null) return;
+    if (processor == null || button == null) return;
 
-    const input = getRecipe(recipe).inputs.find(
-      ({ type }) => type === button?.dataset["item"]
-    );
+    // A chip names its item; the rest of a recipe chooses it.
+    const itemType = itemTypes.find(tpe => tpe === button.dataset["item"]);
     const { playerId } = state;
-    if (input == null) {
-      send({ type: "chooseRecipe", processor, recipe });
+    if (itemType == null) {
+      const key = button.closest("li")?.dataset["key"];
+      const recipe = getDataConfig()
+        .processing.processors.values()
+        .flatMap(({ recipes }) => recipes)
+        .find(id => `${id}` === key);
+      if (recipe != null) send({ type: "chooseRecipe", processor, recipe });
     } else if (playerId != null) {
+      const count = Number(button.dataset["count"]);
       send({
         type: "addTasks",
         id: playerId,
@@ -146,7 +161,7 @@ const setupRecipes = (state: State): void => {
             type: "transferInventory",
             targetId: processor,
             direction: "give",
-            items: [input],
+            items: [{ type: itemType, count }],
           },
         ],
       });

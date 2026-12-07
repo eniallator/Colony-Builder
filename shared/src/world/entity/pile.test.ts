@@ -15,7 +15,7 @@ describe("createPile", () => {
 
     expect(world.entities.get(id, "type")).toBe("pile");
     expect(world.entities.get(id, "position")).toEqual(centre);
-    expect(world.entities.get(id, "inventory")).toEqual({});
+    expect(world.entities.get(id, "inventory")).toEqual({ items: {} });
   });
 
   it("stays put: nothing picks it up or carries it", () => {

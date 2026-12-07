@@ -234,11 +234,33 @@ describe("place", () => {
     const placeable = placing();
     const world = new World();
 
-    place(world, placeable, centre);
+    place(world, placeable, centre, "right");
 
     const [id] = world.entities.query("type", "position");
     expect(id != null && world.entities.get(id, "type")).toBe(placeable.type);
     expect(id != null && world.entities.get(id, "position")).toEqual(centre);
+  });
+
+  it("starts a building as its site, turned the way it was placed", () => {
+    const world = new World();
+
+    place(
+      world,
+      { domain: "entity", type: "carpenter", cost: 1, rules: [] },
+      Vector.create(10.2, 9.8),
+      "up"
+    );
+
+    const [id] = world.entities.query("type", "position");
+    expect(id != null && world.entities.get(id, "type")).toBe("site");
+    // Where the corner its tiles share is.
+    expect(id != null && world.entities.get(id, "position")).toEqual(
+      Vector.create(10, 10)
+    );
+    expect(id != null && world.entities.get(id, "result")).toEqual({
+      type: "carpenter",
+      facing: "up",
+    });
   });
 
   it("puts nothing where nothing can put it", () => {
@@ -247,7 +269,8 @@ describe("place", () => {
     place(
       world,
       { domain: "structure", type: structureTypes[0], cost: 1, rules: [] },
-      centre
+      centre,
+      "right"
     );
 
     expect(world.entities.query("type")).toEqual([]);

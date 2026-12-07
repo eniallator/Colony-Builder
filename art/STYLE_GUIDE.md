@@ -276,6 +276,20 @@ A tile is built in three layers, in this order:
   away, where they peek out at the sides, and the far one side-on. The client
   shows it while the entity's front task is working a process in reach.
 
+### Buildings
+
+- Two tiles each way (32×32, `cols: 2`), resting on the bottom edge of their
+  tiles, with one sprite per facing: `<type>_up|down|left|right`.
+- Drawn as the workplace they are, seen from above: the carpenter is a boarded
+  floor with posts at its corners, a workbench holding a saw and the mallet
+  which founded it, stacked boards and a log.
+- **Ports** are dark hatches in the edge with an amber arrow, the way items run.
+  Facing right they are in the top row; the generator turns them with the
+  facing, and leaves the rest of the art unturned so the light stays top-left.
+  Keep tools clear of every edge a port can turn to.
+- A site has no art of its own: it is the building's sprite drawn faint, filling
+  in as it is worked, as what a pile makes does.
+
 ### Piles
 
 - A pile is somewhere to build on: a flat stone slab, outlined, showing its top
@@ -368,6 +382,7 @@ A tile is built in three layers, in this order:
 | `ItemId` `x`               | `item_x`                                                                                                                                                                                                    |
 | Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; workers (robot, player) also `x_gather_<facing>` and `x_process_<facing>`                                                                                            |
 | Entity type `pile`         | `pile`, as `client/src/render/pile-sprites.ts` names it                                                                                                                                                     |
+| Entity type `site`         | none of its own: it draws as what it will be                                                                                                                                                                |
 | Structure id `x`           | the sprites `structureSprites[x]` lists: `tree`, `cactus`, `mushroom` and `fern` one named after them, `conveyor` the `conveyor_<facing>` and `conveyor_<facing>_turning_<clockwise\|anticlockwise>` family |
 | Renderer helper            | `shadow`, `shadow_small`                                                                                                                                                                                    |
 
@@ -384,6 +399,7 @@ can pass these as the last argument of `variants`, `animated`, `directional` and
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ground`   | Pixel line the sprite rests on, measured from the lowest visible pixel automatically. Only set it by hand where that is wrong (the shadows use their ellipse's centre).          |
 | `rows`     | How many tiles tall each frame is. Written by `pnpm atlas` when above 1 (trees are 2), so you never set it by hand. Tall sprites pack into their own rows after the 1-tile ones. |
+| `cols`     | How many tiles wide each frame is, set with the sprite when above 1 (buildings are 2).                                                                                           |
 | `frameSec` | Time each animation frame shows, in seconds (water, walk cycles).                                                                                                                |
 | `stepPx`   | For animations that depict motion at a game speed (belts): pixels the art moves per frame. The client turns it into a frame time using the game's speed.                         |
 | `colour`   | Flat colour drawn when zoomed out. The mean of the visible pixels unless set by hand (see "Contrast when zoomed out").                                                           |

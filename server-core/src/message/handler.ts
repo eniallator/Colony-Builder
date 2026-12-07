@@ -162,7 +162,14 @@ export const messageHandler = (
       const { world } = state;
       const { processor } = message;
       const process = world.entities.optGet(processor, "process");
-      if (process == null || process.type === "idle") break;
+      // A site only has the one thing to do.
+      if (
+        process == null ||
+        process.type === "idle" ||
+        world.entities.optGet(processor, "result") != null
+      ) {
+        break;
+      }
 
       if (process.type === "active") {
         const position = world.entities.get(processor, "position");

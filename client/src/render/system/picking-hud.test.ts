@@ -119,7 +119,7 @@ describe("renderPickingHud", () => {
     const world = new World();
     const playerId = createPlayer(world);
     world.entities.add(playerId, "inventory", {
-      [itemType]: { count: placeable.cost },
+      items: { [itemType]: { count: placeable.cost } },
     });
     const entityId = forRobot ? createRobot(world) : playerId;
     const picking: Picking = { ...picked, entityId };
@@ -285,7 +285,9 @@ describe("renderPickingHud", () => {
 
   it("stops once the player has none of the item", () => {
     const picking = setup();
-    picking.args.world.entities.add(picking.playerId, "inventory", {});
+    picking.args.world.entities.add(picking.playerId, "inventory", {
+      items: {},
+    });
 
     expectStopped(picking);
   });
@@ -316,7 +318,7 @@ describe("renderPickingHud", () => {
         )
       );
       world.entities.add(picking.playerId, "inventory", {
-        [pileItem]: { count },
+        items: { [pileItem]: { count } },
       });
       return picking;
     };
@@ -351,6 +353,82 @@ describe("renderPickingHud", () => {
 
     it("stops once the player holds too little to make one", () => {
       expectStopped(holding(pileCost - 1));
+    });
+  });
+
+  describe("placing a building", () => {
+    const mallet =
+      itemTypes.find(tpe => placeables.get(tpe)?.type === "carpenter") ??
+      raise(new Error("Nothing places a carpenter"));
+
+    const pressR = () => {
+      const keyboard = new Keyboard();
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "KeyR", bubbles: true })
+      );
+      return keyboard;
+    };
+
+    const placingIt = (
+      picked: PickedTask = { type: "placeItem", itemType: mallet },
+      overrides: Partial<ClientSystemContext> = {}
+    ) => {
+      vi.mocked(getAtlas).mockReturnValue(
+        atlasOf({
+          carpenter_right: spriteOf({
+            ground: 2 * TILE_SIZE,
+            rows: 2,
+            cols: 2,
+          }),
+        })
+      );
+      const picking = setup(picked, overrides);
+      picking.args.world.entities.add(picking.playerId, "inventory", {
+        items: { [mallet]: { count: 1 } },
+      });
+      return picking;
+    };
+
+    it("previews it over the whole tiles it will take", () => {
+      const { run, context } = placingIt();
+
+      run();
+
+      const [, , , , , x, y, width, height] =
+        context.drawImage.mock.calls[0] ?? [];
+      expect([x, y, width, height]).toEqual([
+        CANVAS_SIZE[0] / 2 - TILE_SIZE,
+        CANVAS_SIZE[1] / 2 - TILE_SIZE,
+        2 * TILE_SIZE,
+        2 * TILE_SIZE,
+      ]);
+    });
+
+    it.each([
+      [undefined, "down"],
+      ["down", "left"],
+      ["left", "up"],
+      ["up", "right"],
+    ] as const)("turns it a quarter from %s to %s on R", (from, to) => {
+      const { args, run } = placingIt(
+        { type: "placeItem", itemType: mallet, facing: from },
+        { keyboard: pressR() }
+      );
+
+      run();
+
+      expect(args.picking.value).toMatchObject({ facing: to });
+    });
+
+    it("leaves what isn't being placed unturned by R", () => {
+      const { args, picking, run } = setup(
+        { type: "gather" },
+        { keyboard: pressR() }
+      );
+
+      run();
+
+      expect(args.picking.value).toEqual(picking);
     });
   });
 

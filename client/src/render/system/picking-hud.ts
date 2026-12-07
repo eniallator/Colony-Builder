@@ -1,6 +1,7 @@
 import {
   getDataConfig,
   placedAt,
+  type Facing,
   type PlacedKind,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -12,7 +13,7 @@ import { openDialog } from "../../ui/dialog.ts";
 import { describePicking, pickedTask, type Picking } from "../../ui/picking.ts";
 import { setText } from "../../ui/rows.ts";
 import { getAtlas } from "../atlas.ts";
-import { PILE_SPRITE, pileStance } from "../pile-sprites.ts";
+import { PILE_SPRITE, stanceOf } from "../pile-sprites.ts";
 import { usesTextures } from "../sprite.ts";
 import { paintSprite, paintWithShadow, type Painter } from "./painter.ts";
 import { screenOrigin } from "./screen.ts";
@@ -22,6 +23,14 @@ export const FADE_SEC = 1.2;
 
 /** How see-through the preview is where the item can't go. */
 export const REFUSED_ALPHA = 0.2;
+
+/** The next way round, a quarter turn clockwise. */
+const turnedFrom: Record<Facing, Facing> = {
+  right: "down",
+  down: "left",
+  left: "up",
+  up: "right",
+};
 
 /** The sprites which preview something of this kind: its shadow, then itself. */
 export const previewSpritesOf = (
@@ -79,8 +88,8 @@ export const renderPickingHud = (
   const outOfStock =
     picked.type === "placeItem" &&
     entityId === playerId &&
-    (world.entities.optGet(entityId, "inventory")?.[picked.itemType]?.count ??
-      0) < (placeable?.cost ?? 1);
+    (world.entities.optGet(entityId, "inventory")?.items[picked.itemType]
+      ?.count ?? 0) < (placeable?.cost ?? 1);
   // Giving up, or the one the task is for has gone.
   if (
     keyboard.wasPressed("Escape") ||
@@ -89,6 +98,13 @@ export const renderPickingHud = (
   ) {
     stop();
     return;
+  }
+
+  if (picked.type === "placeItem" && keyboard.wasPressed("KeyR")) {
+    picking.setValue({
+      ...picked,
+      facing: turnedFrom[picked.facing ?? "right"],
+    });
   }
 
   const alert = getElement("#alert");
@@ -109,7 +125,14 @@ export const renderPickingHud = (
   }
 
   const atlas = getAtlas();
-  if (placeable == null || worldPos == null || atlas == null) return;
+  if (
+    picked.type !== "placeItem" ||
+    placeable == null ||
+    worldPos == null ||
+    atlas == null
+  ) {
+    return;
+  }
 
   const pxPerTile = 2 ** camera.zoom;
   const footOf = (pos: Vector<2>) =>
@@ -123,11 +146,24 @@ export const renderPickingHud = (
   const wave = Math.sin((2 * Math.PI * time.now) / FADE_SEC);
 
   ctx.globalAlpha = task != null ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
-  if (placeable.type === "pile") {
-    // It covers the whole of the tile under the pointer, and casts no shadow.
-    const { position } = placedAt(placeable, worldPos);
-    const { foot, tiles } = pileStance(position, painter.textured);
-    paintSprite(painter, PILE_SPRITE, footOf(foot), tiles * pxPerTile);
+  if (placeable.domain === "entity" && placeable.type !== "robot") {
+    // A pile or building covers whole tiles under the pointer, casting no
+    // shadow. A building is turned as it will be, ports and all.
+    const { type } = placeable;
+    const facing = picked.facing ?? "right";
+    const { position, bounds } = placedAt(placeable, worldPos);
+    const { foot, tiles } = stanceOf(
+      type,
+      position,
+      bounds.height,
+      painter.textured
+    );
+    paintSprite(
+      painter,
+      type === "pile" ? PILE_SPRITE : `${type}_${facing}`,
+      footOf(foot),
+      tiles * pxPerTile
+    );
   } else {
     paintWithShadow(
       painter,

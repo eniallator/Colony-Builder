@@ -411,7 +411,7 @@ describe("EntityStore", () => {
 
       it("stores and then clears an inventory", () => {
         const store = populated();
-        const inventory: Inventory = { [itemType]: { count: 2 } };
+        const inventory: Inventory = { items: { [itemType]: { count: 2 } } };
 
         store.applySnapshot(
           snapshotOf([b, component({ type: typeB, inventory })])

@@ -29,10 +29,10 @@ export interface PaintOptions {
 }
 
 /**
- * Where `sprite` is drawn on screen when standing on `foot`, `size` pixels
- * wide: its top left corner and its width and height. Zoomed out it is a flat
- * square sitting on `foot`; otherwise it is centred horizontally with its
- * `ground` line at `foot`.
+ * Where `sprite` is drawn on screen when standing on `foot`, `size` pixels to
+ * each tile of its art: its top left corner and its width and height. Zoomed out
+ * it is a flat square sitting on `foot`; otherwise it is centred horizontally
+ * with its `ground` line at `foot`.
  */
 export const spriteRect = (
   { atlas, textured }: Pick<Painter, "atlas" | "textured">,
@@ -40,8 +40,9 @@ export const spriteRect = (
   foot: Vector<2>,
   size: number
 ): { topLeft: Vector<2>; dimensions: Vector<2> } => {
+  const width = size * (sprite.cols ?? 1);
   if (!textured) {
-    const side = Math.max(1, Math.round(size));
+    const side = Math.max(1, Math.round(width));
     return {
       topLeft: foot
         .copy()
@@ -54,9 +55,9 @@ export const spriteRect = (
   return {
     topLeft: foot
       .copy()
-      .sub([size / 2, (sprite.ground * size) / atlas.tileSize])
+      .sub([width / 2, (sprite.ground * size) / atlas.tileSize])
       .round(),
-    dimensions: Vector.create(size, size * (sprite.rows ?? 1)),
+    dimensions: Vector.create(width, size * (sprite.rows ?? 1)),
   };
 };
 
@@ -100,7 +101,7 @@ export const paintSprite = (
     ...Vector.create(...cell)
       .multiply(tileSize)
       .toArray(),
-    tileSize,
+    tileSize * (sprite.cols ?? 1),
     tileSize * (sprite.rows ?? 1),
     ...topLeft.toArray(),
     ...dimensions.toArray()
@@ -113,23 +114,25 @@ export const GHOST_ALPHA = 0.3;
 /** How many art pixels wide and tall each chunk of fill is. */
 export const CHUNK_PX = 2;
 
-const chunkOrders = new Map<number, [col: number, row: number][]>();
+const chunkOrders = new Map<string, [col: number, row: number][]>();
 
-/** Every chunk of a tile, nearest to its bottom centre first. */
-const chunksFromBottomCentre = (tileSize: number) => {
-  const cached = chunkOrders.get(tileSize);
+/** Every chunk of art of this size, nearest to its bottom centre first. */
+const chunksFromBottomCentre = (width: number, height: number) => {
+  const key = `${width}x${height}`;
+  const cached = chunkOrders.get(key);
   if (cached != null) return cached;
 
-  const side = tileSize / CHUNK_PX;
+  const across = width / CHUNK_PX;
+  const down = height / CHUNK_PX;
   const distFromBottomCentre = (col: number, row: number) =>
-    (col + 0.5 - side / 2) ** 2 + (row + 0.5 - side) ** 2;
-  const chunks = Array.from({ length: side ** 2 }, (_, i): [number, number] => [
-    i % side,
-    Math.floor(i / side),
-  ]).sort(([ac, ar], [bc, br]) => {
+    (col + 0.5 - across / 2) ** 2 + (row + 0.5 - down) ** 2;
+  const chunks = Array.from(
+    { length: across * down },
+    (_, i): [number, number] => [i % across, Math.floor(i / across)]
+  ).sort(([ac, ar], [bc, br]) => {
     return distFromBottomCentre(ac, ar) - distFromBottomCentre(bc, br);
   });
-  chunkOrders.set(tileSize, chunks);
+  chunkOrders.set(key, chunks);
   return chunks;
 };
 
@@ -154,7 +157,9 @@ export const paintFilling = (
   const { tileSize, sheet } = atlas;
   const { topLeft, dimensions } = spriteRect(painter, sprite, foot, size);
   const source = Vector.create(...cell).multiply(tileSize);
-  const scale = dimensions.x() / tileSize;
+  const artWidth = tileSize * (sprite.cols ?? 1);
+  const artHeight = tileSize * (sprite.rows ?? 1);
+  const scale = dimensions.x() / artWidth;
   const drawArea = (x: number, y: number, width: number, height: number) => {
     ctx.drawImage(
       sheet,
@@ -171,10 +176,10 @@ export const paintFilling = (
 
   const alpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha * GHOST_ALPHA;
-  drawArea(0, 0, tileSize, tileSize);
+  drawArea(0, 0, artWidth, artHeight);
   ctx.globalAlpha = alpha;
 
-  const chunks = chunksFromBottomCentre(tileSize);
+  const chunks = chunksFromBottomCentre(artWidth, artHeight);
   for (const [col, row] of chunks.slice(0, Math.round(share * chunks.length))) {
     drawArea(col * CHUNK_PX, row * CHUNK_PX, CHUNK_PX, CHUNK_PX);
   }

@@ -1,5 +1,6 @@
 import {
   createPile,
+  createSite,
   defaultDataConfig,
   itemTypes,
   regionPosToId,
@@ -190,6 +191,17 @@ describe("pickedTask", () => {
     });
   });
 
+  it("does not work a site which needs materials", () => {
+    const world = new World();
+    const id = createSite(world, worldPos, {
+      type: "carpenter",
+      facing: "right",
+    });
+    const target: ClickableTarget = { domain: "entity", type: "site", id };
+
+    expect(picked({ type: "workProcess" }, at(target), world)).toBeNull();
+  });
+
   it("works nothing which can't process", () => {
     const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
     const structure: ClickableTarget = {
@@ -218,6 +230,16 @@ describe("describePicking", () => {
     [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {
     expect(describePicking(task)).toBe(text);
+  });
+
+  it("says a building being placed can be turned", () => {
+    const mallet =
+      itemTypes.find(tpe => placeables.get(tpe)?.type === "carpenter") ??
+      raise(new Error("Nothing places a carpenter"));
+
+    expect(describePicking({ type: "placeItem", itemType: mallet })).toBe(
+      "Placing carpenter: R turns it"
+    );
   });
 
   it("throws on a task it does not know", () => {

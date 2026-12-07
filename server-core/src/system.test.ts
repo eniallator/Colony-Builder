@@ -2,19 +2,21 @@ import {
   createItem,
   createPlayer,
   createRobot,
+  createSite,
   defaultDataConfig,
   facingDirOf,
   FACINGS,
+  getRecipe,
   itemTypes,
-  mergeInventories,
   selfMovementSystem,
   World,
-  type Inventory,
+  type EntityId,
+  type Facing,
   type Item,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { State } from "./state.ts";
 import {
@@ -24,11 +26,6 @@ import {
   type ServerSystemContext,
 } from "./system.ts";
 import { taskSystem } from "./task/system.ts";
-
-vi.mock(import("@colony-builder/shared"), async importOriginal => {
-  const original = await importOriginal();
-  return { ...original, mergeInventories: vi.fn(original.mergeInventories) };
-});
 
 const runPickup = (world: World) => {
   world.indexEntities();
@@ -114,7 +111,7 @@ describe("facingSystem", () => {
     const { world, id, moveBy, facing, tick } = seen();
     moveBy(facingDirOf.left);
 
-    world.entities.add(id, "inventory", {});
+    world.entities.add(id, "inventory", { items: {} });
     tick();
 
     expect(facing()).toBe("left");
@@ -166,7 +163,7 @@ describe("pickupSystem", () => {
   })();
   // New players don't start with it, so all they hold is what a test gives them.
   const itemType =
-    itemTypes.find(tpe => newPlayerInventory[tpe] == null) ??
+    itemTypes.find(tpe => newPlayerInventory.items[tpe] == null) ??
     raise(new Error("New players hold every item"));
   const here = Vector.create(5, 5);
   const itemOf = (count: number): Item => ({ type: itemType, count });
@@ -180,7 +177,7 @@ describe("pickupSystem", () => {
 
     runPickup(world);
 
-    expect(world.entities.get(player, "inventory")[itemType]).toEqual(
+    expect(world.entities.get(player, "inventory").items[itemType]).toEqual(
       contentsOf(dropped.count)
     );
     expect(world.entities.optGet(item, "position")).toBeUndefined();
@@ -190,12 +187,12 @@ describe("pickupSystem", () => {
     const [held, dropped] = [1, 2];
     const world = new World();
     const player = createPlayer(world, here.copy());
-    world.entities.get(player, "inventory")[itemType] = contentsOf(held);
+    world.entities.get(player, "inventory").items[itemType] = contentsOf(held);
     createItem(world, itemOf(dropped), here.copy());
 
     runPickup(world);
 
-    expect(world.entities.get(player, "inventory")[itemType]).toEqual(
+    expect(world.entities.get(player, "inventory").items[itemType]).toEqual(
       contentsOf(held + dropped)
     );
   });
@@ -241,7 +238,7 @@ describe("pickupSystem", () => {
         runPickup(world);
       };
       const held = (id = player) =>
-        world.entities.get(id, "inventory")[itemType];
+        world.entities.get(id, "inventory").items[itemType];
       return { world, player, item, standAt, held };
     };
 
@@ -296,7 +293,7 @@ describe("pickupSystem", () => {
 
     runPickup(world);
 
-    expect(world.entities.get(holder, "inventory")[itemType]).toEqual(
+    expect(world.entities.get(holder, "inventory").items[itemType]).toEqual(
       contentsOf(heldCount)
     );
     expect(world.entities.optGet(other, "position")).toBeDefined();
@@ -335,15 +332,102 @@ describe("pickupSystem", () => {
     expect(world.entities.flushDirtyEntities()).toEqual([]);
   });
 
-  it("keeps the pickup with what is left over when not everything fits", () => {
-    const world = new World();
-    createPlayer(world, Vector.zero(2));
-    const item = createItem(world, itemOf(2), Vector.zero(2));
-    const leftover: Inventory = { [itemType]: contentsOf(1) };
-    vi.mocked(mergeInventories).mockReturnValueOnce(leftover);
+  describe("by a site", () => {
+    const { recipe } =
+      defaultDataConfig.processing.construction.get("carpenter") ??
+      raise(new Error("A carpenter can't be built"));
+    const [needed = raise(new Error("Building takes nothing"))] =
+      getRecipe(recipe).inputs;
 
-    runPickup(world);
+    // Where the input port of a site centred on 10, 10 is, facing each way.
+    const ports = {
+      right: Vector.create(9.5, 9.5),
+      down: Vector.create(10.5, 9.5),
+      left: Vector.create(10.5, 10.5),
+      up: Vector.create(9.5, 10.5),
+    };
 
-    expect(world.entities.get(item, "inventory")).toBe(leftover);
+    /** A site with a belt running into its port, and `count` of an item there. */
+    const fed = (
+      facing: Facing,
+      count: number = needed.count,
+      beltFacing: Facing = facing,
+      type = needed.type
+    ) => {
+      const world = new World();
+      const site = createSite(world, Vector.create(10, 10), {
+        type: "carpenter",
+        facing,
+      });
+      const port = ports[facing];
+      world.structures.addStructureAt(
+        ...port.copy().sub(facingDirOf[facing]).toArray(),
+        {
+          type: "conveyor",
+          data: {
+            facing: beltFacing,
+            length: defaultDataConfig.world.subRegionSideLength,
+          },
+        }
+      );
+      const item = createItem(world, { type, count }, port.copy());
+      const held = (id: EntityId) =>
+        world.entities.optGet(id, "inventory")?.items[type]?.count ?? 0;
+      return { world, site, item, held };
+    };
+
+    it.each(FACINGS)("takes what a belt brings to its port, facing %s", dir => {
+      const { world, site, item, held } = fed(dir);
+
+      runPickup(world);
+
+      expect(held(site)).toBe(needed.count);
+      expect(world.entities.optGet(item, "position")).toBeUndefined();
+    });
+
+    it("takes only what it still lacks, leaving the rest at the port", () => {
+      const { world, site, item, held } = fed("right", needed.count + 2);
+
+      runPickup(world);
+      world.entities.flushDirtyEntities();
+      runPickup(world);
+
+      expect(held(site)).toBe(needed.count);
+      expect(held(item)).toBe(2);
+      expect(world.entities.flushDirtyEntities()).toEqual([]);
+    });
+
+    it("leaves what it isn't built from waiting there", () => {
+      const other =
+        itemTypes.find(tpe =>
+          getRecipe(recipe).inputs.every(input => input.type !== tpe)
+        ) ?? raise(new Error("Building takes everything"));
+      const { world, item, held } = fed("right", 1, "right", other);
+
+      runPickup(world);
+
+      expect(held(item)).toBe(1);
+    });
+
+    it("takes nothing from a belt which doesn't run into the port", () => {
+      const { world, site, held } = fed("right", 1, "left");
+
+      runPickup(world);
+
+      expect(held(site)).toBe(0);
+    });
+
+    it("takes nothing once it is being built", () => {
+      const { world, site, held } = fed("right");
+      world.entities.add(site, "process", {
+        type: "active",
+        recipe,
+        progress: 0,
+      });
+
+      runPickup(world);
+
+      expect(held(site)).toBe(0);
+    });
   });
 });

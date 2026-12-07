@@ -49,12 +49,14 @@ const updatePlaceButton = (
 export const renderInventoryList = (
   list: HTMLUListElement,
   search: string,
-  inventory: Inventory = {},
+  { items, types, showEmpty }: Inventory = { items: {} },
   readOnly: boolean = false
 ) => {
   const query = search.trim().toLowerCase();
-  const held = mapFilter(typedKeys(inventory), tpe => {
-    const value = inventory[tpe];
+  const empty = showEmpty === true ? { count: 0 } : null;
+  const listed = empty != null ? types : undefined;
+  const held = mapFilter(listed ?? typedKeys(items), tpe => {
+    const value = items[tpe] ?? empty;
     return value != null ? tuple(tpe, value) : null;
   });
   const matches = held.filter(([tpe]) =>
@@ -195,7 +197,9 @@ export const inventoryTab: DialogTab = {
 
       evt.preventDefault();
       const from = direction === "give" ? playerId : targetId;
-      const held = state.world.entities.optGet(from, "inventory")?.[itemType];
+      const held = state.world.entities.optGet(from, "inventory")?.items[
+        itemType
+      ];
       if (held == null) return;
 
       // The whole stack, half of it with Shift, or one with Ctrl.
@@ -246,6 +250,9 @@ export const inventoryTab: DialogTab = {
     });
   },
 };
+
+/** What a carpenter holds. */
+export const carpenterDialog: DialogConfig = { tabs: [inventoryTab] };
 
 /** The player's own inventory, opened from the page. */
 export const inventoryDialog: DialogConfig = {

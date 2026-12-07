@@ -1,7 +1,9 @@
 import {
   getDataConfig,
+  isWorkable,
   placeableAt,
   type EntityId,
+  type Facing,
   type ItemType,
   type Task,
   type Tile,
@@ -16,7 +18,7 @@ import { itemLabels } from "./item.ts";
 export type PickedTask =
   | { type: "gather" }
   | { type: "dropInventory" }
-  | { type: "placeItem"; itemType: ItemType }
+  | { type: "placeItem"; itemType: ItemType; facing?: Facing }
   | { type: "workProcess" };
 
 /** What the player is picking a target for, and whose task list it will join. */
@@ -94,16 +96,15 @@ export const pickedTask = (
         : null;
 
     case "placeItem": {
-      const { itemType } = picking;
+      const { itemType, facing } = picking;
       return worldPos != null && placeableAt(world, itemType, worldPos) != null
-        ? { type: "placeItem", itemType, target: worldPos }
+        ? { type: "placeItem", itemType, target: worldPos, facing }
         : null;
     }
 
     case "workProcess": {
       const { target } = details;
-      return target?.domain === "entity" &&
-        world.entities.optGet(target.id, "process") != null
+      return target?.domain === "entity" && isWorkable(world, target.id)
         ? { type: "workProcess", processor: target.id }
         : null;
     }
@@ -124,8 +125,17 @@ export const describePicking = (picked: PickedTask): string => {
 
     case "placeItem": {
       const { itemType } = picked;
+      const { placing, processing } = getDataConfig();
+      const placeable = placing.placeables.get(itemType);
+      // A building can be turned before it is put down.
+      if (
+        placeable?.domain === "entity" &&
+        processing.construction.has(placeable.type)
+      ) {
+        return `Placing ${placeable.type}: R turns it`;
+      }
       // Rock goes down as a pile, so that's what's being placed.
-      return getDataConfig().placing.placeables.get(itemType)?.type === "pile"
+      return placeable?.type === "pile"
         ? "Placing Pile"
         : `Placing ${itemLabels[itemType]}`;
     }

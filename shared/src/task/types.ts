@@ -16,6 +16,7 @@ import {
   encVec2,
   type EncodableWritableType,
 } from "../encoding/index.ts";
+import { encFacing } from "../facing.ts";
 import { encItem, encItemType } from "../item/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { structureRefShape } from "../world/structure/types.ts";
@@ -74,6 +75,8 @@ export const encPlaceItem = encObjectOf({
   type: encExact("placeItem"),
   itemType: encItemType,
   target: encVec2,
+  /** Which way what is placed turns: to the right, if left out. */
+  facing: encOptional(encFacing),
 });
 export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
 

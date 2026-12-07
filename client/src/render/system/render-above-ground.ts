@@ -10,7 +10,7 @@ import { Vector } from "vectyped";
 import type { ClientSystem } from "../../system.ts";
 import type { ClickableTarget } from "../../ui/clickable.ts";
 import { getAtlas } from "../atlas.ts";
-import { PILE_SPRITE, pileStance } from "../pile-sprites.ts";
+import { PILE_SPRITE, stanceOf } from "../pile-sprites.ts";
 import { usesTextures } from "../sprite.ts";
 import { conveyorSpriteName } from "../structure-sprites.ts";
 import { currentTask, taskAnimation } from "../task-animation.ts";
@@ -67,9 +67,9 @@ export const renderAboveGround: ClientSystem = ({
   const footOf = (pos: Vector<2>) => pos.copy().multiply(pxPerTile).add(origin);
   /** One of the items an entity holds, if it holds any. */
   const heldBy = (id: EntityId) => {
-    const inventory = world.entities.optGet(id, "inventory");
-    return inventory != null
-      ? typedKeys(inventory).find(key => inventory[key] != null)
+    const items = world.entities.optGet(id, "inventory")?.items;
+    return items != null
+      ? typedKeys(items).find(key => items[key] != null)
       : undefined;
   };
   const aboveGround: AboveGround[] = [];
@@ -221,7 +221,13 @@ export const renderAboveGround: ClientSystem = ({
         const process = world.entities.optGet(id, "process");
         const making = process != null && process.type !== "idle";
         const name = PILE_SPRITE;
-        const { foot, tiles } = pileStance(pos, painter.textured);
+        const { height } = world.entities.get(id, "bounds");
+        const { foot, tiles } = stanceOf(
+          entityType,
+          pos,
+          height,
+          painter.textured
+        );
         const target: ClickableTarget = {
           domain: "entity",
           type: entityType,
@@ -239,9 +245,10 @@ export const renderAboveGround: ClientSystem = ({
           },
         });
 
-        if (making) {
-          // The first of what it makes is the one shown.
-          const made = `item_${getRecipe(process.recipe).outputs[0].type}`;
+        // The first of what it makes is the one shown.
+        const [output] = making ? getRecipe(process.recipe).outputs : [];
+        if (making && output != null) {
+          const made = `item_${output.type}`;
           const raised = foot
             .copy()
             .sub([0, (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize]);
@@ -257,6 +264,38 @@ export const renderAboveGround: ClientSystem = ({
             },
           });
         }
+        break;
+      }
+
+      case "carpenter":
+      case "site": {
+        // A site draws as what it will be.
+        const result = world.entities.optGet(id, "result");
+        const facing =
+          result?.facing ?? world.entities.optGet(id, "facing") ?? "right";
+        const name = `${result?.type ?? entityType}_${facing}`;
+        const { height } = world.entities.get(id, "bounds");
+        const { foot } = stanceOf(entityType, pos, height, painter.textured);
+        const process = world.entities.optGet(id, "process");
+        const share = process?.type === "active" ? process.progress : 0;
+
+        considerTarget(
+          { domain: "entity", type: entityType, id },
+          name,
+          foot,
+          pxPerTile
+        );
+        aboveGround.push({
+          // Its top edge, so everything standing on it is drawn after it.
+          depth: pos.y() - height / 2,
+          paint: () => {
+            if (result != null && painter.textured) {
+              paintFilling(painter, name, footOf(foot), pxPerTile, share);
+            } else {
+              paintSprite(painter, name, footOf(foot), pxPerTile);
+            }
+          },
+        });
         break;
       }
 

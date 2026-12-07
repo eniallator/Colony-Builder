@@ -2,6 +2,7 @@
 // categories can be appended freely: the atlas grows in rows automatically.
 // Adding content never needs changes outside the category's own file.
 
+import { buildings } from "./buildings.ts";
 import { conveyors } from "./conveyors.ts";
 import type { Sprite } from "./define.ts";
 import { effects } from "./effects.ts";
@@ -22,6 +23,7 @@ export const SPRITES: Sprite[] = [
   ...conveyors,
   ...entities,
   ...structures,
+  ...buildings,
   ...ui,
 ];
 

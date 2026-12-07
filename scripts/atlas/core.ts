@@ -27,8 +27,9 @@ export const NEIGHBOURS: readonly Readonly<Point>[] = [
 /** The channel value at `index` of a pixel buffer, 0 past its end. */
 export const byteAt = (s: Pixels, index: number): number => s[index] ?? 0;
 
-/** How many tiles tall a sprite buffer is. */
-export const tilesTall = (s: Pixels): number => s.length / (TILE * TILE * 4);
+/** How many tiles tall a sprite buffer `cols` tiles wide is. */
+export const tilesTall = (s: Pixels, cols = 1): number =>
+  s.length / (TILE * TILE * cols * 4);
 
 export const hex = (h: string): [r: number, g: number, b: number] => {
   const channel = (i: number) => parseInt(h.slice(i, i + 2), 16);

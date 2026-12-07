@@ -22,10 +22,10 @@ const REQUIRED_SPRITES: Requirement[] = [
     id,
     sprite: `item_${id}`,
   })),
-  // "item" entities render the item's own icon, so they need no sprite. Piles
-  // don't face any way.
+  // "item" entities render the item's own icon, and sites what they will be, so
+  // neither needs a sprite. Piles don't face any way.
   ...allEntityTypes
-    .filter(type => type !== "item")
+    .filter(type => type !== "item" && type !== "site")
     .flatMap(type =>
       (type === "pile" ? [PILE_SPRITE] : [`${type}_down`]).map(sprite => ({
         kind: "entity" as const,

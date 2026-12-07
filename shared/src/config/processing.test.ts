@@ -21,6 +21,7 @@ describe("createProcessingConfig", () => {
     const { recipes, processors } = createProcessingConfig({
       recipes: { first, second },
       processors: { [processorType]: { duration, recipes: ["second"] } },
+      construction: {},
     });
 
     const offered = [...(processors.get(processorType)?.recipes ?? [])];
@@ -28,10 +29,24 @@ describe("createProcessingConfig", () => {
     expect(offered.map(id => recipes[id])).toEqual([second]);
   });
 
+  it("gives each building the id of the recipe it names", () => {
+    const { recipes, construction } = createProcessingConfig({
+      recipes: { first, second },
+      processors: {},
+      construction: { [processorType]: { duration, recipe: "second" } },
+    });
+
+    const site = construction.get(processorType);
+
+    expect(site?.duration).toBe(duration);
+    expect(site != null && recipes[site.recipe]).toBe(second);
+  });
+
   it("keeps how long each processor takes", () => {
     const { processors } = createProcessingConfig({
       recipes: { first },
       processors: { [processorType]: { duration, recipes: [] } },
+      construction: {},
     });
 
     expect(processors.get(processorType)?.duration).toBe(duration);
@@ -41,6 +56,7 @@ describe("createProcessingConfig", () => {
     const { recipes } = createProcessingConfig({
       recipes: { first, second },
       processors: {},
+      construction: {},
     });
 
     expect(recipes).toHaveLength(2);
@@ -52,6 +68,7 @@ describe("createProcessingConfig", () => {
       recipes: { first },
       // @ts-expect-error: no recipe has this key.
       processors: { [processorType]: { duration, recipes: ["second"] } },
+      construction: {},
     });
   });
 });

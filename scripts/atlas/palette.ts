@@ -125,6 +125,7 @@ export const PALETTE = {
     conveyor: "#3e4046",
     mushroom: "#7f595f",
     pile: "#889090",
+    carpenter: "#8c4a36",
     item: {
       robot: "#765d4c",
       log: "#604631",

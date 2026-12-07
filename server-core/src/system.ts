@@ -1,10 +1,13 @@
 import {
+  facingDirOf,
   facingOf,
   getDataConfig,
-  mergeInventories,
+  moveItems,
   predictionSystems,
   type System,
 } from "@colony-builder/shared";
+import { typedKeys } from "niall-utils/data";
+import { Vector } from "vectyped";
 
 import { processSystem } from "./process/index.ts";
 import type { State } from "./state.ts";
@@ -30,29 +33,74 @@ export const pickupSystem: ServerSystem = ({ world }) => {
     }
   }
 
-  for (const id of world.entities.query("inventory", "type", "position")) {
-    if (world.entities.optGet(id, "type") !== "player") continue;
+  // A player takes what's near them.
+  const players = world.entities
+    .query("inventory", "type", "position")
+    .filter(id => world.entities.get(id, "type") === "player")
+    .map(id => {
+      const position = world.entities.get(id, "position");
+      return {
+        id,
+        spot: position,
+        reaches: (at: Vector<2>) => position.sqrDistTo(at) <= pickupSqrRadius,
+      };
+    });
 
-    const pos = world.entities.get(id, "position");
+  // A site takes what a belt brings to its input port.
+  const sites = world.entities
+    .query("result", "process", "inventory", "position")
+    .flatMap(id => {
+      if (world.entities.get(id, "process").type !== "queued") return [];
+
+      const { facing } = world.entities.get(id, "result");
+      const { width, height } = world.entities.get(id, "bounds");
+      const ahead = facingDirOf[facing];
+      // Facing right, the port is the top left tile. Turned, it moves round.
+      const across = Vector.create(-ahead.y(), ahead.x());
+      const spot = world.entities
+        .get(id, "position")
+        .copy()
+        .add(
+          ahead.copy().multiply((1 - width) / 2),
+          across.multiply((1 - height) / 2)
+        );
+      const feeder = spot.copy().sub(ahead).toArray();
+      const belt = world.structures.structureAt(...feeder, "conveyor");
+      if (belt?.data.facing !== facing) return [];
+
+      const tile = spot.copy().floor();
+      return [
+        {
+          id,
+          spot,
+          reaches: (at: Vector<2>) => at.copy().floor().equals(tile),
+        },
+      ];
+    });
+
+  for (const { id, spot, reaches } of [...players, ...sites]) {
     const inventory = world.entities.get(id, "inventory");
-
-    const nearbyPickups = world.entitiesAround(pos.x(), pos.y(), 3, [
+    const nearbyPickups = world.entitiesAround(spot.x(), spot.y(), 3, [
       "canPickup",
       "inventory",
     ]);
 
     for (const pickupId of nearbyPickups) {
-      if (world.entities.optGet(pickupId, "pickupDenied") === id) continue;
+      if (
+        world.entities.optGet(pickupId, "pickupDenied") === id ||
+        !reaches(world.entities.get(pickupId, "position"))
+      ) {
+        continue;
+      }
 
-      const pickupPos = world.entities.get(pickupId, "position");
-      const pickupInventory = world.entities.get(pickupId, "inventory");
+      const lying = world.entities.get(pickupId, "inventory");
+      const taken = moveItems(lying, inventory);
+      if (taken.length > 0) world.entities.add(id, "inventory", inventory);
 
-      if (pos.sqrDistTo(pickupPos) <= pickupSqrRadius) {
-        const remainingInventory = mergeInventories(pickupInventory, inventory);
-        world.entities.add(id, "inventory", inventory);
-
-        if (remainingInventory == null) world.entities.despawn(pickupId);
-        else world.entities.add(pickupId, "inventory", remainingInventory);
+      if (typedKeys(lying.items).every(tpe => lying.items[tpe] == null)) {
+        world.entities.despawn(pickupId);
+      } else if (taken.length > 0) {
+        world.entities.add(pickupId, "inventory", lying);
       }
     }
   }

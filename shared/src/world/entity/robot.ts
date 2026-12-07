@@ -16,7 +16,7 @@ export const createRobot = (
     bounds: getDataConfig().entities.bounds.robot,
     facing: "down",
     speed: getDataConfig().robot.speed,
-    inventory: {},
+    inventory: { items: {} },
     taskList: {
       tasks: new Map(tasks.map((task, i) => [unsafeTaskId(i), task])),
       nextId: unsafeTaskId(tasks.length),

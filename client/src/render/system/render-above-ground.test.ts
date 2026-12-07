@@ -3,6 +3,7 @@ import {
   createPile,
   createPlayer,
   createRobot,
+  createSite,
   defaultDataConfig,
   FACINGS,
   getRecipe,
@@ -71,6 +72,7 @@ const spriteNames = [
   ...entitySprites,
   ...itemTypes.map(tpe => `item_${tpe}`),
   PILE_SPRITE,
+  ...FACINGS.map(dir => `carpenter_${dir}`),
 ];
 const FRAMES = 2;
 
@@ -95,6 +97,10 @@ const atlas = atlasOf(
           : {}),
         ...(name === conveyorSpriteName(facing) ? { raise: RAISE } : {}),
         ...(name === PILE_SPRITE ? { raise: PILE_RAISE } : {}),
+        // Buildings are two tiles each way.
+        ...(name.startsWith("carpenter_")
+          ? { ground: 2 * TILE_SIZE, rows: 2, cols: 2 }
+          : {}),
       }),
     ])
   )
@@ -132,6 +138,81 @@ describe("renderAboveGround", () => {
   beforeEach(() => {
     vi.mocked(getAtlas).mockReset();
     vi.mocked(getAtlas).mockReturnValue(atlas);
+  });
+
+  describe("buildings", () => {
+    const here = Vector.create(10, 10);
+
+    const withSite = () => {
+      const world = new World();
+      const id = createSite(world, here.copy(), {
+        type: "carpenter",
+        facing: "up",
+      });
+      return { world, id };
+    };
+    /** A finished carpenter, which has no facing of its own until given one. */
+    const withCarpenter = () => {
+      const world = new World();
+      const id = world.entities.spawn({
+        type: "carpenter",
+        position: here.copy(),
+        bounds: defaultDataConfig.entities.bounds.carpenter,
+      });
+      return { world, id };
+    };
+
+    /** The size on screen of the first thing drawn. */
+    const sizeDrawn = (context: FakeContext["context"]) =>
+      context.drawImage.mock.calls[0]?.slice(7);
+
+    it("draws a site as what it will be, over the whole of its tiles", () => {
+      const { world } = withSite();
+
+      const { context } = run(world, here);
+
+      expect(drawnNames(context)).toEqual(["carpenter_up"]);
+      expect(sizeDrawn(context)).toEqual([2 * PX_PER_TILE, 2 * PX_PER_TILE]);
+    });
+
+    it("fills a site in as it is worked", () => {
+      const { world, id } = withSite();
+      const draws = () => run(world, here).context.drawImage.mock.calls.length;
+      const before = draws();
+      const process = world.entities.get(id, "process");
+      if (process.type !== "idle") {
+        world.entities.add(id, "process", {
+          type: "active",
+          recipe: process.recipe,
+          progress: 0.5,
+        });
+      }
+
+      expect(draws()).toBeGreaterThan(before);
+    });
+
+    it.each([
+      [undefined, "right"],
+      ["left", "left"],
+    ] as const)("draws a carpenter facing %s as %s", (dir, shownAs) => {
+      const { world, id } = withCarpenter();
+      if (dir != null) world.entities.add(id, "facing", dir);
+
+      const { context } = run(world, here);
+
+      expect(drawnNames(context)).toEqual([`carpenter_${shownAs}`]);
+    });
+
+    it.each([withSite, withCarpenter])("draws a flat square zoomed out", of => {
+      const { world } = of();
+
+      const { context } = run(world, here, {
+        camera: { center: here.copy(), zoom: 2 },
+      });
+
+      const [, , width, height] = context.fillRect.mock.calls[0] ?? [];
+      expect([width, height]).toEqual([2 * 2 ** 2, 2 * 2 ** 2]);
+    });
   });
 
   /** Runs the system on `world`, with the camera centred on `centre`. */
@@ -477,8 +558,7 @@ describe("renderAboveGround", () => {
         raise(new Error("There is only one item"));
       const id = createItem(world, item, here.copy());
       world.entities.add(id, "inventory", {
-        [itemType]: undefined,
-        [heldType]: { count: 1 },
+        items: { [itemType]: undefined, [heldType]: { count: 1 } },
       });
 
       const { context } = run(world, here);
@@ -489,7 +569,7 @@ describe("renderAboveGround", () => {
     it("draws nothing for an item that holds nothing", () => {
       const world = new World();
       const id = createItem(world, item, here.copy());
-      world.entities.add(id, "inventory", {});
+      world.entities.add(id, "inventory", { items: {} });
 
       const { context } = run(world, here);
 
@@ -550,7 +630,7 @@ describe("renderAboveGround", () => {
       const id = createPile(world, middle.copy());
       if (held) {
         world.entities.add(id, "inventory", {
-          [itemType]: { count: 1 },
+          items: { [itemType]: { count: 1 } },
         });
       }
       return { world, id };
@@ -570,10 +650,10 @@ describe("renderAboveGround", () => {
 
     describe("making something", () => {
       const recipe = findRecipeId();
-      const outputName = `item_${getRecipe(recipe).outputs[0].type}`;
+      const outputName = `item_${getRecipe(recipe).outputs[0]?.type}`;
       const CHUNKS = (TILE_SIZE / 2) ** 2;
 
-      const making = (process: Process, held: Inventory = {}) => {
+      const making = (process: Process, held: Inventory = { items: {} }) => {
         const { world, id } = withPile(false);
         world.entities.add(id, "process", process);
         world.entities.add(id, "inventory", held);
@@ -611,9 +691,9 @@ describe("renderAboveGround", () => {
       });
 
       it("does not fill in as materials are added", () => {
-        const held: Inventory = {};
+        const held: Inventory = { items: {} };
         for (const { type: tpe, count } of getRecipe(recipe).inputs) {
-          held[tpe] = { count };
+          held.items[tpe] = { count };
         }
         const { world } = making({ type: "queued", recipe }, held);
 

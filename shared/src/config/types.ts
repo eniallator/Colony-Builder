@@ -1,3 +1,5 @@
+import type { NonEmptyArray } from "niall-utils";
+
 import { encBounds } from "../bounds/types.ts";
 import {
   encArrayOf,
@@ -17,7 +19,7 @@ import {
 } from "../encoding/index.ts";
 import { encItemType } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
-import { allEntityTypes } from "../world/entity/types.ts";
+import { allEntityTypes, type EntityType } from "../world/entity/types.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
 
@@ -83,7 +85,11 @@ const encPlaceableTerms = {
 const encPlaceable = encUnionOf(
   encObjectOf({
     domain: encExact("entity"),
-    type: encOneOf(allEntityTypes),
+    type: encOneOf([
+      "robot",
+      "pile",
+      "carpenter",
+    ] satisfies NonEmptyArray<EntityType>),
     ...encPlaceableTerms,
   }),
   encObjectOf({
@@ -135,6 +141,8 @@ export const encDataConfig = encObjectOf({
     speed: encFloat,
     /** How near the centre of a belt, in tiles, an item is pulled to it. */
     centerSnapDistance: encFloat,
+    /** How near, in tiles, an item comes to one in front before it waits. */
+    spacing: encFloat,
   }),
 
   items: encObjectOf({
@@ -143,8 +151,14 @@ export const encDataConfig = encObjectOf({
   }),
 
   entities: encObjectOf({
-    /** How large, in tiles, each type of entity is. */
-    bounds: encRecordOf(encOneOf(allEntityTypes), encBounds),
+    /** How large, in tiles, each type of entity of a fixed size is. */
+    bounds: encObjectOf({
+      player: encBounds,
+      robot: encBounds,
+      item: encBounds,
+      pile: encBounds,
+      carpenter: encBounds,
+    }),
   }),
 
   tasks: encObjectOf({
@@ -167,6 +181,16 @@ export const encDataConfig = encObjectOf({
         duration: encFloat,
         /** The recipes it can make. */
         recipes: encSetOf(encConfigRecipeId),
+      })
+    ),
+    /** How the site of each type of building is worked. */
+    construction: encMapOf(
+      encOneOf(allEntityTypes),
+      encObjectOf({
+        /** Seconds raising it takes. */
+        duration: encFloat,
+        /** Takes the materials it is built from, and makes nothing. */
+        recipe: encConfigRecipeId,
       })
     ),
   }),

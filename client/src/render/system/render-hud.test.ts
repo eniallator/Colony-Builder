@@ -3,6 +3,7 @@ import {
   createPile,
   createPlayer,
   createRobot,
+  createSite,
   defaultDataConfig,
   regionPosToId,
   tiles,
@@ -56,7 +57,7 @@ const otherStructure: StructureData = { type: "cactus", data: undefined };
 
 /** An entity type which offers no options when clicked. */
 const entityType =
-  allEntityTypes.find(type => type !== "robot" && type !== "pile") ??
+  allEntityTypes.find(type => type === "player" || type === "item") ??
   raise(new Error("Every entity type offers options"));
 
 /** The tiles which can be gathered from, and what each is titled. */
@@ -370,6 +371,51 @@ describe("renderHUD", () => {
         tasks: [{ type: "workProcess", processor: id }],
       });
       expect(popovers()).toHaveLength(0);
+    });
+  });
+
+  describe("a click on a building", () => {
+    const labels = () => buttons().map(button => button.textContent);
+
+    const spawnSite = () =>
+      createSite(world, targetPos.copy(), {
+        type: "carpenter",
+        facing: "right",
+      });
+
+    it("offers only the details of a site which needs materials", () => {
+      const id = spawnSite();
+
+      click({ domain: "entity", type: "site", id });
+
+      expect(labels()).toEqual(["Details"]);
+    });
+
+    it("offers to work a site being built, which can't be picked up", () => {
+      const id = spawnSite();
+      const process = world.entities.get(id, "process");
+      if (process.type !== "idle") {
+        world.entities.add(id, "process", {
+          type: "active",
+          recipe: process.recipe,
+          progress: 0,
+        });
+      }
+
+      click({ domain: "entity", type: "site", id });
+
+      expect(labels()).toEqual(["Work", "Details"]);
+    });
+
+    it("offers only the details of a carpenter", () => {
+      const id = world.entities.spawn({
+        type: "carpenter",
+        position: targetPos.copy(),
+      });
+
+      click({ domain: "entity", type: "carpenter", id });
+
+      expect(labels()).toEqual(["Details"]);
     });
   });
 

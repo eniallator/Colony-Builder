@@ -40,7 +40,7 @@ const player = entityComponents({
   facing: "left",
   destination: Vector.create(4, 8),
   speed: 3,
-  inventory: { [heldItem]: { count: 5 } },
+  inventory: { items: { [heldItem]: { count: 5 } } },
 });
 
 const item = entityComponents({
