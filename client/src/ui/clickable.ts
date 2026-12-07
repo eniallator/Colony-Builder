@@ -1,9 +1,8 @@
 import type {
   EntityId,
   EntityType,
-  RegionId,
+  StructureRef,
   StructureType,
-  SubRegionId,
 } from "@colony-builder/shared";
 import type { Vector } from "vectyped";
 
@@ -13,12 +12,10 @@ export type ClickableTarget =
       type: EntityType;
       id: EntityId;
     }
-  | {
+  | ({
       domain: "structure";
       type: StructureType;
-      regionId: RegionId;
-      subRegionId: SubRegionId;
-    };
+    } & StructureRef);
 
 export interface PointerDetails {
   target: ClickableTarget | null;

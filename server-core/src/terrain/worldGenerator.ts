@@ -3,6 +3,7 @@ import {
   regionIdToPos,
   regionToWorldPos,
   relativePosToSubRegionPos,
+  structureBoundsOf,
   subRegionPosToId,
   tileToId,
   type Biome,
@@ -61,9 +62,17 @@ const generateStructures = (
     if (growsOn.get(growth.structure.type)?.has(tile) !== true) return;
 
     const [dx, dy] = idxToDeltaXY(idx);
+    const { width, height } = structureBoundsOf(
+      growth.structure.type,
+      growth.structure.data
+    );
+    // Its centre is picked so that all of it stays on the tile.
     structures.set(
       subRegionPosToId(
-        ...relativePosToSubRegionPos(dx + offsetX, dy + offsetY)
+        ...relativePosToSubRegionPos(
+          dx + width / 2 + offsetX * Math.max(0, 1 - width),
+          dy + height / 2 + offsetY * Math.max(0, 1 - height)
+        )
       ),
       growth.structure
     );

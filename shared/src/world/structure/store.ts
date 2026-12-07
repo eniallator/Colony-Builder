@@ -1,7 +1,12 @@
 import { raise } from "niall-utils/core";
-import { mapFind } from "niall-utils/functional";
 import { Vector } from "vectyped";
 
+import {
+  boundsOverlap,
+  posToCornerPos,
+  tilesCovered,
+  type Bounds,
+} from "../../bounds/index.ts";
 import { getDataConfig } from "../../config/index.ts";
 import { DirtyTracker } from "../dirty.ts";
 import {
@@ -13,21 +18,27 @@ import {
   type RegionId,
   type SubRegionId,
 } from "../region.ts";
-import { structureFootprints } from "./helpers.ts";
+import { structureBoundsOf } from "./helpers.ts";
+import { TileIndex } from "./tile-index.ts";
 import {
   isStructureOfType,
   type RegionStructures,
   type Structure,
   type StructureData,
   type StructureOf,
+  type StructureRef,
   type StructureType,
 } from "./types.ts";
 
-type LocatedStructure = Structure & { regionId: RegionId; id: SubRegionId };
+type LocatedStructure = Structure & StructureRef;
+
+type LocatedStructureOf<T extends StructureType> = StructureOf<T> &
+  Omit<LocatedStructure, "type" | "data">;
 
 export class StructureStore {
   private readonly regions: Map<RegionId, RegionStructures> = new Map();
   private readonly dirtyRegions: DirtyTracker<RegionId>;
+  private readonly tileIndex = new TileIndex();
 
   constructor(trackChanges: boolean = true) {
     this.dirtyRegions = new DirtyTracker(trackChanges);
@@ -37,8 +48,18 @@ export class StructureStore {
     return this.regions.keys();
   }
 
+  private index(ref: StructureRef) {
+    for (const { worldPos, bounds } of this.located(ref)) {
+      this.tileIndex.set(ref, Vector.create(...worldPos), bounds);
+    }
+  }
+
   add(id: RegionId, structures: RegionStructures, addToDirty: boolean = true) {
     this.regions.set(id, structures);
+    this.tileIndex.deleteRegion(id);
+    for (const subRegionId of structures.keys()) {
+      this.index({ regionId: id, subRegionId });
+    }
     if (addToDirty) this.dirtyRegions.mark(id);
   }
 
@@ -47,6 +68,7 @@ export class StructureStore {
       this.regions.get(reg) ?? new Map<SubRegionId, StructureData>();
     structures.set(sub, data);
     this.regions.set(reg, structures);
+    this.index({ regionId: reg, subRegionId: sub });
     this.dirtyRegions.mark(reg);
   }
 
@@ -67,9 +89,28 @@ export class StructureStore {
 
   optGetStructure(reg: RegionId, sub: SubRegionId): Structure | undefined {
     const data = this.regions.get(reg)?.get(sub);
-    return data != null
-      ? { ...data, worldPos: regionIdsToWorldPos(reg, sub) }
-      : undefined;
+    if (data == null) return undefined;
+
+    const bounds = structureBoundsOf(data.type, data.data);
+    const worldPos = Vector.create(...regionIdsToWorldPos(reg, sub));
+    // A stored position is floored to a sub-region step, and a belt's centre may
+    // be half a step past that.
+    if (data.type === "conveyor") {
+      const { subRegionSideLength } = getDataConfig().world;
+      worldPos.add(
+        Vector.create(bounds.width, bounds.height)
+          .multiply(subRegionSideLength)
+          .map(steps => steps % 2)
+          .divide(2 * subRegionSideLength)
+      );
+    }
+    return { ...data, worldPos: worldPos.toArray(), bounds };
+  }
+
+  private located(ref: StructureRef): LocatedStructure[] {
+    const { regionId, subRegionId } = ref;
+    const structure = this.optGetStructure(regionId, subRegionId);
+    return structure != null ? [{ ...structure, regionId, subRegionId }] : [];
   }
 
   structuresAround(
@@ -89,52 +130,67 @@ export class StructureStore {
       regionId =>
         this.regions
           .get(regionId)
-          ?.entries()
-          .map(([id, data]) => ({
-            ...data,
-            worldPos: regionIdsToWorldPos(regionId, id),
-            regionId,
-            id,
-          }))
-          .toArray() ?? []
+          ?.keys()
+          .toArray()
+          .flatMap(subRegionId => this.located({ regionId, subRegionId })) ?? []
     );
   }
 
-  structureAt<T extends StructureType>(
-    type: T,
+  /** A structure covering the point, of `type` if given. */
+  structureAt<T extends StructureType = StructureType>(
     worldX: number,
-    worldY: number
-  ): (StructureOf<T> & Omit<LocatedStructure, "type" | "data">) | null {
-    const footprintOf = structureFootprints[type];
-    if (footprintOf == null) return null;
-
+    worldY: number,
+    type?: T
+  ): LocatedStructureOf<T> | null {
     const point = Vector.create(worldX, worldY);
-    const [regionX, regionY] = worldToRegionPos(worldX, worldY);
 
-    // Structures stick out of their region sideways, so the neighbours count too.
-    return mapFind(regionsAround(regionX + 0.5, regionY + 0.5, 3), regionId => {
-      for (const [id, structure] of this.regions.get(regionId) ?? []) {
-        if (!isStructureOfType(structure, type)) continue;
+    for (const ref of this.tileIndex.at(worldX, worldY)) {
+      const found = this.located(ref).find(
+        structure =>
+          (type == null || isStructureOfType(structure, type)) &&
+          point.inBounds(
+            [structure.bounds.width, structure.bounds.height],
+            posToCornerPos(
+              Vector.create(...structure.worldPos),
+              structure.bounds
+            )
+          )
+      );
+      if (found != null) return found as LocatedStructureOf<T>;
+    }
+    return null;
+  }
 
-        const worldPos = regionIdsToWorldPos(regionId, id);
-        const { from, size } = footprintOf(structure.data);
-        if (point.inBounds(size, Vector.create(...worldPos).add(from))) {
-          return { ...structure, worldPos, regionId, id };
-        }
-      }
-      return null;
-    });
+  /** Whether any structure covers part of `bounds` at `position`. */
+  overlaps(position: Vector<2>, bounds: Bounds): boolean {
+    return tilesCovered(position, bounds)
+      .flatMap(tile => [...this.tileIndex.at(...tile)])
+      .flatMap(ref => this.located(ref))
+      .some(structure =>
+        boundsOverlap(
+          Vector.create(...structure.worldPos),
+          structure.bounds,
+          position,
+          bounds
+        )
+      );
   }
 
   delete(id: RegionId): boolean {
     const deleted = this.regions.delete(id);
-    if (deleted) this.dirtyRegions.mark(id);
+    if (deleted) {
+      this.tileIndex.deleteRegion(id);
+      this.dirtyRegions.mark(id);
+    }
     return deleted;
   }
 
   deleteStructure(reg: RegionId, sub: SubRegionId): boolean {
     const deleted = this.regions.get(reg)?.delete(sub) ?? false;
-    if (deleted) this.dirtyRegions.mark(reg);
+    if (deleted) {
+      this.tileIndex.delete({ regionId: reg, subRegionId: sub });
+      this.dirtyRegions.mark(reg);
+    }
     return deleted;
   }
 

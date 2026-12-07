@@ -3,6 +3,7 @@ import { Vector } from "vectyped";
 import { getDataConfig } from "../../config/index.ts";
 import { facingDirOf } from "../../facing.ts";
 import type { System } from "../../system/index.ts";
+import { conveyorHead } from "./helpers.ts";
 
 const TURN_RADIUS = 0.5;
 
@@ -13,14 +14,14 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
     const position = world.entities.get(id, "position");
 
     const belt = world.structures.structureAt(
-      "conveyor",
       position.x(),
-      position.y()
+      position.y(),
+      "conveyor"
     );
     if (belt == null) continue;
 
     const direction = facingDirOf[belt.data.facing];
-    const toCenter = Vector.create(...belt.worldPos)
+    const toCenter = conveyorHead(Vector.create(...belt.worldPos), belt.data)
       .sub(position)
       .map((n, i) => (direction.valueOf(i) === 0 ? n : 0));
     const distFromCenter = Math.abs(toCenter.sum());

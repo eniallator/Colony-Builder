@@ -1,3 +1,4 @@
+import { encBounds } from "../bounds/types.ts";
 import {
   encArrayOf,
   encExact,
@@ -15,7 +16,7 @@ import {
   type EncodableType,
 } from "../encoding/index.ts";
 import { encItemType } from "../item/types.ts";
-import { encRecipe, encRecipeId } from "../process/recipes.ts";
+import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import { allEntityTypes } from "../world/entity/types.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
@@ -139,8 +140,8 @@ export const encDataConfig = encObjectOf({
   items: encObjectOf({
     /** How near, squared, an entity must be to pick an item up. */
     pickupSqrRadius: encFloat,
-    /** Width of a dropped item, in tiles. */
-    tiles: encFloat,
+    /** How large, in tiles, a dropped item is. */
+    bounds: encBounds,
   }),
 
   tasks: encObjectOf({
@@ -155,9 +156,20 @@ export const encDataConfig = encObjectOf({
   processing: encObjectOf({
     /** Seconds a recipe takes. */
     duration: encFloat,
-    recipes: encRecordOf(encRecipeId, encRecipe),
+    /** Every recipe, each at the index which is its id. */
+    recipes: encArrayOf(encRecipe),
     /** The recipes each type of processor can make. */
-    processors: encMapOf(encOneOf(allEntityTypes), encSetOf(encRecipeId)),
+    processors: encMapOf(encOneOf(allEntityTypes), encSetOf(encConfigRecipeId)),
+  }),
+
+  structures: encObjectOf({
+    /** How large, in tiles, each structure of a fixed size is. */
+    bounds: encObjectOf({
+      cactus: encBounds,
+      tree: encBounds,
+      mushroom: encBounds,
+      fern: encBounds,
+    }),
   }),
 
   placing: encObjectOf({

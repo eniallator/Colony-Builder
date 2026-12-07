@@ -6,9 +6,9 @@ import {
   createRobot,
   defaultDataConfig,
   FACINGS,
+  getRecipe,
   IDLE_PROCESS,
   itemTypes,
-  recipeIds,
   regionIdsToWorldPos,
   regionPosToId,
   tiles,
@@ -29,6 +29,7 @@ import {
   type Time,
   type WorkProcess,
 } from "@colony-builder/shared";
+import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { afterEach, describe, expect, it } from "vitest";
@@ -512,7 +513,7 @@ describe("taskSystem", () => {
     it("takes what the work under way on a pile holds, along with it", () => {
       const world = new World();
       const pile = createPile(world, target.copy());
-      const [recipe] = recipeIds;
+      const recipe = findRecipeId();
       world.entities.add(pile, "process", {
         type: "active",
         recipe,
@@ -525,7 +526,7 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: 1 });
 
       const expected: Inventory = { rock: { count: pileGathered } };
-      for (const item of defaultDataConfig.processing.recipes[recipe].inputs) {
+      for (const item of getRecipe(recipe).inputs) {
         addItemToInventory(expected, item);
       }
       expect(world.entities.get(gatherer, "inventory")).toEqual(expected);
@@ -995,13 +996,15 @@ describe("taskSystem", () => {
         : raise(new Error("Not working"));
     };
 
+    const recipe = findRecipeId();
+
     // A pile with work under way, which is `progress` done.
     const withProcess = (progress = 0) => {
       const world = new World();
       const processor = createPile(world, target.copy());
       world.entities.add(processor, "process", {
         type: "active",
-        recipe: recipeIds[0],
+        recipe,
         progress,
       });
       return { world, processor };
@@ -1011,10 +1014,8 @@ describe("taskSystem", () => {
     const withQueued = (held: number) => {
       const world = new World();
       const processor = createPile(world, target.copy());
-      const recipe = recipeIds[0];
       const inventory: Inventory = {};
-      for (const { type: tpe } of defaultDataConfig.processing.recipes[recipe]
-        .inputs) {
+      for (const { type: tpe } of getRecipe(recipe).inputs) {
         inventory[tpe] = { count: held };
       }
       world.entities.add(processor, "inventory", inventory);
@@ -1109,9 +1110,7 @@ describe("taskSystem", () => {
 
       expect(progressOf(world, processor)).toBeCloseTo(0.25);
       const inventory = world.entities.get(processor, "inventory");
-      for (const { type: tpe, count } of defaultDataConfig.processing.recipes[
-        recipe
-      ].inputs) {
+      for (const { type: tpe, count } of getRecipe(recipe).inputs) {
         expect(inventory[tpe]?.count).toBe(10 - count);
       }
     });

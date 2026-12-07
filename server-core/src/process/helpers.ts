@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getRecipe,
   type EntityId,
   type RecipeId,
   type World,
@@ -14,7 +14,7 @@ export const holdsMaterials = (
   const inventory = world.entities.optGet(processor, "inventory");
   return (
     inventory != null &&
-    getDataConfig().processing.recipes[recipe].inputs.every(
+    getRecipe(recipe).inputs.every(
       ({ type: tpe, count }) => (inventory[tpe]?.count ?? 0) >= count
     )
   );

@@ -1,3 +1,4 @@
+import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
@@ -111,6 +112,7 @@ describe("StructureStore", () => {
       expect(store.optGetStructure(region, sub)).toEqual({
         ...structure,
         worldPos: [x, y],
+        bounds: defaultDataConfig.structures.bounds.tree,
       });
     });
 
@@ -157,14 +159,16 @@ describe("StructureStore", () => {
       expect(found).toContainEqual({
         ...structure,
         worldPos: near,
+        bounds: defaultDataConfig.structures.bounds.tree,
         regionId: nearRegion,
-        id: nearSub,
+        subRegionId: nearSub,
       });
       expect(found).toContainEqual({
         ...otherStructure,
         worldPos: behind,
+        bounds: defaultDataConfig.structures.bounds.cactus,
         regionId: behindRegion,
-        id: behindSub,
+        subRegionId: behindSub,
       });
     });
 
@@ -223,79 +227,140 @@ describe("StructureStore", () => {
   });
 
   describe("structureAt", () => {
-    // A belt of `length` tiles whose first tile is centred on (1.5, 1.5).
     const length = 3;
-    const [dx, dy] = facingDirOf[facing].toArray();
-    const storeWithBelt = (x = 1.5, y = 1.5) => {
+    const horizontal = facingDirOf[facing].x() !== 0;
+    // A point `along` tiles down the belt's axis and `across` it, from `start`.
+    const from = (
+      start: number,
+      along: number,
+      across: number = 0
+    ): [x: number, y: number] =>
+      horizontal
+        ? [start + along, start + across]
+        : [start + across, start + along];
+    // The centre of a belt whose top left is at `start`.
+    const centre = (start: number) => from(start, length / 2, 0.5);
+    const storeWithBelt = (start = 1) => {
       const store = new StructureStore();
-      store.addStructureAt(x, y, belt(length));
+      store.addStructureAt(...centre(start), belt(length));
       return store;
     };
 
     it("finds the belt covering a position, with where it is", () => {
-      const store = storeWithBelt();
-      const [region, sub] = worldPosToRegionIds(1.5, 1.5);
+      const [regionId, subRegionId] = worldPosToRegionIds(...centre(1));
 
       expect(
-        store.structureAt(
-          "conveyor",
-          1.5 + dx * (length - 1),
-          1.5 + dy * (length - 1)
-        )
+        storeWithBelt().structureAt(...from(1, length - 0.5), "conveyor")
       ).toEqual({
         ...belt(length),
-        worldPos: [1.5, 1.5],
-        regionId: region,
-        id: sub,
+        worldPos: centre(1),
+        bounds: horizontal
+          ? { width: length, height: 1 }
+          : { width: 1, height: length },
+        regionId,
+        subRegionId,
       });
     });
 
     it("finds nothing past the end of the belt", () => {
-      expect(
-        storeWithBelt().structureAt(
-          "conveyor",
-          1.5 + dx * length,
-          1.5 + dy * length
-        )
-      ).toBeNull();
+      expect(storeWithBelt().structureAt(...from(1, length))).toBeNull();
     });
 
     it("finds nothing beside the belt", () => {
-      // One tile to the side of the first tile.
-      expect(
-        storeWithBelt().structureAt("conveyor", 1.5 + dy, 1.5 + dx)
-      ).toBeNull();
+      expect(storeWithBelt().structureAt(...from(1, 0, 1))).toBeNull();
     });
 
-    it("finds a belt that sticks out into a neighbouring region", () => {
-      // Centred half a tile from the region's edge, so it spills sideways.
-      const edge = defaultDataConfig.world.regionSideLength - 0.25;
-      const store = storeWithBelt(edge, edge);
+    it("finds a belt that reaches into a neighbouring region", () => {
+      const start = defaultDataConfig.world.regionSideLength - 2;
 
       expect(
-        store.structureAt("conveyor", edge + 0.4, edge + 0.4)
+        storeWithBelt(start).structureAt(...from(start, length - 0.5))
       ).not.toBeNull();
     });
 
-    it("finds the belt among structures of other types", () => {
-      // They go in first, so the lookup has to get past them.
+    it("keeps the ends of a belt whose centre falls between two steps", () => {
+      const step = 1 / defaultDataConfig.world.subRegionSideLength;
+      const data = { facing, length: 3 };
+      const middle = from(1, 1.5 * step);
       const store = new StructureStore();
-      store.addStructureAt(4.5, 4.5, structure);
-      store.addStructureAt(5.5, 4.5, otherStructure);
-      store.addStructureAt(1.5, 1.5, belt(length));
+      store.addStructureAt(...middle, { type: "conveyor", data });
 
-      expect(store.structureAt("conveyor", 1.5, 1.5)?.type).toBe("conveyor");
+      expect(
+        store.optGetStructure(...worldPosToRegionIds(...middle))?.worldPos
+      ).toEqual(middle);
     });
 
-    it("finds nothing of a type with no footprint", () => {
+    it("finds only a structure of the type asked for", () => {
       const store = new StructureStore();
-      store.addStructureAt(1.5, 1.5, structure);
+      store.addStructureAt(1, 1, structure);
 
-      expect(store.structureAt(structure.type, 1.5, 1.5)).toBeNull();
+      expect(store.structureAt(1, 1)?.type).toBe(structure.type);
+      expect(store.structureAt(1, 1, "conveyor")).toBeNull();
     });
 
     it("finds nothing when there is no region", () => {
-      expect(new StructureStore().structureAt("conveyor", 1.5, 1.5)).toBeNull();
+      expect(new StructureStore().structureAt(1, 1)).toBeNull();
+    });
+
+    it("finds nothing of a structure taken from its region's map", () => {
+      const store = storeWithBelt();
+      const [regionId, subRegionId] = worldPosToRegionIds(...centre(1));
+      store.get(regionId).delete(subRegionId);
+
+      expect(store.structureAt(...from(1, 0))).toBeNull();
+    });
+
+    it("forgets a structure which is deleted", () => {
+      const store = storeWithBelt();
+      store.deleteStructure(...worldPosToRegionIds(...centre(1)));
+
+      expect(store.structureAt(...from(1, 0))).toBeNull();
+    });
+
+    it("forgets the structures of a region which is replaced", () => {
+      const store = storeWithBelt();
+      store.add(origin, new Map());
+
+      expect(store.structureAt(...from(1, 0))).toBeNull();
+    });
+
+    it("forgets the structures of a region which is deleted", () => {
+      const store = storeWithBelt();
+      store.delete(origin);
+
+      expect(store.structureAt(...from(1, 0))).toBeNull();
+    });
+  });
+
+  describe("overlaps", () => {
+    const start = defaultDataConfig.world.regionSideLength - 1;
+    const storeWithBelt = () => {
+      const store = new StructureStore();
+      // A tile wide, two long, with its top left at `start`.
+      store.addStructureAt(
+        ...(facingDirOf[facing].x() !== 0
+          ? ([start + 1, start + 0.5] as const)
+          : ([start + 0.5, start + 1] as const)),
+        belt(2)
+      );
+      return store;
+    };
+    const tile = { width: 1, height: 1 };
+
+    it("is true of an area sharing part of a structure", () => {
+      const store = storeWithBelt();
+
+      expect(store.overlaps(Vector.create(start, start), tile)).toBe(true);
+    });
+
+    it("is false of an area which only touches one", () => {
+      expect(
+        storeWithBelt().overlaps(Vector.create(start - 0.5, start + 0.5), tile)
+      ).toBe(false);
+    });
+
+    it("is false where there is nothing", () => {
+      expect(new StructureStore().overlaps(Vector.zero(2), tile)).toBe(false);
     });
   });
 
@@ -432,7 +497,7 @@ describe("StructureStore", () => {
       store.get(origin);
       store.optGetStructure(origin, sub);
       store.structuresAround(0, 0, defaultDataConfig.world.regionSideLength);
-      store.structureAt("conveyor", 1.5, 1.5);
+      store.structureAt(1.5, 1.5);
       store.ids.toArray();
 
       expect(store.flushDirtyRegions()).toEqual([]);

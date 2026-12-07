@@ -4,9 +4,9 @@ import {
   createPlayer,
   createRobot,
   defaultDataConfig,
+  getRecipe,
   IDLE_PROCESS,
   itemTypes,
-  recipeIds,
   regionPosToId,
   TASK_MODES,
   unsafeEntityId,
@@ -20,6 +20,7 @@ import {
   type Task,
   type Time,
 } from "@colony-builder/shared";
+import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
@@ -660,7 +661,10 @@ describe("messageHandler", () => {
   });
 
   describe("chooseRecipe", () => {
-    const [recipe] = recipeIds;
+    const recipe = findRecipeId(
+      id =>
+        defaultDataConfig.processing.processors.get("pile")?.has(id) === true
+    );
 
     const choose = (
       world: World,
@@ -739,7 +743,7 @@ describe("messageHandler", () => {
   });
 
   describe("endProcess", () => {
-    const [recipe] = recipeIds;
+    const recipe = findRecipeId();
 
     const end = (world: World, processor: EntityId) => {
       const player = createPlayer(world);
@@ -766,9 +770,9 @@ describe("messageHandler", () => {
           .query("canPickup")
           .map(id => world.entities.get(id, "inventory"))
       ).toEqual(
-        defaultDataConfig.processing.recipes[recipe].inputs.map(
-          ({ type: tpe, count }) => ({ [tpe]: { count } })
-        )
+        getRecipe(recipe).inputs.map(({ type: tpe, count }) => ({
+          [tpe]: { count },
+        }))
       );
     });
 

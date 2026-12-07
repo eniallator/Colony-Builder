@@ -247,11 +247,11 @@ const gatherSprites = (
     ...meta,
   }));
 
-// Processing: both hands working at something in front, striking in turn, 4
-// frames. The body dips (`lift` 0) as a hand lands and rises (1) between.
-// Hands are placed relative to where the left one lands facing the viewer, or
-// the near one lands side-on, as if facing right. The hands stay clear of the
-// face.
+// Processing: both hands working together on something in front, drawing
+// together and apart, 4 frames. The body dips (`lift` 0) as the hands meet and
+// rises (1) as they part. Hands are placed relative to where the left one rests
+// facing the viewer, or the near one rests side-on, as if facing right. The
+// hands stay clear of the face.
 interface Beat {
   lift: number;
   /** Hands in front of the body. */
@@ -261,17 +261,19 @@ interface Beat {
 }
 
 const BEATS: Record<"side" | "toward" | "away", readonly Beat[]> = {
+  // Side-on, the hands slide together vertically.
   side: [
-    { lift: 0, near: [[-1, 0]], far: [[-1, -3]] },
-    { lift: 1, near: [[-1, -2]], far: [[-1, -1]] },
-    { lift: 0, near: [[-1, -3]], far: [[-1, 0]] },
-    { lift: 1, near: [[-1, -1]], far: [[-1, -2]] },
+    { lift: 1, near: [[0, 0]], far: [[0, -5]] },
+    { lift: 1, near: [[0, -1]], far: [[0, -4]] },
+    { lift: 0, near: [[0, -2]], far: [[0, -3]] },
+    { lift: 1, near: [[0, -1]], far: [[0, -4]] },
   ],
+  // Facing the viewer, the hands draw together over the middle and part again.
   toward: [
     {
-      lift: 0,
+      lift: 1,
       near: [
-        [0, 0],
+        [0, -2],
         [9, -2],
       ],
       far: [],
@@ -279,60 +281,61 @@ const BEATS: Record<"side" | "toward" | "away", readonly Beat[]> = {
     {
       lift: 1,
       near: [
-        [0, -1],
-        [9, -1],
+        [2, -2],
+        [7, -2],
       ],
       far: [],
     },
     {
       lift: 0,
       near: [
-        [0, -2],
-        [9, 0],
+        [3, -3],
+        [5, -3],
       ],
       far: [],
     },
     {
       lift: 1,
       near: [
-        [0, -1],
-        [9, -1],
+        [2, -2],
+        [7, -2],
       ],
       far: [],
     },
   ],
-  // Facing away, the work is hidden: both hands pump from behind the sides.
+  // Facing away, the work is hidden: both hands move in and out from behind the
+  // sides.
   away: [
-    {
-      lift: 0,
-      near: [],
-      far: [
-        [0, -1],
-        [10, -4],
-      ],
-    },
-    {
-      lift: 1,
-      near: [],
-      far: [
-        [0, -3],
-        [10, -2],
-      ],
-    },
-    {
-      lift: 0,
-      near: [],
-      far: [
-        [0, -4],
-        [10, -1],
-      ],
-    },
     {
       lift: 1,
       near: [],
       far: [
         [0, -2],
-        [10, -3],
+        [10, -2],
+      ],
+    },
+    {
+      lift: 1,
+      near: [],
+      far: [
+        [1, -2],
+        [9, -2],
+      ],
+    },
+    {
+      lift: 0,
+      near: [],
+      far: [
+        [2, -3],
+        [8, -3],
+      ],
+    },
+    {
+      lift: 1,
+      near: [],
+      far: [
+        [1, -2],
+        [9, -2],
       ],
     },
   ],
@@ -350,13 +353,11 @@ const handPixels = ([x, y]: Point, colour: string): Dot[] => [
 /**
  * An entity's processing frames in every facing. `anchors` says where the
  * beat's hands are measured from: side-on (facing right), and otherwise.
- * Facing away, each hand comes in by `tuck`, for a body too narrow to hide part
- * of it where the beat has it.
  */
 const processSprites = (
   name: string,
   draw: Draw,
-  anchors: { side: Point; front: Point; tuck: number },
+  anchors: { side: Point; front: Point },
   hand: string,
   meta: SpriteMeta
 ): Sprite[] =>
@@ -371,19 +372,146 @@ const processSprites = (
       ];
       const handsAt = (at: readonly Point[]) =>
         at.flatMap(point => handPixels(place(point), hand));
-      // The left hand comes in rightwards, and the right one leftwards.
-      const tucked =
-        dir === "up"
-          ? far.map(([dx, dy]): Point => [
-              dx + (dx > 0 ? -anchors.tuck : anchors.tuck),
-              dy,
-            ])
-          : far;
-      return layered(draw(dir, lift), handsAt(tucked), handsAt(near));
+      return layered(draw(dir, lift), handsAt(far), handsAt(near));
     }),
     ...PROCESS,
     ...meta,
   }));
+
+/** Where each frame's sparks fall: below the body, and ahead of it side-on. */
+const ENERGY_BEATS: readonly { down: readonly Point[]; side: Point }[] = [
+  {
+    down: [
+      [6, 13],
+      [9, 12],
+      [7, 14],
+    ],
+    side: [14, 11],
+  },
+  {
+    down: [
+      [7, 12],
+      [8, 13],
+      [6, 15],
+    ],
+    side: [15, 12],
+  },
+  {
+    down: [
+      [6, 12],
+      [9, 14],
+      [8, 15],
+    ],
+    side: [14, 12],
+  },
+  {
+    down: [
+      [8, 12],
+      [7, 13],
+      [9, 15],
+    ],
+    side: [15, 11],
+  },
+];
+
+interface Burst {
+  /** Studs beyond the body, which hides them where they overlap. */
+  behind: readonly Point[];
+  /** Studs in front of the body. */
+  front: readonly Point[];
+  /** The light between and around the studs, drawn over everything. */
+  light: readonly Dot[];
+}
+
+/**
+ * A robot's processing frames in every facing: a stud on each side of its body
+ * feeds a flicker of light, `bright` and `soft` swapping every frame.
+ */
+const energySprites = (
+  name: string,
+  draw: Draw,
+  meta: SpriteMeta
+): Sprite[] => {
+  const [, metal] = PALETTE.stone;
+  const { glow, glowHot } = PALETTE.robot;
+  const studOffsets: readonly Point[] = [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ];
+
+  return DIRS.map(dir => ({
+    name: `${name}_process_${dir}`,
+    frames: ENERGY_BEATS.map(({ down, side }, beat) => {
+      const lit = beat % 2;
+      const [bright, soft] = lit === 1 ? [glowHot, glow] : [glow, glowHot];
+      // Facing left mirrors facing right.
+      const flip = ([x, y, colour]: Dot): Dot => [
+        dir === "left" ? TILE - 1 - x : x,
+        y,
+        colour,
+      ];
+      // A 2x2 stud, one pixel of which glows.
+      const stud = ([x, y]: Point): Dot[] =>
+        studOffsets.map(([dx, dy]): Dot => [
+          x + dx,
+          y + dy,
+          dx === lit && dy === lit ? bright : metal,
+        ]);
+
+      const sideBurst: Burst = {
+        behind: [[12, 9]],
+        front: [[12, 12]],
+        light: [
+          [14, 11, bright],
+          [15, 11, bright],
+          [...side, soft],
+          [15 - lit, 13 + lit, soft],
+        ],
+      };
+      const bursts: Record<Facing, Burst> = {
+        down: {
+          behind: [],
+          front: [
+            [3, 12],
+            [11, 12],
+          ],
+          light: [
+            ...[6, 7, 8, 9].map((x): Dot => [x, 12, bright]),
+            ...down.map(([x, y]): Dot => [x, y, soft]),
+          ],
+        },
+        up: {
+          behind: [
+            [2, 11],
+            [12, 11],
+          ],
+          front: [],
+          light: [
+            [2 + lit, 9, bright],
+            [13 - lit, 9, soft],
+            [1 + Math.floor(beat / 2), 10, soft],
+            [14 - Math.floor(beat / 2), 10, bright],
+          ],
+        },
+        left: sideBurst,
+        right: sideBurst,
+      };
+      const { behind, front, light } = bursts[dir];
+
+      const sprite = layered(
+        draw(dir, 0),
+        behind.flatMap(stud).map(flip),
+        front.flatMap(stud).map(flip)
+      );
+      for (const [x, y, colour] of light.map(flip)) put(sprite, x, y, colour);
+      return sprite;
+    }),
+    ...PROCESS,
+    ...meta,
+  }));
+};
 
 // Every sprite of an entity shares one zoomed-out colour.
 const ROBOT = { colour: PALETTE.flat.robot };
@@ -394,17 +522,11 @@ export const entities = [
   ...directional("player", 2, player, { ...WALK, ...PLAYER }),
   ...gatherSprites("robot", robot, [13, 9], PALETTE.robot.light, ROBOT),
   ...gatherSprites("player", player, [12, 11], PALETTE.player.skin, PLAYER),
-  ...processSprites(
-    "robot",
-    robot,
-    { side: [13, 11], front: [2, 11], tuck: 0 },
-    PALETTE.robot.light,
-    ROBOT
-  ),
+  ...energySprites("robot", robot, ROBOT),
   ...processSprites(
     "player",
     player,
-    { side: [12, 12], front: [2, 12], tuck: 1 },
+    { side: [12, 12], front: [2, 12] },
     PALETTE.player.skin,
     PLAYER
   ),

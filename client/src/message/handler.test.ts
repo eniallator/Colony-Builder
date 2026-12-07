@@ -102,9 +102,9 @@ describe("messageHandler", () => {
     expect(state.world.entities.get(player, "position").toArray()).toEqual([
       1, 2,
     ]);
-    expect(state.world.entities.get(item, "position").toArray()).toEqual([
-      3, 4,
-    ]);
+    expect(state.world.entities.get(item, "position")).toEqual(
+      server.entities.get(item, "position")
+    );
     expect(state.playerId).toBeUndefined();
   });
 

@@ -1,19 +1,19 @@
 import {
   createPile,
-  defaultDataConfig,
-  recipeIds,
+  getRecipe,
   unsafeEntityId,
   World,
 } from "@colony-builder/shared";
+import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { holdsMaterials } from "./helpers.ts";
 
-const [recipeId] = recipeIds;
+const recipeId = findRecipeId();
 const { type: itemType, count } =
-  defaultDataConfig.processing.recipes[recipeId].inputs[0] ??
+  getRecipe(recipeId).inputs[0] ??
   raise(new Error("A recipe has no materials"));
 
 // A pile holding `held` of the recipe's first material.

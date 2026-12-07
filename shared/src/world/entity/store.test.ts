@@ -199,7 +199,7 @@ describe("EntityStore", () => {
             item,
             {
               type: "item",
-              position: Vector.create(3, 4),
+              position: world.entities.get(item, "position"),
               facing: undefined,
               destination: undefined,
               speed: undefined,
@@ -248,7 +248,9 @@ describe("EntityStore", () => {
       store.applySnapshot(world.entities.takeSnapshot([player, item]));
 
       expect(store.get(player, "position").toArray()).toEqual([1, 2]);
-      expect(store.get(item, "position").toArray()).toEqual([3, 4]);
+      expect(store.get(item, "position")).toEqual(
+        world.entities.get(item, "position")
+      );
       expect(store.get(item, "conveyable")).toBe(true);
     });
   });

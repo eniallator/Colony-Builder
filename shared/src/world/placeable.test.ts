@@ -120,7 +120,14 @@ describe("placeableAt", () => {
   it("gives what it places beside a structure", () => {
     placingOnly(placing());
     const world = worldOf();
-    world.structures.addStructureAt(21, 6, { type: "tree", data: undefined });
+    world.structures.addStructureAt(
+      21 + defaultDataConfig.structures.bounds.tree.width / 2,
+      6,
+      {
+        type: "tree",
+        data: undefined,
+      }
+    );
 
     expect(placeableAt(world, itemType, spot)).not.toBeNull();
   });
@@ -129,7 +136,7 @@ describe("placeableAt", () => {
     placingOnly(placing());
     const world = worldOf();
     // Four tiles from the one two to the left of `spot`, running right.
-    world.structures.addStructureAt(18.5, 6.5, {
+    world.structures.addStructureAt(20, 6.5, {
       type: "conveyor",
       data: {
         facing: "right",

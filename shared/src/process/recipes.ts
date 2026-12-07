@@ -1,10 +1,13 @@
-import { tuple } from "niall-utils/core";
+import { raise, type Tagged } from "niall-utils/core";
 
+import { encWithConfig } from "../config/encoding.ts";
+import { getDataConfig } from "../config/holder.ts";
 import {
   encArrayOf,
   encNonEmptyArray,
+  encNumber,
   encObjectOf,
-  encOneOf,
+  encTagged,
   type EncodableType,
 } from "../encoding/index.ts";
 import { encItem } from "../item/types.ts";
@@ -15,8 +18,16 @@ export const encRecipe = encObjectOf({
 });
 export type Recipe = EncodableType<typeof encRecipe>;
 
-/** Every recipe's id, which says nothing of what it makes. */
-export const recipeIds = tuple("chop_log", "spin_twine", "craft_mallet");
+/** A recipe's index among the config's recipes. */
+export type RecipeId = Tagged<number, "RecipeId">;
 
-export const encRecipeId = encOneOf(recipeIds);
-export type RecipeId = EncodableType<typeof encRecipeId>;
+/** A recipe id within the config, where the recipes aren't yet known. */
+export const encConfigRecipeId = encTagged<RecipeId>(encNumber("u32"));
+
+export const encRecipeId = encWithConfig(({ processing }) =>
+  encTagged<RecipeId>(encNumber("uChoose", processing.recipes.length - 1))
+);
+
+/** The recipe of `id`. It throws if the config in force has none. */
+export const getRecipe = (id: RecipeId): Recipe =>
+  getDataConfig().processing.recipes[id] ?? raise(new Error(`No recipe ${id}`));

@@ -17,7 +17,7 @@ import {
 } from "../encoding/index.ts";
 import { encItemType } from "../item/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
-import { encRegionId, encSubRegionId } from "../world/region.ts";
+import { structureRefShape } from "../world/structure/types.ts";
 
 const encEndsAt = encOptional(
   binaryEncodable(
@@ -43,8 +43,7 @@ export type GatherEntity = EncodableWritableType<typeof encGatherEntity>;
 
 export const encGatherStructure = encObjectOf({
   type: encExact("gatherStructure"),
-  regionId: encRegionId,
-  subRegionId: encSubRegionId,
+  ...structureRefShape,
   endsAt: encEndsAt,
 });
 export type GatherStructure = EncodableWritableType<typeof encGatherStructure>;

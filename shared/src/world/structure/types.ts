@@ -1,5 +1,6 @@
 import type { ReadonlyNonEmptyArray } from "niall-utils/core";
 
+import type { Bounds } from "../../bounds/index.ts";
 import { encWithConfig } from "../../config/index.ts";
 import {
   encExact,
@@ -15,7 +16,16 @@ import {
   type EncodableType,
 } from "../../encoding/index.ts";
 import { encFacing } from "../../facing.ts";
-import { encSubRegionId } from "../region.ts";
+import { encRegionId, encSubRegionId } from "../region.ts";
+
+export const structureRefShape = {
+  regionId: encRegionId,
+  subRegionId: encSubRegionId,
+};
+
+/** Where a structure is stored. */
+export const encStructureRef = encObjectOf(structureRefShape);
+export type StructureRef = EncodableType<typeof encStructureRef>;
 
 // Belt lengths count sub-region steps. A belt is at least one step long, so it
 // is stored as its length minus one.
@@ -81,4 +91,8 @@ export const isStructureOfType = <T extends StructureType>(
 export const encRegionStructures = encMapOf(encSubRegionId, encStructureData);
 export type RegionStructures = EncodableType<typeof encRegionStructures>;
 
-export type Structure = StructureData & { worldPos: [x: number, y: number] };
+export type Structure = StructureData & {
+  /** Its centre. */
+  worldPos: [x: number, y: number];
+  bounds: Bounds;
+};

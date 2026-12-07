@@ -1,6 +1,6 @@
 import {
-  conveyorFootprint,
   getDataConfig,
+  getRecipe,
   type EntityId,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -55,8 +55,9 @@ export const renderAboveGround: ClientSystem = ({
 
   const {
     world: { regionSideLength },
-    items: { tiles: itemTiles },
-    processing: { recipes },
+    items: {
+      bounds: { width: itemTiles },
+    },
   } = getDataConfig();
   const pxPerTile = 2 ** camera.zoom;
   const origin = screenOrigin(canvas, camera);
@@ -110,8 +111,7 @@ export const renderAboveGround: ClientSystem = ({
       const bend = conveyorBend(world.structures, structure);
       aboveGround.push({
         // The belt's top edge, so everything standing on it is drawn after it.
-        depth:
-          structure.worldPos[1] + conveyorFootprint(structure.data).from[1],
+        depth: structure.worldPos[1] - structure.bounds.height / 2,
         paint: () => {
           paintConveyor(painter, structure, bend, origin, pxPerTile);
         },
@@ -119,7 +119,7 @@ export const renderAboveGround: ClientSystem = ({
       continue;
     }
 
-    const { regionId, id, type, worldPos } = structure;
+    const { regionId, subRegionId, type, worldPos } = structure;
     const pos = Vector.create(...worldPos);
     // The tile it stands on picks which look it has, the same way for every
     // player and every frame.
@@ -134,7 +134,7 @@ export const renderAboveGround: ClientSystem = ({
     });
 
     considerTarget(
-      { domain: "structure", type, regionId, subRegionId: id },
+      { domain: "structure", type, regionId, subRegionId },
       type,
       pos,
       pxPerTile
@@ -191,8 +191,8 @@ export const renderAboveGround: ClientSystem = ({
         if (itemType != null) {
           // Resting on a belt, it is held above the ground.
           const belt = world.structures.structureAt(
-            "conveyor",
-            ...pos.toArray()
+            ...pos.toArray(),
+            "conveyor"
           );
           const raise =
             belt != null
@@ -245,7 +245,7 @@ export const renderAboveGround: ClientSystem = ({
 
         if (making) {
           // The first of what it makes is the one shown.
-          const made = `item_${recipes[process.recipe].outputs[0].type}`;
+          const made = `item_${getRecipe(process.recipe).outputs[0].type}`;
           const raised = foot
             .copy()
             .sub([0, (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize]);

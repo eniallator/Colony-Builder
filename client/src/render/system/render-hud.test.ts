@@ -97,6 +97,16 @@ describe("footPosOf", () => {
     ).toEqual(position);
   });
 
+  it("is nowhere for an entity which has gone", () => {
+    const world = new World();
+    const id = createPlayer(world);
+    world.entities.despawn(id);
+
+    expect(
+      footPosOf(world, { domain: "entity", type: entityType, id })
+    ).toBeUndefined();
+  });
+
   it("throws for a target of a kind it does not know", () => {
     expect(() =>
       // @ts-expect-error the domain is not one of the clickable targets

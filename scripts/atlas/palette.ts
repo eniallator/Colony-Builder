@@ -86,6 +86,7 @@ export const PALETTE = {
     visor: "#24303d",
     code: "#a9da66", // program text on the back panel; never the eyes' glow
     glow: "#7fe3ff",
+    glowHot: "#e8fcff", // the brightest flash of its energy
     led: "#e0505a",
   },
 

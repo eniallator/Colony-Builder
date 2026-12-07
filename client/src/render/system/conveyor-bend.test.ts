@@ -26,10 +26,17 @@ describe("conveyorBend", () => {
   );
   const tiles = 2;
 
+  // The centre of a belt whose first tile is centred on `anchor`.
+  const centreOf = (facing: Facing, anchor: Vector<2>, length: number) =>
+    anchor
+      .copy()
+      .add(facingDirOf[facing].copy().multiply((length - 1) / 2))
+      .toArray();
+
   const storeWith = (...belts: [Facing, Vector<2>, number][]) => {
     const store = new StructureStore();
     for (const [facing, anchor, length] of belts) {
-      store.addStructureAt(...anchor.toArray(), {
+      store.addStructureAt(...centreOf(facing, anchor, length), {
         type: "conveyor",
         data: belt(facing, length),
       });
@@ -38,7 +45,7 @@ describe("conveyorBend", () => {
   };
 
   const headOf = (facing: Facing) => ({
-    worldPos: head.toArray(),
+    worldPos: centreOf(facing, head, tiles),
     data: belt(facing, tiles),
   });
 

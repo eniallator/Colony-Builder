@@ -3,13 +3,15 @@ import { describe, expect, it } from "vitest";
 import { defaultDataConfig } from "../config/index.ts";
 import { itemTypes } from "../item/index.ts";
 import { allEntityTypes } from "../world/index.ts";
-import { encRecipeId, recipeIds } from "./recipes.ts";
+import { encRecipeId, getRecipe, type RecipeId } from "./recipes.ts";
 
 const { recipes, processors } = defaultDataConfig.processing;
+const ids = recipes.map((_recipe, index) => index as RecipeId);
+const unknown = recipes.length as RecipeId;
 
 describe("the default recipes", () => {
-  it.each(recipeIds)("%s has materials and a result of real items", id => {
-    const { inputs, outputs } = recipes[id];
+  it.each(recipes)("have materials and a result of real items", recipe => {
+    const { inputs, outputs } = recipe;
 
     expect(inputs.length).toBeGreaterThan(0);
     expect(outputs.length).toBeGreaterThan(0);
@@ -21,20 +23,30 @@ describe("the default recipes", () => {
 });
 
 describe("encRecipeId", () => {
-  it.each(recipeIds)("accepts %s", id => {
+  it.each(ids)("accepts %s", id => {
     expect(encRecipeId.decode(encRecipeId.encode(id))).toBe(id);
   });
 
   it("rejects an id of no recipe", () => {
-    expect(encRecipeId.guard("not_a_recipe")).toBe(false);
+    expect(encRecipeId.guard(unknown)).toBe(false);
+  });
+});
+
+describe("getRecipe", () => {
+  it.each(ids)("gives the recipe at index %s", id => {
+    expect(getRecipe(id)).toBe(recipes[id]);
+  });
+
+  it("throws for an id of no recipe", () => {
+    expect(() => getRecipe(unknown)).toThrow();
   });
 });
 
 describe("the default processors", () => {
   it("only list recipes which exist, for types of entity", () => {
-    for (const [type, ids] of processors) {
+    for (const [type, offered] of processors) {
       expect(allEntityTypes).toContain(type);
-      for (const id of ids) expect(recipeIds).toContain(id);
+      for (const id of offered) expect(ids).toContain(id);
     }
   });
 });

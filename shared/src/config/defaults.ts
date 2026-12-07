@@ -1,6 +1,7 @@
 import type { ItemType } from "../item/types.ts";
 import type { StructureType } from "../world/structure/types.ts";
 import type { Tile } from "../world/terrain/types.ts";
+import { createProcessingConfig } from "./processing.ts";
 import type { DataConfig, Drop } from "./types.ts";
 
 /** A drop of `min` to `max` of an item, favouring fewer as `exponent` grows. */
@@ -30,9 +31,9 @@ export const defaultDataConfig: DataConfig = {
   player: { speed: 7 },
   robot: { speed: 5 },
   conveyor: { speed: 2, centerSnapDistance: 0.08 },
-  items: { pickupSqrRadius: 1, tiles: 0.5 },
+  items: { pickupSqrRadius: 1, bounds: { width: 0.5, height: 0.5 } },
   tasks: { duration: 3, radius: 0.5, maxTasks: 255 },
-  processing: {
+  processing: createProcessingConfig({
     duration: 5,
     recipes: {
       chop_log: {
@@ -40,21 +41,27 @@ export const defaultDataConfig: DataConfig = {
         outputs: [{ type: "split_logs", count: 4 }],
       },
       spin_twine: {
-        inputs: [{ type: "fibre", count: 5 }],
+        inputs: [{ type: "fibre", count: 3 }],
         outputs: [{ type: "twine", count: 1 }],
       },
-      craft_mallet: {
+      mallet: {
         inputs: [
           { type: "split_logs", count: 1 },
           { type: "rock", count: 2 },
-          { type: "twine", count: 2 },
+          { type: "twine", count: 1 },
         ],
         outputs: [{ type: "mallet", count: 1 }],
       },
     },
-    processors: new Map([
-      ["pile", new Set(["chop_log", "spin_twine", "craft_mallet"])],
-    ]),
+    processors: { pile: ["chop_log", "spin_twine", "mallet"] },
+  }),
+  structures: {
+    bounds: {
+      cactus: { width: 0.5, height: 0.5 },
+      tree: { width: 0.5, height: 0.5 },
+      mushroom: { width: 0.25, height: 0.25 },
+      fern: { width: 0.5, height: 0.5 },
+    },
   },
   placing: {
     radius: 5,

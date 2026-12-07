@@ -5,8 +5,8 @@ import {
   createRobot,
   defaultDataConfig,
   FACINGS,
+  getRecipe,
   itemTypes,
-  recipeIds,
   World,
   worldPosToRegionIds,
   type EntityId,
@@ -15,6 +15,7 @@ import {
   type StructureData,
   type Task,
 } from "@colony-builder/shared";
+import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -358,7 +359,7 @@ describe("renderAboveGround", () => {
       it("works the process of a processor in reach, which is under way", () => {
         const world = new World();
         const processor = createPile(world, here.copy());
-        const [recipe] = recipeIds;
+        const recipe = findRecipeId();
         world.entities.add(processor, "process", {
           type: "active",
           recipe,
@@ -452,7 +453,7 @@ describe("renderAboveGround", () => {
 
   describe("dropped items", () => {
     const item = { type: itemType, count: 1 } as const;
-    const size = defaultDataConfig.items.tiles * PX_PER_TILE;
+    const size = defaultDataConfig.items.bounds.width * PX_PER_TILE;
 
     it("draws what the item holds, small, on its own shadow", () => {
       const world = new World();
@@ -568,8 +569,8 @@ describe("renderAboveGround", () => {
     );
 
     describe("making something", () => {
-      const [recipe] = recipeIds;
-      const outputName = `item_${defaultDataConfig.processing.recipes[recipe].outputs[0].type}`;
+      const recipe = findRecipeId();
+      const outputName = `item_${getRecipe(recipe).outputs[0].type}`;
       const CHUNKS = (TILE_SIZE / 2) ** 2;
 
       const making = (process: Process, held: Inventory = {}) => {
@@ -611,9 +612,7 @@ describe("renderAboveGround", () => {
 
       it("does not fill in as materials are added", () => {
         const held: Inventory = {};
-        for (const { type: tpe, count } of defaultDataConfig.processing.recipes[
-          recipe
-        ].inputs) {
+        for (const { type: tpe, count } of getRecipe(recipe).inputs) {
           held[tpe] = { count };
         }
         const { world } = making({ type: "queued", recipe }, held);

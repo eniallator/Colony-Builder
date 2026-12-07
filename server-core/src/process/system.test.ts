@@ -1,18 +1,17 @@
 import {
   createPile,
-  defaultDataConfig,
+  getRecipe,
   IDLE_PROCESS,
-  recipeIds,
   World,
   type ActiveProcess,
 } from "@colony-builder/shared";
-import { timeStep } from "@colony-builder/shared/testing";
+import { findRecipeId, timeStep } from "@colony-builder/shared/testing";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { processSystem } from "./system.ts";
 
-const [recipe] = recipeIds;
+const recipe = findRecipeId();
 
 const run = (world: World) => {
   processSystem({
@@ -44,7 +43,7 @@ describe("processSystem", () => {
     const dropped = world.entities
       .query("canPickup")
       .map(id => world.entities.get(id, "inventory"));
-    const { outputs } = defaultDataConfig.processing.recipes[recipe];
+    const { outputs } = getRecipe(recipe);
     expect(dropped).toHaveLength(outputs.length);
     expect(dropped).toEqual(
       expect.arrayContaining(

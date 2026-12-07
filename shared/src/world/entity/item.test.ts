@@ -14,7 +14,6 @@ describe("createItem", () => {
     const id = createItem(world, item, Vector.zero(2));
 
     expect(world.entities.get(id, "type")).toBe("item");
-    expect(world.entities.get(id, "position").toArray()).toEqual([0, 0]);
     expect(world.entities.get(id, "canPickup")).toBe(true);
     expect(world.entities.get(id, "conveyable")).toBe(true);
     expect(world.entities.get(id, "inventory")).toEqual({

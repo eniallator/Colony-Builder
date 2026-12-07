@@ -3,7 +3,6 @@ import {
   createRobot,
   defaultDataConfig,
   itemTypes,
-  recipeIds,
   unsafeEntityId,
   World,
   worldPosToRegionIds,
@@ -11,12 +10,13 @@ import {
   type Task,
   type TaskList,
 } from "@colony-builder/shared";
+import { findRecipeId } from "@colony-builder/shared/testing";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { currentTask, taskAnimation } from "./task-animation.ts";
 
-const [recipe] = recipeIds;
+const recipe = findRecipeId();
 const [itemType] = itemTypes;
 const active: Process = { type: "active", recipe, progress: 0.5 };
 const [regionId, subRegionId] = worldPosToRegionIds(3, 4);

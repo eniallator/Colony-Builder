@@ -1,6 +1,7 @@
 import { checkExhausted } from "niall-utils/core";
-import { Vector } from "vectyped";
+import type { Vector } from "vectyped";
 
+import { TILE_BOUNDS } from "../bounds/index.ts";
 import {
   getDataConfig,
   type Placeable,
@@ -11,7 +12,6 @@ import { createPile, pileAt } from "./entity/pile.ts";
 import { createRobot } from "./entity/robot.ts";
 import type { EntityType } from "./entity/types.ts";
 import type { World } from "./index.ts";
-import { regionIdsToWorldPos, worldPosToRegionIds } from "./region.ts";
 import type { StructureType } from "./structure/types.ts";
 import type { Tile } from "./terrain/types.ts";
 
@@ -35,23 +35,6 @@ const creatorOf = (kind: PlacedKind): Creator | undefined =>
   kind.domain === "entity"
     ? creators.entity[kind.type]
     : creators.structure[kind.type];
-
-/** Whether a structure stands on `tile`, or a belt runs over it. */
-const hasStructure = (world: World, tile: Vector<2>): boolean => {
-  const [regionId] = worldPosToRegionIds(...tile.toArray());
-  const standing = world.structures.optGet(regionId)?.keys().toArray() ?? [];
-  return (
-    standing.some(id =>
-      Vector.create(...regionIdsToWorldPos(regionId, id))
-        .floor()
-        .equals(tile)
-    ) ||
-    world.structures.structureAt(
-      "conveyor",
-      ...tile.copy().add(0.5).toArray()
-    ) != null
-  );
-};
 
 const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   switch (rule.type) {
@@ -81,7 +64,7 @@ export const placeableAt = (
 
   const spot = position.copy().floor();
   const tile = world.terrain.optTileAt(...spot.toArray());
-  return !hasStructure(world, spot) &&
+  return !world.structures.overlaps(spot.copy().add(0.5), TILE_BOUNDS) &&
     pileAt(world, spot) == null &&
     placeable.rules.every(rule => tile != null && ruleAllows(rule, tile))
     ? placeable

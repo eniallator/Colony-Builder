@@ -1,4 +1,5 @@
 import {
+  conveyorHead,
   conveyorLengthToTiles,
   facingDirOf,
   FACINGS,
@@ -21,11 +22,11 @@ const endsAt = (
   tile: Vector<2>,
   facing: Facing
 ): boolean => {
-  const belt = structures.structureAt("conveyor", ...tile.toArray());
+  const belt = structures.structureAt(...tile.toArray(), "conveyor");
   if (belt?.data.facing !== facing) return false;
 
   const along = facingDirOf[facing];
-  const tail = Vector.create(...belt.worldPos).add(
+  const tail = conveyorHead(Vector.create(...belt.worldPos), belt.data).add(
     along.copy().multiply(conveyorLengthToTiles(belt.data.length) - 0.5)
   );
   const farSide = tile.copy().add(along.copy().multiply(0.5));
@@ -41,7 +42,7 @@ export const conveyorBend = (
   structures: StructureStore,
   belt: PlacedConveyor
 ): ConveyorBend | null => {
-  const head = Vector.create(...belt.worldPos);
+  const head = conveyorHead(Vector.create(...belt.worldPos), belt.data);
   const ahead = facingDirOf[belt.data.facing];
   // Whether a belt facing `facing` ends in the tile behind the head, feeding it.
   const feeds = (facing: Facing) =>

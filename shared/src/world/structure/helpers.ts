@@ -1,69 +1,86 @@
+import type { Vector } from "vectyped";
+
+import type { Bounds } from "../../bounds/index.ts";
 import { getDataConfig } from "../../config/index.ts";
 import { facingDirOf, type Facing } from "../../facing.ts";
 import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
 
-export interface Footprint {
-  from: [x: number, y: number];
-  size: [width: number, height: number];
-}
-
 export const conveyorLengthToTiles = (length: number): number =>
   length / getDataConfig().world.subRegionSideLength;
 
+/** The centre of a belt's first tile. */
+export const conveyorHead = (
+  position: Vector<2>,
+  { facing, length }: ConveyorData
+): Vector<2> =>
+  position
+    .copy()
+    .sub(
+      facingDirOf[facing]
+        .copy()
+        .multiply((conveyorLengthToTiles(length) - 1) / 2)
+    );
+
+/** The part of a belt between two distances, in tiles, along it from `head`. */
 export const conveyorSpan = (
+  head: Vector<2>,
   facing: Facing,
   from: number,
   to: number
-): Footprint => {
-  const axisOf = (step: number): [from: number, size: number] =>
-    step === 0
-      ? [-0.5, 1]
-      : [Math.min(step * (from - 0.5), step * (to - 0.5)), to - from];
-  const [stepX, stepY] = facingDirOf[facing].toArray();
-  const [fromX, width] = axisOf(stepX);
-  const [fromY, height] = axisOf(stepY);
-  return { from: [fromX, fromY], size: [width, height] };
+): { position: Vector<2>; bounds: Bounds } => ({
+  position: head
+    .copy()
+    .add(facingDirOf[facing].copy().multiply((from + to - 1) / 2)),
+  bounds: structureBoundsOf("conveyor", {
+    facing,
+    length: (to - from) * getDataConfig().world.subRegionSideLength,
+  }),
+});
+
+const boundsByType: {
+  [T in StructureType]: (data: StructureOf<T>["data"]) => Bounds;
+} = {
+  cactus: () => getDataConfig().structures.bounds.cactus,
+  tree: () => getDataConfig().structures.bounds.tree,
+  mushroom: () => getDataConfig().structures.bounds.mushroom,
+  fern: () => getDataConfig().structures.bounds.fern,
+  conveyor: ({ facing, length }) => {
+    const tiles = conveyorLengthToTiles(length);
+    return facingDirOf[facing].x() !== 0
+      ? { width: tiles, height: 1 }
+      : { width: 1, height: tiles };
+  },
 };
 
-export const conveyorFootprint = (data: ConveyorData): Footprint =>
-  conveyorSpan(data.facing, 0, conveyorLengthToTiles(data.length));
-
-export const structureFootprints: {
-  [T in StructureType]?: (data: StructureOf<T>["data"]) => Footprint;
-} = { conveyor: conveyorFootprint };
+export const structureBoundsOf = <T extends StructureType>(
+  type: T,
+  data: StructureOf<T>["data"]
+): Bounds => boundsByType[type](data);
 
 export const splitConveyor = (
-  anchor: [x: number, y: number],
+  [x, y]: [x: number, y: number],
   facing: Facing,
   tiles: number
-): { worldPos: [x: number, y: number]; data: ConveyorData }[] | null => {
+): { worldPos: [x: number, y: number]; data: ConveyorData }[] => {
   const { regionSideLength, subRegionSideLength } = getDataConfig().world;
-  const step = facingDirOf[facing];
-  const axis = step.x() !== 0 ? 0 : 1;
-  const sign = step.valueOf(axis);
+  const horizontal = facingDirOf[facing].x() !== 0;
 
-  // Pieces as `[upstream edge, length]` along the belt's axis, in tiles.
+  // Pieces as `[start, length]` along the belt's axis, in tiles.
   const cut = (
-    edge: number,
+    start: number,
     remaining: number
-  ): [edge: number, length: number][] => {
+  ): [start: number, length: number][] => {
     if (remaining <= 0) return [];
-    const region =
-      sign > 0
-        ? Math.floor(edge / regionSideLength)
-        : Math.ceil(edge / regionSideLength) - 1;
-    const boundary = (sign > 0 ? region + 1 : region) * regionSideLength;
-    const length = Math.min(remaining, Math.abs(boundary - edge));
-    return [[edge, length], ...cut(edge + sign * length, remaining - length)];
+    const boundary =
+      (Math.floor(start / regionSideLength) + 1) * regionSideLength;
+    const length = Math.min(remaining, boundary - start);
+    return [[start, length], ...cut(start + length, remaining - length)];
   };
 
-  const pieces = cut(anchor[axis] - sign * 0.5, tiles);
-  if (pieces.some(([, length]) => length <= 0.5)) return null;
-
-  return pieces.map(([edge, length]) => {
-    const along = edge + sign * 0.5;
+  return cut((horizontal ? x : y) - tiles / 2, tiles).map(([start, length]) => {
+    const middle = start + length / 2;
     return {
-      worldPos: axis === 0 ? [along, anchor[1]] : [anchor[0], along],
+      worldPos: horizontal ? [middle, y] : [x, middle],
       data: { facing, length: Math.round(length * subRegionSideLength) },
     };
   });

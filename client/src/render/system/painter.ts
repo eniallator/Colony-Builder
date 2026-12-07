@@ -1,7 +1,9 @@
 import {
+  conveyorHead,
   conveyorLengthToTiles,
   conveyorSpan,
   getDataConfig,
+  posToCornerPos,
   type ConveyorData,
 } from "@colony-builder/shared";
 import { Vector } from "vectyped";
@@ -214,7 +216,7 @@ export const paintConveyor = (
 ) => {
   const { ctx, atlas, textured, now } = painter;
   const { speed } = getDataConfig().conveyor;
-  const anchor = Vector.create(...worldPos);
+  const anchor = conveyorHead(Vector.create(...worldPos), data);
   const tiles = conveyorLengthToTiles(data.length);
   const screenOf = (world: Vector<2>) =>
     world.copy().multiply(pxPerTile).add(origin).round();
@@ -242,9 +244,12 @@ export const paintConveyor = (
       ctx.fillStyle = sprite.colour;
     }
 
-    const span = conveyorSpan(data.facing, from, to);
-    const topLeft = screenOf(anchor.copy().add(span.from));
-    const bottomRight = screenOf(anchor.copy().add(span.from).add(span.size));
+    const { position, bounds } = conveyorSpan(anchor, data.facing, from, to);
+    const corner = posToCornerPos(position, bounds);
+    const topLeft = screenOf(corner);
+    const bottomRight = screenOf(
+      corner.copy().add([bounds.width, bounds.height])
+    );
     ctx.fillRect(...topLeft.toArray(), ...bottomRight.sub(topLeft).toArray());
   }
 };

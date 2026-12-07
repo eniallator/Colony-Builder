@@ -1,6 +1,7 @@
 import {
   createPile,
   defaultDataConfig,
+  getRecipe,
   IDLE_PROCESS,
   unsafeEntityId,
   World,
@@ -25,13 +26,14 @@ import { createSystemArgs } from "#test/render";
 
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const { recipes, processors } = defaultDataConfig.processing;
-const offered = [...(processors.get("pile") ?? [])];
+const offered = [
+  ...(defaultDataConfig.processing.processors.get("pile") ?? []),
+];
 const recipe = offered[0] ?? raise(new Error("A pile has no recipes"));
 const other = offered[1] ?? raise(new Error("A pile has only one recipe"));
-const [made] = recipes[recipe].outputs;
+const [made] = getRecipe(recipe).outputs;
 const firstInput =
-  recipes[recipe].inputs[0] ?? raise(new Error("A recipe takes nothing"));
+  getRecipe(recipe).inputs[0] ?? raise(new Error("A recipe takes nothing"));
 
 let element: HTMLDialogElement;
 
@@ -44,7 +46,7 @@ const rows = () => [
   ...element.querySelectorAll<HTMLElement>("section[data-tab=recipes] li"),
 ];
 const rowOf = (id: RecipeId) =>
-  rows().find(row => row.dataset["key"] === id) ??
+  rows().find(row => row.dataset["key"] === `${id}`) ??
   raise(new Error(`No row for ${id}`));
 const choose = (id: RecipeId) =>
   getElement<HTMLButtonElement>(".choose", rowOf(id));
@@ -65,7 +67,7 @@ describe("recipesTab render", () => {
   it("lists a row for each recipe the processor offers", () => {
     shown(IDLE_PROCESS);
 
-    expect(rows().map(row => row.dataset["key"])).toEqual(offered);
+    expect(rows().map(row => row.dataset["key"])).toEqual(offered.map(String));
   });
 
   it("shows what a recipe makes as Nx and its name", () => {
@@ -84,7 +86,7 @@ describe("recipesTab render", () => {
     );
 
     expect(chips).toEqual(
-      recipes[recipe].inputs.map(
+      getRecipe(recipe).inputs.map(
         ({ type: tpe, count }) => `${count}x ${itemLabels[tpe]}`
       )
     );

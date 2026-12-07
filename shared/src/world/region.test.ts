@@ -17,6 +17,8 @@ import {
   subRegionIdToPos,
   subRegionPosToId,
   subRegionPosToRelativePos,
+  tileKeyToPos,
+  tilePosToKey,
   worldPosToRegionIds,
   worldToRegionPos,
   type RegionId,
@@ -41,6 +43,26 @@ describe("regionPosToId / regionIdToPos", () => {
 
     expect(regionIdToPos(regionPosToId(min, max))).toEqual([min, max]);
     expect(regionIdToPos(regionPosToId(max, min))).toEqual([max, min]);
+  });
+});
+
+describe("tilePosToKey / tileKeyToPos", () => {
+  // The first and last tile of the furthest regions each way.
+  const side = defaultDataConfig.world.regionSideLength;
+  const min = -(2 ** 31) * side;
+  const max = 2 ** 31 * side - 1;
+
+  it.each([
+    [0, 0],
+    [-3, 7],
+    [min, max],
+    [max, min],
+  ])("round-trips the tile at %s, %s", (x, y) => {
+    expect(tileKeyToPos(tilePosToKey(x, y))).toEqual([x, y]);
+  });
+
+  it("tells apart tiles which share their low 32 bits", () => {
+    expect(tilePosToKey(2 ** 32, 0)).not.toBe(tilePosToKey(0, 0));
   });
 });
 

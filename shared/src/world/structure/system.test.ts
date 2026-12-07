@@ -9,12 +9,17 @@ import { timeStep } from "#test/time";
 
 const FULL_REGION = defaultDataConfig.world.regionSideLength ** 2;
 
+// A belt whose first tile is centred on `head`.
 const addBelt = (
   world: World,
-  [x, y]: [number, number],
+  head: [number, number],
   facing: Facing,
   length = FULL_REGION
 ) => {
+  const tiles = length / defaultDataConfig.world.subRegionSideLength;
+  const [x, y] = Vector.create(...head)
+    .add(facingDirOf[facing].copy().multiply((tiles - 1) / 2))
+    .toArray();
   world.structures.addStructureAt(x, y, {
     type: "conveyor",
     data: { facing, length },

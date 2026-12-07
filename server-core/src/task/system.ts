@@ -3,10 +3,10 @@ import {
   cleanTask,
   dropInventory,
   getDataConfig,
+  getRecipe,
   mergeInventories,
   place,
   placeableAt,
-  regionIdsToWorldPos,
   takeFromInventory,
   type DropInventory,
   type EntityId,
@@ -106,7 +106,7 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   const targetPos = world.entities.optGet(task.id, "position");
   if (targetPos == null) return { done: true };
 
-  const { tasks, processing } = getDataConfig();
+  const { tasks } = getDataConfig();
   const inRange = isInRange(entity, targetPos);
   if (
     !inRange &&
@@ -135,7 +135,7 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
         // So does the work under way on it.
         const process = world.entities.optGet(task.id, "process");
         if (process?.type === "active") {
-          for (const item of processing.recipes[process.recipe].inputs) {
+          for (const item of getRecipe(process.recipe).inputs) {
             addItemToInventory(into, item);
           }
         }
@@ -154,10 +154,7 @@ const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
   );
   if (structure == null) return { done: true };
 
-  // A structure stands on its position, which can be anywhere within a tile.
-  const position = Vector.create(
-    ...regionIdsToWorldPos(task.regionId, task.subRegionId)
-  );
+  const position = Vector.create(...structure.worldPos);
   const inRange = approach(world, entity, position);
 
   const { done, changed } = tickTimer(task, inRange, time.now);
@@ -235,8 +232,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   // The materials go into the work as it starts.
   if (process.type === "queued") {
     const inventory = world.entities.get(processor, "inventory");
-    for (const { type: tpe, count } of processing.recipes[process.recipe]
-      .inputs) {
+    for (const { type: tpe, count } of getRecipe(process.recipe).inputs) {
       takeFromInventory(inventory, tpe, count);
     }
     world.entities.add(processor, "inventory", inventory);

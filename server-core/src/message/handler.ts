@@ -4,6 +4,7 @@ import {
   cleanTask,
   dropItem,
   getDataConfig,
+  getRecipe,
   IDLE_PROCESS,
   pileAt,
   takeFromInventory,
@@ -179,8 +180,7 @@ export const messageHandler = (
 
       if (process.type === "active") {
         const position = world.entities.get(processor, "position");
-        const { recipes } = getDataConfig().processing;
-        for (const item of recipes[process.recipe].inputs) {
+        for (const item of getRecipe(process.recipe).inputs) {
           dropItem(item, position, world, processor);
         }
       }

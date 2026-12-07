@@ -16,14 +16,34 @@ const I32_BITS = 32;
 const U32_MAX = 2 ** 32 - 1;
 const U64_LIMIT = 1n << 64n;
 
-export const regionIdToPos = (id: RegionId): [x: number, y: number] => [
-  Number(BigInt.asIntN(I32_BITS, id >> BigInt(I32_BITS))),
-  Number(BigInt.asIntN(I32_BITS, id)),
+/** One number for a pair of signed coordinates of `bits` each. */
+const packPos = (x: number, y: number, bits: number): bigint =>
+  (BigInt.asUintN(bits, BigInt(x)) << BigInt(bits)) |
+  BigInt.asUintN(bits, BigInt(y));
+
+const unpackPos = (packed: bigint, bits: number): [x: number, y: number] => [
+  Number(BigInt.asIntN(bits, packed >> BigInt(bits))),
+  Number(BigInt.asIntN(bits, packed)),
 ];
 
+export const regionIdToPos = (id: RegionId): [x: number, y: number] =>
+  unpackPos(id, I32_BITS);
+
 export const regionPosToId = (x: number, y: number): RegionId =>
-  ((BigInt.asUintN(I32_BITS, BigInt(x)) << BigInt(I32_BITS)) |
-    BigInt.asUintN(I32_BITS, BigInt(y))) as RegionId;
+  packPos(x, y, I32_BITS) as RegionId;
+
+export type TileKey = Tagged<bigint, "TileKey">;
+
+// A tile coordinate needs the bits of a region's, and those of its side.
+const tileBits = (): number =>
+  I32_BITS + Math.ceil(Math.log2(getDataConfig().world.regionSideLength));
+
+export const tileKeyToPos = (key: TileKey): [x: number, y: number] =>
+  unpackPos(key, tileBits());
+
+/** A key for the tile at whole world coordinates. */
+export const tilePosToKey = (x: number, y: number): TileKey =>
+  packPos(x, y, tileBits()) as TileKey;
 
 export const encRegionId = encTransform(
   encTupleOf(encNumber("i32"), encNumber("i32")),

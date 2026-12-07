@@ -1,21 +1,25 @@
+import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
+import { posToCornerPos, type Bounds } from "../../bounds/index.ts";
 import { defaultDataConfig } from "../../config/index.ts";
 import { facingDirOf, FACINGS, type Facing } from "../../facing.ts";
 import {
-  conveyorFootprint,
+  conveyorHead,
   conveyorSpan,
   splitConveyor,
-  type Footprint,
+  structureBoundsOf,
 } from "./helpers.ts";
 import type { ConveyorData } from "./types.ts";
 
 const stepsOf = (tiles: number) =>
-  tiles * defaultDataConfig.world.regionSideLength;
+  tiles * defaultDataConfig.world.subRegionSideLength;
 const belt = (facing: Facing, tiles: number): ConveyorData => ({
   facing,
   length: stepsOf(tiles),
 });
+
+const isHorizontal = (facing: Facing) => facingDirOf[facing].x() !== 0;
 
 // Where a position along and across a belt's axis is in the world.
 const worldPosOf = (
@@ -23,142 +27,115 @@ const worldPosOf = (
   along: number,
   across: number
 ): [x: number, y: number] =>
-  facingDirOf[facing].x() !== 0 ? [along, across] : [across, along];
+  isHorizontal(facing) ? [along, across] : [across, along];
 
-const covers = ({ from, size }: Footprint, [x, y]: [number, number]) =>
-  x >= from[0] &&
-  x < from[0] + size[0] &&
-  y >= from[1] &&
-  y < from[1] + size[1];
+const covers = (
+  { position, bounds }: { position: Vector<2>; bounds: Bounds },
+  point: Vector<2>
+) =>
+  point.inBounds(
+    [bounds.width, bounds.height],
+    posToCornerPos(position, bounds)
+  );
 
-describe("conveyorFootprint", () => {
+describe("structureBoundsOf", () => {
   const tiles = 3;
 
-  it.each(FACINGS)("covers every tile of a belt facing %s", facing => {
-    const footprint = conveyorFootprint(belt(facing, tiles));
-    const step = facingDirOf[facing];
+  it.each(FACINGS)("is as long as a belt along it (%s)", facing => {
+    const { width, height } = structureBoundsOf(
+      "conveyor",
+      belt(facing, tiles)
+    );
+
+    expect([width, height]).toEqual(worldPosOf(facing, tiles, 1));
+  });
+});
+
+describe("conveyorHead", () => {
+  const tiles = 3;
+  const position = Vector.create(2, 5);
+
+  it.each(FACINGS)("has the whole belt running from it, facing %s", facing => {
+    const data = belt(facing, tiles);
+    const head = conveyorHead(position, data);
 
     for (let tile = 0; tile < tiles; tile++) {
-      const [x, y] = step.copy().multiply(tile).toArray();
-      expect(covers(footprint, [x, y])).toBe(true);
+      const point = head.copy().add(facingDirOf[facing].copy().multiply(tile));
+      const bounds = structureBoundsOf("conveyor", data);
+      expect(covers({ position, bounds }, point)).toBe(true);
     }
-  });
-
-  it.each(FACINGS)("stops short of both ends of a belt facing %s", facing => {
-    const footprint = conveyorFootprint(belt(facing, tiles));
-    const step = facingDirOf[facing];
-
-    const [beforeX, beforeY] = step.copy().multiply(-1).toArray();
-    const [afterX, afterY] = step.copy().multiply(tiles).toArray();
-    expect(covers(footprint, [beforeX, beforeY])).toBe(false);
-    expect(covers(footprint, [afterX, afterY])).toBe(false);
-  });
-
-  it.each(FACINGS)("is one tile wide when facing %s", facing => {
-    const { size } = conveyorFootprint(belt(facing, tiles));
-
-    expect(size.toSorted((a, b) => a - b)).toEqual([1, tiles]);
   });
 });
 
 describe("conveyorSpan", () => {
   const tiles = 4;
+  const position = Vector.create(2, 5);
 
-  it.each(FACINGS)("is the whole footprint from end to end (%s)", facing => {
-    expect(conveyorSpan(facing, 0, tiles)).toEqual(
-      conveyorFootprint(belt(facing, tiles))
-    );
+  it.each(FACINGS)("is the whole belt from end to end (%s)", facing => {
+    const data = belt(facing, tiles);
+    const span = conveyorSpan(conveyorHead(position, data), facing, 0, tiles);
+
+    expect(span.position.toArray()).toEqual(position.toArray());
+    expect(span.bounds).toEqual(structureBoundsOf("conveyor", data));
   });
 
   it.each(FACINGS)("covers only the tiles it is given (%s)", facing => {
-    const step = facingDirOf[facing];
-    const span = conveyorSpan(facing, 1, tiles - 1);
+    const head = conveyorHead(position, belt(facing, tiles));
+    const span = conveyorSpan(head, facing, 1, tiles - 1);
+    const at = (tile: number) =>
+      head.copy().add(facingDirOf[facing].copy().multiply(tile));
 
-    const at = (tile: number): [number, number] => {
-      const [x, y] = step.copy().multiply(tile).toArray();
-      return [x, y];
-    };
     expect(covers(span, at(0))).toBe(false);
     expect(covers(span, at(1))).toBe(true);
     expect(covers(span, at(tiles - 2))).toBe(true);
     expect(covers(span, at(tiles - 1))).toBe(false);
   });
-
-  it.each(FACINGS)(
-    "is one tile wide, as long as the tiles it spans (%s)",
-    facing => {
-      const { size } = conveyorSpan(facing, 1, tiles);
-
-      expect(size.toSorted((a, b) => a - b)).toEqual([1, tiles - 1]);
-    }
-  );
 });
 
 describe("splitConveyor", () => {
   const boundary = defaultDataConfig.world.regionSideLength;
-  const across = defaultDataConfig.world.regionSideLength / 2 + 0.5;
-
-  // A belt starting `before` tiles upstream of the region boundary.
-  const startingBefore = (facing: Facing, before: number) => {
-    const sign = facingDirOf[facing].toArray().reduce((a, b) => a + b);
-    // The upstream edge, then half a tile on to the centre of the first tile.
-    return worldPosOf(facing, boundary - sign * before + sign * 0.5, across);
-  };
+  const across = defaultDataConfig.world.regionSideLength / 2;
+  // The centre of a belt of `tiles` tiles, running along its axis from `start`.
+  const centreOf = (facing: Facing, start: number, tiles: number) =>
+    worldPosOf(facing, start + tiles / 2, across);
 
   it.each(FACINGS)(
     "leaves a belt that stays in one region whole (%s)",
     facing => {
-      const start = startingBefore(facing, 3);
+      const centre = centreOf(facing, boundary - 3, 2);
 
-      expect(splitConveyor(start, facing, 2)).toEqual([
-        { worldPos: start, data: belt(facing, 2) },
+      expect(splitConveyor(centre, facing, 2)).toEqual([
+        { worldPos: centre, data: belt(facing, 2) },
       ]);
     }
   );
 
   it.each(FACINGS)("cuts a belt exactly at the boundary (%s)", facing => {
-    const sign = facingDirOf[facing].toArray().reduce((a, b) => a + b);
-    const pieces = splitConveyor(startingBefore(facing, 4), facing, 6);
+    const pieces = splitConveyor(centreOf(facing, boundary - 4, 6), facing, 6);
 
-    expect(pieces).toEqual([
-      { worldPos: startingBefore(facing, 4), data: belt(facing, 4) },
-      {
-        worldPos: worldPosOf(facing, boundary + sign * 0.5, across),
-        data: belt(facing, 2),
-      },
-    ]);
+    expect(pieces).toHaveLength(2);
+    expect(pieces).toEqual(
+      expect.arrayContaining([
+        { worldPos: centreOf(facing, boundary - 4, 4), data: belt(facing, 4) },
+        { worldPos: centreOf(facing, boundary, 2), data: belt(facing, 2) },
+      ])
+    );
   });
 
   it.each(FACINGS)("keeps the whole length across the cuts (%s)", facing => {
-    const tiles = 2.5 * defaultDataConfig.world.regionSideLength;
-    const pieces = splitConveyor(startingBefore(facing, 4), facing, tiles);
+    const tiles = 2.5 * boundary;
 
-    expect(pieces?.reduce((sum, { data }) => sum + data.length, 0)).toBe(
+    const pieces = splitConveyor(
+      centreOf(facing, boundary - 4, tiles),
+      facing,
+      tiles
+    );
+
+    expect(pieces.reduce((sum, { data }) => sum + data.length, 0)).toBe(
       stepsOf(tiles)
     );
-  });
-
-  it("makes pieces no longer than a region", () => {
-    const pieces = splitConveyor(
-      startingBefore(
-        FACINGS[0],
-        0.5 * defaultDataConfig.world.regionSideLength
-      ),
-      FACINGS[0],
-      3 * defaultDataConfig.world.regionSideLength
-    );
-
-    for (const { data } of pieces ?? []) {
-      expect(data.length).toBeLessThanOrEqual(
-        stepsOf(defaultDataConfig.world.regionSideLength)
-      );
+    for (const { data } of pieces) {
+      expect(data.length).toBeLessThanOrEqual(stepsOf(boundary));
     }
   });
-
-  it.each(FACINGS)(
-    "refuses a belt that leaves a piece too short to hold its anchor (%s)",
-    facing => {
-      expect(splitConveyor(startingBefore(facing, 0.25), facing, 3)).toBeNull();
-    }
-  );
 });

@@ -1,6 +1,6 @@
 import {
   getDataConfig,
-  recipeIds,
+  getRecipe,
   type EntityId,
   type World,
 } from "@colony-builder/shared";
@@ -36,11 +36,11 @@ const renderRecipes = (world: World, id: EntityId) => {
 
   const held = world.entities.optGet(id, "inventory") ?? {};
   const { list, end } = getRecipeElements();
-  const { processors, recipes } = getDataConfig().processing;
+  const { processors } = getDataConfig().processing;
   const available = processors.get(world.entities.get(id, "type")) ?? [];
   reconcileRows(
     list,
-    [...available].map(recipe => tuple(recipe, recipes[recipe])),
+    [...available].map(recipe => tuple(recipe, getRecipe(recipe))),
     "No recipes",
     (_recipe, { inputs, outputs: [output] }) =>
       toElement(
@@ -89,7 +89,10 @@ const setupRecipes = ({ dialog, send }: State): void => {
     const button =
       target instanceof Element ? target.closest("button:enabled") : null;
     const key = button?.closest("li")?.dataset["key"];
-    const recipe = recipeIds.find(id => id === key);
+    const recipe = getDataConfig()
+      .processing.processors.values()
+      .flatMap(ids => ids)
+      .find(id => `${id}` === key);
     if (processor != null && recipe != null) {
       send({ type: "chooseRecipe", processor, recipe });
     }
