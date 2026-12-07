@@ -99,12 +99,18 @@ export const renderInventoryList = (
 const getInventoryElements = () => {
   const section = getElement('#dialog section[data-tab="inventory"]');
   return {
+    section,
     search: getElement<HTMLInputElement>(".search", section),
-    list: getElement<HTMLUListElement>("ul", section),
+    shown: getElement<HTMLUListElement>("ul.shown", section),
+    own: getElement(".own-items", section),
+    ownList: getElement<HTMLUListElement>("ul.own", section),
   };
 };
 
-/** The entity's inventory, which can be searched. */
+/**
+ * The entity's inventory, which can be searched. Another's has the player's own
+ * below it, and items are dragged between the two.
+ */
 export const inventoryTab: DialogTab = {
   id: "inventory",
   label: "Inventory",
@@ -116,22 +122,104 @@ export const inventoryTab: DialogTab = {
       autocomplete="off"
       autofocus
     />
-    <ul></ul>`,
+    <ul class="shown"></ul>
+    <div class="own-items" hidden>
+      <h3>Your inventory</h3>
+      <ul class="own"></ul>
+    </div>`,
 
-  render: (world, id, isOwn) => {
-    const { search, list } = getInventoryElements();
+  render: (world, id, playerId) => {
+    const { search, shown, own, ownList } = getInventoryElements();
+    const isOwn = id === playerId;
     renderInventoryList(
-      list,
+      shown,
       search.value,
       world.entities.optGet(id, "inventory"),
       !isOwn
     );
+
+    const viewer = isOwn ? undefined : playerId;
+    own.hidden = viewer == null;
+    if (viewer != null) {
+      renderInventoryList(
+        ownList,
+        search.value,
+        world.entities.optGet(viewer, "inventory")
+      );
+    }
+
+    for (const list of [shown, ownList]) {
+      for (const row of list.querySelectorAll<HTMLElement>("li[data-key]")) {
+        row.draggable = viewer != null;
+      }
+    }
   },
 
   setup: (state: State) => {
-    const { list } = getInventoryElements();
+    const { section, shown, ownList } = getInventoryElements();
 
-    addListener(list, "click", ({ target }) => {
+    /** Which way items go when dragged into the list `target` is in. */
+    const directionInto = (target: EventTarget | null) => {
+      const list = target instanceof Element ? target.closest("ul") : null;
+      return list === shown ? "give" : list === ownList ? "take" : null;
+    };
+
+    addListener(section, "dragstart", ({ target, dataTransfer }) => {
+      const row = target instanceof Element ? target.closest("li") : null;
+      const key = row?.dataset["key"];
+      // The data's type says which way it goes, which dragging over can read.
+      const direction = row?.parentElement === ownList ? "give" : "take";
+      if (key != null) {
+        dataTransfer?.setData(`application/x-item-${direction}`, key);
+      }
+    });
+    // A drop is only allowed where dragging over has its default prevented.
+    addListener(section, "dragover", evt => {
+      const type = `application/x-item-${directionInto(evt.target)}`;
+      if (evt.dataTransfer?.types.includes(type) === true) evt.preventDefault();
+    });
+    addListener(section, "drop", evt => {
+      const direction = directionInto(evt.target);
+      const key = evt.dataTransfer?.getData(`application/x-item-${direction}`);
+      const itemType = itemTypes.find(tpe => tpe === key);
+      const targetId = state.dialog.value?.entityId;
+      const { playerId } = state;
+      if (
+        direction == null ||
+        itemType == null ||
+        targetId == null ||
+        playerId == null
+      ) {
+        return;
+      }
+
+      evt.preventDefault();
+      const from = direction === "give" ? playerId : targetId;
+      const held = state.world.entities.optGet(from, "inventory")?.[itemType];
+      if (held == null) return;
+
+      // The whole stack, half of it with Shift, or one with Ctrl.
+      const count = evt.ctrlKey
+        ? 1
+        : evt.shiftKey
+          ? Math.ceil(held.count / 2)
+          : held.count;
+      state.send({
+        type: "addTasks",
+        id: playerId,
+        index: 0,
+        tasks: [
+          {
+            type: "transferInventory",
+            targetId,
+            direction,
+            items: [{ type: itemType, count }],
+          },
+        ],
+      });
+    });
+
+    addListener(section, "click", ({ target }) => {
       const button =
         target instanceof Element ? target.closest("button:enabled") : null;
       const key = button?.closest("li")?.dataset["key"];
@@ -141,7 +229,14 @@ export const inventoryTab: DialogTab = {
 
       // Dropped at the player's feet, so the dialog can stay open for more.
       if (button?.matches(".drop") === true) {
-        state.send({ type: "dropItem", itemType });
+        state.send({
+          type: "addTasks",
+          id: entityId,
+          index: 0,
+          tasks: [
+            { type: "dropInventory", items: [{ type: itemType, count: 1 }] },
+          ],
+        });
         return;
       }
 

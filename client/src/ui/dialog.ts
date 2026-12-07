@@ -12,8 +12,12 @@ export interface DialogTab {
   label: string;
   /** The markup of its section. */
   html: string;
-  /** Brings what it shows up to date with the entity. `isOwn` is the player. */
-  render: (world: World, entityId: EntityId, isOwn: boolean) => void;
+  /** Brings what it shows up to date with the entity and the player. */
+  render: (
+    world: World,
+    entityId: EntityId,
+    playerId: EntityId | undefined
+  ) => void;
   /** Sends what is done in it, once the dialog is built. */
   setup?: (state: State) => void;
 }

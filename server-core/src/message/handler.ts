@@ -1,13 +1,10 @@
 import {
-  addItemToInventory,
   addTasks,
   cleanTask,
   dropItem,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
-  pileAt,
-  takeFromInventory,
   type ClientMessage,
   type EntityId,
   type TaskId,
@@ -27,13 +24,15 @@ const activeTaskId = ({ mode, tasks }: TaskList): TaskId | undefined => {
 
 /**
  * Makes `edit` to the task list of `id`, if the player may: they manage their
- * own tasks and any robot's, never another player's.
+ * own tasks and any robot's, never another player's. A task which stops being
+ * the one worked on starts over, unless `keepsProgress`.
  */
 const editTasks = (
   world: World,
   playerId: EntityId,
   id: EntityId,
-  edit: (taskList: TaskList) => void
+  edit: (taskList: TaskList) => void,
+  keepsProgress: boolean = false
 ): void => {
   const taskList = world.entities.optGet(id, "taskList");
   const hasPermission =
@@ -43,7 +42,7 @@ const editTasks = (
   const before = activeTaskId(taskList);
   edit(taskList);
 
-  if (before != null && before !== activeTaskId(taskList)) {
+  if (!keepsProgress && before != null && before !== activeTaskId(taskList)) {
     // The entity stops walking towards it, and it loses its progress.
     world.entities.delete(id, "destination");
     const task = taskList.tasks.get(before);
@@ -87,22 +86,29 @@ export const messageHandler = (
     }
 
     case "addTasks": {
-      editTasks(state.world, playerId, message.id, taskList => {
-        // Players drop nothing, so a task to gather one is never valid.
-        // Progress is the server's to say, so end times are dropped.
-        const accepted = message.tasks
-          .filter(
-            task =>
-              isValidTask(state.world, task) &&
-              !(task.type === "gatherEntity" && task.id === message.id)
-          )
-          .map(cleanTask);
-        // A player only works on their latest order.
-        if (message.id === playerId && accepted.length > 0) {
-          taskList.tasks.clear();
-        }
-        addTasks(taskList, accepted);
-      });
+      const { id, tasks, index } = message;
+      // Drops made on the spot are over at once, so nothing needs starting over.
+      const onTheSpot = tasks.every(
+        task => task.type === "dropInventory" && task.target == null
+      );
+      editTasks(
+        state.world,
+        playerId,
+        id,
+        taskList => {
+          // Progress is the server's to say, so end times are dropped.
+          const accepted = tasks
+            .filter(task => isValidTask(state.world, id, task))
+            .map(cleanTask);
+          // A player only works on their latest order, unless it says where in
+          // the list it goes.
+          if (id === playerId && index == null && accepted.length > 0) {
+            taskList.tasks.clear();
+          }
+          addTasks(taskList, accepted, index);
+        },
+        onTheSpot
+      );
       break;
     }
 
@@ -130,27 +136,6 @@ export const messageHandler = (
       editTasks(state.world, playerId, message.id, taskList => {
         taskList.mode = message.mode;
       });
-      break;
-    }
-
-    // One of an item goes down at the player's feet: into the pile on that tile,
-    // or else onto the ground.
-    case "dropItem": {
-      const { world } = state;
-      const inventory = world.entities.get(playerId, "inventory");
-      const item = takeFromInventory(inventory, message.itemType, 1);
-      if (item == null) break;
-      world.entities.add(playerId, "inventory", inventory);
-
-      const position = world.entities.get(playerId, "position");
-      const pile = pileAt(world, position);
-      if (pile == null) {
-        dropItem(item, position, world, playerId);
-      } else {
-        const contents = world.entities.get(pile, "inventory");
-        addItemToInventory(contents, item);
-        world.entities.add(pile, "inventory", contents);
-      }
       break;
     }
 

@@ -44,6 +44,15 @@ describe("addTasks", () => {
     expect(list.nextId).toBe(8);
   });
 
+  it("puts the tasks in at the index given", () => {
+    const list = listFrom(0);
+    addTasks(list, copies(2));
+
+    addTasks(list, copies(2), 1);
+
+    expect([...list.tasks.keys()]).toEqual([0, 2, 3, 1]);
+  });
+
   it("does not give out a removed id again straight away", () => {
     const list = listFrom(0);
     addTasks(list, copies(1));

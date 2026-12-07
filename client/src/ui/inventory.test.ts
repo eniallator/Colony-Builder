@@ -14,13 +14,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAtlas, type Atlas, type AtlasSprite } from "../render/atlas.ts";
 import type { State } from "../state.ts";
-import { openDialog } from "./dialog.ts";
+import { openDialog, type Dialog } from "./dialog.ts";
 import {
   inventoryDialog,
   inventoryTab,
   renderInventoryList,
 } from "./inventory.ts";
 import { itemLabels } from "./item.ts";
+import { createStateful } from "./types.ts";
 import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
@@ -345,17 +346,175 @@ describe("inventoryTab render", () => {
       Vector.zero(2)
     );
 
-    inventoryTab.render(world, id, true);
+    inventoryTab.render(world, id, id);
     world.entities.get(id, "inventory")[itemA] = stackOf(smallCount);
-    inventoryTab.render(world, id, true);
+    inventoryTab.render(world, id, id);
 
     expect(texts(list)).toEqual([`${labelA} ${smallCount}`]);
   });
 
   it("is empty for an entity which is not there", () => {
-    inventoryTab.render(new World(), unsafeEntityId(1), true);
+    inventoryTab.render(new World(), unsafeEntityId(1), unsafeEntityId(1));
 
     expect(texts(list)).toEqual(["Empty"]);
+  });
+});
+
+describe("moving items between two inventories", () => {
+  const targetId = unsafeEntityId(1);
+  const playerId = unsafeEntityId(2);
+  const held = 5;
+
+  let element: HTMLDialogElement;
+  let state: State;
+
+  beforeEach(() => {
+    document.body.replaceChildren();
+    element = addTestDialog();
+    state = {
+      ...createSystemArgs(),
+      playerId,
+      dialog: createStateful<Dialog | null>({
+        type: "pile",
+        entityId: targetId,
+      }),
+      send: vi.fn(),
+    };
+    state.world.entities.add(targetId, "inventory", {
+      [itemA]: stackOf(held),
+    });
+    state.world.entities.add(playerId, "inventory", {
+      [itemB]: stackOf(held),
+    });
+    inventoryTab.setup?.(state);
+    inventoryTab.render(state.world, targetId, playerId);
+  });
+
+  const listOf = (name: "shown" | "own") =>
+    getElement<HTMLUListElement>(`ul.${name}`, element);
+  const rowIn = (name: "shown" | "own") =>
+    getElement<HTMLElement>("li", listOf(name));
+  const own = () => getElement(".own-items", element);
+
+  /** A drag's data, which jsdom has no stand-in for. */
+  const dragData = () => {
+    const data = new Map<string, string>();
+    return {
+      get types() {
+        return [...data.keys()];
+      },
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? "",
+    };
+  };
+  const fire = (
+    type: string,
+    target: Node,
+    dataTransfer = dragData(),
+    keys: { ctrlKey?: boolean; shiftKey?: boolean } = {}
+  ) => {
+    const evt = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      ...keys,
+    });
+    Object.defineProperty(evt, "dataTransfer", { value: dataTransfer });
+    target.dispatchEvent(evt);
+    return evt;
+  };
+  const dragTo = (
+    from: Node,
+    to: Node,
+    keys?: { ctrlKey?: boolean; shiftKey?: boolean }
+  ) => {
+    const data = dragData();
+    fire("dragstart", from, data);
+    fire("drop", to, data, keys);
+  };
+  const transfer = (
+    direction: "give" | "take",
+    itemType: ItemType,
+    count: number
+  ) => ({
+    type: "addTasks",
+    id: playerId,
+    index: 0,
+    tasks: [
+      {
+        type: "transferInventory",
+        targetId,
+        direction,
+        items: [{ type: itemType, count }],
+      },
+    ],
+  });
+
+  it("shows the player's own below another's, both draggable", () => {
+    expect(own().hidden).toBe(false);
+    expect(texts(listOf("own"))).toEqual([`${labelB} ${held}`]);
+    expect(rowIn("shown").draggable).toBe(true);
+    expect(rowIn("own").draggable).toBe(true);
+  });
+
+  it("shows just the one, which isn't dragged, for the player's own", () => {
+    inventoryTab.render(state.world, playerId, playerId);
+
+    expect(own().hidden).toBe(true);
+    expect(rowIn("shown").draggable).toBe(false);
+  });
+
+  it.each([
+    ["the whole stack", {}, held],
+    ["half with Shift", { shiftKey: true }, Math.ceil(held / 2)],
+    ["one with Ctrl", { ctrlKey: true }, 1],
+  ])("moves %s", (_name, keys, count) => {
+    dragTo(rowIn("own"), rowIn("shown"), keys);
+
+    expect(state.send).toHaveBeenCalledExactlyOnceWith(
+      transfer("give", itemB, count)
+    );
+  });
+
+  it("takes what is dragged into the player's own", () => {
+    dragTo(rowIn("shown"), listOf("own"));
+
+    expect(state.send).toHaveBeenCalledExactlyOnceWith(
+      transfer("take", itemA, held)
+    );
+  });
+
+  it("only takes drops from the other list", () => {
+    const data = dragData();
+    fire("dragstart", rowIn("own"), data);
+
+    expect(fire("dragover", listOf("shown"), data).defaultPrevented).toBe(true);
+    expect(fire("dragover", listOf("own"), data).defaultPrevented).toBe(false);
+    expect(fire("dragover", own(), data).defaultPrevented).toBe(false);
+  });
+
+  it("moves nothing for a drop which isn't of an item into a list", () => {
+    fire("drop", listOf("shown"));
+    dragTo(rowIn("own"), own());
+    dragTo(listOf("own"), listOf("shown"));
+    // Dragging selected text comes from a text node, which is not an element.
+    const text = document.createTextNode("text");
+    rowIn("own").append(text);
+    dragTo(text, listOf("shown"));
+    dragTo(rowIn("shown"), text);
+    // A drag can carry no data at all.
+    for (const type of ["dragstart", "dragover", "drop"]) {
+      rowIn("own").dispatchEvent(new Event(type, { bubbles: true }));
+    }
+
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("moves nothing of a stack which has since gone", () => {
+    state.world.entities.add(playerId, "inventory", {});
+
+    dragTo(rowIn("own"), listOf("shown"));
+
+    expect(state.send).not.toHaveBeenCalled();
   });
 });
 
@@ -451,15 +610,17 @@ describe("inventory dialog setup", () => {
     expect(element.open).toBe(true);
   });
 
-  it("has the player drop an item, keeping the dialog open", () => {
+  it("has the player drop an item next, keeping the dialog open", () => {
     state.playerId = unsafeEntityId(1);
     const itemType = itemWhich(false);
 
     clickOn(getElement(".drop .px-icon", listed(itemType)));
 
     expect(state.send).toHaveBeenCalledExactlyOnceWith({
-      type: "dropItem",
-      itemType,
+      type: "addTasks",
+      id: state.playerId,
+      index: 0,
+      tasks: [{ type: "dropInventory", items: [{ type: itemType, count: 1 }] }],
     });
     expect(state.picking.value).toBeNull();
     expect(element.open).toBe(true);

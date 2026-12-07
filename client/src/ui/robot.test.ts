@@ -102,6 +102,42 @@ describe("describeTask", () => {
     ).toEqual(["Pick up", "entity"]);
   });
 
+  it("says when only some items are dropped, where the entity stands", () => {
+    expect(
+      describeTask(new World(), { type: "dropInventory", items: [] })
+    ).toEqual(["Drop inventory", "some items"]);
+  });
+
+  it.each([
+    ["give", undefined, "everything to robot at -2, 2"],
+    ["take", [], "some items from robot at -2, 2"],
+  ] as const)(
+    "says what a transfer which is a %s moves",
+    (direction, items, description) => {
+      const world = new World();
+      const targetId = createRobot(world, Vector.create(-1.5, 2));
+
+      expect(
+        describeTask(world, {
+          type: "transferInventory",
+          targetId,
+          direction,
+          items: items && [...items],
+        })
+      ).toEqual(["Transfer", description]);
+    }
+  );
+
+  it("does without a transfer's target which is not there", () => {
+    expect(
+      describeTask(new World(), {
+        type: "transferInventory",
+        targetId: unsafeEntityId(1),
+        direction: "give",
+      })
+    ).toEqual(["Transfer", "everything to entity"]);
+  });
+
   const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
   const gatherStructure: Task = {
     type: "gatherStructure",
@@ -186,7 +222,7 @@ describe("tasksTab render", () => {
   it("lists the robot's tasks in order", () => {
     const { world, id } = withRobot(drop(1), drop(2));
 
-    tasksTab.render(world, id, false);
+    tasksTab.render(world, id, undefined);
 
     expect(descriptions()).toEqual([
       "everything held at 1, 0",
@@ -198,7 +234,7 @@ describe("tasksTab render", () => {
 
   it("moves a task's row along with the task", () => {
     const { world, id } = withRobot(drop(1), drop(2));
-    tasksTab.render(world, id, false);
+    tasksTab.render(world, id, undefined);
     const [first, second] = rows();
     const { tasks } = world.entities.get(id, "taskList");
     const [entry] = tasks;
@@ -206,7 +242,7 @@ describe("tasksTab render", () => {
 
     tasks.delete(taskId);
     tasks.set(taskId, task);
-    tasksTab.render(world, id, false);
+    tasksTab.render(world, id, undefined);
 
     expect(rows()).toEqual([second, first]);
   });
@@ -214,7 +250,7 @@ describe("tasksTab render", () => {
   it("says when the robot has no tasks", () => {
     const { world, id } = withRobot();
 
-    tasksTab.render(world, id, false);
+    tasksTab.render(world, id, undefined);
 
     expect(list().textContent).toBe("No tasks");
   });
@@ -226,7 +262,7 @@ describe("tasksTab render", () => {
       ...world.entities.get(id, "taskList"),
       mode,
     });
-    tasksTab.render(world, id, false);
+    tasksTab.render(world, id, undefined);
   };
   const pressed = () =>
     TASK_MODES.filter(
@@ -259,7 +295,7 @@ describe("tasksTab render", () => {
   it("closes the dialog once the robot has gone", () => {
     element.open = true;
 
-    tasksTab.render(new World(), unsafeEntityId(1), false);
+    tasksTab.render(new World(), unsafeEntityId(1), undefined);
 
     expect(element.open).toBe(false);
   });
@@ -274,7 +310,7 @@ describe("tasksTab setup", () => {
     const send = vi.fn<(message: ClientMessage) => void>();
     const world = new World();
     const id = createRobot(world, Vector.zero(2), [drop(1), drop(2), drop(3)]);
-    tasksTab.render(world, id, false);
+    tasksTab.render(world, id, undefined);
     picking = createStateful<Picking | null>(null);
     const state: State = {
       ...createSystemArgs(),

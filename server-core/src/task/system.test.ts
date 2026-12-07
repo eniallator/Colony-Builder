@@ -14,6 +14,7 @@ import {
   regionPosToId,
   tiles,
   tileToId,
+  unsafeEntityId,
   World,
   worldPosToRegionIds,
   type EntityId,
@@ -33,7 +34,7 @@ import {
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { messageHandler } from "../message/handler.ts";
 import { isValidTask, taskSystem as serverTaskSystem } from "./system.ts";
@@ -185,6 +186,139 @@ const refuseEverywhere = () => {
   rules?.push({ type: "allowedTiles", tiles: new Set() });
   return () => rules?.pop();
 };
+
+/** A player at the target, holding `count` of an item. */
+const holderOf = (world: World, count: number) => {
+  const id = createPlayer(world, centre());
+  world.entities.add(id, "inventory", { [pileItem]: { count } });
+  return id;
+};
+
+describe("dropping on the spot", () => {
+  const quickDrop: Task = {
+    type: "dropInventory",
+    items: [{ type: pileItem, count: 1 }],
+  };
+
+  it("puts just the items named at the entity's feet, straight away", () => {
+    const world = new World();
+    const id = holderOf(world, 2);
+    queue(world, id, quickDrop);
+
+    taskSystem({ world, dt: 0 });
+
+    expect(world.entities.get(id, "inventory")).toEqual({
+      [pileItem]: { count: 1 },
+    });
+    expect(droppedIn(world)).toEqual([{ [pileItem]: { count: 1 } }]);
+    const [item = id] = world.entities.query("canPickup");
+    expect(world.entities.get(item, "position").distTo(centre())).toBeLessThan(
+      Math.sqrt(defaultDataConfig.items.pickupSqrRadius)
+    );
+    expect(world.entities.optGet(id, "destination")).toBeUndefined();
+  });
+
+  it("is not repeated by a looping list", () => {
+    const world = new World();
+    const id = holderOf(world, 2);
+    queue(world, id, quickDrop);
+
+    taskSystem({ world, dt: 0 });
+
+    expect(tasksOf(world, id)).toEqual([]);
+  });
+});
+
+describe("dropping on a tile", () => {
+  it("scatters around the middle of the tile", () => {
+    // No scatter at all from the middle of the range.
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const world = new World();
+    const id = holderOf(world, 1);
+    queue(world, id, drop);
+
+    taskSystem({ world, dt: 0 });
+
+    const [item = id] = world.entities.query("canPickup");
+    expect(world.entities.get(item, "position")).toEqual(centre());
+    vi.restoreAllMocks();
+  });
+});
+
+describe("transferInventory", () => {
+  // A player holding two of an item, beside a pile holding one of it.
+  const beside = (direction: "give" | "take", from = centre()) => {
+    const world = new World();
+    const id = holderOf(world, 2);
+    world.entities.add(id, "position", from);
+    const targetId = createPile(world, centre());
+    world.entities.add(targetId, "inventory", { [pileItem]: { count: 1 } });
+    const task: Task = { type: "transferInventory", targetId, direction };
+    queue(world, id, task);
+    stopRepeating(world, id);
+    const held = (of: EntityId) =>
+      world.entities.get(of, "inventory")[pileItem]?.count ?? 0;
+    return { world, id, targetId, task, held };
+  };
+
+  it.each([
+    ["give", 0, 3],
+    ["take", 3, 0],
+  ] as const)("moves everything on a %s", (direction, mine, theirs) => {
+    const { world, id, targetId, held } = beside(direction);
+    world.entities.flushDirtyEntities();
+
+    taskSystem({ world, dt: 0 });
+
+    expect(held(id)).toBe(mine);
+    expect(held(targetId)).toBe(theirs);
+    expect(tasksOf(world, id)).toEqual([]);
+    expect(world.entities.flushDirtyEntities()).toEqual(
+      expect.arrayContaining([id, targetId])
+    );
+  });
+
+  it("moves only the items named, up to the count of each", () => {
+    const { world, id, targetId, held } = beside("give");
+    world.entities.get(id, "taskList").tasks.clear();
+    queue(world, id, {
+      type: "transferInventory",
+      targetId,
+      direction: "give",
+      items: [{ type: pileItem, count: 1 }],
+    });
+
+    taskSystem({ world, dt: 0 });
+
+    expect(held(id)).toBe(1);
+    expect(held(targetId)).toBe(2);
+  });
+
+  it("walks to within the placing radius first", () => {
+    const far = centre().add([defaultDataConfig.placing.radius + 1, 0]);
+    const { world, id, task, held } = beside("give", far);
+
+    taskSystem({ world, dt: 0 });
+
+    const destination = world.entities.get(id, "destination");
+    expect(destination.distTo(centre())).toBeLessThan(
+      defaultDataConfig.placing.radius
+    );
+    expect(held(id)).toBe(2);
+    expect(tasksOf(world, id)).toEqual([task]);
+  });
+
+  it("is dropped once the target has gone", () => {
+    const { world, id, targetId, task, held } = beside("give");
+    world.entities.despawn(targetId);
+
+    expect(isValidTask(world, id, task)).toBe(false);
+    taskSystem({ world, dt: 0 });
+
+    expect(held(id)).toBe(2);
+    expect(tasksOf(world, id)).toEqual([]);
+  });
+});
 
 describe("taskSystem", () => {
   it("works on none of the tasks of a resting list", () => {
@@ -1382,19 +1516,60 @@ describe("taskSystem", () => {
 });
 
 describe("isValidTask", () => {
+  // An id no entity in these worlds is given.
+  const nobody = unsafeEntityId(1000);
+  const isValid = (world: World, task: Task) =>
+    isValidTask(world, nobody, task);
+
   it("allows a pile only on a tile which can take one", () => {
     const world = worldWithTile("iron_deposit");
-    expect(isValidTask(world, placing(pileItem))).toBe(true);
+    expect(isValid(world, placing(pileItem))).toBe(true);
 
     createPile(world, target.copy());
 
-    expect(isValidTask(world, placing(pileItem))).toBe(false);
+    expect(isValid(world, placing(pileItem))).toBe(false);
   });
 
   it("allows gathering only a tile that drops something", () => {
-    expect(isValidTask(worldWithTile("iron_deposit"), gather())).toBe(true);
-    expect(isValidTask(worldWithTile(barrenTile), gather())).toBe(false);
-    expect(isValidTask(new World(), gather())).toBe(false);
+    expect(isValid(worldWithTile("iron_deposit"), gather())).toBe(true);
+    expect(isValid(worldWithTile(barrenTile), gather())).toBe(false);
+    expect(isValid(new World(), gather())).toBe(false);
+  });
+
+  it("never queues placing or a drop on the spot again", () => {
+    const world = new World();
+
+    expect(isValidTask(world, nobody, placing(), true)).toBe(false);
+    expect(isValidTask(world, nobody, { type: "dropInventory" }, true)).toBe(
+      false
+    );
+    expect(isValidTask(world, nobody, drop, true)).toBe(true);
+  });
+
+  it("queues a transfer again for a robot, but not for a player", () => {
+    const world = new World();
+    const task: Task = {
+      type: "transferInventory",
+      targetId: createPile(world, target.copy()),
+      direction: "give",
+    };
+
+    expect(isValidTask(world, createRobot(world), task, true)).toBe(true);
+    expect(isValidTask(world, createPlayer(world), task, true)).toBe(false);
+  });
+
+  it("allows nothing to gather or transfer with itself", () => {
+    const world = new World();
+    const robot = createRobot(world);
+
+    expect(isValidTask(world, robot, gatherOf(robot))).toBe(false);
+    expect(
+      isValidTask(world, robot, {
+        type: "transferInventory",
+        targetId: robot,
+        direction: "give",
+      })
+    ).toBe(false);
   });
 
   it("allows gathering only a structure that drops something", () => {
@@ -1407,11 +1582,11 @@ describe("isValidTask", () => {
       endsAt: undefined,
     };
 
-    expect(isValidTask(world, task)).toBe(false);
+    expect(isValid(world, task)).toBe(false);
     world.structures.addStructureAt(30, 40, belt);
-    expect(isValidTask(world, task)).toBe(false);
+    expect(isValid(world, task)).toBe(false);
     world.structures.addStructureAt(30, 40, { type: "tree", data: undefined });
-    expect(isValidTask(world, task)).toBe(true);
+    expect(isValid(world, task)).toBe(true);
   });
 
   it("allows gathering only an entity that drops something", () => {
@@ -1419,12 +1594,12 @@ describe("isValidTask", () => {
     const robot = createRobot(world);
     const player = createPlayer(world);
 
-    expect(isValidTask(world, gatherOf(robot))).toBe(true);
-    expect(isValidTask(world, gatherOf(player))).toBe(false);
+    expect(isValid(world, gatherOf(robot))).toBe(true);
+    expect(isValid(world, gatherOf(player))).toBe(false);
     const pile = createPile(world, target.copy());
-    expect(isValidTask(world, gatherOf(pile))).toBe(true);
+    expect(isValid(world, gatherOf(pile))).toBe(true);
     world.entities.despawn(robot);
-    expect(isValidTask(world, gatherOf(robot))).toBe(false);
+    expect(isValid(world, gatherOf(robot))).toBe(false);
   });
 
   it("allows working only an entity which can process", () => {
@@ -1436,12 +1611,12 @@ describe("isValidTask", () => {
       processor: id,
     });
 
-    expect(isValidTask(world, workOn(processor))).toBe(true);
-    expect(isValidTask(world, workOn(other))).toBe(false);
+    expect(isValid(world, workOn(processor))).toBe(true);
+    expect(isValid(world, workOn(other))).toBe(false);
   });
 
   it("always allows dropping the inventory", () => {
-    expect(isValidTask(new World(), drop)).toBe(true);
+    expect(isValid(new World(), drop)).toBe(true);
   });
 
   it("allows placing only a placeable item, where the spot allows it", () => {
@@ -1449,15 +1624,15 @@ describe("isValidTask", () => {
       itemTypes.find(tpe => !placeables.has(tpe)) ??
       raise(new Error("Everything can be placed"));
 
-    expect(isValidTask(new World(), placing())).toBe(true);
-    expect(isValidTask(new World(), placing(other))).toBe(false);
+    expect(isValid(new World(), placing())).toBe(true);
+    expect(isValid(new World(), placing(other))).toBe(false);
     const allow = refuseEverywhere();
-    expect(isValidTask(new World(), placing())).toBe(false);
+    expect(isValid(new World(), placing())).toBe(false);
     allow();
   });
 
   it("throws on a task it does not know", () => {
-    expect(() => isValidTask(new World(), unknownTask)).toThrow(
+    expect(() => isValid(new World(), unknownTask)).toThrow(
       "Value not exhausted"
     );
   });

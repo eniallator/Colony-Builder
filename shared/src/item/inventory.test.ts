@@ -10,6 +10,7 @@ import {
   dropItem,
   mergeInventories,
   takeFromInventory,
+  takeItems,
 } from "./inventory.ts";
 import { itemTypes, type Inventory, type Item } from "./types.ts";
 
@@ -123,11 +124,45 @@ describe("takeFromInventory", () => {
     }
   );
 
-  it("takes nothing of an item which isn't held", () => {
+  it.each([
+    ["of an item which isn't held", typeB, 1],
+    ["when asked for none", typeA, 0],
+  ])("takes nothing %s", (_name, tpe, count) => {
     const inventory = holding(1);
 
-    expect(takeFromInventory(inventory, typeB, 1)).toBeNull();
+    expect(takeFromInventory(inventory, tpe, count)).toBeNull();
     expect(inventory).toEqual(holding(1));
+  });
+});
+
+describe("takeItems", () => {
+  const holding = (): Inventory => ({
+    [typeA]: { count: 3 },
+    [typeB]: { count: 1 },
+  });
+
+  it("takes everything when no items are named", () => {
+    const inventory = holding();
+
+    expect(takeItems(inventory)).toEqual(
+      expect.arrayContaining([itemOf(typeA, 3), itemOf(typeB, 1)])
+    );
+    expect(inventory).toEqual({});
+  });
+
+  it("takes only the items named, up to the count of each", () => {
+    const inventory = holding();
+
+    expect(takeItems(inventory, [itemOf(typeA, 2)])).toEqual([
+      itemOf(typeA, 2),
+    ]);
+    expect(inventory).toEqual({ ...holding(), [typeA]: { count: 1 } });
+  });
+
+  it("takes what there is of an item asked for in greater number", () => {
+    expect(takeItems(holding(), [itemOf(typeB, 5)])).toEqual([
+      itemOf(typeB, 1),
+    ]);
   });
 });
 

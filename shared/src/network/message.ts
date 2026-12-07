@@ -4,12 +4,12 @@ import {
   encExact,
   encNumber,
   encObjectOf,
+  encOptional,
   encSetOf,
   encUnionOf,
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
-import { encItemType } from "../item/types.ts";
 import { encRecipeId } from "../process/recipes.ts";
 import { encTask, encTaskId, encTaskMode } from "../task/types.ts";
 import { encTime } from "../time.ts";
@@ -45,14 +45,16 @@ export type UnloadEntitiesMessage = EncodableType<
 export const encAddTasks = encObjectOf({
   type: encExact("addTasks"),
   id: encEntityId,
-  tasks: encArrayOf(encTask),
+  tasks: encArrayOf(encTask, { lengthPrecision: "u16" }),
+  /** Where in the list they go: at its end, if left out. */
+  index: encOptional(encNumber("u16")),
 });
 export type AddTasks = EncodableType<typeof encAddTasks>;
 
 export const encRemoveTasks = encObjectOf({
   type: encExact("removeTasks"),
   id: encEntityId,
-  ids: encArrayOf(encTaskId, { lengthPrecision: "u8" }),
+  ids: encArrayOf(encTaskId, { lengthPrecision: "u16" }),
 });
 export type RemoveTasks = EncodableType<typeof encRemoveTasks>;
 
@@ -60,7 +62,7 @@ export const encReorderTask = encObjectOf({
   type: encExact("reorderTask"),
   id: encEntityId,
   taskId: encTaskId,
-  index: encNumber("u8"),
+  index: encNumber("u16"),
 });
 export type ReorderTasks = EncodableType<typeof encReorderTask>;
 
@@ -70,13 +72,6 @@ export const encSetTaskMode = encObjectOf({
   mode: encTaskMode,
 });
 export type SetTaskMode = EncodableType<typeof encSetTaskMode>;
-
-// Has the player drop one of an item at their feet.
-export const encDropItemMessage = encObjectOf({
-  type: encExact("dropItem"),
-  itemType: encItemType,
-});
-export type DropItemMessage = EncodableType<typeof encDropItemMessage>;
 
 // Sets what a processor makes, once it holds the materials.
 export const encChooseRecipeMessage = encObjectOf({
@@ -101,7 +96,6 @@ export const encClientMessage = encUnionOf(
   encRemoveTasks,
   encReorderTask,
   encSetTaskMode,
-  encDropItemMessage,
   encChooseRecipeMessage,
   encEndProcessMessage
 );

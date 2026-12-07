@@ -1013,32 +1013,45 @@ dialog {
           --shadow: color-mix(in srgb, var(--background), black 45%);
           --highlight: color-mix(in srgb, var(--background), white 30%);
           --bevel: calc(var(--art-px) * 2);
+          position: relative;
           flex-wrap: wrap;
           width: 100%;
           /* The bevel is drawn over the padding, so this keeps the row's size. */
           padding: calc(0.25rem + var(--bevel)) calc(0.75rem + var(--bevel));
           border: var(--art-px) solid var(--px-outline);
-          border-image: none;
           background-color: var(--background);
           box-shadow:
             inset var(--bevel) var(--bevel) 0 var(--shadow),
             inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0
               var(--highlight);
-          font: inherit;
-          color: inherit;
-          text-align: left;
-          cursor: pointer;
 
-          &:disabled {
-            cursor: default;
-          }
-
-          &[aria-pressed="true"] {
+          &:has(.choose[aria-pressed="true"]) {
             --grey: #8a8a8a;
             box-shadow:
               inset var(--bevel) var(--bevel) 0 var(--highlight),
               inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0
                 var(--shadow);
+          }
+        }
+
+        /* Bare, and stretched over the whole of the recipe. */
+        .choose {
+          flex-basis: 100%;
+          padding: 0;
+          border: 0;
+          border-image: none;
+          background: none;
+          color: inherit;
+          cursor: pointer;
+
+          &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+          }
+
+          &:disabled {
+            cursor: default;
           }
         }
 
@@ -1058,17 +1071,37 @@ dialog {
 
         /* Dimmed until the pile holds that much of it. */
         .chip {
+          /* Over the choosing button, to be clicked itself. */
+          position: relative;
+          z-index: 1;
           padding: 0 0.5rem;
           border: var(--art-px) solid var(--px-outline);
+          border-image: none;
           background-color: color-mix(
             in srgb,
             var(--item-color, #6c757d) 25%,
             var(--px-panel-lo)
           );
+          color: inherit;
+          cursor: pointer;
           opacity: 0.6;
 
           &.met {
             opacity: 1;
+          }
+
+          &:hover:enabled {
+            background-color: color-mix(
+              in srgb,
+              var(--item-color, #6c757d) 55%,
+              var(--px-panel-lo)
+            );
+          }
+
+          /* Nothing to move in. */
+          &:disabled {
+            border-style: dashed;
+            cursor: default;
           }
         }
       }
@@ -1112,6 +1145,20 @@ dialog {
       }
     }
   }
+}
+
+#dialog .own-items h3 {
+  margin: 0 1.5rem;
+  font: inherit;
+}
+
+/* Two inventories share the room of one. */
+#dialog section:has(.own-items:not([hidden])) ul {
+  max-height: min(10rem, calc(50vh - 10rem));
+}
+
+#dialog ul li[draggable="true"] {
+  cursor: grab;
 }
 
 #dialog .recipe-controls {

@@ -49,6 +49,7 @@ export const taskAnimation = (
 
     case "gatherEntity":
     case "dropInventory":
+    case "transferInventory":
     case "placeItem":
       return undefined;
 

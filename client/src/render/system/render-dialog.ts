@@ -8,6 +8,6 @@ export const renderDialog: ClientSystem = ({ dialog, world, playerId }) => {
   const { type, entityId } = dialog.value;
   // Every tab, so each is up to date as soon as it is shown.
   for (const { render } of dialogs[type].tabs) {
-    render(world, entityId, entityId === playerId);
+    render(world, entityId, playerId);
   }
 };

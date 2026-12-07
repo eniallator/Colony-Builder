@@ -1,4 +1,5 @@
-import { typedToEntries } from "niall-utils/data";
+import { typedKeys, typedToEntries } from "niall-utils/data";
+import { mapFilter } from "niall-utils/functional";
 import { Vector } from "vectyped";
 
 import { createItem, type EntityId, type World } from "../world/index.ts";
@@ -29,7 +30,7 @@ export const takeFromInventory = (
   count: number
 ): Item | null => {
   const held = inventory[tpe];
-  if (held == null) return null;
+  if (held == null || count === 0) return null;
 
   const taken = { type: tpe, ...held, count: Math.min(held.count, count) };
   if (held.count > taken.count) held.count -= taken.count;
@@ -51,16 +52,26 @@ export const dropItem = (
   createItem(world, item, dropPos, droppedBy);
 };
 
+/** Takes `items` out of `inventory`, up to the count of each, or else all of it. */
+export const takeItems = (
+  inventory: Inventory,
+  items: Pick<Item, "type" | "count">[] = typedKeys(inventory).map(tpe => ({
+    type: tpe,
+    count: Infinity,
+  }))
+): Item[] =>
+  mapFilter(items, ({ type: tpe, count }) =>
+    takeFromInventory(inventory, tpe, count)
+  );
+
 export const dropInventory = (
   inventory: Inventory,
   position: Vector<2>,
   world: World,
-  droppedBy: EntityId
+  droppedBy: EntityId,
+  items?: Item[]
 ): void => {
-  for (const [tpe, value] of typedToEntries(inventory)) {
-    if (value != null) {
-      dropItem({ type: tpe, ...value }, position, world, droppedBy);
-      inventory[tpe] = undefined;
-    }
+  for (const item of takeItems(inventory, items)) {
+    dropItem(item, position, world, droppedBy);
   }
 };

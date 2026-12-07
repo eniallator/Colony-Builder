@@ -1,3 +1,5 @@
+import { tuple } from "niall-utils/core";
+
 import { getDataConfig } from "../config/index.ts";
 import {
   unsafeTaskId,
@@ -14,14 +16,22 @@ export const cleanTask = (task: Task): Task => {
   return clean;
 };
 
-export const addTasks = (list: TaskList, tasks: Task[]): void => {
+/** Puts `tasks` into the list at `index`, which is its end unless given. */
+export const addTasks = (
+  list: TaskList,
+  tasks: Task[],
+  index: number = list.tasks.size
+): void => {
   const { maxTasks } = getDataConfig().tasks;
-  for (const task of tasks.slice(0, maxTasks - list.tasks.size)) {
+  const added = tasks.slice(0, maxTasks - list.tasks.size).map(task => {
     let id: TaskId;
     do {
       id = list.nextId;
       list.nextId = unsafeTaskId((id + 1) % TASK_ID_COUNT);
     } while (list.tasks.has(id));
-    list.tasks.set(id, task);
-  }
+    return tuple(id, task);
+  });
+  const entries = [...list.tasks];
+  entries.splice(index, 0, ...added);
+  list.tasks = new Map(entries);
 };

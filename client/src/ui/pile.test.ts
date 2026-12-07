@@ -59,7 +59,7 @@ const shown = (process: Process, held: Inventory = {}) => {
   const id = createPile(world, Vector.zero(2));
   world.entities.add(id, "process", process);
   world.entities.add(id, "inventory", held);
-  recipesTab.render(world, id, true);
+  recipesTab.render(world, id, undefined);
   return { world, id };
 };
 
@@ -131,7 +131,7 @@ describe("recipesTab render", () => {
     const { world, id } = shown(IDLE_PROCESS);
     world.entities.delete(id, "inventory");
 
-    recipesTab.render(world, id, true);
+    recipesTab.render(world, id, undefined);
 
     expect(element.querySelector(".chip.met")).toBeNull();
   });
@@ -171,7 +171,7 @@ describe("recipesTab render", () => {
       process: IDLE_PROCESS,
     });
 
-    recipesTab.render(world, id, true);
+    recipesTab.render(world, id, undefined);
 
     expect(rows().map(text)).toEqual(["No recipes"]);
   });
@@ -179,21 +179,83 @@ describe("recipesTab render", () => {
   it("closes the dialog once the pile has gone", () => {
     element.open = true;
 
-    recipesTab.render(new World(), unsafeEntityId(1), true);
+    recipesTab.render(new World(), unsafeEntityId(1), undefined);
 
     expect(element.open).toBe(false);
   });
 });
 
+/** A pile and a player, each holding what is given, which the dialog shows. */
+const shownTo = (own: Inventory, held: Inventory = {}) => {
+  const { world, id } = shown(IDLE_PROCESS, held);
+  const playerId = world.entities.spawn({ inventory: own });
+  recipesTab.render(world, id, playerId);
+  return { world, id, playerId };
+};
+
+const firstChip = () =>
+  getElement<HTMLButtonElement>(
+    `.chip[data-item="${firstInput.type}"]`,
+    rowOf(recipe)
+  );
+const label = itemLabels[firstInput.type];
+
+describe("recipesTab chips", () => {
+  it("can move a material the player has enough of, saying so", () => {
+    shownTo({ [firstInput.type]: { count: firstInput.count } });
+
+    expect(firstChip().disabled).toBe(false);
+    expect(firstChip().dataset["tip"]).toBe(
+      `Move ${firstInput.count} ${label} in. The pile holds 0`
+    );
+  });
+
+  it("can't move one the player is short of, saying what's missing", () => {
+    shownTo({}, { [firstInput.type]: { count: 1 } });
+
+    expect(firstChip().disabled).toBe(true);
+    expect(firstChip().dataset["tip"]).toBe(
+      `Need ${firstInput.count} more ${label}. The pile holds 1`
+    );
+  });
+
+  it.each(["the player", "the pile"])(
+    "lists a recipe first once %s has its materials",
+    holder => {
+      // One whose materials aren't enough for the recipe listed first.
+      const ready =
+        offered.find(id =>
+          getRecipe(id).inputs.some(
+            input =>
+              !getRecipe(recipe).inputs.some(({ type }) => type === input.type)
+          )
+        ) ?? raise(new Error("Every recipe takes the same materials"));
+      const materials: Inventory = {};
+      for (const { type, count } of getRecipe(ready).inputs) {
+        materials[type] = { count };
+      }
+
+      if (holder === "the player") shownTo(materials);
+      else shownTo({}, materials);
+
+      expect(rows()[0]).toBe(rowOf(ready));
+    }
+  );
+});
+
 describe("recipesTab setup", () => {
   const processor: EntityId = unsafeEntityId(5);
 
+  const player = unsafeEntityId(6);
+
   const setup = (
-    open: Dialog | null = { type: "pile", entityId: processor }
+    open: Dialog | null = { type: "pile", entityId: processor },
+    playerId: EntityId | null = player
   ) => {
     const send = vi.fn<(message: ClientMessage) => void>();
     const state: State = {
       ...createSystemArgs(),
+      playerId: playerId ?? undefined,
       dialog: createStateful<Dialog | null>(open),
       send,
     };
@@ -204,6 +266,36 @@ describe("recipesTab setup", () => {
   const click = (target: Element) => {
     target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   };
+
+  it("has the player move in what a clicked chip takes", () => {
+    const send = setup();
+    shownTo({ [firstInput.type]: { count: firstInput.count } });
+
+    click(getElement(".label", firstChip()));
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: "addTasks",
+      id: player,
+      index: 0,
+      tasks: [
+        {
+          type: "transferInventory",
+          targetId: processor,
+          direction: "give",
+          items: [firstInput],
+        },
+      ],
+    });
+  });
+
+  it("moves nothing before the player is known", () => {
+    const send = setup({ type: "pile", entityId: processor }, null);
+    shownTo({ [firstInput.type]: { count: firstInput.count } });
+
+    click(firstChip());
+
+    expect(send).not.toHaveBeenCalled();
+  });
 
   it("sends the recipe whose row is clicked", () => {
     const send = setup();

@@ -79,8 +79,24 @@ export const describeTask = (
     case "dropInventory":
       return [
         "Drop inventory",
-        placed("everything held", task.target.toArray()),
+        placed(
+          task.items == null ? "everything held" : "some items",
+          task.target?.toArray()
+        ),
       ];
+
+    case "transferInventory": {
+      const type = world.entities.optGet(task.targetId, "type");
+      const position = world.entities
+        .optGet(task.targetId, "position")
+        ?.toArray();
+      const what = task.items == null ? "everything" : "some items";
+      const way = task.direction === "give" ? "to" : "from";
+      return [
+        "Transfer",
+        placed(`${what} ${way} ${type ?? "entity"}`, position),
+      ];
+    }
 
     case "placeItem":
       return ["Place", placed(task.itemType, task.target.toArray())];

@@ -4,6 +4,7 @@ import { tuple, unsafeTag, type Tagged } from "niall-utils/core";
 import {
   binaryEncodable,
   codNumber,
+  encArrayOf,
   encExact,
   encMapOf,
   encNumber,
@@ -15,7 +16,7 @@ import {
   encVec2,
   type EncodableWritableType,
 } from "../encoding/index.ts";
-import { encItemType } from "../item/types.ts";
+import { encItem, encItemType } from "../item/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { structureRefShape } from "../world/structure/types.ts";
 
@@ -50,9 +51,24 @@ export type GatherStructure = EncodableWritableType<typeof encGatherStructure>;
 
 export const encDropInventory = encObjectOf({
   type: encExact("dropInventory"),
-  target: encVec2,
+  /** Left out, it drops wherever the entity is. */
+  target: encOptional(encVec2),
+  /** Up to the count of each. Everything, if left out. */
+  items: encOptional(encArrayOf(encItem)),
 });
 export type DropInventory = EncodableWritableType<typeof encDropInventory>;
+
+export const encTransferInventory = encObjectOf({
+  type: encExact("transferInventory"),
+  targetId: encEntityId,
+  /** Whether items go to the target, or come from it. */
+  direction: encOneOf(["give", "take"]),
+  /** Up to the count of each. Everything, if left out. */
+  items: encOptional(encArrayOf(encItem)),
+});
+export type TransferInventory = EncodableWritableType<
+  typeof encTransferInventory
+>;
 
 export const encPlaceItem = encObjectOf({
   type: encExact("placeItem"),
@@ -73,6 +89,7 @@ export const encTask = encUnionOf(
   encGatherEntity,
   encGatherStructure,
   encDropInventory,
+  encTransferInventory,
   encPlaceItem,
   encWorkProcess
 );

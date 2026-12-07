@@ -135,12 +135,16 @@ describe("encClientMessage", () => {
     );
   });
 
-  it("round-trips a drop item message", () => {
-    const [itemType] = itemTypes;
-    const dropItem: ClientMessage = { type: "dropItem", itemType };
+  it("round-trips where in the list tasks go", () => {
+    const message: ClientMessage = {
+      type: "addTasks",
+      id: unsafeEntityId(3),
+      tasks: [],
+      index: 65_535,
+    };
 
-    expect(encClientMessage.decode(encClientMessage.encode(dropItem))).toEqual(
-      dropItem
+    expect(encClientMessage.decode(encClientMessage.encode(message))).toEqual(
+      message
     );
   });
 

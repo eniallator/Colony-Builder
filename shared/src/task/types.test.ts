@@ -2,6 +2,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { itemTypes } from "../item/types.ts";
+import { unsafeEntityId } from "../world/entity/id.ts";
 import { regionPosToId, subRegionPosToId } from "../world/region.ts";
 import {
   encGatherStructure,
@@ -35,6 +36,17 @@ const dropInventory: Task = {
   target: Vector.create(3, 4),
 };
 
+const quickDrop: Task = {
+  type: "dropInventory",
+  items: [{ type: itemTypes[0], count: 1 }],
+};
+
+const transferInventory: Task = {
+  type: "transferInventory",
+  targetId: unsafeEntityId(2),
+  direction: "take",
+};
+
 const placeItem: Task = {
   type: "placeItem",
   itemType: itemTypes[0],
@@ -48,6 +60,8 @@ describe("encTask", () => {
     ["gatherTile", gatherTile],
     ["gatherStructure", gatherStructure],
     ["dropInventory", dropInventory],
+    ["targetless dropInventory", quickDrop],
+    ["transferInventory", transferInventory],
     ["placeItem", placeItem],
   ])("round-trips a %s task", (_, task) => {
     expect(roundTrip(task)).toEqual(task);

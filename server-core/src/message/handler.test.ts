@@ -6,7 +6,6 @@ import {
   defaultDataConfig,
   getRecipe,
   IDLE_PROCESS,
-  itemTypes,
   regionPosToId,
   TASK_MODES,
   unsafeEntityId,
@@ -386,6 +385,73 @@ describe("messageHandler", () => {
 
         expect(world.entities.get(player, "destination")).toBe(destination);
       });
+
+      it("keeps the player's tasks, putting new ones at the index given", () => {
+        const { player, send, busy, tasksOf } = setup();
+        busy(player, drop(1), drop(2));
+
+        send({ type: "addTasks", id: player, tasks: [drop(3)], index: 1 });
+
+        expect(tasksOf(player)).toEqual([drop(1), drop(3), drop(2)]);
+      });
+
+      it("starts over a task which another is put in front of", () => {
+        const { world, player, robot, send, busy, tasksOf } = setup();
+        busy(robot, gatherEntity(player, 5));
+
+        send({ type: "addTasks", id: robot, tasks: [drop(1)], index: 0 });
+
+        expect(tasksOf(robot)).toEqual([drop(1), gatherEntity(player)]);
+        expect(world.entities.optGet(robot, "destination")).toBeUndefined();
+      });
+
+      it("leaves a task be for a drop on the spot put in front of it", () => {
+        const { world, player, robot, send, busy, tasksOf } = setup();
+        const destination = busy(player, gatherEntity(robot, 5));
+        const onTheSpot: Task = { type: "dropInventory" };
+
+        send({ type: "addTasks", id: player, tasks: [onTheSpot], index: 0 });
+
+        expect(tasksOf(player)).toEqual([onTheSpot, gatherEntity(robot, 5)]);
+        expect(world.entities.get(player, "destination")).toBe(destination);
+      });
+
+      const transfer = (
+        targetId: EntityId,
+        direction: "give" | "take"
+      ): Task => ({ type: "transferInventory", targetId, direction });
+
+      it("lets a player or a robot give to a player", () => {
+        const { world, player, robot, add, tasksOf } = setup();
+        const other = createPlayer(world);
+
+        add(player, transfer(other, "give"));
+        add(robot, transfer(player, "give"));
+
+        expect(tasksOf(player)).toEqual([transfer(other, "give")]);
+        expect(tasksOf(robot)).toEqual([transfer(player, "give")]);
+      });
+
+      it("takes nothing from a player", () => {
+        const { world, player, robot, add, tasksOf } = setup();
+
+        add(player, transfer(createPlayer(world), "take"));
+        add(robot, transfer(player, "take"));
+
+        expect(tasksOf(player)).toEqual([]);
+        expect(tasksOf(robot)).toEqual([]);
+      });
+
+      it.each(["give", "take"] as const)(
+        "does not let a robot %s to or from itself",
+        direction => {
+          const { robot, add, tasksOf } = setup();
+
+          add(robot, transfer(robot, direction));
+
+          expect(tasksOf(robot)).toEqual([]);
+        }
+      );
     });
 
     describe("removeTasks", () => {
@@ -573,89 +639,6 @@ describe("messageHandler", () => {
       add(id, drop(1));
 
       expect(world.entities.optGet(id, "taskList")).toBeUndefined();
-      expect(world.entities.flushDirtyEntities()).toEqual([]);
-    });
-  });
-
-  describe("dropItem", () => {
-    const feet = Vector.create(5.25, 6.25);
-
-    /** A player holding `count` of an item, who can drop one of it. */
-    const holder = (count: number) => {
-      const world = new World();
-      const player = createPlayer(world, feet.copy());
-      const inventory = world.entities.get(player, "inventory");
-      // Not one a new player starts with, so all that's held is set here.
-      const itemType =
-        itemTypes.find(tpe => inventory[tpe] == null) ??
-        raise(new Error("New players hold every item"));
-      inventory[itemType] = { count };
-      world.entities.flushDirtyEntities();
-
-      const drop = () => {
-        messageHandler(stateWith(world, [player, []]), player, {
-          type: "dropItem",
-          itemType,
-        });
-      };
-      const held = () => inventory[itemType];
-      const lying = () => world.entities.query("canPickup");
-      return { world, player, itemType, drop, held, lying };
-    };
-
-    it("puts one of the item on the ground at the player's feet", () => {
-      const { world, player, itemType, drop, held, lying } = holder(2);
-
-      drop();
-
-      expect(held()).toEqual({ count: 1 });
-      const [item = player, ...others] = lying();
-      expect(others).toEqual([]);
-      expect(world.entities.get(item, "inventory")).toEqual({
-        [itemType]: { count: 1 },
-      });
-      expect(world.entities.get(item, "position").distTo(feet)).toBeLessThan(
-        Math.sqrt(defaultDataConfig.items.pickupSqrRadius)
-      );
-      expect(world.entities.get(item, "pickupDenied")).toBe(player);
-      expect(world.entities.flushDirtyEntities()).toEqual(
-        expect.arrayContaining([player, item])
-      );
-    });
-
-    it("empties the slot with the last one", () => {
-      const { drop, held } = holder(1);
-
-      drop();
-
-      expect(held()).toBeUndefined();
-    });
-
-    it("adds it to the pile the player is standing on", () => {
-      const { world, itemType, drop, lying } = holder(2);
-      const pile = createPile(world, feet);
-      world.entities.flushDirtyEntities();
-
-      drop();
-
-      expect(world.entities.flushDirtyEntities()).toContain(pile);
-
-      drop();
-
-      expect(world.entities.get(pile, "inventory")).toEqual({
-        [itemType]: { count: 2 },
-      });
-      expect(lying()).toEqual([]);
-    });
-
-    it("drops nothing once none are held", () => {
-      const { world, drop, lying } = holder(1);
-      drop();
-      world.entities.flushDirtyEntities();
-
-      drop();
-
-      expect(lying()).toHaveLength(1);
       expect(world.entities.flushDirtyEntities()).toEqual([]);
     });
   });

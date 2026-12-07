@@ -8,6 +8,7 @@ import {
   place,
   placeableAt,
   takeFromInventory,
+  takeItems,
   type DropInventory,
   type EntityId,
   type GatherEntity,
@@ -15,10 +16,11 @@ import {
   type GatherTile,
   type PlaceItem,
   type Task,
+  type TransferInventory,
   type WorkProcess,
   type World,
 } from "@colony-builder/shared";
-import { checkExhausted } from "niall-utils/core";
+import { checkExhausted, tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 
 import { holdsMaterials } from "../process/helpers.ts";
@@ -41,10 +43,16 @@ import type {
 } from "./types.ts";
 
 /**
- * Whether `task` can be carried out: gathering needs a target that drops
- * something, and placing a spot which allows what's placed.
+ * Whether the entity `id` can carry out `task`: gathering needs a target that
+ * drops something, and placing a spot which allows what's placed. `repeat` asks
+ * about queueing it again once done, which a one-off can't be.
  */
-export const isValidTask = (world: World, task: Task): boolean => {
+export const isValidTask = (
+  world: World,
+  id: EntityId,
+  task: Task,
+  repeat: boolean = false
+): boolean => {
   const { drops } = getDataConfig();
   switch (task.type) {
     case "gatherTile": {
@@ -54,7 +62,7 @@ export const isValidTask = (world: World, task: Task): boolean => {
 
     case "gatherEntity": {
       const type = world.entities.optGet(task.id, "type");
-      return type != null && drops.entities.has(type);
+      return task.id !== id && type != null && drops.entities.has(type);
     }
 
     case "gatherStructure": {
@@ -65,11 +73,26 @@ export const isValidTask = (world: World, task: Task): boolean => {
       return structure != null && drops.structures.has(structure.type);
     }
 
+    // A drop where the entity stands is a one-off.
     case "dropInventory":
-      return true;
+      return !repeat || task.target != null;
 
+    // Players can be given items, but have none taken from them, and a player's
+    // own transfer is a one-off.
+    case "transferInventory":
+      return (
+        task.targetId !== id &&
+        world.entities.optGet(task.targetId, "inventory") != null &&
+        !(
+          task.direction === "take" &&
+          world.entities.optGet(task.targetId, "type") === "player"
+        ) &&
+        !(repeat && world.entities.optGet(id, "type") === "player")
+      );
+
+    // Placing uses up its spot.
     case "placeItem":
-      return placeableAt(world, task.itemType, task.target) != null;
+      return !repeat && placeableAt(world, task.itemType, task.target) != null;
 
     case "workProcess":
       return world.entities.optGet(task.processor, "process") != null;
@@ -177,11 +200,35 @@ const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
   // Nothing to drop.
   if (inventory == null) return { done: true };
 
-  if (!approach(world, entity, centreOf(task.target))) {
+  const { target, items } = task;
+  // A target is a tile, and everything lands around its middle.
+  const spot = target != null ? centreOf(target) : entity.position;
+  if (!approach(world, entity, spot)) return { done: false, changed: false };
+
+  dropInventory(inventory, spot, world, entity.id, items);
+  return { done: true };
+};
+
+const transferInventoryTask: TaskRunner<TransferInventory> = ctx => {
+  const { entity, task, world } = ctx;
+  const { inventory } = entity;
+  const theirs = world.entities.optGet(task.targetId, "inventory");
+  const position = world.entities.optGet(task.targetId, "position");
+  // Nowhere to hold items, or the target has gone.
+  if (inventory == null || theirs == null || position == null) {
+    return { done: true };
+  }
+
+  if (!approach(world, entity, position, getDataConfig().placing.radius)) {
     return { done: false, changed: false };
   }
 
-  dropInventory(inventory, task.target, world, entity.id);
+  const [from, to] =
+    task.direction === "give"
+      ? tuple(inventory, theirs)
+      : tuple(theirs, inventory);
+  for (const item of takeItems(from, task.items)) addItemToInventory(to, item);
+  world.entities.add(task.targetId, "inventory", theirs);
   return { done: true };
 };
 
@@ -260,6 +307,7 @@ const taskRunners: TaskRunners = {
   gatherEntity: gatherEntityTask,
   gatherStructure: gatherStructureTask,
   dropInventory: dropInventoryTask,
+  transferInventory: transferInventoryTask,
   placeItem: placeItemTask,
   workProcess: workProcessTask,
 };
@@ -291,12 +339,7 @@ export const taskSystem: ServerSystem = ({ world, time }) => {
     if (result.done) {
       taskList.tasks.delete(taskId);
       const repeated = cleanTask(task);
-      // Not if it used up its target, as placing does with its spot.
-      if (
-        taskList.mode === "loop" &&
-        task.type !== "placeItem" &&
-        isValidTask(world, repeated)
-      ) {
+      if (taskList.mode === "loop" && isValidTask(world, id, repeated, true)) {
         // To the back, under the same id.
         taskList.tasks.set(taskId, repeated);
       }
