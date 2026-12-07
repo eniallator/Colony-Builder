@@ -164,7 +164,8 @@ export const messageHandler = (
         type != null &&
         process != null &&
         process.type !== "active" &&
-        getDataConfig().processing.processors.get(type)?.has(recipe) === true
+        getDataConfig().processing.processors.get(type)?.recipes.has(recipe) ===
+          true
       ) {
         world.entities.add(processor, "process", { type: "queued", recipe });
       }

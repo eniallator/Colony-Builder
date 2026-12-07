@@ -1,6 +1,7 @@
 import {
   addItemToInventory,
   addTasks,
+  allEntityTypes,
   createPile,
   createPlayer,
   createRobot,
@@ -987,7 +988,10 @@ describe("taskSystem", () => {
   });
 
   describe("workProcess", () => {
-    const dt = defaultDataConfig.processing.duration / 4;
+    const { duration } =
+      defaultDataConfig.processing.processors.get("pile") ??
+      raise(new Error("A pile processes nothing"));
+    const dt = duration / 4;
 
     const progressOf = (world: World, processor: EntityId) => {
       const process = world.entities.get(processor, "process");
@@ -1072,7 +1076,7 @@ describe("taskSystem", () => {
       const { world, processor } = withProcess(0.9);
       addWorker(world, processor);
 
-      taskSystem({ world, dt: defaultDataConfig.processing.duration });
+      taskSystem({ world, dt: duration });
 
       expect(progressOf(world, processor)).toBe(1);
     });
@@ -1096,6 +1100,26 @@ describe("taskSystem", () => {
         mode: "once",
       });
       world.entities.add(processor, "process", IDLE_PROCESS);
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, worker)).toEqual([]);
+    });
+
+    it("is done when what it works on is no processor", () => {
+      const { world, processor } = withProcess();
+      const worker = addWorker(world, processor);
+      world.entities.add(worker, "taskList", {
+        ...world.entities.get(worker, "taskList"),
+        mode: "once",
+      });
+      world.entities.add(
+        processor,
+        "type",
+        allEntityTypes.find(
+          type => !defaultDataConfig.processing.processors.has(type)
+        ) ?? raise(new Error("Every type is a processor"))
+      );
 
       taskSystem({ world, dt });
 

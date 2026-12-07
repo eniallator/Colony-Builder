@@ -663,7 +663,8 @@ describe("messageHandler", () => {
   describe("chooseRecipe", () => {
     const recipe = findRecipeId(
       id =>
-        defaultDataConfig.processing.processors.get("pile")?.has(id) === true
+        defaultDataConfig.processing.processors.get("pile")?.recipes.has(id) ===
+        true
     );
 
     const choose = (
@@ -696,7 +697,7 @@ describe("messageHandler", () => {
       const pile = createPile(world, Vector.zero(2));
       choose(world, pile);
       const other = [
-        ...(defaultDataConfig.processing.processors.get("pile") ?? []),
+        ...(defaultDataConfig.processing.processors.get("pile")?.recipes ?? []),
       ].find(id => id !== recipe);
 
       choose(world, pile, other);

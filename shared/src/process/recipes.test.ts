@@ -44,7 +44,7 @@ describe("getRecipe", () => {
 
 describe("the default processors", () => {
   it("only list recipes which exist, for types of entity", () => {
-    for (const [type, offered] of processors) {
+    for (const [type, { recipes: offered }] of processors) {
       expect(allEntityTypes).toContain(type);
       for (const id of offered) expect(ids).toContain(id);
     }

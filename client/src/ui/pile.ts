@@ -37,7 +37,8 @@ const renderRecipes = (world: World, id: EntityId) => {
   const held = world.entities.optGet(id, "inventory") ?? {};
   const { list, end } = getRecipeElements();
   const { processors } = getDataConfig().processing;
-  const available = processors.get(world.entities.get(id, "type")) ?? [];
+  const available =
+    processors.get(world.entities.get(id, "type"))?.recipes ?? [];
   reconcileRows(
     list,
     [...available].map(recipe => tuple(recipe, getRecipe(recipe))),
@@ -91,7 +92,7 @@ const setupRecipes = ({ dialog, send }: State): void => {
     const key = button?.closest("li")?.dataset["key"];
     const recipe = getDataConfig()
       .processing.processors.values()
-      .flatMap(ids => ids)
+      .flatMap(({ recipes }) => recipes)
       .find(id => `${id}` === key);
     if (processor != null && recipe != null) {
       send({ type: "chooseRecipe", processor, recipe });

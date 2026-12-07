@@ -19,19 +19,26 @@ const second = recipeMaking(2);
 describe("createProcessingConfig", () => {
   it("gives processors the id of each recipe they name", () => {
     const { recipes, processors } = createProcessingConfig({
-      duration,
       recipes: { first, second },
-      processors: { [processorType]: ["second"] },
+      processors: { [processorType]: { duration, recipes: ["second"] } },
     });
 
-    const offered = [...(processors.get(processorType) ?? [])];
+    const offered = [...(processors.get(processorType)?.recipes ?? [])];
 
     expect(offered.map(id => recipes[id])).toEqual([second]);
   });
 
+  it("keeps how long each processor takes", () => {
+    const { processors } = createProcessingConfig({
+      recipes: { first },
+      processors: { [processorType]: { duration, recipes: [] } },
+    });
+
+    expect(processors.get(processorType)?.duration).toBe(duration);
+  });
+
   it("keeps every recipe, named by a processor or not", () => {
     const { recipes } = createProcessingConfig({
-      duration,
       recipes: { first, second },
       processors: {},
     });
@@ -42,10 +49,9 @@ describe("createProcessingConfig", () => {
 
   it("only lets processors name its recipes", () => {
     createProcessingConfig({
-      duration,
       recipes: { first },
       // @ts-expect-error: no recipe has this key.
-      processors: { [processorType]: ["second"] },
+      processors: { [processorType]: { duration, recipes: ["second"] } },
     });
   });
 });

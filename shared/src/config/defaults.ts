@@ -31,10 +31,17 @@ export const defaultDataConfig: DataConfig = {
   player: { speed: 7 },
   robot: { speed: 5 },
   conveyor: { speed: 2, centerSnapDistance: 0.08 },
-  items: { pickupSqrRadius: 1, bounds: { width: 0.5, height: 0.5 } },
+  items: { pickupSqrRadius: 1 },
+  entities: {
+    bounds: {
+      player: { width: 0.5, height: 0.5 },
+      robot: { width: 0.625, height: 0.625 },
+      item: { width: 0.5, height: 0.5 },
+      pile: { width: 1, height: 1 },
+    },
+  },
   tasks: { duration: 3, radius: 0.5, maxTasks: 255 },
   processing: createProcessingConfig({
-    duration: 5,
     recipes: {
       chop_log: {
         inputs: [{ type: "log", count: 1 }],
@@ -53,7 +60,9 @@ export const defaultDataConfig: DataConfig = {
         outputs: [{ type: "mallet", count: 1 }],
       },
     },
-    processors: { pile: ["chop_log", "spin_twine", "mallet"] },
+    processors: {
+      pile: { duration: 7, recipes: ["chop_log", "spin_twine", "mallet"] },
+    },
   }),
   structures: {
     bounds: {

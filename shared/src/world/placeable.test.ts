@@ -2,6 +2,7 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { TILE_BOUNDS } from "../bounds/index.ts";
 import {
   defaultDataConfig,
   setDataConfig,
@@ -11,7 +12,7 @@ import {
 import { itemTypes } from "../item/types.ts";
 import { createItem } from "./entity/item.ts";
 import { createPile } from "./entity/pile.ts";
-import { place, placeableAt } from "./placeable.ts";
+import { place, placeableAt, placedAt } from "./placeable.ts";
 import { worldPosToRegionIds } from "./region.ts";
 import { structureTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
@@ -107,8 +108,8 @@ describe("placeableAt", () => {
   });
 
   it.each([
-    [20, 6],
-    [20.5, 6.9],
+    [20.5, 6],
+    [21, 6.75],
   ])("gives nothing where a structure stands at %s, %s", (x, y) => {
     placingOnly(placing());
     const world = worldOf();
@@ -120,14 +121,14 @@ describe("placeableAt", () => {
   it("gives what it places beside a structure", () => {
     placingOnly(placing());
     const world = worldOf();
-    world.structures.addStructureAt(
-      21 + defaultDataConfig.structures.bounds.tree.width / 2,
-      6,
-      {
-        type: "tree",
-        data: undefined,
-      }
-    );
+    const { entities, structures } = defaultDataConfig;
+    // Just touching what would be placed.
+    const apart =
+      (entities.bounds.robot.width + structures.bounds.tree.width) / 2;
+    world.structures.addStructureAt(spot.x() + apart, spot.y(), {
+      type: "tree",
+      data: undefined,
+    });
 
     expect(placeableAt(world, itemType, spot)).not.toBeNull();
   });
@@ -146,14 +147,14 @@ describe("placeableAt", () => {
 
     expect(placeableAt(world, itemType, spot)).toBeNull();
     expect(
-      placeableAt(world, itemType, spot.copy().add([0, 1]))
+      placeableAt(world, itemType, spot.copy().add([0, 2]))
     ).not.toBeNull();
   });
 
   it("gives nothing where a pile already is, but does beside it", () => {
     placingOnly(placing());
     const world = worldOf();
-    createPile(world, spot);
+    createPile(world, centre.copy());
 
     expect(placeableAt(world, itemType, centre)).toBeNull();
     expect(
@@ -203,6 +204,28 @@ describe("placeableAt with a rule it does not know", () => {
     placingOnly(placing([unknownRule]));
 
     expect(() => placeableAt(worldOf(), itemType, spot)).toThrow();
+  });
+});
+
+describe("placedAt", () => {
+  it("leaves what blocks nothing where it was put", () => {
+    expect(placedAt(placing(), spot).position).toEqual(spot);
+  });
+
+  it("lines what blocks others up with the tile pointed at", () => {
+    expect(placedAt({ domain: "entity", type: "pile" }, spot)).toEqual({
+      position: centre,
+      bounds: defaultDataConfig.entities.bounds.pile,
+    });
+  });
+
+  it("gives a structure a tile", () => {
+    const kind = { domain: "structure", type: structureTypes[0] } as const;
+
+    expect(placedAt(kind, spot)).toEqual({
+      position: centre,
+      bounds: TILE_BOUNDS,
+    });
   });
 });
 

@@ -453,7 +453,7 @@ describe("renderAboveGround", () => {
 
   describe("dropped items", () => {
     const item = { type: itemType, count: 1 } as const;
-    const size = defaultDataConfig.items.bounds.width * PX_PER_TILE;
+    const size = defaultDataConfig.entities.bounds.item.width * PX_PER_TILE;
 
     it("draws what the item holds, small, on its own shadow", () => {
       const world = new World();
@@ -547,7 +547,7 @@ describe("renderAboveGround", () => {
 
     const withPile = (held: boolean) => {
       const world = new World();
-      const id = createPile(world, here.copy());
+      const id = createPile(world, middle.copy());
       if (held) {
         world.entities.add(id, "inventory", {
           [itemType]: { count: 1 },

@@ -634,7 +634,8 @@ describe("changed regions", () => {
     requestGather(stayer);
     finishGathering(game);
 
-    expect(resent(stayer).map(([id]) => id)).toEqual([origin]);
+    // Further regions may be sent too, for trees which reach in from them.
+    expect(resent(stayer).map(([id]) => id)).toContain(origin);
     expect(resent(traveller).map(([id]) => id)).not.toContain(origin);
   });
 

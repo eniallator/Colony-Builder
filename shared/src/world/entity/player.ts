@@ -12,6 +12,7 @@ export const createPlayer = (
   world.entities.spawn({
     type: "player",
     position,
+    bounds: getDataConfig().entities.bounds.player,
     facing: "down",
     speed: getDataConfig().player.speed,
     inventory: { robot: { count: 1 } },

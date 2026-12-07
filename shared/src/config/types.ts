@@ -140,8 +140,11 @@ export const encDataConfig = encObjectOf({
   items: encObjectOf({
     /** How near, squared, an entity must be to pick an item up. */
     pickupSqrRadius: encFloat,
-    /** How large, in tiles, a dropped item is. */
-    bounds: encBounds,
+  }),
+
+  entities: encObjectOf({
+    /** How large, in tiles, each type of entity is. */
+    bounds: encRecordOf(encOneOf(allEntityTypes), encBounds),
   }),
 
   tasks: encObjectOf({
@@ -154,12 +157,18 @@ export const encDataConfig = encObjectOf({
   }),
 
   processing: encObjectOf({
-    /** Seconds a recipe takes. */
-    duration: encFloat,
     /** Every recipe, each at the index which is its id. */
     recipes: encArrayOf(encRecipe),
-    /** The recipes each type of processor can make. */
-    processors: encMapOf(encOneOf(allEntityTypes), encSetOf(encConfigRecipeId)),
+    /** How each type of processor works. */
+    processors: encMapOf(
+      encOneOf(allEntityTypes),
+      encObjectOf({
+        /** Seconds a recipe takes it. */
+        duration: encFloat,
+        /** The recipes it can make. */
+        recipes: encSetOf(encConfigRecipeId),
+      })
+    ),
   }),
 
   structures: encObjectOf({

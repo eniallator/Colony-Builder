@@ -2,6 +2,7 @@ import { raise, type ReadonlyNonEmptyArray } from "niall-utils/core";
 import { typedFromEntries, typedToEntries } from "niall-utils/data";
 
 import { DirtyTracker } from "../dirty.ts";
+import type { TileIndex } from "../tile-index.ts";
 import {
   componentNames,
   unsafeEntityId,
@@ -20,8 +21,11 @@ export class EntityStore {
   } = typedFromEntries(componentNames.map(name => [name, new Map()]));
   private readonly dirtyEntities: DirtyTracker<EntityId>;
 
-  constructor(trackChanges: boolean = true) {
+  private readonly tileIndex: TileIndex;
+
+  constructor(tileIndex: TileIndex, trackChanges: boolean = true) {
     this.dirtyEntities = new DirtyTracker(trackChanges);
+    this.tileIndex = tileIndex;
   }
 
   get ids(): MapIterator<EntityId> {
@@ -55,7 +59,10 @@ export class EntityStore {
 
   delete(id: EntityId, name: ComponentName): boolean {
     const deleted = this.stores[name].delete(id);
-    if (deleted) this.dirtyEntities.mark(id);
+    if (deleted) {
+      this.index(id);
+      this.dirtyEntities.mark(id);
+    }
     return deleted;
   }
 
@@ -80,6 +87,7 @@ export class EntityStore {
 
   despawn(id: EntityId): void {
     for (const name of componentNames) this.stores[name].delete(id);
+    this.index(id);
     this.dirtyEntities.mark(id);
   }
 
@@ -101,6 +109,7 @@ export class EntityStore {
         if (value !== undefined) this.set(id, name, value);
         else this.stores[name].delete(id);
       }
+      this.index(id);
     }
   }
 
@@ -119,5 +128,18 @@ export class EntityStore {
     component: StoreComponents[C]
   ): void {
     this.stores[name].set(entity, component);
+    if (name === "position" || name === "bounds") this.index(entity);
+  }
+
+  // An entity takes up room once it has both a position and bounds.
+  private index(id: EntityId): void {
+    const occupant = { domain: "entity", id } as const;
+    const position = this.stores.position.get(id);
+    const bounds = this.stores.bounds.get(id);
+    if (position != null && bounds != null) {
+      this.tileIndex.set(occupant, position, bounds);
+    } else {
+      this.tileIndex.delete(occupant);
+    }
   }
 }

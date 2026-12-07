@@ -27,7 +27,7 @@ import { createSystemArgs } from "#test/render";
 vi.mock("../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
 const offered = [
-  ...(defaultDataConfig.processing.processors.get("pile") ?? []),
+  ...(defaultDataConfig.processing.processors.get("pile")?.recipes ?? []),
 ];
 const recipe = offered[0] ?? raise(new Error("A pile has no recipes"));
 const other = offered[1] ?? raise(new Error("A pile has only one recipe"));

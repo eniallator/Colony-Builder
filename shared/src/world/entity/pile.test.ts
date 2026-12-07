@@ -16,25 +16,29 @@ describe("pileAt", () => {
     [20.9, 6.9],
   ])("finds the pile over a tile from %s, %s", (x, y) => {
     const world = new World();
-    const id = createPile(world, spot);
+    const id = createPile(world, centre.copy());
 
     expect(pileAt(world, Vector.create(x, y))).toBe(id);
   });
 
   it("finds no pile beside one, nor in whatever else lies there", () => {
     const world = new World();
-    createPile(world, spot.copy().add([1, 0]));
+    createPile(world, centre.copy().add([1, 0]));
     const [itemType] = itemTypes;
     createItem(world, { type: itemType, count: 1 }, centre.copy());
+    world.structures.addStructureAt(...spot.toArray(), {
+      type: "tree",
+      data: undefined,
+    });
 
     expect(pileAt(world, spot)).toBeUndefined();
   });
 });
 
 describe("createPile", () => {
-  it("covers the tile it is placed on, holding nothing", () => {
+  it("stands where it is put, holding nothing", () => {
     const world = new World();
-    const id = createPile(world, spot);
+    const id = createPile(world, centre.copy());
 
     expect(world.entities.get(id, "type")).toBe("pile");
     expect(world.entities.get(id, "position")).toEqual(centre);

@@ -1,4 +1,8 @@
-import { getDataConfig, type PlacedKind } from "@colony-builder/shared";
+import {
+  getDataConfig,
+  placedAt,
+  type PlacedKind,
+} from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import type { Vector } from "vectyped";
@@ -121,8 +125,8 @@ export const renderPickingHud = (
   ctx.globalAlpha = task != null ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
   if (placeable.type === "pile") {
     // It covers the whole of the tile under the pointer, and casts no shadow.
-    const centre = worldPos.copy().floor().add(0.5);
-    const { foot, tiles } = pileStance(centre, painter.textured);
+    const { position } = placedAt(placeable, worldPos);
+    const { foot, tiles } = pileStance(position, painter.textured);
     paintSprite(painter, PILE_SPRITE, footOf(foot), tiles * pxPerTile);
   } else {
     paintWithShadow(

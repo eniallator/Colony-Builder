@@ -3,6 +3,7 @@ import {
   facingDirOf,
   FACINGS,
   StructureStore,
+  TileIndex,
   type ConveyorData,
   type Facing,
 } from "@colony-builder/shared";
@@ -34,7 +35,7 @@ describe("conveyorBend", () => {
       .toArray();
 
   const storeWith = (...belts: [Facing, Vector<2>, number][]) => {
-    const store = new StructureStore();
+    const store = new StructureStore(new TileIndex());
     for (const [facing, anchor, length] of belts) {
       store.addStructureAt(...centreOf(facing, anchor, length), {
         type: "conveyor",

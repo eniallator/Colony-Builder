@@ -1,14 +1,19 @@
 import { checkExhausted } from "niall-utils/core";
-import type { Vector } from "vectyped";
+import { Vector } from "vectyped";
 
-import { TILE_BOUNDS } from "../bounds/index.ts";
+import {
+  posToCornerPos,
+  TILE_BOUNDS,
+  tilesCovered,
+  type Bounds,
+} from "../bounds/index.ts";
 import {
   getDataConfig,
   type Placeable,
   type PlacementRule,
 } from "../config/index.ts";
 import type { ItemType } from "../item/types.ts";
-import { createPile, pileAt } from "./entity/pile.ts";
+import { createPile } from "./entity/pile.ts";
 import { createRobot } from "./entity/robot.ts";
 import type { EntityType } from "./entity/types.ts";
 import type { World } from "./index.ts";
@@ -49,10 +54,39 @@ const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   }
 };
 
+/** Whether each type of entity stops anything being placed over it. */
+const blocksPlacing: Record<EntityType, boolean> = {
+  player: false,
+  robot: false,
+  item: false,
+  pile: true,
+};
+
 /**
- * What placing `itemType` at `position` would put there, if that's allowed: with
- * no structure or pile already there, and within every rule of the item. A
- * tile which isn't loaded is within none.
+ * Where something placed at `point` goes, and the room it takes. What blocks
+ * others lines up with whole tiles. Structures take a tile.
+ */
+export const placedAt = (
+  kind: PlacedKind,
+  point: Vector<2>
+): { position: Vector<2>; bounds: Bounds } => {
+  const bounds =
+    kind.domain === "entity"
+      ? getDataConfig().entities.bounds[kind.type]
+      : TILE_BOUNDS;
+  if (kind.domain === "entity" && !blocksPlacing[kind.type]) {
+    return { position: point.copy(), bounds };
+  }
+
+  const half = Vector.create(bounds.width, bounds.height).divide(2);
+  const corner = posToCornerPos(point, bounds).add(0.5).floor();
+  return { position: corner.add(half), bounds };
+};
+
+/**
+ * What placing `itemType` at `position` would put there, if that's allowed:
+ * overlapping no structure or blocking entity, and with every tile under it
+ * within every rule of the item. A tile which isn't loaded is within none.
  */
 export const placeableAt = (
   world: World,
@@ -62,13 +96,21 @@ export const placeableAt = (
   const placeable = getDataConfig().placing.placeables.get(itemType);
   if (placeable == null || creatorOf(placeable) == null) return null;
 
-  const spot = position.copy().floor();
-  const tile = world.terrain.optTileAt(...spot.toArray());
-  return !world.structures.overlaps(spot.copy().add(0.5), TILE_BOUNDS) &&
-    pileAt(world, spot) == null &&
-    placeable.rules.every(rule => tile != null && ruleAllows(rule, tile))
-    ? placeable
-    : null;
+  const { position: centre, bounds } = placedAt(placeable, position);
+  const free = world.lookup
+    .overlapping(centre, bounds)
+    .every(
+      occupant =>
+        occupant.domain === "entity" &&
+        !blocksPlacing[world.entities.get(occupant.id, "type")]
+    );
+  const allowed = tilesCovered(centre, bounds).every(spot => {
+    const tile = world.terrain.optTileAt(...spot);
+    return placeable.rules.every(
+      rule => tile != null && ruleAllows(rule, tile)
+    );
+  });
+  return free && allowed ? placeable : null;
 };
 
 /** Puts what `placeable` places into the world at `position`. */
@@ -77,5 +119,5 @@ export const place = (
   placeable: Placeable,
   position: Vector<2>
 ): void => {
-  creatorOf(placeable)?.(world, position);
+  creatorOf(placeable)?.(world, placedAt(placeable, position).position);
 };

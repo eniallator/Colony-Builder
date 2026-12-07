@@ -213,10 +213,13 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
 const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   const { entity, task, world, time, workers } = ctx;
   const { processor } = task;
-  const { processing } = getDataConfig();
   const process = world.entities.optGet(processor, "process");
+  const type = world.entities.optGet(processor, "type");
+  const config =
+    type != null ? getDataConfig().processing.processors.get(type) : undefined;
   // Nothing to make yet, so it is skipped.
   if (
+    config == null ||
     process == null ||
     process.type === "idle" ||
     (process.type === "queued" &&
@@ -243,7 +246,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   workers.set(processor, numWorkers);
   const progress =
     (process.type === "active" ? process.progress : 0) +
-    time.delta / processing.duration / numWorkers;
+    time.delta / config.duration / numWorkers;
   world.entities.add(processor, "process", {
     type: "active",
     recipe: process.recipe,

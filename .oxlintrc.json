@@ -43,7 +43,7 @@
     "no-unsafe-optional-chaining": "error",
     "no-unused-expressions": "error",
     "no-unused-vars": [
-      "warn",
+      "error",
       {
         "varsIgnorePattern": "^_",
         "argsIgnorePattern": "^_"

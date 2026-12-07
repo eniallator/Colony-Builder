@@ -53,12 +53,7 @@ export const renderAboveGround: ClientSystem = ({
   const atlas = getAtlas();
   if (atlas == null) return;
 
-  const {
-    world: { regionSideLength },
-    items: {
-      bounds: { width: itemTiles },
-    },
-  } = getDataConfig();
+  const { regionSideLength } = getDataConfig().world;
   const pxPerTile = 2 ** camera.zoom;
   const origin = screenOrigin(canvas, camera);
   const painter: Painter = {
@@ -189,6 +184,7 @@ export const renderAboveGround: ClientSystem = ({
         const itemType = heldBy(id);
 
         if (itemType != null) {
+          const { width: itemTiles } = world.entities.get(id, "bounds");
           // Resting on a belt, it is held above the ground.
           const belt = world.structures.structureAt(
             ...pos.toArray(),

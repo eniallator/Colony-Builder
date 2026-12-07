@@ -1,6 +1,7 @@
 import { isOneOf } from "deep-guards";
 import { tuple, type UnionToTuple } from "niall-utils/core";
 
+import { encBounds } from "../../bounds/types.ts";
 import {
   encMapOf,
   encNumber,
@@ -25,8 +26,10 @@ export type EntityType = EncodableType<typeof encEntityType>;
 export const encComponents = encObjectOf({
   // What kind of entity this is.
   type: encEntityType,
-  // World-space location of the entity.
+  // World-space location of the entity's centre.
   position: encVec2,
+  // How much room the entity takes up.
+  bounds: encBounds,
   // Which way an entity is looking.
   facing: encOptional(encFacing),
   // Point the entity is walking towards.
@@ -74,6 +77,7 @@ export type ComponentName = keyof Components;
 export const componentNames = tuple(
   "type",
   "position",
+  "bounds",
   "facing",
   "destination",
   "speed",

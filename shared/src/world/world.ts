@@ -15,20 +15,27 @@ import {
 } from "./region.ts";
 import { StructureStore } from "./structure/store.ts";
 import { TerrainStore } from "./terrain/store.ts";
+import { TileIndex } from "./tile-index.ts";
 import type { WorldGenerator, WorldSnapshot } from "./types.ts";
 
 export class World {
   private readonly entityStore: EntityStore;
   private readonly terrainStore: TerrainStore;
   private readonly structureStore: StructureStore;
+  private readonly tileIndex = new TileIndex();
 
   private entityRegions: Map<RegionId, EntityId[]> = new Map();
 
   /** `trackChanges`: remember what changed, for `flush*Dirty*`. */
   constructor({ trackChanges = true }: { trackChanges?: boolean } = {}) {
-    this.entityStore = new EntityStore(trackChanges);
+    this.entityStore = new EntityStore(this.tileIndex, trackChanges);
     this.terrainStore = new TerrainStore(trackChanges);
-    this.structureStore = new StructureStore(trackChanges);
+    this.structureStore = new StructureStore(this.tileIndex, trackChanges);
+  }
+
+  /** Where every structure and entity is. */
+  get lookup() {
+    return this.tileIndex;
   }
 
   get entities() {

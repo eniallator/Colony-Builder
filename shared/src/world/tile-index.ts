@@ -1,0 +1,152 @@
+import type { Vector } from "vectyped";
+
+import {
+  boundsOverlap,
+  posToCornerPos,
+  tilesCovered,
+  type Bounds,
+} from "../bounds/index.ts";
+import type { EntityId } from "./entity/id.ts";
+import {
+  regionPosToId,
+  tilePosToKey,
+  worldToRegionPos,
+  type RegionId,
+  type SubRegionId,
+  type TileKey,
+} from "./region.ts";
+import type { StructureRef } from "./structure/types.ts";
+
+/** Anything which takes up room in the world. */
+export type Occupant =
+  ({ domain: "structure" } & StructureRef) | { domain: "entity"; id: EntityId };
+
+interface Entry {
+  occupant: Occupant;
+  position: Vector<2>;
+  bounds: Bounds;
+  tiles: TileKey[];
+  /** The regions it reaches into, other than the one its position is in. */
+  reaches: RegionId[];
+}
+
+/** Where everything is: which tiles and regions each thing reaches into. */
+export class TileIndex {
+  private readonly tiles = new Map<TileKey, Set<Entry>>();
+  private readonly reached = new Map<RegionId, Set<Entry>>();
+  // Structures are grouped by their region, and entities together.
+  private readonly entries = new Map<
+    RegionId | null,
+    Map<SubRegionId | EntityId, Entry>
+  >();
+
+  set(occupant: Occupant, position: Vector<2>, bounds: Bounds): void {
+    this.delete(occupant);
+
+    const home = regionPosToId(...worldToRegionPos(...position.toArray()));
+    const covered = tilesCovered(position, bounds);
+    const reaches = new Set(
+      covered.map(tile => regionPosToId(...worldToRegionPos(...tile)))
+    );
+    reaches.delete(home);
+    const entry: Entry = {
+      occupant,
+      position: position.copy(),
+      bounds,
+      tiles: covered.map(tile => tilePosToKey(...tile)),
+      reaches: [...reaches],
+    };
+
+    const [group, key] = this.slotOf(occupant);
+    const grouped =
+      this.entries.get(group) ?? new Map<SubRegionId | EntityId, Entry>();
+    this.entries.set(group, grouped.set(key, entry));
+    for (const tile of entry.tiles) {
+      const sharing = this.tiles.get(tile) ?? new Set<Entry>();
+      this.tiles.set(tile, sharing.add(entry));
+    }
+    for (const region of entry.reaches) {
+      const sharing = this.reached.get(region) ?? new Set<Entry>();
+      this.reached.set(region, sharing.add(entry));
+    }
+  }
+
+  delete(occupant: Occupant): void {
+    const [group, key] = this.slotOf(occupant);
+    const entry = this.entries.get(group)?.get(key);
+    if (entry == null) return;
+
+    this.entries.get(group)?.delete(key);
+    for (const tile of entry.tiles) {
+      const sharing = this.tiles.get(tile);
+      sharing?.delete(entry);
+      if (sharing?.size === 0) this.tiles.delete(tile);
+    }
+    for (const region of entry.reaches) {
+      const sharing = this.reached.get(region);
+      sharing?.delete(entry);
+      if (sharing?.size === 0) this.reached.delete(region);
+    }
+  }
+
+  /** Forgets the structures stored in a region. */
+  deleteRegion(regionId: RegionId): void {
+    for (const { occupant } of this.entries.get(regionId)?.values() ?? []) {
+      this.delete(occupant);
+    }
+    this.entries.delete(regionId);
+  }
+
+  /** Whatever covers the point. */
+  at(x: number, y: number): Occupant[] {
+    const sharing = this.tiles.get(tilePosToKey(Math.floor(x), Math.floor(y)));
+    return (
+      sharing
+        ?.values()
+        .filter(({ position, bounds }) => {
+          const [left, top] = posToCornerPos(position, bounds).toArray();
+          return (
+            x >= left &&
+            x < left + bounds.width &&
+            y >= top &&
+            y < top + bounds.height
+          );
+        })
+        .map(({ occupant }) => occupant)
+        .toArray() ?? []
+    );
+  }
+
+  /** Whatever shares any area with `bounds` at `position`. */
+  overlapping(position: Vector<2>, bounds: Bounds): Occupant[] {
+    const near = new Set(
+      tilesCovered(position, bounds).flatMap(tile => [
+        ...(this.tiles.get(tilePosToKey(...tile)) ?? []),
+      ])
+    );
+    return [...near]
+      .filter(entry =>
+        boundsOverlap(entry.position, entry.bounds, position, bounds)
+      )
+      .map(({ occupant }) => occupant);
+  }
+
+  /** Whatever reaches into the region from outside it. */
+  reaching(regionId: RegionId): Occupant[] {
+    return (
+      this.reached
+        .get(regionId)
+        ?.values()
+        .map(({ occupant }) => occupant)
+        .toArray() ?? []
+    );
+  }
+
+  private slotOf(
+    occupant: Occupant
+  ): [group: RegionId | null, key: SubRegionId | EntityId] {
+    return occupant.domain === "structure"
+      ? [occupant.regionId, occupant.subRegionId]
+      : [null, occupant.id];
+  }
+}

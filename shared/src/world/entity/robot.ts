@@ -13,6 +13,7 @@ export const createRobot = (
   world.entities.spawn({
     type: "robot",
     position,
+    bounds: getDataConfig().entities.bounds.robot,
     facing: "down",
     speed: getDataConfig().robot.speed,
     inventory: {},

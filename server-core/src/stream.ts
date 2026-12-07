@@ -16,9 +16,16 @@ export const streamToPlayers = (
   for (const [id, player] of players) {
     const position = world.entities.get(id, "position");
 
-    const unsent = new Set(
-      world.loadWorld(position.x(), position.y(), worldGenerator)
-    ).difference(player.loadedRegions);
+    const around = world.loadWorld(position.x(), position.y(), worldGenerator);
+    // Whatever reaches into those regions from outside is sent as well.
+    const reaching = around.flatMap(region => world.lookup.reaching(region));
+
+    const unsent = new Set([
+      ...around,
+      ...reaching.flatMap(occupant =>
+        occupant.domain === "structure" ? [occupant.regionId] : []
+      ),
+    ]).difference(player.loadedRegions);
 
     if (unsent.size > 0) {
       player.send({
@@ -37,9 +44,12 @@ export const streamToPlayers = (
     );
     const upToDate = player.loadedEntities.difference(dirtyEntities);
 
-    const unsentEntities = new Set(
-      world.entitiesAround(position.x(), position.y(), loadedSideLength)
-    ).difference(upToDate);
+    const unsentEntities = new Set([
+      ...world.entitiesAround(position.x(), position.y(), loadedSideLength),
+      ...reaching.flatMap(occupant =>
+        occupant.domain === "entity" ? [occupant.id] : []
+      ),
+    ]).difference(upToDate);
 
     if (unsentEntities.size > 0 || despawned.size > 0) {
       player.send({
