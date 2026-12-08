@@ -35,6 +35,12 @@ interface Client {
 
 const DT = 1 / defaultDataConfig.time.tps;
 
+/** A small loaded square, since streaming costs grow with its area. */
+const config: DataConfig = {
+  ...defaultDataConfig,
+  world: { ...defaultDataConfig.world, loadedSideLength: 4 },
+};
+
 /** One flat tile and no structures. Most tests are not about the terrain, and the real generator is slow. */
 const flatGenerator: WorldGenerator = () => ({
   tiles: Array.from(
@@ -44,7 +50,7 @@ const flatGenerator: WorldGenerator = () => ({
   structures: new Map(),
 });
 
-const createTestGame = () => createGame(flatGenerator);
+const createTestGame = () => createGame(flatGenerator, config);
 
 const tick = (game: Game) => {
   game.tick(DT);
@@ -121,22 +127,22 @@ describe("connections", () => {
         type: "init",
         id: playerIdOf(client),
         time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
-        config: defaultDataConfig,
+        config,
       },
     ]);
   });
 
   it("runs on the config it is given, and tells the player it", () => {
-    const config: DataConfig = {
+    const given: DataConfig = {
       ...defaultDataConfig,
       player: { speed: defaultDataConfig.player.speed + 1 },
     };
 
-    const client = connect(createGame(flatGenerator, config));
+    const client = connect(createGame(flatGenerator, given));
 
-    expect(getDataConfig()).toBe(config);
+    expect(getDataConfig()).toBe(given);
     expect(client.received[0]).toEqual(
-      expect.objectContaining({ type: "init", config })
+      expect.objectContaining({ type: "init", config: given })
     );
   });
 
@@ -321,8 +327,7 @@ describe("snapshots", () => {
 
     // Walk far enough to leave the loaded square of regions around the stayer.
     const outside =
-      (defaultDataConfig.world.loadedSideLength / 2 + 1) *
-      defaultDataConfig.world.regionSideLength;
+      (config.world.loadedSideLength / 2 + 1) * config.world.regionSideLength;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
     const newcomer = connect(game);
     tick(game);
@@ -338,7 +343,7 @@ describe("snapshots", () => {
 });
 
 describe("terrain", () => {
-  const half = defaultDataConfig.world.loadedSideLength / 2;
+  const half = config.world.loadedSideLength / 2;
 
   it("is not sent before the first tick", () => {
     const client = connect(createTestGame());
@@ -366,7 +371,7 @@ describe("terrain", () => {
     tick(game);
 
     const [first] = terrainSnapshots(client);
-    expect(first?.size).toBe(defaultDataConfig.world.loadedSideLength ** 2);
+    expect(first?.size).toBe(config.world.loadedSideLength ** 2);
     expect(first?.has(regionPosToId(-half, -half))).toBe(true);
     expect(first?.has(regionPosToId(half - 1, half - 1))).toBe(true);
     expect(first?.has(regionPosToId(half, 0))).toBe(false);
@@ -401,7 +406,7 @@ describe("terrain", () => {
     expect(terrainSnapshots(early)).toHaveLength(1);
     expect(terrainSnapshots(late)).toHaveLength(1);
     expect(terrainSnapshots(late)[0]?.size).toBe(
-      defaultDataConfig.world.loadedSideLength ** 2
+      config.world.loadedSideLength ** 2
     );
   });
 
@@ -420,9 +425,7 @@ describe("terrain", () => {
 
     const snapshotsSent = terrainSnapshots(client);
     expect(snapshotsSent).toHaveLength(2);
-    expect(snapshotsSent[1]?.size).toBe(
-      defaultDataConfig.world.loadedSideLength
-    );
+    expect(snapshotsSent[1]?.size).toBe(config.world.loadedSideLength);
     expect(
       [...(snapshotsSent[1]?.keys() ?? [])].every(
         id => regionIdToPos(id)[0] === half
@@ -491,7 +494,7 @@ describe("changed regions", () => {
     ),
   });
 
-  const createTreeGame = () => createGame(treeGenerator);
+  const createTreeGame = () => createGame(treeGenerator, config);
 
   /** Orders the client's player to gather a tree, which changes its region. */
   const requestGather = (
@@ -627,8 +630,7 @@ describe("changed regions", () => {
     const [stayer, traveller] = [connect(game), connect(game)];
     requestDestination(traveller, [100_000, 0]);
     const outside =
-      (defaultDataConfig.world.loadedSideLength / 2 + 1) *
-      defaultDataConfig.world.regionSideLength;
+      (config.world.loadedSideLength / 2 + 1) * config.world.regionSideLength;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
 
     requestGather(stayer);
@@ -644,8 +646,7 @@ describe("changed regions", () => {
     const [stayer, traveller] = [connect(game), connect(game)];
     requestDestination(traveller, [100_000, 0]);
     const outside =
-      (defaultDataConfig.world.loadedSideLength / 2 + 1) *
-      defaultDataConfig.world.regionSideLength;
+      (config.world.loadedSideLength / 2 + 1) * config.world.regionSideLength;
     for (let i = 0; i < ticksToTravel(outside); i++) tick(game);
     requestGather(stayer);
     finishGathering(game);

@@ -1,15 +1,20 @@
+import { memoize } from "niall-utils/data";
 import { describe, expect, it } from "vitest";
 
 import { createStoneAt, stoneOres, type StoneTile } from "./stone.ts";
 
 const SIDE = 400;
 
-const scan = (seed: string) => {
-  const stoneAt = createStoneAt(seed);
-  return Array.from({ length: SIDE * SIDE }, (_, i) =>
-    stoneAt((i % SIDE) - SIDE / 2, Math.floor(i / SIDE) - SIDE / 2)
-  );
-};
+/** Scanned once per seed and shared, since several tests read the same tiles. */
+const scan = memoize(
+  (seed: string) => {
+    const stoneAt = createStoneAt(seed);
+    return Array.from({ length: SIDE * SIDE }, (_, i) =>
+      stoneAt((i % SIDE) - SIDE / 2, Math.floor(i / SIDE) - SIDE / 2)
+    );
+  },
+  seed => seed
+);
 
 type Scanned = StoneTile | undefined;
 
@@ -58,7 +63,7 @@ describe("createStoneAt", () => {
   });
 
   it("differs between seeds", () => {
-    expect(scan("seed-a")).not.toEqual(scan("seed-b"));
+    expect(scan("a")).not.toEqual(scan("b"));
   });
 
   it.each(["a", "b", "colony"])(

@@ -48,6 +48,8 @@ export const createGame = (
     lastPositions: new Map(),
   };
 
+  state.world.loadWorld(0, 0, worldGenerator);
+
   return {
     connect: connection => {
       const playerId = createPlayer(state.world);

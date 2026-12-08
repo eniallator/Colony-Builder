@@ -64,11 +64,12 @@ describe("facingOf", () => {
     it.each(DIAGONALS)(
       "gives an exact diagonal between %s and %s a facing at any length",
       (first, second) => {
-        for (const length of LENGTHS) {
-          expect([first, second]).toContain(
-            facingOf(diagonal(first, second, length))
-          );
-        }
+        const wrong = LENGTHS.filter(length => {
+          const facing = facingOf(diagonal(first, second, length));
+          return facing !== first && facing !== second;
+        });
+
+        expect(wrong).toEqual([]);
       }
     );
 
@@ -79,9 +80,11 @@ describe("facingOf", () => {
           facing => facing === first || facing === second
         );
 
-        for (const length of LENGTHS) {
-          expect(facingOf(diagonal(first, second, length))).toBe(earlier);
-        }
+        const wrong = LENGTHS.filter(
+          length => facingOf(diagonal(first, second, length)) !== earlier
+        );
+
+        expect(wrong).toEqual([]);
       }
     );
 
@@ -90,7 +93,7 @@ describe("facingOf", () => {
       (first, second) => {
         const lean = 1.001;
 
-        for (const length of LENGTHS) {
+        const wrong = LENGTHS.filter(length => {
           const towardsFirst = facingDirOf[first]
             .copy()
             .multiply(lean)
@@ -102,9 +105,13 @@ describe("facingOf", () => {
             .add(facingDirOf[first])
             .multiply(length);
 
-          expect(facingOf(towardsFirst)).toBe(first);
-          expect(facingOf(towardsSecond)).toBe(second);
-        }
+          return (
+            facingOf(towardsFirst) !== first ||
+            facingOf(towardsSecond) !== second
+          );
+        });
+
+        expect(wrong).toEqual([]);
       }
     );
   });
