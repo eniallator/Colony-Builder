@@ -4,7 +4,6 @@ import {
   chooseUIntCod,
   codArrayOf,
   codBoolean,
-  codEntries,
   codExact,
   codFixedArrayOf,
   codMapOf,
@@ -479,32 +478,11 @@ describe("length precision", () => {
     expect(write(codStringOf("u8"), "a")).toEqual([1, 0x61]);
     expect(write(codArrayOf(codNumber.u8, "u8"), [1])).toEqual([1, 1]);
     expect(
-      write(codEntries(codNumber.u8, codNumber.u8, "u8"), [[1, 2]])
-    ).toEqual([1, 1, 2]);
-    expect(
       write(codRecordOf(codNumber.u8, codNumber.u8, "u8"), { 1: 2 })
     ).toEqual([1, 1, 2]);
     expect(
       write(codMapOf(codNumber.u8, codNumber.u8, "u8"), new Map([[1, 2]]))
     ).toEqual([1, 1, 2]);
-  });
-});
-
-describe("codEntries", () => {
-  const cod = codEntries(codNumber.u8, codNumber.u8);
-  const value: [number, number][] = [
-    [1, 2],
-    [3, 4],
-  ];
-
-  it("round-trips entries in order", () => {
-    expect(write(cod, value)).toEqual([2, 0, 0, 0, 1, 2, 3, 4]);
-    expect(read(cod, write(cod, value)).value).toEqual(value);
-    expect(cod.size(value)).toBe(8);
-  });
-
-  it("throws when the entries run past the end of the buffer", () => {
-    expect(() => read(cod, [2, 0, 0, 0, 1, 2])).toThrow(RangeError);
   });
 });
 
@@ -667,12 +645,6 @@ describe("length precision reading", () => {
       pos: 3,
     });
     expect(
-      read(codEntries(codNumber.u8, codNumber.u8, "u8"), [1, 1, 2])
-    ).toEqual({
-      value: [[1, 2]],
-      pos: 3,
-    });
-    expect(
       read(codRecordOf(codNumber.u8, codNumber.u8, "u8"), [1, 1, 2])
     ).toEqual({
       value: { 1: 2 },
@@ -693,20 +665,13 @@ describe("length precision reading", () => {
     ).toThrow(RangeError);
   });
 
-  it("throws when entries or records overflow their precision", () => {
-    const entries = Array.from({ length: 256 }, (_, i): [number, number] => [
-      i,
-      i,
-    ]);
+  it("throws when a record overflows its precision", () => {
+    const record = Object.fromEntries(
+      Array.from({ length: 256 }, (_, i) => [i, i])
+    );
 
     expect(() =>
-      write(codEntries(codNumber.u8, codNumber.u8, "u8"), entries)
-    ).toThrow(RangeError);
-    expect(() =>
-      write(
-        codRecordOf(codNumber.u8, codNumber.u8, "u8"),
-        Object.fromEntries(entries)
-      )
+      write(codRecordOf(codNumber.u8, codNumber.u8, "u8"), record)
     ).toThrow(RangeError);
   });
 });
@@ -734,14 +699,9 @@ describe("codSetOf", () => {
 
 describe("collection sizes", () => {
   it("count the length prefix, matching the bytes written", () => {
-    const entries: [number, number][] = [
-      [1, 2],
-      [3, 4],
-    ];
     const cases = [
       [codSetOf(codNumber.u16), new Set([1, 2, 3])],
       [codMapOf(codNumber.u8, codNumber.u16), new Map([[1, 2]])],
-      [codEntries(codNumber.u8, codNumber.u16), entries],
       [codRecordOf(codNumber.u8, codNumber.u16), { 1: 2, 3: 4 }],
       [codArrayOf(codNumber.u16), [1, 2, 3]],
       [codObjectOf({ a: codNumber.u8, b: codNumber.u16 }), { a: 1, b: 2 }],
@@ -760,26 +720,20 @@ describe("remaining-bytes guard", () => {
 
   it("rejects a set length that cannot fit", () => {
     expect(() => read(codSetOf(codNumber.u8, "u32"), hugeU32)).toThrow(
-      "Set length exceeds remaining bytes"
+      "Array length exceeds remaining bytes"
     );
   });
 
   it("rejects a map length that cannot fit", () => {
     expect(() => read(codMapOf(codNumber.u8, codNumber.u8), hugeU32)).toThrow(
-      "Map length exceeds remaining bytes"
-    );
-  });
-
-  it("rejects an entries length that cannot fit", () => {
-    expect(() => read(codEntries(codNumber.u8, codNumber.u8), hugeU32)).toThrow(
-      "Entries length exceeds remaining bytes"
+      "Array length exceeds remaining bytes"
     );
   });
 
   it("rejects a record length that cannot fit", () => {
     expect(() =>
       read(codRecordOf(codNumber.u8, codNumber.u8), hugeU32)
-    ).toThrow("Record length exceeds remaining bytes");
+    ).toThrow("Array length exceeds remaining bytes");
   });
 });
 

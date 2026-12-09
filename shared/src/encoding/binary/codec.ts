@@ -207,6 +207,36 @@ export const codOneOf = <
   };
 };
 
+/**
+ * One of `codecs`, written as its index followed by the value. `variantOf`
+ * gives the index of the codec that writes a value.
+ */
+export const codUnionOf = <const T extends CodecValue>(
+  codecs: readonly BinaryCodec<T>[],
+  variantOf: (value: T) => number
+): BinaryCodec<T> => {
+  const tag = chooseUIntCod(codecs.length - 1);
+  const variant = (value: T) => {
+    const index = variantOf(value);
+    const codec =
+      codecs[index] ?? raise(new TypeError("Value matches no union variant"));
+    return { index, codec };
+  };
+
+  return {
+    size: value => tag.size(codecs.length) + variant(value).codec.size(value),
+    write: (cursor, value) => {
+      const { index, codec } = variant(value);
+      tag.write(cursor, index);
+      codec.write(cursor, value);
+    },
+    read: cursor =>
+      (
+        codecs[tag.read(cursor)] ?? raise(new RangeError("Unknown union tag"))
+      ).read(cursor),
+  };
+};
+
 /** The items, led by their count unless the length is fixed. */
 export const codArrayOf = <const T extends CodecValue>(
   codec: BinaryCodec<T>,
@@ -264,94 +294,15 @@ export const codTupleOf = <const T extends readonly CodecValue[]>(
   read: cursor => codecs.map(codec => codec.read(cursor)) as unknown as T,
 });
 
-/**
- * One of `codecs`, written as its index followed by the value. `variantOf`
- * gives the index of the codec that writes a value.
- */
-export const codUnionOf = <const T extends CodecValue>(
-  codecs: readonly BinaryCodec<T>[],
-  variantOf: (value: T) => number
-): BinaryCodec<T> => {
-  const tag = chooseUIntCod(codecs.length - 1);
-  const variant = (value: T) => {
-    const index = variantOf(value);
-    const codec =
-      codecs[index] ?? raise(new TypeError("Value matches no union variant"));
-    return { index, codec };
-  };
-
-  return {
-    size: value => tag.size(codecs.length) + variant(value).codec.size(value),
-    write: (cursor, value) => {
-      const { index, codec } = variant(value);
-      tag.write(cursor, index);
-      codec.write(cursor, value);
-    },
-    read: cursor =>
-      (
-        codecs[tag.read(cursor)] ?? raise(new RangeError("Unknown union tag"))
-      ).read(cursor),
-  };
-};
-
 export const codSetOf = <const T extends CodecValue>(
   codec: BinaryCodec<T>,
   lengthPrecision: Precision = "u8"
-): BinaryCodec<Set<T>> => {
-  const codLength = codUInt(lengthPrecision);
-
-  return {
-    size: values =>
-      sumSizes(values, value => codec.size(value), codLength.size(0)),
-    write: (cursor, values) => {
-      codLength.write(cursor, values.size);
-      for (const value of values) codec.write(cursor, value);
-    },
-    read: cursor => {
-      const length = codLength.read(cursor);
-      assertFits(cursor, length, "Set");
-      const set = new Set<T>();
-      for (let i = 0; i < length; i++) set.add(codec.read(cursor));
-      return set;
-    },
-  };
-};
-
-export const codEntries = <
-  const K extends CodecValue,
-  const V extends CodecValue,
->(
-  codKey: BinaryCodec<K>,
-  codVal: BinaryCodec<V>,
-  lengthPrecision: Precision = "u32"
-): BinaryCodec<[K, V][]> => {
-  const codLength = codUInt(lengthPrecision);
-
-  return {
-    size: value =>
-      sumSizes(
-        value,
-        ([key, val]) => codKey.size(key) + codVal.size(val),
-        codLength.size(0)
-      ),
-    write: (cursor, value) => {
-      codLength.write(cursor, value.length);
-      value.forEach(([key, val]) => {
-        codKey.write(cursor, key);
-        codVal.write(cursor, val);
-      });
-    },
-    read: cursor => {
-      const entries: [K, V][] = [];
-      const length = codLength.read(cursor);
-      assertFits(cursor, length, "Entries");
-      for (let i = 0; i < length; i++) {
-        entries.push([codKey.read(cursor), codVal.read(cursor)]);
-      }
-      return entries;
-    },
-  };
-};
+): BinaryCodec<Set<T>> =>
+  codTransform<T[], Set<T>>(
+    codArrayOf(codec, lengthPrecision),
+    items => new Set(items),
+    set => [...set]
+  );
 
 export const codRecordOf = <
   const K extends string | number,
@@ -360,35 +311,12 @@ export const codRecordOf = <
   codKey: BinaryCodec<K>,
   codVal: BinaryCodec<V>,
   lengthPrecision: Precision = "u32"
-): BinaryCodec<Record<K, V>> => {
-  const codLength = codUInt(lengthPrecision);
-
-  return {
-    size: value =>
-      sumSizes(
-        typedToEntries(value),
-        ([key, val]) => codKey.size(key) + codVal.size(val),
-        codLength.size(0)
-      ),
-    write: (cursor, value) => {
-      const entries = typedToEntries(value);
-      codLength.write(cursor, entries.length);
-      entries.forEach(([key, val]) => {
-        codKey.write(cursor, key);
-        codVal.write(cursor, val);
-      });
-    },
-    read: cursor => {
-      const rec: Partial<Record<K, V>> = {};
-      const length = codLength.read(cursor);
-      assertFits(cursor, length, "Record");
-      for (let i = 0; i < length; i++) {
-        rec[codKey.read(cursor)] = codVal.read(cursor);
-      }
-      return rec as Record<K, V>;
-    },
-  };
-};
+): BinaryCodec<Record<K, V>> =>
+  codTransform<[K, V][], Record<K, V>>(
+    codArrayOf(codTupleOf<[K, V]>(codKey, codVal), lengthPrecision),
+    entries => Object.fromEntries(entries) as Record<K, V>,
+    record => typedToEntries(record)
+  );
 
 export const codObjectOf = <
   const T extends { [K in keyof T]: CodecValue },
@@ -420,31 +348,9 @@ export const codMapOf = <
   codKey: BinaryCodec<K>,
   codVal: BinaryCodec<V>,
   lengthPrecision: Precision = "u32"
-): BinaryCodec<Map<K, V>> => {
-  const codLength = codUInt(lengthPrecision);
-
-  return {
-    size: value =>
-      sumSizes(
-        value,
-        ([key, val]) => codKey.size(key) + codVal.size(val),
-        codLength.size(0)
-      ),
-    write: (cursor, value) => {
-      codLength.write(cursor, value.size);
-      value.forEach((val, key) => {
-        codKey.write(cursor, key);
-        codVal.write(cursor, val);
-      });
-    },
-    read: cursor => {
-      const map = new Map<K, V>();
-      const length = codLength.read(cursor);
-      assertFits(cursor, length, "Map");
-      for (let i = 0; i < length; i++) {
-        map.set(codKey.read(cursor), codVal.read(cursor));
-      }
-      return map;
-    },
-  };
-};
+): BinaryCodec<Map<K, V>> =>
+  codTransform<[K, V][], Map<K, V>>(
+    codArrayOf(codTupleOf<[K, V]>(codKey, codVal), lengthPrecision),
+    entries => new Map(entries),
+    map => [...map]
+  );
