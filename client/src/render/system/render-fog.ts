@@ -151,12 +151,9 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
     loaded.add(regionPosToId(rx, ry));
   }
 
-  const changed = [
-    ...[...loaded].filter(id => !state.regions.has(id)),
-    ...[...state.regions].filter(id => !loaded.has(id)),
-  ];
+  const changed = loaded.symmetricDifference(state.regions);
   state.regions = loaded;
-  if (changed.length === 0) return;
+  if (changed.size === 0) return;
 
   // Unloaded ground can only be near regions within reach of a change.
   const regionReach = Math.ceil(reach / side);

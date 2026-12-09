@@ -2,15 +2,9 @@ import { getDataConfig, hasDataConfig } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
-import { app } from "./index.ts";
+import { frame, init } from "./index.ts";
 import { getAtlas } from "./render/atlas.ts";
-import {
-  Keyboard,
-  Mouse,
-  showScreen,
-  type AppContext,
-  type StatefulAppContext,
-} from "./ui/index.ts";
+import { Keyboard, Mouse, showScreen, type AppContext } from "./ui/index.ts";
 import { paintUiTextures } from "./ui/ui-textures.ts";
 
 const updateCanvasBounds = (canvas: HTMLCanvasElement) => {
@@ -45,18 +39,10 @@ const appCtx: AppContext = {
   ctx,
 };
 
-let state = app.init(appCtx);
-const statefulCtx: StatefulAppContext<typeof state> = {
-  ...appCtx,
-  getState: () => state,
-  setState: newState => {
-    state = newState;
-  },
-};
+const state = init(appCtx);
 
-window.onresize = evt => {
+window.onresize = () => {
   updateCanvasBounds(canvas);
-  app.onResize?.(evt, statefulCtx);
 };
 
 let isShown = false;
@@ -65,32 +51,30 @@ let isShown = false;
 const isReady = (): boolean => hasDataConfig() && getAtlas() != null;
 
 const animate = () => {
-  if (app.animationFrame != null) {
-    // Nothing is stepped until the server has sent the config and the
-    // textures are there to draw with.
-    if (isReady()) {
-      if (!isShown) {
-        isShown = true;
-        paintUiTextures();
-        showScreen("game");
-        // The canvas had no size while its screen was hidden.
-        updateCanvasBounds(canvas);
-      }
-
-      const { time } = statefulCtx;
-      time.lastFrame = time.now;
-      time.now = Date.now() / 1000;
-      // Capped, so a long pause isn't stepped through at once.
-      time.delta = Math.min(
-        time.now - time.lastFrame,
-        getDataConfig().time.maxDelta
-      );
-
-      app.animationFrame(statefulCtx);
-      statefulCtx.keyboard.endFrame();
-      statefulCtx.mouse.endFrame();
+  // Nothing is stepped until the server has sent the config and the textures
+  // are there to draw with.
+  if (isReady()) {
+    if (!isShown) {
+      isShown = true;
+      paintUiTextures();
+      showScreen("game");
+      // The canvas had no size while its screen was hidden.
+      updateCanvasBounds(canvas);
     }
-    requestAnimationFrame(animate);
+
+    const { time } = appCtx;
+    time.lastFrame = time.now;
+    time.now = Date.now() / 1000;
+    // Capped, so a long pause isn't stepped through at once.
+    time.delta = Math.min(
+      time.now - time.lastFrame,
+      getDataConfig().time.maxDelta
+    );
+
+    frame(state, appCtx);
+    appCtx.keyboard.endFrame();
+    appCtx.mouse.endFrame();
   }
+  requestAnimationFrame(animate);
 };
 animate();

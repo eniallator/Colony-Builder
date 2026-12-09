@@ -113,10 +113,10 @@ export const isIntegerIn =
   (min: number, max: number): Guard<number> =>
   (value): value is number =>
     isInteger(value) && value >= min && value <= max;
-export const isSignedInt = (bits: number) =>
+const isSignedInt = (bits: number) =>
   isIntegerIn(-(2 ** (bits - 1)), 2 ** (bits - 1) - 1);
-export const isUnsignedInt = (bits: number) => isIntegerIn(0, 2 ** bits - 1);
-export const isFiniteNumber: Guard<number> = (value): value is number =>
+const isUnsignedInt = (bits: number) => isIntegerIn(0, 2 ** bits - 1);
+const isFiniteNumber: Guard<number> = (value): value is number =>
   isNumber(value) && Number.isFinite(value);
 
 const numberGuards: Record<NumberCodec, Guard<number>> = {

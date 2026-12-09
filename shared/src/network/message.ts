@@ -1,7 +1,7 @@
 import { encDataConfig } from "../config/types.ts";
 import {
-  encArrayOf,
   encExact,
+  encNonEmptyArray,
   encNumber,
   encObjectOf,
   encOptional,
@@ -30,13 +30,13 @@ export type MoveMessage = EncodableType<typeof encMoveMessage>;
 
 export const encUnloadMessage = encObjectOf({
   type: encExact("unload"),
-  ids: encArrayOf(encRegionId),
+  ids: encNonEmptyArray(encRegionId),
 });
 export type UnloadMessage = EncodableType<typeof encUnloadMessage>;
 
 export const encUnloadEntitiesMessage = encObjectOf({
   type: encExact("unloadEntities"),
-  ids: encArrayOf(encEntityId),
+  ids: encNonEmptyArray(encEntityId),
 });
 export type UnloadEntitiesMessage = EncodableType<
   typeof encUnloadEntitiesMessage
@@ -45,7 +45,7 @@ export type UnloadEntitiesMessage = EncodableType<
 export const encAddTasks = encObjectOf({
   type: encExact("addTasks"),
   id: encEntityId,
-  tasks: encArrayOf(encTask, "u16"),
+  tasks: encNonEmptyArray(encTask, "u16"),
   /** Where in the list they go: at its end, if left out. */
   index: encOptional(encNumber("u16")),
 });
@@ -54,7 +54,7 @@ export type AddTasks = EncodableType<typeof encAddTasks>;
 export const encRemoveTasks = encObjectOf({
   type: encExact("removeTasks"),
   id: encEntityId,
-  ids: encArrayOf(encTaskId, "u16"),
+  ids: encNonEmptyArray(encTaskId, "u16"),
 });
 export type RemoveTasks = EncodableType<typeof encRemoveTasks>;
 

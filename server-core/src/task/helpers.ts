@@ -12,19 +12,15 @@ import type { EntityParams } from "./types.ts";
 
 const DESTINATION_EPSILON = 1e-3;
 
-export const randIntRange = (
-  start: number,
-  end: number,
-  exp: number = 1
-): number => Math.round(start + Math.random() ** exp * (end - start));
-
 /** The item a drop gives this time. */
 export const rollDrop = ({ type: tpe, count }: Drop): Item => ({
   type: tpe,
   count:
     count.type === "constant"
       ? count.value
-      : randIntRange(count.min, count.max, count.exponent),
+      : Math.round(
+          count.min + Math.random() ** count.exponent * (count.max - count.min)
+        ),
 });
 
 export const centreOf = (tile: Vector<2>): Vector<2> =>

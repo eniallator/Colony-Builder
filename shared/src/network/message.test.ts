@@ -88,11 +88,15 @@ describe("encClientMessage", () => {
     expect(encClientMessage.decode(encClientMessage.encode(unload))).toEqual(
       unload
     );
-    expect(
-      encClientMessage.decode(
-        encClientMessage.encode({ type: "unload", ids: [] })
-      )
-    ).toEqual({ type: "unload", ids: [] });
+  });
+
+  it.each([
+    { type: "unload", ids: [] },
+    { type: "unloadEntities", ids: [] },
+    { type: "addTasks", id: unsafeEntityId(3), tasks: [] },
+    { type: "removeTasks", id: unsafeEntityId(3), ids: [] },
+  ])("rejects an empty $type message", message => {
+    expect(encClientMessage.guard(message)).toBe(false);
   });
 
   it("round-trips an unload entities message", () => {
@@ -139,7 +143,7 @@ describe("encClientMessage", () => {
     const message: ClientMessage = {
       type: "addTasks",
       id: unsafeEntityId(3),
-      tasks: [],
+      tasks: [{ type: "dropInventory" }],
       index: 65_535,
     };
 

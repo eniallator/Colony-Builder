@@ -13,9 +13,9 @@ import { Vector } from "vectyped";
 import type { ClientSystem, ClientSystemContext } from "../../system.ts";
 import { toCanvasCoords, type Camera } from "../../ui/camera.ts";
 import {
-  clickableCallback,
   clickableSelect,
   type AnyClickableSelect,
+  type ClickableCallback,
   type ClickableTarget,
   type PointerDetails,
   type SelectOption,
@@ -174,11 +174,9 @@ const entityRunFor = (
   dialog: Stateful<Dialog | null>
 ) => {
   const { type, id } = target;
-  if (type === "player" || type === "item") {
-    return clickableCallback(() => {
-      console.log(type, id);
-    });
-  }
+  // Players and items have nothing to click for.
+  if (type === "player" || type === "item") return null;
+
   const options: SelectOption<() => void>[] = [];
   if (getDataConfig().drops.entities.has(type)) {
     options.push({
@@ -213,7 +211,7 @@ const runFor = (
   world: World,
   order: (task: Task) => void,
   dialog: Stateful<Dialog | null>
-) => {
+): AnyClickableSelect | ClickableCallback | null => {
   if (details.target?.domain === "entity") {
     return entityRunFor(details.target, world, order, dialog);
   }
@@ -254,6 +252,8 @@ const renderClickHud = ({
     return;
   }
 
+  // Nothing offers a callback yet.
+  /* v8 ignore next 4 */
   if (run.type !== "select") {
     dismiss();
     run.onClick();

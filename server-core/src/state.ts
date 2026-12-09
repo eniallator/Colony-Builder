@@ -7,7 +7,7 @@ import type {
 } from "@colony-builder/shared";
 import type { Vector } from "vectyped";
 
-export interface PlayerState {
+interface PlayerState {
   send: (message: ServerMessage) => void;
   loadedRegions: Set<RegionId>;
   loadedEntities: Set<EntityId>;

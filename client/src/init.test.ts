@@ -15,34 +15,26 @@ import {
 import type { State } from "./state.ts";
 import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import type { Dialog } from "./ui/dialog.ts";
-import {
-  createStateful,
-  type AppContext,
-  type Picking,
-  type StatefulAppContext,
-} from "./ui/index.ts";
+import { createStateful, type AppContext, type Picking } from "./ui/index.ts";
 
-interface MockApp {
-  init: Mock<(ctx: AppContext) => State>;
-  animationFrame?: Mock<(ctx: StatefulAppContext<State>) => void>;
-  onResize?: Mock<(evt: UIEvent, ctx: StatefulAppContext<State>) => void>;
-}
+const { init, frame, requestAnimationFrame, getAtlas, paintUiTextures } =
+  vi.hoisted(
+    (): {
+      init: Mock<(ctx: AppContext) => State>;
+      frame: Mock<(state: State, ctx: AppContext) => void>;
+      requestAnimationFrame: Mock<(cb: () => void) => number>;
+      getAtlas: Mock<() => object | undefined>;
+      paintUiTextures: Mock<() => void>;
+    } => ({
+      init: vi.fn(),
+      frame: vi.fn(),
+      requestAnimationFrame: vi.fn(() => 0),
+      getAtlas: vi.fn(),
+      paintUiTextures: vi.fn(),
+    })
+  );
 
-const { app, requestAnimationFrame, getAtlas, paintUiTextures } = vi.hoisted(
-  (): {
-    app: MockApp;
-    requestAnimationFrame: Mock<(cb: () => void) => number>;
-    getAtlas: Mock<() => object | undefined>;
-    paintUiTextures: Mock<() => void>;
-  } => ({
-    app: { init: vi.fn(), animationFrame: vi.fn(), onResize: vi.fn() },
-    requestAnimationFrame: vi.fn(() => 0),
-    getAtlas: vi.fn(),
-    paintUiTextures: vi.fn(),
-  })
-);
-
-vi.mock("./index.ts", () => ({ app }));
+vi.mock("./index.ts", () => ({ init, frame }));
 vi.mock("./render/atlas.ts", () => ({ getAtlas }));
 vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
 
@@ -70,11 +62,10 @@ const nextFrame = () => {
 };
 
 const initCtx = () =>
-  app.init.mock.calls[0]?.[0] ?? raise(new Error("app.init was not called"));
+  init.mock.calls[0]?.[0] ?? raise(new Error("init was not called"));
 
 const frameCtx = () =>
-  app.animationFrame?.mock.calls[0]?.[0] ??
-  raise(new Error("app.animationFrame was not called"));
+  frame.mock.calls[0]?.[1] ?? raise(new Error("frame was not called"));
 
 beforeEach(() => {
   vi.resetModules();
@@ -91,9 +82,8 @@ beforeEach(() => {
 
   getAtlas.mockReset().mockReturnValue({});
   paintUiTextures.mockReset();
-  app.init.mockReset().mockReturnValue(createState());
-  app.animationFrame = vi.fn();
-  app.onResize = vi.fn();
+  init.mockReset().mockReturnValue(createState());
+  frame.mockReset();
   requestAnimationFrame.mockClear();
 });
 
@@ -121,21 +111,10 @@ describe("canvas", () => {
       new DOMRect(0, 0, 640, 480)
     );
 
-    const evt = new UIEvent("resize");
-    window.onresize?.(evt);
+    window.onresize?.(new UIEvent("resize"));
 
     const canvas = getElement<HTMLCanvasElement>("canvas");
     expect([canvas.width, canvas.height]).toEqual([640, 480]);
-    expect(app.onResize).toHaveBeenCalledExactlyOnceWith(evt, frameCtx());
-  });
-
-  it("resizes without an onResize handler", async () => {
-    delete app.onResize;
-    await load();
-
-    expect(() => {
-      window.onresize?.(new UIEvent("resize"));
-    }).not.toThrow();
   });
 
   it("throws when there is no 2d context", async () => {
@@ -153,7 +132,7 @@ describe("app context", () => {
 
     const ctx = initCtx();
     const canvas = getElement<HTMLCanvasElement>("canvas");
-    expect(app.init).toHaveBeenCalledOnce();
+    expect(init).toHaveBeenCalledOnce();
     expect(ctx.canvas).toBe(canvas);
     expect(ctx.ctx).toBe(canvas.getContext("2d"));
     expect(ctx.time).toEqual({
@@ -164,17 +143,12 @@ describe("app context", () => {
     });
   });
 
-  it("exposes the app state through getState / setState", async () => {
+  it("steps each frame with the state the app started with", async () => {
     const state = createState();
-    app.init.mockReturnValue(state);
+    init.mockReturnValue(state);
     await load();
 
-    const ctx = frameCtx();
-    expect(ctx.getState()).toBe(state);
-
-    const next = createState();
-    ctx.setState(next);
-    expect(ctx.getState()).toBe(next);
+    expect(frame.mock.calls[0]?.[0]).toBe(state);
   });
 });
 
@@ -182,33 +156,33 @@ describe("animation loop", () => {
   it("runs a frame immediately and schedules the next one", async () => {
     await load();
 
-    expect(app.animationFrame).toHaveBeenCalledOnce();
+    expect(frame).toHaveBeenCalledOnce();
     expect(requestAnimationFrame).toHaveBeenCalledOnce();
   });
 
   it("steps no frame until the server has sent the config", async () => {
     await import("./init.ts");
 
-    expect(app.animationFrame).not.toHaveBeenCalled();
+    expect(frame).not.toHaveBeenCalled();
     expect(requestAnimationFrame).toHaveBeenCalledOnce();
 
     const { setDataConfig } = await import("@colony-builder/shared");
     setDataConfig(defaultDataConfig);
     nextFrame();
 
-    expect(app.animationFrame).toHaveBeenCalledOnce();
+    expect(frame).toHaveBeenCalledOnce();
   });
 
   it("steps no frame until the textures have loaded", async () => {
     getAtlas.mockReturnValue(undefined);
     await load();
 
-    expect(app.animationFrame).not.toHaveBeenCalled();
+    expect(frame).not.toHaveBeenCalled();
 
     getAtlas.mockReturnValue({});
     nextFrame();
 
-    expect(app.animationFrame).toHaveBeenCalledOnce();
+    expect(frame).toHaveBeenCalledOnce();
   });
 
   it("does not ask for the textures before the config is there", async () => {
@@ -254,7 +228,7 @@ describe("animation loop", () => {
     nextFrame();
 
     const { time } = frameCtx();
-    expect(app.animationFrame).toHaveBeenCalledTimes(2);
+    expect(frame).toHaveBeenCalledTimes(2);
     expect(time.lastFrame).toBe(NOW_MS / 1000);
     expect(time.now).toBe((NOW_MS + stepMs) / 1000);
     expect(time.delta).toBeCloseTo(stepMs / 1000);
@@ -282,14 +256,6 @@ describe("animation loop", () => {
     nextFrame();
 
     expect(keyboard.wasPressed("KeyA")).toBe(false);
-  });
-
-  it("does not loop when the app has no animationFrame", async () => {
-    delete app.animationFrame;
-
-    await load();
-
-    expect(requestAnimationFrame).not.toHaveBeenCalled();
   });
 });
 

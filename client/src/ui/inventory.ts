@@ -41,9 +41,8 @@ const updatePlaceButton = (
 };
 
 /**
- * Reconciles the list's rows with the inventory, mirroring
- * `EntityStore.applySnapshot`. Every row is grouped with buttons to place and to
- * drop its item. Where one isn't on offer it shows as a grey spot, which keeps
+ * Reconciles the list's rows with the inventory. Every row is grouped with
+ * buttons to place and to drop its item. Where one isn't on offer it shows as a grey spot, which keeps
  * the counts in line; nothing can be placed or dropped from a read only one.
  */
 export const renderInventoryList = (

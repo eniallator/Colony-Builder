@@ -14,7 +14,10 @@ export interface EntityParams {
 }
 
 // `changed`: the runner mutated its task, so the task list has to be re-added
-type TaskRunResult = { done: false; changed: boolean } | { done: true };
+interface TaskRunResult {
+  done: boolean;
+  changed?: boolean;
+}
 
 export interface TaskRunnerCtx<T extends Task> {
   entity: EntityParams;

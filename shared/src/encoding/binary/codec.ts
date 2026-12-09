@@ -1,6 +1,5 @@
-import { isOneOf, type TypeFromGuard } from "deep-guards";
 import { raise, tuple, type Tagged, type Untag } from "niall-utils/core";
-import { pick, typedToEntries } from "niall-utils/data";
+import { typedFromEntries, typedToEntries } from "niall-utils/data";
 
 import type { Codec } from "../format.ts";
 
@@ -47,12 +46,15 @@ export const codTagged = <T extends Tagged<CodecValue, string>>(
 
 const LITTLE_ENDIAN = true;
 
-type DataViewNumber = Exclude<
-  keyof {
-    [K in keyof DataView as K extends `get${infer Num}` ? Num : never]: unknown;
-  },
-  "BigUint64" | "BigInt64"
->;
+type DataViewNumber = keyof {
+  [
+    K in keyof DataView as K extends `get${infer Num}`
+      ? ReturnType<DataView[K]> extends number
+        ? Num
+        : never
+      : never
+  ]: unknown;
+};
 
 const dataViewCodec = (
   bytes: number,
@@ -83,41 +85,33 @@ export const codNumber = {
 };
 export type NumberCodec = keyof typeof codNumber;
 
-const U8_MAX = 2 ** 8 - 1;
-const U16_MAX = 2 ** 16 - 1;
+const PRECISIONS = tuple("u8", "u16", "u32") satisfies NumberCodec[];
+export type Precision = (typeof PRECISIONS)[number];
+
+const precisionMax = typedFromEntries<Record<Precision, number>>(
+  PRECISIONS.map(precision => [
+    precision,
+    2 ** (8 * codNumber[precision].size(0)) - 1,
+  ])
+);
+
 export const chooseUIntCod = (value: number): BinaryCodec<number> =>
-  codNumber[value <= U8_MAX ? "u8" : value <= U16_MAX ? "u16" : "u32"];
+  codNumber[
+    value <= precisionMax.u8 ? "u8" : value <= precisionMax.u16 ? "u16" : "u32"
+  ];
 
 export const codBoolean = codTransform(codNumber.u8, v => !!v, Number);
 
-const PRECISIONS = tuple("u8", "u16", "u32");
-export const isPrecision = isOneOf(...PRECISIONS);
-/** Width of the unsigned integer used for a length prefix or run length. */
-export type Precision = TypeFromGuard<typeof isPrecision>;
-
-const PRECISION_CODECS: Record<Precision, BinaryCodec<number>> = pick(
-  codNumber,
-  ["u8", "u16", "u32"]
-);
-
-const precisionMax = (precision: Precision): number =>
-  2 ** (8 * PRECISION_CODECS[precision].size(0)) - 1;
-
-export const codUInt = (precision: Precision): BinaryCodec<number> => {
-  const codec = PRECISION_CODECS[precision];
-  const max = precisionMax(precision);
-
-  return {
-    size: value => codec.size(value),
-    write: (cursor, value) => {
-      if (value > max) {
-        throw new RangeError(`Value ${value} exceeds ${precision} maximum`);
-      }
-      codec.write(cursor, value);
-    },
-    read: cursor => codec.read(cursor),
-  };
-};
+export const codUInt = (precision: Precision): BinaryCodec<number> => ({
+  size: value => codNumber[precision].size(value),
+  write: (cursor, value) => {
+    if (value > precisionMax[precision]) {
+      throw new RangeError(`Value ${value} exceeds ${precision} maximum`);
+    }
+    codNumber[precision].write(cursor, value);
+  },
+  read: cursor => codNumber[precision].read(cursor),
+});
 
 const sumSizes = <T>(
   items: Iterable<T>,

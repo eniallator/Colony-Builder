@@ -19,7 +19,6 @@ import {
   codTupleOf,
   codUInt,
   codUnionOf,
-  isPrecision,
   type BinaryCodec,
   type CodecValue,
 } from "./codec.ts";
@@ -483,16 +482,6 @@ describe("length precision", () => {
     expect(
       write(codMapOf(codNumber.u8, codNumber.u8, "u8"), new Map([[1, 2]]))
     ).toEqual([1, 1, 2]);
-  });
-});
-
-describe("isPrecision", () => {
-  it.each(["u8", "u16", "u32"])("accepts %s", precision => {
-    expect(isPrecision(precision)).toBe(true);
-  });
-
-  it.each(["u64", "U8", 8, undefined])("rejects %j", value => {
-    expect(isPrecision(value)).toBe(false);
   });
 });
 

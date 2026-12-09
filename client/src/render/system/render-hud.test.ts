@@ -126,7 +126,6 @@ describe("renderHUD", () => {
   const playerId = unsafeEntityId(1);
   const dialog = createStateful<Dialog | null>(null);
   const picking = createStateful<Picking | null>(null);
-  const log = vi.spyOn(console, "log");
   const pointerDetails = createStateful(INITIAL_POINTER_DETAILS);
   const sizeSpies: { mockRestore: () => void }[] = [];
 
@@ -148,8 +147,6 @@ describe("renderHUD", () => {
     showPopover.mockReset();
     send.mockReset();
     vi.mocked(getAtlas).mockReset();
-    log.mockReset();
-    log.mockImplementation(() => undefined);
 
     world = new World();
     world.structures.addStructureAt(30, 40, structure);
@@ -249,7 +246,6 @@ describe("renderHUD", () => {
     run();
 
     expect(popovers()).toHaveLength(0);
-    expect(log).not.toHaveBeenCalled();
   });
 
   it("does nothing with a target that was not clicked", () => {
@@ -268,13 +264,10 @@ describe("renderHUD", () => {
     expect(popovers()).toHaveLength(0);
   });
 
-  it("runs an entity's callback once, straight away", () => {
-    const id = unsafeEntityId(42);
-
-    click({ domain: "entity", type: entityType, id });
+  it("offers nothing for an entity with nothing to click for", () => {
+    click({ domain: "entity", type: entityType, id: unsafeEntityId(42) });
     nextFrame();
 
-    expect(log).toHaveBeenCalledExactlyOnceWith(entityType, id);
     expect(popovers()).toHaveLength(0);
   });
 
@@ -299,7 +292,6 @@ describe("renderHUD", () => {
         "Details",
       ]);
       expect(send).not.toHaveBeenCalled();
-      expect(log).not.toHaveBeenCalled();
     });
 
     it("orders the player to gather it on Pick up, then closes", () => {

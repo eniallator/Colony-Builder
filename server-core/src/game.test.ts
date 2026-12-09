@@ -15,7 +15,7 @@ import {
   type ServerMessage,
   type WorldGenerator,
 } from "@colony-builder/shared";
-import { raise } from "niall-utils/core";
+import { raise, type NonEmptyArray } from "niall-utils/core";
 import { mapFilter, mapFind } from "niall-utils/functional";
 import { Vector } from "vectyped";
 import { describe, expect, it, vi, type Mock } from "vitest";
@@ -78,11 +78,14 @@ const requestDestination = (client: Client, position: [number, number]) => {
   );
 };
 
-const requestUnload = (client: Client, ids: RegionId[]) => {
+const requestUnload = (client: Client, ids: NonEmptyArray<RegionId>) => {
   client.session.receive(encClientMessage.encode({ type: "unload", ids }));
 };
 
-const requestUnloadEntities = (client: Client, ids: EntityId[]) => {
+const requestUnloadEntities = (
+  client: Client,
+  ids: NonEmptyArray<EntityId>
+) => {
   client.session.receive(
     encClientMessage.encode({ type: "unloadEntities", ids })
   );

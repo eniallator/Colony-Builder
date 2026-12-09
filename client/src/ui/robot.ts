@@ -169,10 +169,6 @@ const rowOf = (target: EventTarget | null) =>
     ? target.closest<HTMLElement>("li[data-key]")
     : null;
 
-/**
- * Sends the changes made in the dialog. It shows them once the server sends the
- * task list back. A new task is sent once its target has been picked.
- */
 /** Offers each new task in the menu, once the config says what they are. */
 const fillTaskMenu = (): void => {
   const { menu } = getRobotElements();
@@ -186,6 +182,10 @@ const fillTaskMenu = (): void => {
   }
 };
 
+/**
+ * Sends the changes made in the dialog. It shows them once the server sends the
+ * task list back. A new task is sent once its target has been picked.
+ */
 const setupTasks = ({ dialog, picking, send }: State): void => {
   const { modes, list, menu } = getRobotElements();
 

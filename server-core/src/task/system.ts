@@ -108,19 +108,42 @@ const gatherTileTask: TaskRunner<GatherTile> = ctx => {
   const centre = centreOf(task.target.copy().floor());
   const inRange = approach(world, entity, centre);
 
-  const { done, changed } = tickTimer(task, inRange, time.now);
+  const result = tickTimer(task, inRange, time.now);
   const targetTile = world.terrain.optTileAt(task.target.x(), task.target.y());
   const drop =
     targetTile != null ? getDataConfig().drops.tiles.get(targetTile) : null;
 
-  if (done) {
+  if (result.done && drop != null) {
+    collect(entity, centre, world, into => {
+      addItemToInventory(into, rollDrop(drop));
+    });
+  }
+  return result;
+};
+
+const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
+  const { entity, task, world, time } = ctx;
+  const structure = world.structures.optGetStructure(
+    task.regionId,
+    task.subRegionId
+  );
+  if (structure == null) return { done: true };
+
+  const position = Vector.create(...structure.worldPos);
+  const inRange = approach(world, entity, position);
+
+  const result = tickTimer(task, inRange, time.now);
+  const drop = getDataConfig().drops.structures.get(structure.type);
+
+  if (result.done) {
     if (drop != null) {
-      collect(entity, centre, world, into => {
+      collect(entity, position, world, into => {
         addItemToInventory(into, rollDrop(drop));
       });
     }
-    return { done: true };
-  } else return { done: false, changed };
+    world.structures.deleteStructure(task.regionId, task.subRegionId);
+  }
+  return result;
 };
 
 const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
@@ -143,12 +166,12 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   }
 
   // Entities are picked up instantly.
-  const { done, changed } = tickTimer(task, inRange, time.now, 0);
+  const result = tickTimer(task, inRange, time.now, 0);
   const targetType = world.entities.optGet(task.id, "type");
   const drop =
     targetType != null ? getDataConfig().drops.entities.get(targetType) : null;
 
-  if (done) {
+  if (result.done) {
     if (drop != null) {
       collect(entity, targetPos, world, into => {
         addItemToInventory(into, rollDrop(drop));
@@ -169,33 +192,8 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
       });
     }
     world.entities.despawn(task.id);
-    return { done: true };
-  } else return { done: false, changed };
-};
-
-const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
-  const { entity, task, world, time } = ctx;
-  const structure = world.structures.optGetStructure(
-    task.regionId,
-    task.subRegionId
-  );
-  if (structure == null) return { done: true };
-
-  const position = Vector.create(...structure.worldPos);
-  const inRange = approach(world, entity, position);
-
-  const { done, changed } = tickTimer(task, inRange, time.now);
-  const drop = getDataConfig().drops.structures.get(structure.type);
-
-  if (done) {
-    if (drop != null) {
-      collect(entity, position, world, into => {
-        addItemToInventory(into, rollDrop(drop));
-      });
-    }
-    world.structures.deleteStructure(task.regionId, task.subRegionId);
-    return { done: true };
-  } else return { done: false, changed };
+  }
+  return result;
 };
 
 const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
@@ -207,7 +205,7 @@ const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
   const { target, items } = task;
   // A target is a tile, and everything lands around its middle.
   const spot = target != null ? centreOf(target) : entity.position;
-  if (!approach(world, entity, spot)) return { done: false, changed: false };
+  if (!approach(world, entity, spot)) return { done: false };
 
   dropInventory(inventory, spot, world, entity.id, items);
   return { done: true };
@@ -224,7 +222,7 @@ const transferInventoryTask: TaskRunner<TransferInventory> = ctx => {
   }
 
   if (!approach(world, entity, position, getDataConfig().placing.radius)) {
-    return { done: false, changed: false };
+    return { done: false };
   }
 
   const [from, to] =
@@ -253,7 +251,7 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
   }
 
   if (!approach(world, entity, target, getDataConfig().placing.radius)) {
-    return { done: false, changed: false };
+    return { done: false };
   }
 
   takeFromInventory(inventory, itemType, placeable.cost);
@@ -288,7 +286,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   }
 
   if (!approach(world, entity, world.entities.get(processor, "position"))) {
-    return { done: false, changed: false };
+    return { done: false };
   }
 
   // The materials go into the work as it starts.
@@ -316,7 +314,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
     recipe: process.recipe,
     progress: Math.min(1, progress),
   });
-  return { done: false, changed: false };
+  return { done: false };
 };
 
 const taskRunners: TaskRunners = {

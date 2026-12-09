@@ -16,12 +16,12 @@ import { clientSystems, type ClientSystemContext } from "./system.ts";
 import { connectLocal, connectWebSocket } from "./transport/index.ts";
 import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import {
-  appMethods,
   buildDialog,
   createStateful,
   fromCanvasCoords,
   setupDialog,
   setupTooltip,
+  type AppContext,
   type Dialog,
   type Picking,
 } from "./ui/index.ts";
@@ -34,91 +34,95 @@ const ZOOM_STEPS: Partial<Record<string, number>> = {
   NumpadSubtract: -1,
 };
 
-export const app = appMethods<State>({
-  init: ({ canvas, mouse, keyboard }) => {
-    const transport = new URLSearchParams(location.search).has("singleplayer")
-      ? connectLocal()
-      : connectWebSocket();
+/** Sets up the game and the page around it, and gives the state it starts with. */
+export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
+  const transport = new URLSearchParams(location.search).has("singleplayer")
+    ? connectLocal()
+    : connectWebSocket();
 
-    const state: State = {
-      // Zoomed to the config's initial zoom once the server has sent it.
-      camera: { center: Vector.zero(2), zoom: 0 },
-      world: new World({ trackChanges: false }),
-      dialog: createStateful<Dialog | null>(null),
-      picking: createStateful<Picking | null>(null),
-      pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
-      send: message => {
-        transport.send(encClientMessage.encode(message));
-      },
-    };
+  const state: State = {
+    // Zoomed to the config's initial zoom once the server has sent it.
+    camera: { center: Vector.zero(2), zoom: 0 },
+    world: new World({ trackChanges: false }),
+    dialog: createStateful<Dialog | null>(null),
+    picking: createStateful<Picking | null>(null),
+    pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
+    send: message => {
+      transport.send(encClientMessage.encode(message));
+    },
+  };
 
-    transport.onMessage(bytes => {
-      const message = encServerMessage.decode(bytes);
-      if (message != null) messageHandler(state, message);
-    });
+  transport.onMessage(bytes => {
+    const message = encServerMessage.decode(bytes);
+    if (message != null) messageHandler(state, message);
+  });
 
-    buildDialog();
-    setupDialog(state);
-    setupUiScale();
-    setupTooltip();
+  buildDialog();
+  setupDialog(state);
+  setupUiScale();
+  setupTooltip();
 
-    addListener(canvas, "contextmenu", evt => {
-      evt.preventDefault();
-    });
+  addListener(canvas, "contextmenu", evt => {
+    evt.preventDefault();
+  });
 
-    mouse.setOnDown((evt, button) => {
-      if (evt instanceof MouseEvent && button === "right") {
-        const mouseWorldPos = fromCanvasCoords(canvas, state.camera, mouse.pos);
-        state.send({ type: "move", position: mouseWorldPos });
-        // Moving off gives up on picking.
-        state.picking.setValue(null);
-      }
-    });
+  mouse.setOnDown((evt, button) => {
+    if (evt instanceof MouseEvent && button === "right") {
+      const mouseWorldPos = fromCanvasCoords(canvas, state.camera, mouse.pos);
+      state.send({ type: "move", position: mouseWorldPos });
+      // Moving off gives up on picking.
+      state.picking.setValue(null);
+    }
+  });
 
-    keyboard.setOnDown(({ code }) => {
-      if (!hasDataConfig()) return;
+  keyboard.setOnDown(({ code }) => {
+    if (!hasDataConfig()) return;
 
-      const { minZoom, maxZoom } = getDataConfig().camera;
-      const step = ZOOM_STEPS[code] ?? 0;
-      state.camera.zoom = clamp(state.camera.zoom + step, minZoom, maxZoom);
-    });
+    const { minZoom, maxZoom } = getDataConfig().camera;
+    const step = ZOOM_STEPS[code] ?? 0;
+    state.camera.zoom = clamp(state.camera.zoom + step, minZoom, maxZoom);
+  });
 
-    return state;
-  },
+  return state;
+};
 
-  animationFrame: ({ getState, canvas, ctx, time, mouse, keyboard }) => {
-    const state = getState();
-    const { playerId, world, send } = state;
-    const { unloadedSideLength } = getDataConfig().world;
+/** Steps the game and draws it, once for each frame. */
+export const frame = (
+  state: State,
+  { canvas, ctx, time, mouse, keyboard }: AppContext
+): void => {
+  const { playerId, world, send } = state;
+  const { unloadedSideLength } = getDataConfig().world;
 
-    const playerPos =
-      playerId != null
-        ? world.entities.optGet(playerId, "position")
-        : undefined;
+  const playerPos =
+    playerId != null ? world.entities.optGet(playerId, "position") : undefined;
 
-    if (playerPos != null) {
-      const regIds = world.unloadOutside(
-        ...worldToRegionPos(...playerPos.toArray()),
-        unloadedSideLength
-      );
-      if (regIds.length > 0) send({ type: "unload", ids: regIds });
-
-      const entIds = world.unloadEntitiesOutside(
-        ...worldToRegionPos(...playerPos.toArray()),
-        unloadedSideLength
-      );
-      if (entIds.length > 0) send({ type: "unloadEntities", ids: entIds });
+  if (playerPos != null) {
+    const [firstReg, ...otherRegs] = world.unloadOutside(
+      ...worldToRegionPos(...playerPos.toArray()),
+      unloadedSideLength
+    );
+    if (firstReg != null) {
+      send({ type: "unload", ids: [firstReg, ...otherRegs] });
     }
 
-    const systemCtx: ClientSystemContext = {
-      ...state,
-      time,
-      canvas,
-      ctx,
-      mouse,
-      keyboard,
-    };
+    const [firstEnt, ...otherEnts] = world.unloadEntitiesOutside(
+      ...worldToRegionPos(...playerPos.toArray()),
+      unloadedSideLength
+    );
+    if (firstEnt != null) {
+      send({ type: "unloadEntities", ids: [firstEnt, ...otherEnts] });
+    }
+  }
 
-    for (const system of clientSystems) system(systemCtx);
-  },
-});
+  const systemCtx: ClientSystemContext = {
+    ...state,
+    time,
+    canvas,
+    ctx,
+    mouse,
+    keyboard,
+  };
+
+  for (const system of clientSystems) system(systemCtx);
+};

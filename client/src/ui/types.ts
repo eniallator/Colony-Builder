@@ -26,29 +26,3 @@ export interface AppContext {
   keyboard: Keyboard;
   time: Time;
 }
-
-export interface StatefulAppContext<
-  S extends NonNullable<unknown> | null,
-> extends AppContext {
-  getState: () => S;
-  setState: (state: S) => void;
-}
-
-export interface AppMethods<S extends NonNullable<unknown> | null> {
-  init: S extends null
-    ? (this: AppMethods<S>, appContext: AppContext) => void
-    : (this: AppMethods<S>, appContext: AppContext) => S;
-  animationFrame?: (
-    this: AppMethods<S>,
-    appContext: StatefulAppContext<S>
-  ) => void;
-  onResize?: (
-    this: AppMethods<S>,
-    evt: UIEvent,
-    appContext: StatefulAppContext<S>
-  ) => void;
-}
-
-export const appMethods = <const S extends NonNullable<unknown> | null = null>(
-  methods: AppMethods<S>
-): AppMethods<S> => methods;

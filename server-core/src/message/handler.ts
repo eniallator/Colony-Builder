@@ -57,25 +57,18 @@ export const messageHandler = (
   message: ClientMessage
 ): void => {
   switch (message.type) {
-    case "unload": {
-      const playerState =
-        state.players.get(playerId) ??
-        raise(new Error(`Player ${playerId} not found`));
-
-      playerState.loadedRegions = playerState.loadedRegions.difference(
-        new Set(message.ids)
-      );
-      break;
-    }
-
+    case "unload":
     case "unloadEntities": {
       const playerState =
         state.players.get(playerId) ??
         raise(new Error(`Player ${playerId} not found`));
+      const ids = new Set<bigint | number>(message.ids);
 
-      playerState.loadedEntities = playerState.loadedEntities.difference(
-        new Set(message.ids)
-      );
+      if (message.type === "unload") {
+        playerState.loadedRegions = playerState.loadedRegions.difference(ids);
+      } else {
+        playerState.loadedEntities = playerState.loadedEntities.difference(ids);
+      }
       break;
     }
 

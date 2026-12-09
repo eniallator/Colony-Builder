@@ -28,18 +28,12 @@ import {
   type Mock,
 } from "vitest";
 
-import { app } from "./index.ts";
+import { init, frame as runFrame } from "./index.ts";
 import type { State } from "./state.ts";
 import type { ClientSystem } from "./system.ts";
 import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import type { Dialog } from "./ui/dialog.ts";
-import {
-  Keyboard,
-  Mouse,
-  type AppContext,
-  type Picking,
-  type StatefulAppContext,
-} from "./ui/index.ts";
+import { Keyboard, Mouse, type AppContext, type Picking } from "./ui/index.ts";
 import { createStateful } from "./ui/types.ts";
 import { addTestDialog } from "#test/dialog";
 
@@ -125,9 +119,9 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-describe("app.init", () => {
+describe("init", () => {
   it("starts with an empty world and a centred camera", () => {
-    const state = app.init(createAppContext());
+    const state = init(createAppContext());
 
     expect(state.world.entities.query("position")).toEqual([]);
     expect([...state.world.terrain.ids]).toEqual([]);
@@ -136,7 +130,7 @@ describe("app.init", () => {
   });
 
   it("connects to the server on the page's host", () => {
-    app.init(createAppContext());
+    init(createAppContext());
 
     expect(lastSocket().url).toBe(`ws://${location.hostname}:${SOCKET_PORT}`);
     expect(lastSocket().binaryType).toBe("arraybuffer");
@@ -145,7 +139,7 @@ describe("app.init", () => {
   it("uses a secure socket on https pages", () => {
     vi.stubGlobal("location", { protocol: "https:", hostname: "example.com" });
 
-    app.init(createAppContext());
+    init(createAppContext());
 
     expect(lastSocket().url).toBe(`wss://example.com:${SOCKET_PORT}`);
   });
@@ -156,14 +150,14 @@ describe("app.init", () => {
     });
 
     it("runs the game in a worker instead of connecting to a server", () => {
-      app.init(createAppContext());
+      init(createAppContext());
 
       expect(FakeWorker.instances).toHaveLength(1);
       expect(FakeWebSocket.instances).toHaveLength(0);
     });
 
     it("applies messages from the worker to the world", () => {
-      const state = app.init(createAppContext());
+      const state = init(createAppContext());
 
       lastWorker().dispatchEvent(
         message(
@@ -181,7 +175,7 @@ describe("app.init", () => {
   });
 
   it("does not track changes to the world, since nothing streams them", () => {
-    const state = app.init(createAppContext());
+    const state = init(createAppContext());
 
     state.world.entities.spawn();
     state.world.terrain.add(regionPosToId(0, 0), flatRegion);
@@ -192,7 +186,7 @@ describe("app.init", () => {
 
   describe("send", () => {
     it("encodes client messages onto the socket", () => {
-      const state = app.init(createAppContext());
+      const state = init(createAppContext());
       const unload: ClientMessage = {
         type: "unload",
         ids: [regionPosToId(3, -4)],
@@ -208,7 +202,7 @@ describe("app.init", () => {
 
   describe("server messages", () => {
     it("stores the player id from an init message", () => {
-      const state = app.init(createAppContext());
+      const state = init(createAppContext());
 
       lastSocket().dispatchEvent(
         serverMessage({
@@ -224,7 +218,7 @@ describe("app.init", () => {
     });
 
     it("ignores messages that are not binary", () => {
-      const state = app.init(createAppContext());
+      const state = init(createAppContext());
 
       lastSocket().dispatchEvent(message("hello"));
 
@@ -232,7 +226,7 @@ describe("app.init", () => {
     });
 
     it("ignores binary data that is not a valid message", () => {
-      const state = app.init(createAppContext());
+      const state = init(createAppContext());
 
       lastSocket().dispatchEvent(message(Uint8Array.of(9, 9, 9).buffer));
 
@@ -244,7 +238,7 @@ describe("app.init", () => {
 
   describe("inventory dialog", () => {
     it("opens from the inventory button once the player is known", () => {
-      const state = app.init(createAppContext());
+      const state = init(createAppContext());
       const id = unsafeEntityId(1);
       lastSocket().dispatchEvent(
         serverMessage({
@@ -265,7 +259,7 @@ describe("app.init", () => {
   describe("mouse", () => {
     it("sends the right-clicked world position as the destination", () => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
 
       ctx.canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
@@ -282,7 +276,7 @@ describe("app.init", () => {
 
     it("accounts for the camera", () => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
       state.camera.center = Vector.create(100, 100);
       state.camera.zoom = 1;
 
@@ -302,7 +296,7 @@ describe("app.init", () => {
 
     it("gives up on picking, on moving", () => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
       state.picking.setValue(picking);
 
       ctx.canvas.onmousedown?.(
@@ -314,7 +308,7 @@ describe("app.init", () => {
 
     it("keeps picking on a click which does not move", () => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
       state.picking.setValue(picking);
 
       ctx.canvas.onmousedown?.(new MouseEvent("mousedown", { button: 0 }));
@@ -324,7 +318,7 @@ describe("app.init", () => {
 
     it.each([0, 1])("ignores mouse button %d", button => {
       const ctx = createAppContext();
-      app.init(ctx);
+      init(ctx);
 
       ctx.canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button })
@@ -335,7 +329,7 @@ describe("app.init", () => {
 
     it("suppresses the browser context menu over the canvas", () => {
       const ctx = createAppContext();
-      app.init(ctx);
+      init(ctx);
       const evt = new MouseEvent("contextmenu", { cancelable: true });
 
       ctx.canvas.dispatchEvent(evt);
@@ -357,7 +351,7 @@ describe("app.init", () => {
       ["NumpadSubtract", -1],
     ])("%s changes the zoom by %d", (code, change) => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
       // Clear of both limits, so it can move either way.
       const zoom = defaultDataConfig.camera.minZoom + 1;
       state.camera.zoom = zoom;
@@ -370,9 +364,9 @@ describe("app.init", () => {
     it("does nothing until the server has sent the config", async () => {
       vi.resetModules();
       // A fresh copy of the app has no config yet.
-      const { app: freshApp } = await import("./index.ts");
+      const { init: freshInit } = await import("./index.ts");
       const ctx = createAppContext();
-      const state = freshApp.init(ctx);
+      const state = freshInit(ctx);
 
       press(ctx, "Equal");
 
@@ -381,7 +375,7 @@ describe("app.init", () => {
 
     it("ignores other keys", () => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
       state.camera.zoom = defaultDataConfig.camera.minZoom + 1;
       const { zoom } = state.camera;
 
@@ -392,7 +386,7 @@ describe("app.init", () => {
 
     it("stops at the maximum zoom", () => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
 
       for (let i = 0; i <= defaultDataConfig.camera.maxZoom; i++)
         press(ctx, "Equal");
@@ -402,7 +396,7 @@ describe("app.init", () => {
 
     it("stops at the minimum zoom", () => {
       const ctx = createAppContext();
-      const state = app.init(ctx);
+      const state = init(ctx);
 
       for (
         let i = 0;
@@ -420,14 +414,10 @@ describe("app.init", () => {
   });
 });
 
-describe("app.animationFrame", () => {
+describe("frame", () => {
   const frame = (state: State) => {
-    const ctx: StatefulAppContext<State> = {
-      ...createAppContext(),
-      getState: () => state,
-      setState: vi.fn(),
-    };
-    app.animationFrame?.(ctx);
+    const ctx = createAppContext();
+    runFrame(state, ctx);
     return ctx;
   };
 

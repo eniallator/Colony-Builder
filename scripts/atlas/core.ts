@@ -90,26 +90,6 @@ export const fill = (colour: string): Pixels => {
   return s;
 };
 
-/** Sprinkles single pixels. `table` is [[colour, probability], ...]. */
-export const speckle = (
-  s: Pixels,
-  rng: Rng,
-  table: readonly (readonly [colour: string, probability: number])[]
-): void => {
-  for (let y = 0; y < TILE; y++) {
-    for (let x = 0; x < TILE; x++) {
-      let r = rng();
-      for (const [colour, p] of table) {
-        if (r < p) {
-          put(s, x, y, colour);
-          break;
-        }
-        r -= p;
-      }
-    }
-  }
-};
-
 /**
  * Draws an ASCII sprite. '.' is transparent; every other character is looked
  * up in `legend`. Throws on ragged rows or unknown characters, so a typo fails

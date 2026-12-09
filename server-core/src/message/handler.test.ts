@@ -106,16 +106,6 @@ describe("messageHandler", () => {
       expect(loadedOf(state, player)).toEqual([origin]);
     });
 
-    it("leaves everything loaded for an empty unload", () => {
-      const world = new World();
-      const player = createPlayer(world);
-      const state = stateWith(world, [player, [origin, east]]);
-
-      messageHandler(state, player, { type: "unload", ids: [] });
-
-      expect(loadedOf(state, player)).toEqual([origin, east]);
-    });
-
     it("only affects the given player", () => {
       const world = new World();
       const player = createPlayer(world);
@@ -137,7 +127,10 @@ describe("messageHandler", () => {
       const player = createPlayer(world);
 
       expect(() => {
-        messageHandler(stateWith(world), player, { type: "unload", ids: [] });
+        messageHandler(stateWith(world), player, {
+          type: "unload",
+          ids: [origin],
+        });
       }).toThrow(`Player ${player} not found`);
     });
   });
@@ -213,7 +206,7 @@ describe("messageHandler", () => {
       expect(() => {
         messageHandler(stateWith(world), player, {
           type: "unloadEntities",
-          ids: [],
+          ids: [first],
         });
       }).toThrow(`Player ${player} not found`);
     });
@@ -245,10 +238,12 @@ describe("messageHandler", () => {
       const listOf = (id: EntityId) => world.entities.get(id, "taskList");
       const tasksOf = (id: EntityId) => [...listOf(id).tasks.values()];
       const idsOf = (id: EntityId) => [...listOf(id).tasks.keys()];
+      const idAt = (id: EntityId, index: number) =>
+        idsOf(id).at(index) ?? raise(new Error("No task"));
       const send = (message: ClientMessage) => {
         messageHandler(stateWith(world, [player, []]), player, message);
       };
-      const add = (id: EntityId, ...tasks: Task[]) => {
+      const add = (id: EntityId, ...tasks: [Task, ...Task[]]) => {
         send({ type: "addTasks", id, tasks });
       };
 
@@ -261,7 +256,18 @@ describe("messageHandler", () => {
         return destination;
       };
 
-      return { world, player, robot, tasksOf, idsOf, listOf, send, add, busy };
+      return {
+        world,
+        player,
+        robot,
+        tasksOf,
+        idsOf,
+        idAt,
+        listOf,
+        send,
+        add,
+        busy,
+      };
     };
 
     describe("addTasks", () => {
@@ -311,14 +317,11 @@ describe("messageHandler", () => {
         expect(tasksOf(player)).toEqual([drop(1), drop(2)]);
       });
 
-      it.each([
-        ["nothing which can be carried out", [impossible]],
-        ["no tasks", []],
-      ])("keeps the player's tasks on an order with %s", (_name, tasks) => {
+      it("keeps the player's tasks on an order with nothing which can be carried out", () => {
         const { player, add, busy, world, tasksOf } = setup();
         const destination = busy(player, drop(1));
 
-        add(player, ...tasks);
+        add(player, impossible);
 
         expect(tasksOf(player)).toEqual([drop(1)]);
         expect(world.entities.get(player, "destination")).toBe(destination);
@@ -457,14 +460,13 @@ describe("messageHandler", () => {
 
     describe("removeTasks", () => {
       it("removes the tasks with the given ids", () => {
-        const { robot, send, busy, tasksOf, idsOf } = setup();
+        const { robot, send, busy, tasksOf, idAt } = setup();
         busy(robot, drop(1), drop(2), drop(3));
-        const [first, , third] = idsOf(robot);
 
         send({
           type: "removeTasks",
           id: robot,
-          ids: [first, third].filter(id => id != null),
+          ids: [idAt(robot, 0), idAt(robot, 2)],
         });
 
         expect(tasksOf(robot)).toEqual([drop(2)]);
@@ -480,19 +482,19 @@ describe("messageHandler", () => {
       });
 
       it("stops the entity walking to a removed first task", () => {
-        const { world, robot, send, busy, idsOf } = setup();
+        const { world, robot, send, busy, idAt } = setup();
         busy(robot, drop(1), drop(2));
 
-        send({ type: "removeTasks", id: robot, ids: idsOf(robot).slice(0, 1) });
+        send({ type: "removeTasks", id: robot, ids: [idAt(robot, 0)] });
 
         expect(world.entities.optGet(robot, "destination")).toBeUndefined();
       });
 
       it("keeps the first task going while others are removed", () => {
-        const { world, player, robot, send, busy, tasksOf, idsOf } = setup();
+        const { world, player, robot, send, busy, tasksOf, idAt } = setup();
         const destination = busy(robot, gatherEntity(player, 5), drop(1));
 
-        send({ type: "removeTasks", id: robot, ids: idsOf(robot).slice(1) });
+        send({ type: "removeTasks", id: robot, ids: [idAt(robot, 1)] });
 
         expect(tasksOf(robot)).toEqual([gatherEntity(player, 5)]);
         expect(world.entities.get(robot, "destination")).toBe(destination);

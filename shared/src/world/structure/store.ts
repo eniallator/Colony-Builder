@@ -1,4 +1,5 @@
 import { raise } from "niall-utils/core";
+import { mapFilter } from "niall-utils/functional";
 import { Vector } from "vectyped";
 
 import { getDataConfig } from "../../config/index.ts";
@@ -43,21 +44,24 @@ export class StructureStore {
     return this.regions.keys();
   }
 
-  private index(ref: StructureRef) {
-    for (const { worldPos, bounds } of this.located(ref)) {
-      this.tileIndex.set(
-        { domain: "structure", ...ref },
-        Vector.create(...worldPos),
-        bounds
-      );
-    }
+  private index(
+    regionId: RegionId,
+    subRegionId: SubRegionId,
+    data: StructureData
+  ) {
+    const { worldPos, bounds } = this.describe(regionId, subRegionId, data);
+    this.tileIndex.set(
+      { domain: "structure", regionId, subRegionId },
+      Vector.create(...worldPos),
+      bounds
+    );
   }
 
   add(id: RegionId, structures: RegionStructures, addToDirty: boolean = true) {
     this.regions.set(id, structures);
     this.tileIndex.deleteRegion(id);
-    for (const subRegionId of structures.keys()) {
-      this.index({ regionId: id, subRegionId });
+    for (const [subRegionId, data] of structures) {
+      this.index(id, subRegionId, data);
     }
     if (addToDirty) this.dirtyRegions.mark(id);
   }
@@ -67,7 +71,7 @@ export class StructureStore {
       this.regions.get(reg) ?? new Map<SubRegionId, StructureData>();
     structures.set(sub, data);
     this.regions.set(reg, structures);
-    this.index({ regionId: reg, subRegionId: sub });
+    this.index(reg, sub, data);
     this.dirtyRegions.mark(reg);
   }
 
@@ -88,8 +92,15 @@ export class StructureStore {
 
   optGetStructure(reg: RegionId, sub: SubRegionId): Structure | undefined {
     const data = this.regions.get(reg)?.get(sub);
-    if (data == null) return undefined;
+    return data != null ? this.describe(reg, sub, data) : undefined;
+  }
 
+  /** Where `data` stands in the world, and how much room it takes. */
+  private describe(
+    reg: RegionId,
+    sub: SubRegionId,
+    data: StructureData
+  ): Structure {
     const bounds = structureBoundsOf(data.type, data.data);
     const worldPos = Vector.create(...regionIdsToWorldPos(reg, sub));
     // A stored position is floored to a sub-region step, and a belt's centre may
@@ -106,9 +117,14 @@ export class StructureStore {
     return { ...data, worldPos: worldPos.toArray(), bounds };
   }
 
-  private located({ regionId, subRegionId }: StructureRef): LocatedStructure[] {
+  private located({
+    regionId,
+    subRegionId,
+  }: StructureRef): LocatedStructure | undefined {
     const structure = this.optGetStructure(regionId, subRegionId);
-    return structure != null ? [{ ...structure, regionId, subRegionId }] : [];
+    return structure != null
+      ? { ...structure, regionId, subRegionId }
+      : undefined;
   }
 
   structuresAround(
@@ -124,13 +140,11 @@ export class StructureStore {
       regionX + 0.5,
       regionY + 0.5,
       Math.ceil(sideLength / regionSideLength)
-    ).flatMap(
-      regionId =>
-        this.regions
-          .get(regionId)
-          ?.keys()
-          .toArray()
-          .flatMap(subRegionId => this.located({ regionId, subRegionId })) ?? []
+    ).flatMap(regionId =>
+      mapFilter(
+        this.regions.get(regionId)?.keys().toArray() ?? [],
+        subRegionId => this.located({ regionId, subRegionId })
+      )
     );
   }
 
@@ -143,10 +157,10 @@ export class StructureStore {
     for (const occupant of this.tileIndex.at(worldX, worldY)) {
       if (occupant.domain !== "structure") continue;
 
-      const found = this.located(occupant).find(
-        structure => type == null || isStructureOfType(structure, type)
-      );
-      if (found != null) return found as LocatedStructureOf<T>;
+      const found = this.located(occupant);
+      if (found != null && (type == null || isStructureOfType(found, type))) {
+        return found as LocatedStructureOf<T>;
+      }
     }
     return null;
   }

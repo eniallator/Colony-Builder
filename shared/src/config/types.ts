@@ -2,6 +2,8 @@ import type { NonEmptyArray } from "niall-utils/core";
 
 import { encBounds } from "../bounds/types.ts";
 import {
+  binaryEncodable,
+  codNumber,
   encArrayOf,
   encExact,
   encMapOf,
@@ -11,7 +13,6 @@ import {
   encRecordOf,
   encSetOf,
   encString,
-  encTransform,
   encTupleOf,
   encUnionOf,
   isIntegerIn,
@@ -27,12 +28,7 @@ const encFloat = encNumber("f64");
 const encCount = encNumber("u32");
 
 const encU32AtLeast = (min: number) =>
-  encTransform(
-    encNumber("u32"),
-    isIntegerIn(min, 2 ** 32 - 1),
-    value => value,
-    value => value
-  );
+  binaryEncodable(isIntegerIn(min, 2 ** 32 - 1), codNumber.u32);
 
 /** How many of an item a drop gives. */
 const encDropCount = encUnionOf(

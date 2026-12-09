@@ -85,8 +85,8 @@ export const createGame = (
 
       const dirtyRegions = new Set(state.world.flushAllDirtyRegions());
       const dirtyEntities = new Set(state.world.entities.flushDirtyEntities());
-      state.players.forEach(state => {
-        state.loadedRegions = state.loadedRegions.difference(dirtyRegions);
+      state.players.forEach(player => {
+        player.loadedRegions = player.loadedRegions.difference(dirtyRegions);
       });
 
       streamToPlayers(state, worldGenerator, dirtyEntities);
