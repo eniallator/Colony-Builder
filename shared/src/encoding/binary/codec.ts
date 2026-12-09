@@ -1,11 +1,5 @@
 import { isOneOf, type TypeFromGuard } from "deep-guards";
-import {
-  raise,
-  tuple,
-  type ReadonlyNonEmptyArray,
-  type Tagged,
-  type Untag,
-} from "niall-utils/core";
+import { raise, tuple, type Tagged, type Untag } from "niall-utils/core";
 import { pick, typedToEntries } from "niall-utils/data";
 
 import type { Codec } from "../format.ts";
@@ -195,7 +189,7 @@ export const codOptional = <const T extends CodecValue>(
 });
 
 export const codOneOf = <
-  const T extends ReadonlyNonEmptyArray<string | number | boolean>,
+  const T extends readonly (string | number | boolean)[],
 >(
   values: T,
   precision?: Precision
@@ -212,6 +206,50 @@ export const codOneOf = <
       values[cod.read(cursor)] ?? raise(new RangeError("Unknown enum index")),
   };
 };
+
+/** The items, led by their count unless the length is fixed. */
+export const codArrayOf = <const T extends CodecValue>(
+  codec: BinaryCodec<T>,
+  lengthPrecision: Precision = "u32"
+): BinaryCodec<T[]> => {
+  const codLength = codUInt(lengthPrecision);
+
+  return {
+    size: values =>
+      sumSizes(values, value => codec.size(value), codLength.size(0)),
+    write: (cursor, values) => {
+      codLength.write(cursor, values.length);
+
+      for (const value of values) codec.write(cursor, value);
+    },
+    read: cursor => {
+      const length = codLength.read(cursor);
+      assertFits(cursor, length, "Array");
+
+      return Array.from({ length }, () => codec.read(cursor));
+    },
+  };
+};
+
+/** The items, led by their count unless the length is fixed. */
+export const codFixedArrayOf = <const T extends CodecValue>(
+  codec: BinaryCodec<T>,
+  fixedLength: number
+): BinaryCodec<T[]> => ({
+  size: values => sumSizes(values, value => codec.size(value)),
+  write: (cursor, values) => {
+    if (values.length !== fixedLength) {
+      throw new Error(`Expected length ${fixedLength}, got ${values.length}`);
+    }
+
+    for (const value of values) codec.write(cursor, value);
+  },
+  read: cursor => {
+    assertFits(cursor, fixedLength, "Array");
+
+    return Array.from({ length: fixedLength }, () => codec.read(cursor));
+  },
+});
 
 export const codTupleOf = <const T extends readonly CodecValue[]>(
   ...codecs: { [K in keyof T]: BinaryCodec<T[K]> }
@@ -275,98 +313,6 @@ export const codSetOf = <const T extends CodecValue>(
       const set = new Set<T>();
       for (let i = 0; i < length; i++) set.add(codec.read(cursor));
       return set;
-    },
-  };
-};
-
-const codArrayMode = codOneOf(["dynamic", "rle", "fixed", "fixedRle"]);
-
-export interface ArrayOptions {
-  fixedLength?: number;
-  lengthPrecision?: Precision;
-  runPrecision?: Precision;
-}
-
-export const codArrayOf = <const T extends CodecValue>(
-  codec: BinaryCodec<T>,
-  opts: ArrayOptions = {}
-): BinaryCodec<T[]> => {
-  const { fixedLength, lengthPrecision = "u32", runPrecision = "u8" } = opts;
-  const codLength = codUInt(lengthPrecision);
-  const codRun = codUInt(runPrecision);
-  const maxRun = precisionMax(runPrecision);
-  const isFixed = fixedLength != null;
-
-  const modeOf = (rle: boolean): CodecType<typeof codArrayMode> =>
-    isFixed ? (rle ? "fixedRle" : "fixed") : rle ? "rle" : "dynamic";
-
-  const layout = (values: T[], rle: boolean) => {
-    const units: [T, number][] = rle
-      ? values.reduce<[T, number][]>((runs, value) => {
-          const last = runs.at(-1);
-          if (last?.[0] === value && last[1] < maxRun) last[1]++;
-          else runs.push([value, 1]);
-          return runs;
-        }, [])
-      : values.map(value => [value, 1]);
-
-    const size =
-      (isFixed ? 0 : codLength.size(0)) +
-      sumSizes(
-        units,
-        ([value]) => (rle ? codRun.size(0) : 0) + codec.size(value)
-      );
-
-    return { rle, units, size };
-  };
-
-  const smallest = (values: T[]) => {
-    const plain = layout(values, false);
-    const runs = layout(values, true);
-
-    return runs.size < plain.size ? runs : plain;
-  };
-
-  return {
-    size: values => codArrayMode.size("dynamic") + smallest(values).size,
-    write: (cursor, values) => {
-      if (isFixed && values.length !== fixedLength) {
-        throw new Error(`Expected length ${fixedLength}, got ${values.length}`);
-      }
-
-      const { rle, units } = smallest(values);
-      codArrayMode.write(cursor, modeOf(rle));
-      if (!isFixed) codLength.write(cursor, units.length);
-      for (const [value, runLength] of units) {
-        if (rle) codRun.write(cursor, runLength);
-        codec.write(cursor, value);
-      }
-    },
-    read: cursor => {
-      const mode = codArrayMode.read(cursor);
-      const rle = mode === "rle" || mode === "fixedRle";
-      if (mode !== modeOf(rle)) {
-        throw new RangeError(`Array mode ${mode} is not allowed here`);
-      }
-
-      const unitCount = fixedLength ?? codLength.read(cursor);
-      if (!(isFixed && rle)) assertFits(cursor, unitCount, "Array");
-
-      const values: T[] = [];
-      for (
-        let units = 0;
-        isFixed ? values.length < unitCount : units < unitCount;
-        units++
-      ) {
-        const runLength = rle ? codRun.read(cursor) : 1;
-        if (isFixed && runLength > unitCount - values.length) {
-          throw new RangeError("Run length exceeds remaining array length");
-        }
-
-        const value = codec.read(cursor);
-        for (let i = 0; i < runLength; i++) values.push(value);
-      }
-      return values;
     },
   };
 };

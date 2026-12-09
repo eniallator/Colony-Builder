@@ -15,7 +15,7 @@ import { Vector } from "vectyped";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface FakeServer extends EventEmitter {
-  options: { port?: number };
+  options: { port?: number; maxPayload?: number; perMessageDeflate?: object };
 }
 
 const { servers } = vi.hoisted((): { servers: FakeServer[] } => ({
@@ -26,9 +26,9 @@ vi.mock("ws", async () => {
   const { EventEmitter } = await import("node:events");
 
   class WebSocketServer extends EventEmitter {
-    readonly options: { port?: number };
+    readonly options: FakeServer["options"];
 
-    constructor(options: { port?: number }) {
+    constructor(options: FakeServer["options"]) {
       super();
       this.options = options;
       servers.push(this);
@@ -116,6 +116,29 @@ describe("server", () => {
     const server = await load();
 
     expect(server.options.port).toBe(SOCKET_PORT);
+  });
+
+  it("limits the size of a message", async () => {
+    const server = await load();
+
+    expect(server.options.maxPayload).toBeGreaterThan(0);
+  });
+
+  it("compresses what it sends", async () => {
+    const server = await load();
+
+    expect(server.options.perMessageDeflate).toBeTruthy();
+  });
+
+  it("survives an error on a socket", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const socket = connect(await load());
+    const error = new Error("Max payload size exceeded");
+
+    socket.emit("error", error);
+
+    expect(log).toHaveBeenCalledWith(error);
+    log.mockRestore();
   });
 });
 

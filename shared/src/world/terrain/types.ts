@@ -2,7 +2,7 @@ import { tuple, type Tagged } from "niall-utils/core";
 
 import { encWithConfig } from "../../config/index.ts";
 import {
-  encArrayOf,
+  encFixedArrayOf,
   encNumber,
   encTagged,
   type EncodableType,
@@ -32,6 +32,6 @@ export const tileToId = (tile: Tile): TileId => tiles.indexOf(tile) as TileId;
 export const idToTile = (id: TileId): Tile => tiles[id] as Tile;
 
 export const encRegionTiles = encWithConfig(({ world }) =>
-  encArrayOf(encTileId, { fixedLength: world.regionSideLength ** 2 })
+  encFixedArrayOf(encTileId, world.regionSideLength ** 2)
 );
 export type RegionTiles = EncodableType<typeof encRegionTiles>;

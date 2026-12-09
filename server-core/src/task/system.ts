@@ -6,7 +6,6 @@ import {
   getRecipe,
   holdsMaterials,
   isWorkable,
-  mergeInventories,
   moveItems,
   place,
   placeableAt,
@@ -155,7 +154,11 @@ const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
         addItemToInventory(into, rollDrop(drop));
         // Whatever it was holding comes with it.
         const held = world.entities.optGet(task.id, "inventory");
-        if (held != null) mergeInventories(held, into);
+        if (held != null) {
+          moveItems(held, into);
+          // What there is no room for is left on the ground.
+          dropInventory(held, targetPos, world, entity.id);
+        }
         // So does the work under way on it.
         const process = world.entities.optGet(task.id, "process");
         if (process?.type === "active") {

@@ -2,13 +2,13 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
+import { defaultDataConfig } from "../config/index.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
 import { World } from "../world/world.ts";
 import {
   addItemToInventory,
   dropInventory,
   dropItem,
-  mergeInventories,
   moveItems,
   takeFromInventory,
   takeItems,
@@ -58,48 +58,11 @@ describe("addItemToInventory", () => {
 
     addItemToInventory(first, source);
     addItemToInventory(second, source);
-    mergeInventories(first, player);
-    mergeInventories(second, player);
+    moveItems(first, player);
+    moveItems(second, player);
 
     expect(player.items[typeA]).toEqual({ count: 2 * count });
     expect(source).toEqual(itemOf(typeA, count));
-  });
-});
-
-describe("mergeInventories", () => {
-  it("adds counts of items already in the target", () => {
-    const [fromCount, toCount] = [1, 2];
-    const from = inventoryOf({ [typeA]: { count: fromCount } });
-    const to = inventoryOf({ [typeA]: { count: toCount } });
-
-    mergeInventories(from, to);
-
-    expect(to.items[typeA]).toEqual({ count: fromCount + toCount });
-  });
-
-  it("moves over items the target does not have", () => {
-    const [fromCount, toCount] = [1, 2];
-    const from = inventoryOf({ [typeA]: { count: fromCount } });
-    const to = inventoryOf({ [typeB]: { count: toCount } });
-
-    mergeInventories(from, to);
-
-    expect(to.items[typeA]).toEqual({ count: fromCount });
-    expect(to.items[typeB]).toEqual({ count: toCount });
-  });
-
-  it("leaves nothing remaining", () => {
-    expect(
-      mergeInventories(inventoryOf({ [typeA]: { count: 1 } }), inventoryOf())
-    ).toBeNull();
-  });
-
-  it("moves nothing from an emptied slot", () => {
-    const to = inventoryOf();
-
-    mergeInventories(inventoryOf({ [typeA]: undefined }), to);
-
-    expect(to).toStrictEqual(inventoryOf());
   });
 });
 
@@ -183,6 +146,23 @@ describe("moveItems", () => {
     expect(from).toEqual(inventoryOf());
   });
 
+  it("adds to what is already held", () => {
+    const [fromCount, toCount] = [1, 2];
+    const to = inventoryOf({ [typeA]: { count: toCount } });
+
+    moveItems(inventoryOf({ [typeA]: { count: fromCount } }), to);
+
+    expect(to.items[typeA]).toEqual({ count: fromCount + toCount });
+  });
+
+  it("moves nothing from an emptied slot", () => {
+    const to = inventoryOf();
+
+    moveItems(inventoryOf({ [typeA]: undefined }), to);
+
+    expect(to).toStrictEqual(inventoryOf());
+  });
+
   it("moves only the types which are taken", () => {
     const from = holdingBoth();
     const to: Inventory = { items: {}, types: [typeA] };
@@ -219,18 +199,19 @@ describe("moveItems", () => {
 
 describe("dropItem", () => {
   it("scatters the item from the position, denying whoever dropped it", () => {
-    const [random, jitter] = [0.75, 2];
+    const random = 0.75;
+    const { dropJitterRadius } = defaultDataConfig.items;
     vi.spyOn(Math, "random").mockReturnValue(random);
     const world = new World();
     const position = Vector.create(3, 4);
     const droppedBy = unsafeEntityId(7);
 
-    dropItem(itemOf(typeA, 1), position, world, droppedBy, jitter);
+    dropItem(itemOf(typeA, 1), position, world, droppedBy);
 
     const [dropped = droppedBy, ...others] = world.entities.query("canPickup");
     expect(others).toEqual([]);
     expect(world.entities.get(dropped, "position")).toEqual(
-      position.copy().add((random - 0.5) * 2 * jitter)
+      position.copy().add((random - 0.5) * 2 * dropJitterRadius)
     );
     expect(world.entities.get(dropped, "pickupDenied")).toBe(droppedBy);
     expect(position).toEqual(Vector.create(3, 4));

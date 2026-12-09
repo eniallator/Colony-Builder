@@ -657,6 +657,21 @@ describe("taskSystem", () => {
       });
     });
 
+    it("leaves on the ground what the gatherer has no room for", () => {
+      const { world, gatherer } = loadedPair();
+      world.entities.add(gatherer, "inventory", {
+        items: {},
+        types: ["robot"],
+      });
+
+      taskSystem({ world, dt: 1 });
+
+      const left = world.entities
+        .query("canPickup")
+        .map(id => world.entities.get(id, "inventory").items);
+      expect(left).toEqual([{ log: { count: 2 } }]);
+    });
+
     it("gathers an entity which has no inventory", () => {
       const { world, gatherer, gathered } = gatherPair(target.copy());
       world.entities.delete(gathered, "inventory");

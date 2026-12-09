@@ -159,29 +159,12 @@ describe("encClientMessage", () => {
     expect(encClientMessage.encode(move)).toHaveLength(9);
   });
 
-  it("encodes distinct unloaded ids as a dynamic array of i32 pairs", () => {
+  it("encodes unloaded ids as a count and i32 pairs", () => {
     expect(encUnloadMessage.encode(unload)).toEqual(
       Uint8Array.of(
-        ...[0], // dynamic array
         ...[2, 0, 0, 0], // two ids
         ...[0, 0, 0, 0, 0, 0, 0, 0], // id 0,0
         ...[1, 0, 0, 0, 255, 255, 255, 255] // id 1,-1
-      )
-    );
-  });
-
-  it("run-length encodes repeated unloaded ids", () => {
-    const repeated = encUnloadMessage.encode({
-      type: "unload",
-      ids: [regionPosToId(0, 0), regionPosToId(0, 0)],
-    });
-
-    expect(repeated).toEqual(
-      Uint8Array.of(
-        ...[1], // rle array
-        ...[1, 0, 0, 0], // one run
-        ...[2, 0], // run of 2
-        ...[0, 0, 0, 0, 0, 0, 0, 0] // id 0,0
       )
     );
   });

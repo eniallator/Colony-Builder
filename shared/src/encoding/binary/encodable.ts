@@ -29,6 +29,7 @@ import {
   codArrayOf,
   codBoolean,
   codExact,
+  codFixedArrayOf,
   codMapOf,
   codNumber,
   codObjectOf,
@@ -40,7 +41,6 @@ import {
   codTransform,
   codTupleOf,
   codUnionOf,
-  type ArrayOptions,
   type BinaryCodec,
   type CodecValue,
   type NumberCodec,
@@ -190,7 +190,7 @@ export const encUndefined: OptionalEncodable<undefined> = {
 };
 
 export const encOneOf = <
-  const T extends ReadonlyNonEmptyArray<string | number | boolean>,
+  const T extends readonly (string | number | boolean)[],
 >(
   values: T,
   precision?: Precision
@@ -241,30 +241,38 @@ export const encSetOf = <const T extends CodecValue>(
     codSetOf(inner.codec, lengthPrecision)
   );
 
-export const encArrayOf = <const T extends CodecValue>(
+export const encFixedArrayOf = <const T extends CodecValue>(
   inner: BinaryEncodable<T>,
-  opts?: ArrayOptions
-): BinaryEncodable<T[]> => {
+  fixedLength: number
+) => {
   const isItems = isArrayOf(inner.guard);
 
   return binaryEncodable(
-    (value): value is T[] =>
-      isItems(value) &&
-      (opts?.fixedLength == null || value.length === opts.fixedLength),
-    codArrayOf(inner.codec, opts)
+    (value): value is T[] => isItems(value) && value.length === fixedLength,
+    codFixedArrayOf(inner.codec, fixedLength)
   );
 };
 
+export const encArrayOf = <const T extends CodecValue>(
+  inner: BinaryEncodable<T>,
+  lengthPrecision?: Precision
+): BinaryEncodable<T[]> =>
+  binaryEncodable(
+    isArrayOf(inner.guard),
+    codArrayOf(inner.codec, lengthPrecision)
+  );
+
 export const encNonEmptyArray = <const T extends CodecValue>(
   inner: BinaryEncodable<T>,
-  opts?: ArrayOptions
+  lengthPrecision?: Precision
 ): BinaryEncodable<NonEmptyArray<T>> => {
-  const array = encArrayOf(inner, opts);
+  const isItems = isArrayOf(inner.guard);
 
-  return binaryEncodable(
-    (value): value is NonEmptyArray<T> =>
-      array.guard(value) && value.length > 0,
-    array.codec as unknown as BinaryCodec<NonEmptyArray<T>>
+  return encTransform(
+    encArrayOf(inner, lengthPrecision),
+    (value): value is NonEmptyArray<T> => isItems(value) && value.length > 0,
+    a => a as NonEmptyArray<T>,
+    v => v
   );
 };
 

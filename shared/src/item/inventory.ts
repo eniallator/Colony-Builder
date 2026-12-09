@@ -1,7 +1,8 @@
-import { typedKeys, typedToEntries } from "niall-utils/data";
+import { typedKeys } from "niall-utils/data";
 import { mapFilter } from "niall-utils/functional";
 import { Vector } from "vectyped";
 
+import { getDataConfig } from "../config/index.ts";
 import { createItem, type EntityId, type World } from "../world/index.ts";
 import type { Inventory, Item, ItemType } from "./types.ts";
 
@@ -11,17 +12,6 @@ export const addItemToInventory = (inventory: Inventory, item: Item) => {
 
   if (existing != null) existing.count += item.count;
   else inventory.items[tpe] = value;
-};
-
-export const mergeInventories = (
-  from: Inventory,
-  to: Inventory
-): Inventory | null => {
-  for (const [tpe, value] of typedToEntries(from.items)) {
-    if (value != null) addItemToInventory(to, { type: tpe, ...value });
-  }
-
-  return null;
 };
 
 export const takeFromInventory = (
@@ -42,12 +32,12 @@ export const dropItem = (
   item: Item,
   position: Vector<2>,
   world: World,
-  droppedBy: EntityId,
-  jitterRadius: number = 0.4
+  droppedBy: EntityId
 ): void => {
+  const { dropJitterRadius } = getDataConfig().items;
   const dropPos = Vector.create(Math.random(), Math.random())
     .sub(0.5)
-    .multiply(2 * jitterRadius)
+    .multiply(2 * dropJitterRadius)
     .add(position);
   createItem(world, item, dropPos, droppedBy);
 };

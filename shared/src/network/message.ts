@@ -30,7 +30,7 @@ export type MoveMessage = EncodableType<typeof encMoveMessage>;
 
 export const encUnloadMessage = encObjectOf({
   type: encExact("unload"),
-  ids: encArrayOf(encRegionId, { runPrecision: "u16" }),
+  ids: encArrayOf(encRegionId),
 });
 export type UnloadMessage = EncodableType<typeof encUnloadMessage>;
 
@@ -45,7 +45,7 @@ export type UnloadEntitiesMessage = EncodableType<
 export const encAddTasks = encObjectOf({
   type: encExact("addTasks"),
   id: encEntityId,
-  tasks: encArrayOf(encTask, { lengthPrecision: "u16" }),
+  tasks: encArrayOf(encTask, "u16"),
   /** Where in the list they go: at its end, if left out. */
   index: encOptional(encNumber("u16")),
 });
@@ -54,7 +54,7 @@ export type AddTasks = EncodableType<typeof encAddTasks>;
 export const encRemoveTasks = encObjectOf({
   type: encExact("removeTasks"),
   id: encEntityId,
-  ids: encArrayOf(encTaskId, { lengthPrecision: "u16" }),
+  ids: encArrayOf(encTaskId, "u16"),
 });
 export type RemoveTasks = EncodableType<typeof encRemoveTasks>;
 
@@ -64,7 +64,7 @@ export const encReorderTask = encObjectOf({
   taskId: encTaskId,
   index: encNumber("u16"),
 });
-export type ReorderTasks = EncodableType<typeof encReorderTask>;
+export type ReorderTask = EncodableType<typeof encReorderTask>;
 
 export const encSetTaskMode = encObjectOf({
   type: encExact("setTaskMode"),
@@ -122,7 +122,7 @@ export const encLoadMessage = encObjectOf({
   type: encExact("load"),
   snapshot: encWorldSnapshot,
 });
-export type TerrainMessage = EncodableType<typeof encLoadMessage>;
+export type LoadMessage = EncodableType<typeof encLoadMessage>;
 
 export const encServerMessage = encUnionOf(
   encInitMessage,

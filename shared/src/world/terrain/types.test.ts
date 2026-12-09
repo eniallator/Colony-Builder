@@ -82,19 +82,9 @@ describe("encRegionTiles", () => {
     );
   });
 
-  it("run-length encodes runs of the same tile", () => {
-    // The fixedrle mode, then 256 uniform tiles as a run of 255 and a run of 1.
-    expect(encRegionTiles.encode(uniform)).toEqual(
-      Uint8Array.of(3, 255, firstTile, 1, firstTile)
-    );
-  });
-
-  it("stores one byte per tile when no neighbours match", () => {
-    // The fixed mode, then every tile.
-    const encoded = encRegionTiles.encode(checkerboard);
-
-    expect(encoded).toHaveLength(1 + count);
-    expect(encoded[0]).toBe(2);
+  it("stores one byte per tile", () => {
+    expect(encRegionTiles.encode(uniform)).toHaveLength(count);
+    expect(encRegionTiles.encode(checkerboard)).toHaveLength(count);
   });
 
   it("rejects a region with the wrong number of tiles", () => {

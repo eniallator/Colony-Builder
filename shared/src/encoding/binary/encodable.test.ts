@@ -7,6 +7,7 @@ import {
   binaryEncodable,
   encArrayOf,
   encExact,
+  encFixedArrayOf,
   encNonEmptyArray,
   encNumber,
   encObjectOf,
@@ -355,7 +356,7 @@ describe("encArrayOf", () => {
 
   it("returns undefined when the length exceeds the remaining bytes", () => {
     expect(
-      bytesArray.decode(Uint8Array.of(0, 255, 255, 255, 255, 1))
+      bytesArray.decode(Uint8Array.of(255, 255, 255, 255, 1))
     ).toBeUndefined();
   });
 
@@ -365,19 +366,17 @@ describe("encArrayOf", () => {
   });
 
   it("passes the precisions on to the codec", () => {
-    const wide = encArrayOf(byte, { runPrecision: "u16" });
+    const narrow = encArrayOf(byte, "u8");
 
-    expect(wide.encode(Array<number>(300).fill(1))).toEqual(
-      Uint8Array.of(1, 1, 0, 0, 0, 0x2c, 0x01, 1)
-    );
+    expect(narrow.encode([7])).toEqual(Uint8Array.of(1, 7));
   });
 
   describe("with a fixed length", () => {
-    const triple = encArrayOf(byte, { fixedLength: 3 });
+    const triple = encFixedArrayOf(byte, 3);
 
     it("passes the length on to the codec", () => {
-      expect(triple.encode([1, 2, 3])).toEqual(Uint8Array.of(2, 1, 2, 3));
-      expect(triple.decode(Uint8Array.of(2, 4, 5, 6))).toEqual([4, 5, 6]);
+      expect(triple.encode([1, 2, 3])).toEqual(Uint8Array.of(1, 2, 3));
+      expect(triple.decode(Uint8Array.of(4, 5, 6))).toEqual([4, 5, 6]);
     });
 
     it("guards the length and every item", () => {

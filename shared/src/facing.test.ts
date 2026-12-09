@@ -62,18 +62,6 @@ describe("facingOf", () => {
       facingDirOf[first].copy().add(facingDirOf[second]).multiply(length);
 
     it.each(DIAGONALS)(
-      "gives an exact diagonal between %s and %s a facing at any length",
-      (first, second) => {
-        const wrong = LENGTHS.filter(length => {
-          const facing = facingOf(diagonal(first, second, length));
-          return facing !== first && facing !== second;
-        });
-
-        expect(wrong).toEqual([]);
-      }
-    );
-
-    it.each(DIAGONALS)(
       "gives an exact diagonal between %s and %s to the earlier facing",
       (first, second) => {
         const earlier = FACINGS.find(

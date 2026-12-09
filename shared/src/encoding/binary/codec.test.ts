@@ -6,6 +6,7 @@ import {
   codBoolean,
   codEntries,
   codExact,
+  codFixedArrayOf,
   codMapOf,
   codNumber,
   codObjectOf,
@@ -476,9 +477,7 @@ describe("codUInt", () => {
 describe("length precision", () => {
   it("is honoured by every length-prefixed codec", () => {
     expect(write(codStringOf("u8"), "a")).toEqual([1, 0x61]);
-    expect(
-      write(codArrayOf(codNumber.u8, { lengthPrecision: "u8" }), [1])
-    ).toEqual([0, 1, 1]);
+    expect(write(codArrayOf(codNumber.u8, "u8"), [1])).toEqual([1, 1]);
     expect(
       write(codEntries(codNumber.u8, codNumber.u8, "u8"), [[1, 2]])
     ).toEqual([1, 1, 2]);
@@ -593,146 +592,55 @@ describe("codObjectOf", () => {
 });
 
 describe("codArrayOf", () => {
-  const long = Array<number>(300).fill(1);
-
   describe("without a fixed length", () => {
     const arr = codArrayOf(codNumber.u8);
 
-    it("writes the dynamic mode, a u32 count, then the items", () => {
-      expect(write(arr, [])).toEqual([0, 0, 0, 0, 0]);
-      expect(write(arr, [1, 2])).toEqual([0, 2, 0, 0, 0, 1, 2]);
-    });
-
-    it("writes the rle mode, a u32 run count, then each run, when smaller", () => {
-      expect(write(arr, [5, 5, 5, 5, 5, 7])).toEqual([
-        ...[1, 2, 0, 0, 0],
-        ...[5, 5, 1, 7],
-      ]);
-    });
-
-    it("keeps the plain layout when run-length encoding is no smaller", () => {
-      // Both layouts take 9 bytes.
-      expect(write(arr, [5, 5, 5, 7])).toEqual([0, 4, 0, 0, 0, 5, 5, 5, 7]);
-    });
-
-    it("splits runs longer than the run precision allows", () => {
-      expect(write(arr, long)).toEqual([1, 2, 0, 0, 0, 255, 1, 45, 1]);
-      expect(read(arr, write(arr, long)).value).toEqual(long);
+    it("writes a u32 count, then every item", () => {
+      expect(write(arr, [])).toEqual([0, 0, 0, 0]);
+      expect(write(arr, [5, 5, 7])).toEqual([3, 0, 0, 0, 5, 5, 7]);
     });
 
     it("sizes exactly what it writes", () => {
-      for (const value of [[], [1, 2], [5, 5, 5, 5, 5, 7], long]) {
-        expect(arr.size(value)).toBe(write(arr, value).length);
-      }
+      expect(arr.size([1, 2])).toBe(write(arr, [1, 2]).length);
       expect(codArrayOf(codString).size(["a", "bc"])).toBe(
         write(codArrayOf(codString), ["a", "bc"]).length
       );
     });
 
-    it("round-trips both layouts, advancing the cursor past every item", () => {
-      expect(read(arr, [0, 2, 0, 0, 0, 1, 2])).toEqual({
+    it("reads the items back, advancing the cursor", () => {
+      expect(read(arr, [2, 0, 0, 0, 1, 2, 9])).toEqual({
         value: [1, 2],
-        pos: 7,
+        pos: 6,
       });
-      expect(read(arr, [1, 2, 0, 0, 0, 5, 5, 1, 7])).toEqual({
-        value: [5, 5, 5, 5, 5, 7],
-        pos: 9,
-      });
-      expect(read(arr, [1, 0, 0, 0, 0])).toEqual({ value: [], pos: 5 });
-    });
-
-    it("only merges values that are strictly equal", () => {
-      const objects = codArrayOf(codObjectOf({ a: codNumber.u8 }));
-
-      expect(write(objects, [{ a: 1 }, { a: 1 }, { a: 1 }])[0]).toBe(0);
     });
 
     it("throws when the count exceeds the remaining bytes", () => {
-      expect(() => read(arr, [0, 5, 0, 0, 0, 1])).toThrow(
-        "Array length exceeds remaining bytes"
-      );
-      expect(() => read(arr, [1, 5, 0, 0, 0, 1])).toThrow(
+      expect(() => read(arr, [5, 0, 0, 0, 1])).toThrow(
         "Array length exceeds remaining bytes"
       );
     });
 
-    it("throws for the fixed modes", () => {
-      expect(() => read(arr, [2, 1])).toThrow(
-        "Array mode fixed is not allowed"
-      );
-      expect(() => read(arr, [3, 1, 1])).toThrow(
-        "Array mode fixedRle is not allowed"
-      );
-    });
+    it("throws when the count overflows the length precision", () => {
+      const narrow = codArrayOf(codNumber.u8, "u8");
+      const long = Array.from({ length: 256 }, (_, i) => i);
 
-    it("throws for an unknown mode", () => {
-      expect(() => read(arr, [4])).toThrow("Unknown enum index");
+      expect(() => write(narrow, long)).toThrow(RangeError);
     });
   });
 
   describe("with a fixed length", () => {
-    const four = codArrayOf(codNumber.u8, { fixedLength: 4 });
+    const four = codFixedArrayOf(codNumber.u8, 4);
 
-    it("writes the fixed mode and the items with no count", () => {
-      expect(write(four, [1, 2, 3, 4])).toEqual([2, 1, 2, 3, 4]);
+    it("writes the items with no count", () => {
+      expect(write(four, [1, 2, 3, 4])).toEqual([1, 2, 3, 4]);
+      expect(four.size([1, 2, 3, 4])).toBe(4);
     });
 
-    it("writes the fixedrle mode and the runs when smaller", () => {
-      expect(write(four, [1, 1, 1, 1])).toEqual([3, 4, 1]);
-    });
-
-    it("keeps the plain layout when run-length encoding is no smaller", () => {
-      // Both layouts take 5 bytes.
-      expect(write(four, [5, 5, 5, 7])).toEqual([2, 5, 5, 5, 7]);
-    });
-
-    it("splits runs longer than the run precision allows", () => {
-      const wide = codArrayOf(codNumber.u8, { fixedLength: 300 });
-      const wider = codArrayOf(codNumber.u8, {
-        fixedLength: 300,
-        runPrecision: "u16",
-      });
-
-      expect(write(wide, long)).toEqual([3, 255, 1, 45, 1]);
-      expect(read(wide, [3, 255, 1, 45, 1]).value).toEqual(long);
-      expect(write(wider, long)).toEqual([3, 0x2c, 0x01, 1]);
-      expect(read(wider, [3, 0x2c, 0x01, 1]).value).toEqual(long);
-    });
-
-    it("sizes exactly what it writes", () => {
-      for (const value of [
-        [1, 2, 3, 4],
-        [1, 1, 1, 1],
-        [5, 5, 5, 7],
-      ]) {
-        expect(four.size(value)).toBe(write(four, value).length);
-      }
-      const strings = codArrayOf(codString, { fixedLength: 2 });
-      expect(strings.size(["a", "bc"])).toBe(
-        write(strings, ["a", "bc"]).length
-      );
-    });
-
-    it("round-trips both layouts, advancing the cursor past every item", () => {
-      expect(read(four, [2, 4, 5, 6, 7])).toEqual({
+    it("reads that many items", () => {
+      expect(read(four, [4, 5, 6, 7, 9])).toEqual({
         value: [4, 5, 6, 7],
-        pos: 5,
+        pos: 4,
       });
-      expect(read(four, [3, 3, 5, 1, 7])).toEqual({
-        value: [5, 5, 5, 7],
-        pos: 5,
-      });
-    });
-
-    it("does not consume bytes past the final run", () => {
-      expect(read(four, [3, 4, 1, 9, 9]).pos).toBe(3);
-    });
-
-    it("round-trips an empty array", () => {
-      const empty = codArrayOf(codNumber.u8, { fixedLength: 0 });
-
-      expect(write(empty, [])).toEqual([2]);
-      expect(read(empty, [2])).toEqual({ value: [], pos: 1 });
     });
 
     it("throws when writing the wrong number of items", () => {
@@ -744,53 +652,9 @@ describe("codArrayOf", () => {
     });
 
     it("throws when the items run past the end of the buffer", () => {
-      expect(() => read(four, [2, 1, 2])).toThrow(
+      expect(() => read(four, [1, 2])).toThrow(
         "Array length exceeds remaining bytes"
       );
-    });
-
-    it("throws when a run overshoots the fixed length", () => {
-      expect(() => read(four, [3, 5, 1])).toThrow(
-        "Run length exceeds remaining array length"
-      );
-    });
-
-    it("throws when the runs run past the end of the buffer", () => {
-      expect(() => read(four, [3, 3, 5])).toThrow(RangeError);
-    });
-
-    it("throws for the dynamic modes", () => {
-      expect(() => read(four, [0, 0, 0, 0, 0])).toThrow(
-        "Array mode dynamic is not allowed"
-      );
-      expect(() => read(four, [1, 0, 0, 0, 0])).toThrow(
-        "Array mode rle is not allowed"
-      );
-    });
-  });
-
-  describe("options", () => {
-    it("sets the width of the item and run count", () => {
-      const narrow = codArrayOf(codNumber.u8, { lengthPrecision: "u8" });
-
-      expect(write(narrow, [1])).toEqual([0, 1, 1]);
-      expect(write(narrow, [4, 4, 4, 4, 4, 4])).toEqual([1, 1, 6, 4]);
-      expect(read(narrow, [1, 1, 6, 4]).value).toEqual([4, 4, 4, 4, 4, 4]);
-    });
-
-    it("sets the width of each run length", () => {
-      const wide = codArrayOf(codNumber.u8, { runPrecision: "u16" });
-
-      expect(write(wide, long)).toEqual([1, 1, 0, 0, 0, 0x2c, 0x01, 1]);
-      expect(read(wide, [1, 1, 0, 0, 0, 0x2c, 0x01, 1]).value).toEqual(long);
-    });
-
-    it("throws when the run count overflows the length precision", () => {
-      const distinct = Array.from({ length: 256 }, (_, i) => i);
-
-      expect(() =>
-        write(codArrayOf(codNumber.u8, { lengthPrecision: "u8" }), distinct)
-      ).toThrow(RangeError);
     });
   });
 });
@@ -798,9 +662,10 @@ describe("codArrayOf", () => {
 describe("length precision reading", () => {
   it("reads every length-prefixed codec with a custom precision", () => {
     expect(read(codStringOf("u8"), [1, 0x61])).toEqual({ value: "a", pos: 2 });
-    expect(
-      read(codArrayOf(codNumber.u8, { lengthPrecision: "u16" }), [0, 1, 0, 9])
-    ).toEqual({ value: [9], pos: 4 });
+    expect(read(codArrayOf(codNumber.u8, "u16"), [1, 0, 9])).toEqual({
+      value: [9],
+      pos: 3,
+    });
     expect(
       read(codEntries(codNumber.u8, codNumber.u8, "u8"), [1, 1, 2])
     ).toEqual({

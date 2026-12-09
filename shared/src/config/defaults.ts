@@ -31,7 +31,7 @@ export const defaultDataConfig: DataConfig = {
   player: { speed: 7 },
   robot: { speed: 5 },
   conveyor: { speed: 2, centerSnapDistance: 0.08, spacing: 0.6 },
-  items: { pickupSqrRadius: 1 },
+  items: { pickupSqrRadius: 1, dropJitterRadius: 0.4 },
   entities: {
     bounds: {
       player: { width: 0.5, height: 0.5 },
@@ -60,6 +60,10 @@ export const defaultDataConfig: DataConfig = {
         ],
         outputs: [{ type: "mallet", count: 1 }],
       },
+      planks: {
+        inputs: [{ type: "split_logs", count: 2 }],
+        outputs: [{ type: "planks", count: 1 }],
+      },
       build_carpenter: {
         inputs: [
           { type: "split_logs", count: 8 },
@@ -71,6 +75,7 @@ export const defaultDataConfig: DataConfig = {
     },
     processors: {
       pile: { duration: 7, recipes: ["chop_log", "spin_twine", "mallet"] },
+      carpenter: { duration: 5, recipes: ["chop_log", "planks"] },
     },
     construction: {
       carpenter: { duration: 20, recipe: "build_carpenter" },

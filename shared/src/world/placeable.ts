@@ -31,7 +31,7 @@ type Creator = (world: World, position: Vector<2>, facing: Facing) => unknown;
 
 /** What puts each kind of thing into the world. */
 const creators: {
-  entity: Partial<Record<EntityType, Creator>>;
+  entity: Record<Extract<PlacedKind, { domain: "entity" }>["type"], Creator>;
   structure: Partial<Record<StructureType, Creator>>;
 } = {
   entity: {

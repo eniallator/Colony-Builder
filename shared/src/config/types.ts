@@ -1,4 +1,4 @@
-import type { NonEmptyArray } from "niall-utils";
+import type { NonEmptyArray } from "niall-utils/core";
 
 import { encBounds } from "../bounds/types.ts";
 import {
@@ -148,17 +148,16 @@ export const encDataConfig = encObjectOf({
   items: encObjectOf({
     /** How near, squared, an entity must be to pick an item up. */
     pickupSqrRadius: encFloat,
+    /** How far, in tiles along each axis, a dropped item may scatter. */
+    dropJitterRadius: encFloat,
   }),
 
   entities: encObjectOf({
     /** How large, in tiles, each type of entity of a fixed size is. */
-    bounds: encObjectOf({
-      player: encBounds,
-      robot: encBounds,
-      item: encBounds,
-      pile: encBounds,
-      carpenter: encBounds,
-    }),
+    bounds: encRecordOf(
+      encOneOf(allEntityTypes.filter(tpe => tpe !== "site")),
+      encBounds
+    ),
   }),
 
   tasks: encObjectOf({

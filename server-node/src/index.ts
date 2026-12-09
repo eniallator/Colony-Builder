@@ -2,10 +2,21 @@ import { createGame } from "@colony-builder/server-core";
 import { getDataConfig, SOCKET_PORT } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
+/** The most bytes a client may send in one message. */
+const MAX_MESSAGE_BYTES = 64 * 1024;
+
 const game = createGame();
-const server = new WebSocketServer({ port: SOCKET_PORT });
+const server = new WebSocketServer({
+  port: SOCKET_PORT,
+  maxPayload: MAX_MESSAGE_BYTES,
+  // Messages too small to be worth it are sent as they are.
+  perMessageDeflate: { threshold: 128, zlibDeflateOptions: { level: 1 } },
+});
 
 server.on("connection", socket => {
+  // The socket closes itself, and an error nothing hears ends the process.
+  socket.on("error", console.error);
+
   const session = game.connect({
     send: bytes => {
       if (socket.readyState === socket.OPEN) socket.send(bytes);
