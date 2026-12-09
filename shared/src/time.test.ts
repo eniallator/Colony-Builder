@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { encTime, type Time } from "./time.ts";
+import { defaultDataConfig } from "./config/index.ts";
+import { advanceTime, encTime, type Time } from "./time.ts";
 
 const time: Time = {
   start: 1.5,
@@ -27,5 +28,42 @@ describe("encTime", () => {
 
   it("rejects truncated bytes", () => {
     expect(encTime.decode(encTime.encode(time).slice(1))).toBeUndefined();
+  });
+});
+
+describe("advanceTime", () => {
+  const { maxDelta } = defaultDataConfig.time;
+  const startedAt = (now: number): Time => ({
+    start: now,
+    lastFrame: now,
+    now,
+    delta: 0,
+  });
+
+  it("moves the clock on to the time given, which is in milliseconds", () => {
+    const clock = startedAt(10);
+
+    advanceTime(clock, 10_000 + (maxDelta * 1000) / 2);
+
+    expect(clock.now).toBeCloseTo(10 + maxDelta / 2);
+    expect(clock.delta).toBeCloseTo(maxDelta / 2);
+  });
+
+  it("remembers where the clock was", () => {
+    const clock = startedAt(10);
+
+    advanceTime(clock, 10_000 + (maxDelta * 1000) / 2);
+
+    expect(clock.lastFrame).toBe(10);
+    expect(clock.start).toBe(10);
+  });
+
+  it("steps no further than the longest step at once", () => {
+    const clock = startedAt(10);
+
+    advanceTime(clock, 10_000 + 10 * maxDelta * 1000);
+
+    expect(clock.delta).toBe(maxDelta);
+    expect(clock.now).toBeCloseTo(10 + 10 * maxDelta);
   });
 });

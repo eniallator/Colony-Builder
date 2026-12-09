@@ -6,60 +6,8 @@ main {
   margin: 0;
   font-family: sans-serif;
   font-size: 16px;
-  font-weight: 400;
   line-height: 24px;
   color: #212529;
-  text-align: left;
-  --text-primary: #f8f9fa;
-  --bg-primary: #343a40;
-  --bg-secondary: #4b535c;
-}
-
-select,
-textarea,
-input:not([type="checkbox"]) {
-  width: 11rem;
-  border: 0;
-  font: inherit;
-  font-size: inherit;
-  padding: 0 0.5rem;
-  height: 1.75rem;
-}
-
-input[type="range"] {
-  padding: 0;
-  width: 12rem;
-}
-
-select,
-input[type="color"] {
-  width: 12rem;
-}
-
-.wrap-text {
-  max-width: 100%;
-  white-space: wrap;
-  word-wrap: break-word;
-  word-break: break-all;
-}
-
-select {
-  max-width: 100%;
-  overflow-x: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-input[type="color"] {
-  padding: 0;
-
-  &::-webkit-color-swatch-wrapper {
-    padding: 0;
-  }
-
-  &::-webkit-color-swatch {
-    border: none;
-  }
 }
 
 /* Each screen is a section of main, hidden unless main's data-screen names it.
@@ -110,22 +58,6 @@ main[data-screen="game"] > section[data-screen="game"] {
   pointer-events: none;
 }
 
-.when-fullscreen {
-  display: none;
-
-  main:fullscreen & {
-    display: initial;
-  }
-}
-
-.when-not-fullscreen {
-  display: initial;
-
-  main:fullscreen & {
-    display: none;
-  }
-}
-
 #credit {
   position: relative;
 
@@ -136,66 +68,15 @@ main[data-screen="game"] > section[data-screen="game"] {
     background-color: oklch(0.985 0 0);
     opacity: 0.9;
     position: absolute;
-    right: 0;
-    bottom: 0;
-  }
-}
-
-.icon {
-  width: 1em;
-  height: 1em;
-}
-
-button {
-  cursor: pointer;
-  font-size: inherit;
-  display: flex;
-  align-items: center;
-  color: var(--text-primary);
-  fill: var(--text-primary);
-  padding: 0.5rem 0.6rem;
-  font-weight: 400;
-  border-radius: 0.6rem;
-  border-width: 0;
-
-  &:focus {
-    border-width: 0;
-  }
-
-  &.primary {
-    background-color: #17a2b8;
-
-    &:hover {
-      background-color: #138496;
-    }
-
-    &:focus {
-      outline: #117a8b solid 2px;
-    }
-  }
-
-  &.secondary {
-    background-color: #6c757d;
-
-    &:hover {
-      background-color: #5a6268;
-    }
-
-    &:focus {
-      outline: #5a6268 solid 2px;
-    }
+    inset: auto 0 0 auto;
   }
 }
 
 .overlay-buttons {
   position: absolute;
-  bottom: 0.5rem;
-  right: 0.5rem;
-  left: 0.5rem;
+  inset: auto 0.5rem 0.75rem;
   font-size: 1.5rem;
-  margin-bottom: 0.25rem !important;
   display: flex;
-  justify-content: start;
   /* The row spans the width of the screen, so let clicks through to the canvas
      beneath it; only the buttons themselves take them. */
   pointer-events: none;
@@ -255,6 +136,7 @@ canvas {
 }
 
 .click-popover,
+.tooltip,
 #alert,
 #dialog {
   border: var(--px-border) solid var(--px-panel-lo);
@@ -271,6 +153,10 @@ canvas {
 .click-popover button,
 .overlay-buttons > button,
 #dialog button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   padding: 0.25rem 0.5rem;
   border: var(--px-border) solid var(--px-button-lo);
   border-image: var(--ui-button) 3 fill / var(--px-border);
@@ -308,14 +194,8 @@ canvas {
   margin: 0;
   padding: 0.25rem 0.5rem;
   overflow: visible;
-  border: var(--px-border) solid var(--px-panel-lo);
-  border-image: var(--ui-panel) 3 fill / var(--px-border);
-  background-color: var(--px-panel);
-  color: var(--px-text);
-  font: 16px / 1 var(--px-font);
-  -webkit-font-smoothing: none;
+  line-height: 1;
   white-space: nowrap;
-  image-rendering: pixelated;
   pointer-events: none;
 
   &::before,
@@ -325,74 +205,69 @@ canvas {
   }
 
   &::before {
-    --u: var(--art-px);
-    top: calc(100% + var(--px-border) - var(--u));
-    left: calc(var(--caret-x) - var(--u) * 5);
-    width: calc(var(--u) * 10);
-    height: calc(var(--u) * 5);
+    --caret-overlap: var(--art-px);
+    top: calc(100% + var(--px-border) - var(--caret-overlap));
+    left: calc(var(--caret-x) - var(--art-px) * 5);
+    width: calc(var(--art-px) * 10);
+    height: calc(var(--art-px) * 5);
     background-color: var(--px-outline);
     clip-path: polygon(
       0 0,
-      calc(var(--u) * 10) 0,
-      calc(var(--u) * 10) var(--u),
-      calc(var(--u) * 9) var(--u),
-      calc(var(--u) * 9) calc(var(--u) * 2),
-      calc(var(--u) * 8) calc(var(--u) * 2),
-      calc(var(--u) * 8) calc(var(--u) * 3),
-      calc(var(--u) * 7) calc(var(--u) * 3),
-      calc(var(--u) * 7) calc(var(--u) * 4),
-      calc(var(--u) * 6) calc(var(--u) * 4),
-      calc(var(--u) * 6) calc(var(--u) * 5),
-      calc(var(--u) * 4) calc(var(--u) * 5),
-      calc(var(--u) * 4) calc(var(--u) * 4),
-      calc(var(--u) * 3) calc(var(--u) * 4),
-      calc(var(--u) * 3) calc(var(--u) * 3),
-      calc(var(--u) * 2) calc(var(--u) * 3),
-      calc(var(--u) * 2) calc(var(--u) * 2),
-      var(--u) calc(var(--u) * 2),
-      var(--u) var(--u),
-      0 var(--u)
+      calc(var(--art-px) * 10) 0,
+      calc(var(--art-px) * 10) var(--art-px),
+      calc(var(--art-px) * 9) var(--art-px),
+      calc(var(--art-px) * 9) calc(var(--art-px) * 2),
+      calc(var(--art-px) * 8) calc(var(--art-px) * 2),
+      calc(var(--art-px) * 8) calc(var(--art-px) * 3),
+      calc(var(--art-px) * 7) calc(var(--art-px) * 3),
+      calc(var(--art-px) * 7) calc(var(--art-px) * 4),
+      calc(var(--art-px) * 6) calc(var(--art-px) * 4),
+      calc(var(--art-px) * 6) calc(var(--art-px) * 5),
+      calc(var(--art-px) * 4) calc(var(--art-px) * 5),
+      calc(var(--art-px) * 4) calc(var(--art-px) * 4),
+      calc(var(--art-px) * 3) calc(var(--art-px) * 4),
+      calc(var(--art-px) * 3) calc(var(--art-px) * 3),
+      calc(var(--art-px) * 2) calc(var(--art-px) * 3),
+      calc(var(--art-px) * 2) calc(var(--art-px) * 2),
+      var(--art-px) calc(var(--art-px) * 2),
+      var(--art-px) var(--art-px),
+      0 var(--art-px)
     );
   }
 
   &::after {
-    --u: var(--art-px);
-    top: calc(100% + var(--px-border) - var(--u) * 3);
-    left: calc(var(--caret-x) - var(--u) * 4);
-    width: calc(var(--u) * 8);
-    height: calc(var(--u) * 6);
+    --caret-overlap: calc(var(--art-px) * 3);
+    top: calc(100% + var(--px-border) - var(--caret-overlap));
+    left: calc(var(--caret-x) - var(--art-px) * 4);
+    width: calc(var(--art-px) * 8);
+    height: calc(var(--art-px) * 6);
     background-color: var(--px-panel);
     clip-path: polygon(
       0 0,
-      calc(var(--u) * 8) 0,
-      calc(var(--u) * 8) calc(var(--u) * 3),
-      calc(var(--u) * 7) calc(var(--u) * 3),
-      calc(var(--u) * 7) calc(var(--u) * 4),
-      calc(var(--u) * 6) calc(var(--u) * 4),
-      calc(var(--u) * 6) calc(var(--u) * 5),
-      calc(var(--u) * 5) calc(var(--u) * 5),
-      calc(var(--u) * 5) calc(var(--u) * 6),
-      calc(var(--u) * 3) calc(var(--u) * 6),
-      calc(var(--u) * 3) calc(var(--u) * 5),
-      calc(var(--u) * 2) calc(var(--u) * 5),
-      calc(var(--u) * 2) calc(var(--u) * 4),
-      var(--u) calc(var(--u) * 4),
-      var(--u) calc(var(--u) * 3),
-      0 calc(var(--u) * 3)
+      calc(var(--art-px) * 8) 0,
+      calc(var(--art-px) * 8) calc(var(--art-px) * 3),
+      calc(var(--art-px) * 7) calc(var(--art-px) * 3),
+      calc(var(--art-px) * 7) calc(var(--art-px) * 4),
+      calc(var(--art-px) * 6) calc(var(--art-px) * 4),
+      calc(var(--art-px) * 6) calc(var(--art-px) * 5),
+      calc(var(--art-px) * 5) calc(var(--art-px) * 5),
+      calc(var(--art-px) * 5) calc(var(--art-px) * 6),
+      calc(var(--art-px) * 3) calc(var(--art-px) * 6),
+      calc(var(--art-px) * 3) calc(var(--art-px) * 5),
+      calc(var(--art-px) * 2) calc(var(--art-px) * 5),
+      calc(var(--art-px) * 2) calc(var(--art-px) * 4),
+      var(--art-px) calc(var(--art-px) * 4),
+      var(--art-px) calc(var(--art-px) * 3),
+      0 calc(var(--art-px) * 3)
     );
   }
 
   /* Below its element, the caret is the other way up, on the top edge. */
   &[data-side="below"] {
-    &::before {
-      top: auto;
-      bottom: calc(100% + var(--px-border) - var(--art-px));
-      transform: scaleY(-1);
-    }
-
+    &::before,
     &::after {
       top: auto;
-      bottom: calc(100% + var(--px-border) - var(--art-px) * 3);
+      bottom: calc(100% + var(--px-border) - var(--caret-overlap));
       transform: scaleY(-1);
     }
   }
@@ -422,10 +297,6 @@ canvas {
     flex-direction: column;
     gap: 0.25rem;
   }
-
-  button {
-    justify-content: center;
-  }
 }
 
 .click-popover-title {
@@ -442,9 +313,7 @@ canvas {
 /* Says what the player is in the middle of, at the top of the screen. */
 #alert {
   position: absolute;
-  top: 0.5rem;
-  left: 0;
-  right: 0;
+  inset: 0.5rem 0 auto;
   width: fit-content;
   margin: 0 auto;
   display: flex;
@@ -462,338 +331,28 @@ canvas {
   }
 }
 
-.config-item {
-  display: flex;
-  justify-content: space-between;
-  clear: both;
-  font-weight: 400;
-  text-align: inherit;
-  white-space: nowrap;
-  background-color: transparent;
-  border: 0;
-
-  label {
-    white-space: wrap;
-  }
-
-  .file button {
-    width: 100%;
-
-    max-width: 100%;
-    white-space: wrap;
-    word-wrap: break-word;
-    word-break: break-all;
-
-    cursor: pointer;
-    font-size: inherit;
-    display: flex;
-    align-items: center;
-    color: var(--text-primary);
-    fill: var(--text-primary);
-    padding: 0.5rem 0.6rem;
-    font-weight: 400;
-    border-radius: 0.6rem;
-    border-width: 0;
-
-    background-color: #6c757d;
-
-    &:focus {
-      border-width: 0;
-
-      outline: #5a6268 solid 2px;
-    }
-
-    &:hover {
-      background-color: #5a6268;
-    }
-  }
-
-  table {
-    border-radius: 0.5rem;
-    width: 100%;
-    background-color: var(--bg-primary);
-    table-layout: fixed;
-    padding: 0.5rem;
-
-    thead tr {
-      max-width: 100%;
-      white-space: wrap;
-      word-wrap: break-word;
-      word-break: break-all;
-
-      th[title="row-select"] {
-        width: 1rem;
-      }
-    }
-
-    tr.selected:hover > td {
-      background-color: rgba(255, 255, 255, 0.25) !important;
-    }
-
-    tr.selected > td {
-      background-color: rgba(255, 255, 255, 0.2);
-    }
-
-    tr:last-child > td:first-child {
-      border-bottom-left-radius: 0.5rem;
-    }
-
-    tr:last-child > td:last-child {
-      border-bottom-right-radius: 0.5rem;
-    }
-
-    th {
-      text-align: center;
-      width: 5rem;
-
-      &.row-select {
-        width: 0.5rem;
-      }
-    }
-
-    td {
-      text-align: center;
-      border-top: 1px solid var(--bg-secondary);
-    }
-  }
-
-  ul {
-    padding: 0.5rem;
-    margin: 0;
-    list-style-type: none;
-
-    li {
-      margin: 0.25rem 0;
-      padding: 0.25rem 1rem;
-      border-radius: 0.5rem;
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      column-gap: 1rem;
-      background-color: var(--bg-primary);
-    }
-  }
-}
-
-.config-item .table,
-.config-item .list {
-  width: 100%;
-  background-color: var(--bg-secondary) !important;
-  border-radius: 0.25rem;
-  padding: 0.5rem 0;
-  display: flex;
-  flex-direction: column;
-
-  & > .heading {
-    margin: 0 1rem 0.5rem;
-    cursor: pointer;
-    color: white;
-    text-decoration: none !important;
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-
-    .collapsed & {
-      margin-bottom: 0;
-    }
-
-    .label {
-      white-space: wrap;
-    }
-
-    .caret {
-      width: 0;
-      height: 0;
-      display: inline-block;
-      border: 0.375rem solid transparent;
-      margin-bottom: 0.25rem;
-      border-bottom-color: #f8f9fa;
-
-      .collapsed & {
-        margin-top: 0.5rem;
-        border-top-color: #f8f9fa;
-        border-bottom-color: rgba(0, 0, 0, 0);
-      }
-    }
-  }
-
-  & > .container {
-    margin: 0 1rem;
-    position: relative;
-
-    .collapsed & {
-      display: none;
-    }
-  }
-
-  & > .container > .content {
-    max-width: calc(100%);
-    width: 100%;
-    overflow-x: auto;
-
-    input[data-selector] {
-      margin: 0;
-    }
-
-    input:not([type="checkbox"]),
-    select {
-      width: 5rem;
-      min-width: 5rem;
-      max-width: 5rem;
-      margin-left: 0;
-    }
-
-    input[type="checkbox"] {
-      margin-left: 0;
-    }
-  }
-
-  & > .container > .actions {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    margin-top: 0.5rem;
-    gap: 0.5rem;
-
-    button[data-action="delete"] {
-      cursor: pointer;
-      font-size: inherit;
-      display: flex;
-      align-items: center;
-      color: var(--text-primary);
-      fill: var(--text-primary);
-      padding: 0.5rem 0.6rem;
-      font-weight: 400;
-      border-radius: 0.6rem;
-      border-width: 0;
-      background-color: #6c757d;
-
-      &:focus {
-        border-width: 0;
-        outline: #5a6268 solid 2px;
-      }
-
-      &:hover {
-        background-color: #5a6268;
-      }
-    }
-
-    button[data-action="add"] {
-      cursor: pointer;
-      font-size: inherit;
-      display: flex;
-      align-items: center;
-      color: var(--text-primary);
-      fill: var(--text-primary);
-      padding: 0.5rem 0.6rem;
-      font-weight: 400;
-      border-radius: 0.6rem;
-      border-width: 0;
-      background-color: #17a2b8;
-
-      &:focus {
-        border-width: 0;
-        outline: #117a8b solid 2px;
-      }
-
-      &:hover {
-        background-color: #138496;
-      }
-    }
-  }
-}
-
 dialog {
   position: relative;
   max-width: unset;
   width: clamp(26rem, 50vw, 35rem);
   padding: 0;
-  border: 0;
-  border-radius: 0.5rem;
-  background-color: var(--bg-primary);
 
   &::backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background-color: black;
-    opacity: 0.5;
+    background-color: rgb(0 0 0 / 0.5);
   }
 
   form {
-    color: var(--text-primary);
+    color: #f8f9fa;
   }
-}
-
-.width-narrow {
-  display: none;
-}
-.width-large {
-  display: initial;
 }
 
 @media (max-width: 440px) {
-  .width-narrow {
-    display: initial;
-  }
-  .width-large {
-    display: none;
-  }
-
   dialog {
     width: 100%;
-    border-radius: 0;
   }
 
   .dialog-actions {
     font-size: 1.5rem;
-  }
-
-  #cfg-outer > *:not(:first-child) {
-    margin-top: 1.5rem !important;
-  }
-
-  .config-item {
-    display: flex;
-    flex-direction: column;
-    row-gap: 0.5rem;
-    align-items: stretch;
-
-    input,
-    textarea,
-    select {
-      width: unset;
-      max-width: unset;
-    }
-
-    input[type="checkbox"] {
-      width: fit-content;
-    }
-
-    .list input[type="checkbox"],
-    .table input[type="checkbox"] {
-      width: unset;
-      min-width: 3rem;
-    }
-  }
-}
-
-#cfg-outer {
-  border: 0;
-  max-width: 100%;
-  max-height: calc(100vh - 13rem);
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0.75rem 1.5rem 1rem;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-
-  & > :not(:first-child) {
-    margin-top: 1rem;
   }
 }
 
@@ -805,7 +364,6 @@ dialog {
 
     button {
       flex: 1;
-      justify-content: center;
       padding: 0.75rem 1.5rem;
       border: 0 solid var(--px-outline);
       border-bottom-width: var(--art-px);
@@ -843,7 +401,6 @@ dialog {
 
     button {
       flex-direction: column;
-      justify-content: center;
       row-gap: 0.25rem;
       border-color: var(--px-panel-lo);
       border-image-source: var(--ui-panel);
@@ -885,30 +442,41 @@ dialog {
     margin: 0 1.5rem 1rem;
   }
 
-  ol {
-    max-height: min(20rem, calc(100vh - 22rem));
+  ol,
+  ul {
     margin: 0;
     padding: 0.75rem 1.5rem 1rem;
     overflow-y: auto;
     list-style-type: none;
+  }
+
+  /* The box of a row, in either list. */
+  ol li,
+  ul .item-body,
+  .empty {
+    display: flex;
+    align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.25rem 0.75rem;
+    border: var(--art-px) solid var(--px-outline);
+    background-color: var(--px-panel-lo);
+  }
+
+  ol li,
+  .empty {
+    margin: 0.25rem 0;
+  }
+
+  .empty {
+    justify-content: center;
+  }
+
+  ol {
+    max-height: min(20rem, calc(100vh - 22rem));
 
     /* Dimmed while the robot isn't working through it. */
     &.resting {
       opacity: 0.55;
-    }
-
-    li {
-      display: flex;
-      align-items: center;
-      column-gap: 0.75rem;
-      margin: 0.25rem 0;
-      padding: 0.25rem 0.75rem;
-      border: var(--art-px) solid var(--px-outline);
-      background-color: var(--px-panel-lo);
-    }
-
-    .empty {
-      justify-content: center;
     }
 
     .handle {
@@ -926,7 +494,9 @@ dialog {
     display: block;
     box-sizing: border-box;
     width: calc(100% - 3rem);
+    height: 1.75rem;
     margin: 0.75rem 1.5rem 0;
+    padding: 0 0.5rem;
     border: var(--art-px) solid var(--px-outline);
     border-radius: 0;
     background-color: var(--px-panel-lo);
@@ -936,25 +506,6 @@ dialog {
 
   ul {
     max-height: min(20rem, calc(100vh - 16rem));
-    margin: 0;
-    padding: 0.75rem 1.5rem 1rem;
-    overflow-y: auto;
-    list-style-type: none;
-
-    .item-body,
-    .empty {
-      display: flex;
-      align-items: center;
-      column-gap: 0.75rem;
-      padding: 0.25rem 0.75rem;
-      border: var(--art-px) solid var(--px-outline);
-      background-color: var(--px-panel-lo);
-    }
-
-    .empty {
-      justify-content: center;
-      margin: 0.25rem 0;
-    }
 
     .item {
       --item-color: #6c757d;
@@ -1005,11 +556,7 @@ dialog {
            background: the item's colour in dark grey, or in light grey. */
         .item-body {
           --grey: #3a3a3a;
-          --background: color-mix(
-            in srgb,
-            var(--item-color, #6c757d) 70%,
-            var(--grey)
-          );
+          --background: color-mix(in srgb, var(--item-color) 70%, var(--grey));
           --shadow: color-mix(in srgb, var(--background), black 45%);
           --highlight: color-mix(in srgb, var(--background), white 30%);
           --bevel: calc(var(--art-px) * 2);
@@ -1018,7 +565,6 @@ dialog {
           width: 100%;
           /* The bevel is drawn over the padding, so this keeps the row's size. */
           padding: calc(0.25rem + var(--bevel)) calc(0.75rem + var(--bevel));
-          border: var(--art-px) solid var(--px-outline);
           background-color: var(--background);
           box-shadow:
             inset var(--bevel) var(--bevel) 0 var(--shadow),
@@ -1037,12 +583,12 @@ dialog {
         /* Bare, and stretched over the whole of the recipe. */
         .choose {
           flex-basis: 100%;
+          justify-content: flex-start;
           padding: 0;
           border: 0;
           border-image: none;
           background: none;
           color: inherit;
-          cursor: pointer;
 
           &::after {
             content: "";
@@ -1079,11 +625,10 @@ dialog {
           border-image: none;
           background-color: color-mix(
             in srgb,
-            var(--item-color, #6c757d) 25%,
+            var(--item-color) 25%,
             var(--px-panel-lo)
           );
           color: inherit;
-          cursor: pointer;
           opacity: 0.6;
 
           &.met {
@@ -1093,7 +638,7 @@ dialog {
           &:hover:enabled {
             background-color: color-mix(
               in srgb,
-              var(--item-color, #6c757d) 55%,
+              var(--item-color) 55%,
               var(--px-panel-lo)
             );
           }
@@ -1111,7 +656,6 @@ dialog {
       .drop {
         position: relative;
         flex: none;
-        justify-content: center;
         width: calc(var(--art-px) * 12 + var(--px-border) * 2);
         /* Over its neighbour's edge, leaving a single line between them. */
         margin-left: calc(var(--art-px) * -1);
@@ -1205,20 +749,11 @@ dialog {
 }
 
 #dialog .dialog-actions {
-  height: auto;
-  border-top: var(--art-px) solid var(--px-outline);
-  background-color: var(--px-panel);
-}
-
-.dialog-actions {
-  border-top: 1px solid #6c757d;
-  max-width: 100%;
-  height: 2.1rem;
-  padding: 1rem 1.5rem;
-  background-color: var(--bg-primary);
   position: sticky;
   bottom: 0;
   display: flex;
   justify-content: space-between;
-  flex-direction: row;
+  padding: 1rem 1.5rem;
+  border-top: var(--art-px) solid var(--px-outline);
+  background-color: var(--px-panel);
 }

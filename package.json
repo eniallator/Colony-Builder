@@ -49,7 +49,7 @@
     "lint": "oxlint -c .oxlintrc.json scripts && pnpm -r --no-sort --no-bail lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "findissues": "pnpm typecheck && pnpm lint && pnpm format:check",
+    "findissues": "tsc -p scripts && oxlint -c .oxlintrc.json scripts && pnpm -r --no-sort --no-bail findissues && pnpm format:check",
     "lib-docs": "node scripts/lib-docs.ts",
     "atlas": "node scripts/generate-atlas.ts",
     "atlas:check": "node scripts/generate-atlas.ts --strict",

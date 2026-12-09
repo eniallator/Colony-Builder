@@ -1,4 +1,5 @@
 import {
+  advanceTime,
   defaultDataConfig,
   encClientMessage,
   encServerMessage,
@@ -13,6 +14,7 @@ import {
   type EntityId,
   type RegionId,
   type ServerMessage,
+  type Time,
   type WorldGenerator,
 } from "@colony-builder/shared";
 import { raise, type NonEmptyArray } from "niall-utils/core";
@@ -52,8 +54,14 @@ const flatGenerator: WorldGenerator = () => ({
 
 const createTestGame = () => createGame(flatGenerator, config);
 
+const clocks = new WeakMap<Game, Time>();
+
+/** Runs one tick of `DT` seconds, on a clock of its own for each game. */
 const tick = (game: Game) => {
-  game.tick(DT);
+  const time = clocks.get(game) ?? { start: 0, lastFrame: 0, now: 0, delta: 0 };
+  clocks.set(game, time);
+  advanceTime(time, (time.now + DT) * 1000);
+  game.tick(time);
 };
 
 const connect = (game: Game): Client => {
@@ -157,20 +165,6 @@ describe("connections", () => {
     const [init] = connect(game).received;
 
     expect(init?.type === "init" && init.time.now).toBeCloseTo(2 * DT);
-  });
-
-  it("steps no further than MAX_DT at once", () => {
-    const game = createTestGame();
-    game.tick(10 * defaultDataConfig.time.maxDelta);
-
-    const [init] = connect(game).received;
-
-    expect(init?.type === "init" && init.time.delta).toBeCloseTo(
-      defaultDataConfig.time.maxDelta
-    );
-    expect(init?.type === "init" && init.time.now).toBeCloseTo(
-      defaultDataConfig.time.maxDelta
-    );
   });
 
   it("gives each player a different id", () => {

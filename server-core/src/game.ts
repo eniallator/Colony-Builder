@@ -7,6 +7,7 @@ import {
   World,
   type DataConfig,
   type ServerMessage,
+  type Time,
   type WorldGenerator,
 } from "@colony-builder/shared";
 
@@ -27,7 +28,7 @@ export interface PlayerSession {
 
 export interface Game {
   connect: (connection: Connection) => PlayerSession;
-  tick: (dt: number) => void;
+  tick: (time: Time) => void;
 }
 
 const randomSeed = (): string => Math.random().toString(36).slice(2);
@@ -76,10 +77,8 @@ export const createGame = (
       };
     },
 
-    tick: dt => {
-      state.time.lastFrame = state.time.now;
-      state.time.delta = Math.min(dt, config.time.maxDelta);
-      state.time.now += state.time.delta;
+    tick: time => {
+      state.time = time;
 
       for (const system of serverSystems) system(state);
 

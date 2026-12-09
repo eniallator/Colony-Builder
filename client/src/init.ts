@@ -1,4 +1,4 @@
-import { getDataConfig, hasDataConfig } from "@colony-builder/shared";
+import { advanceTime, hasDataConfig } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
@@ -62,14 +62,7 @@ const animate = () => {
       updateCanvasBounds(canvas);
     }
 
-    const { time } = appCtx;
-    time.lastFrame = time.now;
-    time.now = Date.now() / 1000;
-    // Capped, so a long pause isn't stepped through at once.
-    time.delta = Math.min(
-      time.now - time.lastFrame,
-      getDataConfig().time.maxDelta
-    );
+    advanceTime(appCtx.time, Date.now());
 
     frame(state, appCtx);
     appCtx.keyboard.endFrame();

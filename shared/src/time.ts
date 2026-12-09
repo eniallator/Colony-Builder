@@ -1,3 +1,4 @@
+import { getDataConfig } from "./config/index.ts";
 import {
   encNumber,
   encObjectOf,
@@ -12,3 +13,17 @@ export const encTime = encObjectOf({
   delta: encNumber("f64"),
 });
 export type Time = EncodableWritableType<typeof encTime>;
+
+/**
+ * Moves `time` on to `nowMs`, a time in milliseconds such as `Date.now()`. The
+ * step is no more than the config's `maxDelta`, so a long pause isn't stepped
+ * through at once.
+ */
+export const advanceTime = (time: Time, nowMs: number): void => {
+  time.lastFrame = time.now;
+  time.now = nowMs / 1000;
+  time.delta = Math.min(
+    time.now - time.lastFrame,
+    getDataConfig().time.maxDelta
+  );
+};

@@ -18,6 +18,7 @@
     "@types/ws": "^8.18.2"
   },
   "scripts": {
+    "findissues": "pnpm typecheck && pnpm lint",
     "lint": "oxlint -c ../.oxlintrc.json src",
     "start": "node src/index.ts",
     "typecheck": "tsc",

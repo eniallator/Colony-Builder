@@ -30,6 +30,7 @@
   },
   "scripts": {
     "build": "webpack",
+    "findissues": "pnpm typecheck && pnpm lint",
     "lint": "oxlint -c ../.oxlintrc.json src worker testing",
     "typecheck": "tsc -p tsconfig.src.json && tsc -p tsconfig.worker.json",
     "watch": "webpack --watch"

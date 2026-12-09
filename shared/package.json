@@ -20,6 +20,7 @@
     "jsdom": "^31.0.1"
   },
   "scripts": {
+    "findissues": "pnpm typecheck && pnpm lint",
     "lint": "oxlint -c ../.oxlintrc.json src testing",
     "typecheck": "tsc"
   }

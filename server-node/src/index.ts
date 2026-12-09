@@ -1,5 +1,10 @@
 import { createGame } from "@colony-builder/server-core";
-import { getDataConfig, SOCKET_PORT } from "@colony-builder/shared";
+import {
+  advanceTime,
+  getDataConfig,
+  SOCKET_PORT,
+  type Time,
+} from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
 /** The most bytes a client may send in one message. */
@@ -32,11 +37,10 @@ server.on("connection", socket => {
   socket.on("close", session.disconnect);
 });
 
-let last = Date.now();
+const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
 const tick = () => {
-  const now = Date.now();
-  game.tick((now - last) / 1000);
-  last = now;
+  advanceTime(time, Date.now());
+  game.tick(time);
   setTimeout(tick, 1000 / getDataConfig().time.tps);
 };
 tick();
