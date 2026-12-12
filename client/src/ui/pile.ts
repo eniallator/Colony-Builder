@@ -45,7 +45,7 @@ const renderRecipes = (
 
   const held = world.entities.optGet(id, "inventory")?.items ?? {};
   const { list, end, progress } = getRecipeElements();
-  progress.hidden = process.type !== "active";
+  progress.classList.toggle("idle", process.type !== "active");
   progress.value = process.type === "active" ? process.progress : 0;
   const own =
     (playerId != null
@@ -182,8 +182,8 @@ export const recipesTab: DialogTab = {
   id: "recipes",
   label: "Recipes",
   html: `<ul></ul>
-    <progress max="1" value="0" hidden></progress>
     <div class="recipe-controls">
+      <progress max="1" value="0" class="idle"></progress>
       <button type="button" class="end-process">Clear</button>
     </div>`,
   render: renderRecipes,

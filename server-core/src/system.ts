@@ -3,11 +3,13 @@ import {
   facingOf,
   getDataConfig,
   moveItems,
+  portsAt,
+  portsOf,
   predictionSystems,
   type System,
 } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
-import { Vector } from "vectyped";
+import type { Vector } from "vectyped";
 
 import { portSystem, processSystem } from "./process/index.ts";
 import type { State } from "./state.ts";
@@ -33,7 +35,8 @@ export const pickupSystem: ServerSystem = ({ world }) => {
     }
   }
 
-  // A player takes what's near them.
+  // A player takes what's near them, except what lies on a belt or at a port,
+  // which is the belt's to carry in.
   const players = world.entities
     .query("inventory", "type", "position")
     .filter(id => world.entities.get(id, "type") === "player")
@@ -42,7 +45,10 @@ export const pickupSystem: ServerSystem = ({ world }) => {
       return {
         id,
         spot: position,
-        reaches: (at: Vector<2>) => position.sqrDistTo(at) <= pickupSqrRadius,
+        reaches: (at: Vector<2>) =>
+          position.sqrDistTo(at) <= pickupSqrRadius &&
+          world.structures.structureAt(at.x(), at.y(), "conveyor") == null &&
+          portsAt(world, at).length === 0,
       };
     });
 
@@ -53,18 +59,12 @@ export const pickupSystem: ServerSystem = ({ world }) => {
       if (world.entities.get(id, "process").type !== "queued") return [];
 
       const { facing } = world.entities.get(id, "result");
-      const { width, height } = world.entities.get(id, "bounds");
-      const ahead = facingDirOf[facing];
-      // Facing right, the port is the top left tile. Turned, it moves round.
-      const across = Vector.create(-ahead.y(), ahead.x());
-      const spot = world.entities
-        .get(id, "position")
-        .copy()
-        .add(
-          ahead.copy().multiply((1 - width) / 2),
-          across.multiply((1 - height) / 2)
-        );
-      const feeder = spot.copy().sub(ahead).toArray();
+      const { input: spot } = portsOf(
+        world.entities.get(id, "position"),
+        world.entities.get(id, "bounds"),
+        facing
+      );
+      const feeder = spot.copy().sub(facingDirOf[facing]).toArray();
       const belt = world.structures.structureAt(...feeder, "conveyor");
       if (belt?.data.facing !== facing) return [];
 

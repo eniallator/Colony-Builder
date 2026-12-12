@@ -1,7 +1,10 @@
+import { typedKeys } from "niall-utils/data";
 import { Vector } from "vectyped";
 
 import type { Bounds } from "../bounds/types.ts";
 import { facingDirOf, turnsOf, type Facing } from "../facing.ts";
+import type { EntityId } from "../world/entity/types.ts";
+import type { World } from "../world/index.ts";
 
 /** Where a building's belts meet it, as the centres of the tiles they use. */
 export interface Ports {
@@ -35,4 +38,41 @@ export const portsOf = (
       facingDirOf[facing]
     ),
   };
+};
+
+/** The ports of the processor `id`, a building or a site, if it is one. */
+export const portsOfEntity = (
+  world: World,
+  id: EntityId
+): Ports | undefined => {
+  const facing =
+    world.entities.optGet(id, "facing") ??
+    world.entities.optGet(id, "result")?.facing;
+  return world.entities.optGet(id, "process") != null && facing != null
+    ? portsOf(
+        world.entities.get(id, "position"),
+        world.entities.get(id, "bounds"),
+        facing
+      )
+    : undefined;
+};
+
+/** Every port whose tile `point` is on, and the processor it belongs to. */
+export const portsAt = (
+  world: World,
+  point: Vector<2>
+): { id: EntityId; port: keyof Ports }[] => {
+  const tile = point.copy().floor();
+  // Wide enough to reach a processor standing beside a port outside it.
+  return world.lookup
+    .overlapping(point, { width: 3, height: 3 })
+    .flatMap(occupant => {
+      if (occupant.domain !== "entity") return [];
+      const ports = portsOfEntity(world, occupant.id);
+      return ports == null
+        ? []
+        : typedKeys(ports)
+            .filter(port => ports[port].copy().floor().equals(tile))
+            .map(port => ({ id: occupant.id, port }));
+    });
 };

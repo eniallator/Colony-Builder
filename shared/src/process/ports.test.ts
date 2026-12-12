@@ -1,8 +1,102 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
+import { defaultDataConfig } from "../config/index.ts";
 import { FACINGS } from "../facing.ts";
-import { portsOf } from "./ports.ts";
+import { createSite } from "../world/entity/site.ts";
+import { World } from "../world/index.ts";
+import { portsAt, portsOf, portsOfEntity } from "./ports.ts";
+import { IDLE_PROCESS } from "./types.ts";
+
+describe("portsOfEntity and portsAt", () => {
+  const building = (facing: (typeof FACINGS)[number]) => {
+    const world = new World();
+    const id = world.entities.spawn({
+      type: "carpenter",
+      position: centre.copy(),
+      bounds: defaultDataConfig.entities.bounds.carpenter,
+      facing,
+      process: IDLE_PROCESS,
+    });
+    return { world, id };
+  };
+
+  it("gives a building the ports its position, bounds and facing say", () => {
+    const { world, id } = building("down");
+
+    expect(portsOfEntity(world, id)).toEqual(
+      portsOf(centre, defaultDataConfig.entities.bounds.carpenter, "down")
+    );
+  });
+
+  it("gives a site the ports of what it will be", () => {
+    const world = new World();
+    const site = createSite(world, centre.copy(), {
+      type: "carpenter",
+      facing: "up",
+    });
+
+    expect(portsOfEntity(world, site)).toEqual(
+      portsOf(centre, defaultDataConfig.entities.bounds.carpenter, "up")
+    );
+  });
+
+  it("gives nothing to what has no process", () => {
+    const { world, id } = building("right");
+    world.entities.delete(id, "process");
+
+    expect(portsOfEntity(world, id)).toBeUndefined();
+  });
+
+  it("gives nothing to what faces no way", () => {
+    const { world, id } = building("right");
+    world.entities.delete(id, "facing");
+
+    expect(portsOfEntity(world, id)).toBeUndefined();
+  });
+
+  it.each(FACINGS)(
+    "finds each port by a point on its tile, facing %s",
+    facing => {
+      const { world, id } = building(facing);
+      world.indexEntities();
+      const ports = portsOf(
+        centre,
+        defaultDataConfig.entities.bounds.carpenter,
+        facing
+      );
+
+      expect(portsAt(world, ports.input.copy().add(0.2))).toEqual([
+        { id, port: "input" },
+      ]);
+      expect(portsAt(world, ports.output.copy().sub(0.2))).toEqual([
+        { id, port: "output" },
+      ]);
+    }
+  );
+
+  it("finds nothing away from the ports", () => {
+    const { world } = building("right");
+    // Neither a belt nor an entity with no ports has any, beside the point.
+    const beside = centre.copy().add(1.5);
+    world.structures.addStructureAt(...beside.toArray(), {
+      type: "conveyor",
+      data: {
+        facing: "right",
+        length: defaultDataConfig.world.subRegionSideLength,
+      },
+    });
+    world.entities.spawn({
+      type: "item",
+      position: beside.copy(),
+      bounds: defaultDataConfig.entities.bounds.item,
+    });
+    world.indexEntities();
+
+    expect(portsAt(world, centre.copy().add([0.5, 0.5]))).toEqual([]);
+    expect(portsAt(world, centre.copy().add(20))).toEqual([]);
+  });
+});
 
 const bounds = { width: 2, height: 2 };
 const centre = Vector.create(10, 10);

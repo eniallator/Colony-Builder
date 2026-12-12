@@ -707,8 +707,37 @@ dialog {
 
 #dialog .recipe-controls {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 1rem;
   margin: 0 1.5rem 0.75rem;
+
+  /* A sunken track, filled as the work is done. */
+  progress {
+    flex: 1;
+    height: calc(var(--art-px) * 6);
+    appearance: none;
+    border: var(--art-px) solid var(--px-outline);
+    background-color: var(--px-panel-lo);
+
+    /* Greyed out while nothing is being worked, but still there to hold its place. */
+    &.idle {
+      opacity: 0.4;
+      filter: grayscale(1);
+    }
+
+    &::-webkit-progress-bar {
+      background-color: var(--px-panel-lo);
+    }
+
+    &::-webkit-progress-value {
+      background-color: var(--px-button);
+    }
+
+    &::-moz-progress-bar {
+      background-color: var(--px-button);
+    }
+  }
 }
 
 /* The lists' scrollbars: a button sliding along a sunken track. Setting

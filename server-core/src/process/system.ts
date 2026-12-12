@@ -5,7 +5,7 @@ import {
   IDLE_PROCESS,
   isBuilding,
   moveItems,
-  portsOf,
+  portsOfEntity,
   TILE_BOUNDS,
 } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
@@ -35,12 +35,7 @@ export const processSystem: ServerSystem = ({ world }) => {
     }
 
     const position = world.entities.get(id, "position");
-    const bounds = world.entities.optGet(id, "bounds");
-    const facing = world.entities.optGet(id, "facing");
-    const dropAt =
-      bounds != null && facing != null && isBuilding(world, id)
-        ? portsOf(position, bounds, facing).output
-        : position;
+    const dropAt = portsOfEntity(world, id)?.output ?? position;
     for (const item of getRecipe(process.recipe).outputs) {
       dropItem(item, dropAt, world, id);
     }
@@ -58,19 +53,17 @@ export const processSystem: ServerSystem = ({ world }) => {
 export const portSystem: ServerSystem = ({ world }) => {
   const { portRuns } = getDataConfig().conveyor;
 
-  for (const id of world.entities.query("process", "facing", "bounds")) {
+  for (const id of world.entities.query("process", "inventory")) {
     const process = world.entities.get(id, "process");
-    if (process.type === "idle" || !isBuilding(world, id)) continue;
+    const ports = portsOfEntity(world, id);
+    if (process.type === "idle" || ports == null || !isBuilding(world, id)) {
+      continue;
+    }
 
     const { inputs } = getRecipe(process.recipe);
     const inventory = world.entities.get(id, "inventory");
-    const { input } = portsOf(
-      world.entities.get(id, "position"),
-      world.entities.get(id, "bounds"),
-      world.entities.get(id, "facing")
-    );
 
-    for (const occupant of world.lookup.overlapping(input, TILE_BOUNDS)) {
+    for (const occupant of world.lookup.overlapping(ports.input, TILE_BOUNDS)) {
       if (
         occupant.domain !== "entity" ||
         world.entities.optGet(occupant.id, "conveyable") == null

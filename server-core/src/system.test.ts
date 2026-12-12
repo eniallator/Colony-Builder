@@ -7,7 +7,9 @@ import {
   facingDirOf,
   FACINGS,
   getRecipe,
+  IDLE_PROCESS,
   itemTypes,
+  portsOfEntity,
   selfMovementSystem,
   World,
   type EntityId,
@@ -330,6 +332,56 @@ describe("pickupSystem", () => {
     runPickup(world);
 
     expect(world.entities.flushDirtyEntities()).toEqual([]);
+  });
+
+  describe("of what a belt carries", () => {
+    const belt = (world: World, at: Vector<2>) => {
+      world.structures.addStructureAt(...at.toArray(), {
+        type: "conveyor",
+        data: {
+          facing: "right",
+          length: defaultDataConfig.world.subRegionSideLength,
+        },
+      });
+    };
+
+    it("leaves what lies on a belt", () => {
+      const world = new World();
+      const player = createPlayer(world, here.copy());
+      belt(world, here.copy().floor().add(0.5));
+      const item = createItem(world, itemOf(1), here.copy());
+
+      runPickup(world);
+
+      expect(
+        world.entities.get(player, "inventory").items[itemType]
+      ).toBeUndefined();
+      expect(world.entities.optGet(item, "position")).toBeDefined();
+    });
+
+    it.each(["input", "output"] as const)(
+      "leaves what lies at a building's %s port",
+      port => {
+        const world = new World();
+        const building = world.entities.spawn({
+          type: "carpenter",
+          position: here.copy(),
+          bounds: defaultDataConfig.entities.bounds.carpenter,
+          facing: "right",
+          process: IDLE_PROCESS,
+        });
+        const at = portsOfEntity(world, building)?.[port] ?? Vector.zero(2);
+        const player = createPlayer(world, at.copy());
+        const item = createItem(world, itemOf(1), at.copy());
+
+        runPickup(world);
+
+        expect(
+          world.entities.get(player, "inventory").items[itemType]
+        ).toBeUndefined();
+        expect(world.entities.optGet(item, "position")).toBeDefined();
+      }
+    );
   });
 
   describe("by a site", () => {
