@@ -10,9 +10,8 @@ import {
 } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
 
-import type { ServerSystem } from "../system.ts";
-import { workDurationOf } from "../task/helpers.ts";
-import { pacedBy } from "./pace.ts";
+import type { ServerSystem } from "../system/types.ts";
+import { pacedBy, workDurationOf } from "./pace.ts";
 
 /**
  * Finishes each process whose work is done. A site becomes what it was building,

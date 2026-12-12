@@ -23,7 +23,7 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import type { ServerSystem } from "../system.ts";
+import type { ServerSystem } from "../system/types.ts";
 import { portSystem, processSystem } from "./system.ts";
 
 const recipe = findRecipeId();

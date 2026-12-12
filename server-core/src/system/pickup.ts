@@ -1,21 +1,8 @@
-import {
-  facingOf,
-  getDataConfig,
-  moveItems,
-  portsAt,
-  predictionSystems,
-  type System,
-} from "@colony-builder/shared";
+import { getDataConfig, moveItems, portsAt } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
 import type { Vector } from "vectyped";
 
-import { portSystem, processSystem } from "./process/index.ts";
-import type { State } from "./state.ts";
-import { taskSystem } from "./task/index.ts";
-
-export type ServerSystem = System<State>;
-// no-named-type: this is the name; taking the parameter keeps the two in step.
-export type ServerSystemContext = Parameters<ServerSystem>[0];
+import type { ServerSystem } from "./types.ts";
 
 export const pickupSystem: ServerSystem = ({ world }) => {
   const { pickupSqrRadius } = getDataConfig().items;
@@ -77,33 +64,3 @@ export const pickupSystem: ServerSystem = ({ world }) => {
     }
   }
 };
-
-/**
- * Turns each entity which has moved to face the way it went. Only dirty
- * entities are looked at, as moving one makes it dirty.
- */
-export const facingSystem: ServerSystem = ({ world, lastPositions }) => {
-  for (const id of world.entities.peekDirtyEntities()) {
-    const position = world.entities.optGet(id, "position");
-    // Gone, or it doesn't face any way.
-    if (position == null || world.entities.optGet(id, "facing") == null) {
-      lastPositions.delete(id);
-      continue;
-    }
-
-    const last = lastPositions.get(id);
-    lastPositions.set(id, position.copy());
-    const facing =
-      last != null ? facingOf(position.copy().sub(last)) : undefined;
-    if (facing != null) world.entities.add(id, "facing", facing);
-  }
-};
-
-export const serverSystems: ServerSystem[] = [
-  ...predictionSystems(taskSystem),
-  processSystem,
-  portSystem,
-  pickupSystem,
-  // Last, to see where everything has moved to.
-  facingSystem,
-];

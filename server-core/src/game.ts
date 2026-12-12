@@ -11,10 +11,9 @@ import {
   type WorldGenerator,
 } from "@colony-builder/shared";
 
-import { messageHandler } from "./message/handler.ts";
+import { messageHandler, streamToPlayers } from "./network/index.ts";
 import type { State } from "./state.ts";
-import { streamToPlayers } from "./stream.ts";
-import { serverSystems } from "./system.ts";
+import { serverSystems } from "./system/index.ts";
 import { createWorldGenerator } from "./terrain/worldGenerator.ts";
 
 export type ConnectionSend = (bytes: Uint8Array<ArrayBuffer>) => void;

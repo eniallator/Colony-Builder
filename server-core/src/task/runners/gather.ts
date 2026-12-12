@@ -1,0 +1,116 @@
+import {
+  addItemToInventory,
+  dropInventory,
+  getDataConfig,
+  getRecipe,
+  moveItems,
+  type GatherEntity,
+  type GatherStructure,
+  type GatherTile,
+} from "@colony-builder/shared";
+import { Vector } from "vectyped";
+
+import {
+  approach,
+  centreOf,
+  collect,
+  destinationFor,
+  isInRange,
+  rollDrop,
+  tickTimer,
+} from "../helpers.ts";
+import type { TaskRunner } from "../types.ts";
+
+export const gatherTileTask: TaskRunner<GatherTile> = ctx => {
+  const { entity, task, world, time } = ctx;
+  // The target is wherever the tile was clicked.
+  const centre = centreOf(task.target.copy().floor());
+  const inRange = approach(world, entity, centre);
+
+  const result = tickTimer(task, inRange, time.now);
+  const targetTile = world.terrain.optTileAt(task.target.x(), task.target.y());
+  const drop =
+    targetTile != null ? getDataConfig().drops.tiles.get(targetTile) : null;
+
+  if (result.done && drop != null) {
+    collect(entity, centre, world, into => {
+      addItemToInventory(into, rollDrop(drop));
+    });
+  }
+  return result;
+};
+
+export const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
+  const { entity, task, world, time } = ctx;
+  const structure = world.structures.optGetStructure(
+    task.regionId,
+    task.subRegionId
+  );
+  if (structure == null) return { done: true };
+
+  const position = Vector.create(...structure.worldPos);
+  const inRange = approach(world, entity, position);
+
+  const result = tickTimer(task, inRange, time.now);
+  const drop = getDataConfig().drops.structures.get(structure.type);
+
+  if (result.done) {
+    if (drop != null) {
+      collect(entity, position, world, into => {
+        addItemToInventory(into, rollDrop(drop));
+      });
+    }
+    world.structures.deleteStructure(task.regionId, task.subRegionId);
+  }
+  return result;
+};
+
+export const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
+  const { entity, task, world, time } = ctx;
+  const srcDest = world.entities.optGet(entity.id, "destination");
+  const targetPos = world.entities.optGet(task.id, "position");
+  if (targetPos == null) return { done: true };
+
+  const { tasks } = getDataConfig();
+  const inRange = isInRange(entity, targetPos);
+  if (
+    !inRange &&
+    (srcDest == null || srcDest.sqrDistTo(targetPos) > tasks.radius ** 2)
+  ) {
+    world.entities.add(
+      entity.id,
+      "destination",
+      destinationFor(entity, targetPos)
+    );
+  }
+
+  // Entities are picked up instantly.
+  const result = tickTimer(task, inRange, time.now, 0);
+  const targetType = world.entities.optGet(task.id, "type");
+  const drop =
+    targetType != null ? getDataConfig().drops.entities.get(targetType) : null;
+
+  if (result.done) {
+    if (drop != null) {
+      collect(entity, targetPos, world, into => {
+        addItemToInventory(into, rollDrop(drop));
+        // Whatever it was holding comes with it.
+        const held = world.entities.optGet(task.id, "inventory");
+        if (held != null) {
+          moveItems(held, into);
+          // What there is no room for is left on the ground.
+          dropInventory(held, targetPos, world, entity.id);
+        }
+        // So does the work under way on it.
+        const process = world.entities.optGet(task.id, "process");
+        if (process?.type === "active") {
+          for (const item of getRecipe(process.recipe).inputs) {
+            addItemToInventory(into, item);
+          }
+        }
+      });
+    }
+    world.entities.despawn(task.id);
+  }
+  return result;
+};

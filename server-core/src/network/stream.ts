@@ -7,7 +7,7 @@ import {
   type WorldGenerator,
 } from "@colony-builder/shared";
 
-import type { State } from "./state.ts";
+import type { State } from "../state.ts";
 
 export const streamToPlayers = (
   { world, players }: State,

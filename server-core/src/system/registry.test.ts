@@ -1,0 +1,25 @@
+import { selfMovementSystem } from "@colony-builder/shared";
+import { describe, expect, it } from "vitest";
+
+import { taskSystem } from "../task/system.ts";
+import { facingSystem } from "./facing.ts";
+import { pickupSystem } from "./pickup.ts";
+import { serverSystems } from "./registry.ts";
+
+describe("serverSystems", () => {
+  it("includes the movement system", () => {
+    expect(serverSystems).toContain(selfMovementSystem);
+  });
+
+  it("includes the task system", () => {
+    expect(serverSystems).toContain(taskSystem);
+  });
+
+  it("includes the pickup system", () => {
+    expect(serverSystems).toContain(pickupSystem);
+  });
+
+  it("turns entities after everything has moved them", () => {
+    expect(serverSystems.at(-1)).toBe(facingSystem);
+  });
+});

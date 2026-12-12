@@ -2,7 +2,6 @@ import {
   dropInventory,
   getDataConfig,
   type Drop,
-  type EntityId,
   type Inventory,
   type Item,
   type World,
@@ -83,29 +82,6 @@ export const tickTimer = (
 
   // With no duration, it is done on the tick which starts it.
   return { done: now >= task.endsAt, changed };
-};
-
-/**
- * How long a processor's work takes one worker, or undefined for something
- * which works nothing. A site is worked as what it will be is built.
- */
-export const workDurationOf = (
-  world: World,
-  processor: EntityId
-): number | undefined => {
-  const { tasks, processing } = getDataConfig();
-  if (world.entities.optGet(processor, "process")?.type === "dismantling") {
-    return tasks.dismantleDuration;
-  }
-  const result = world.entities.optGet(processor, "result");
-  const type = world.entities.optGet(processor, "type");
-  return (
-    result != null
-      ? processing.construction.get(result.type)
-      : type != null
-        ? processing.processors.get(type)
-        : undefined
-  )?.duration;
 };
 
 /**

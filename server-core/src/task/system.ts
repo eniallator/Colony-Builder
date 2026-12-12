@@ -1,52 +1,28 @@
 import {
-  addItemToInventory,
   canWork,
   cleanTask,
-  dropInventory,
   getDataConfig,
-  getRecipe,
-  holdsMaterials,
-  isBuilding,
   isWorkable,
-  moveItems,
-  place,
   placeableAt,
-  progressOf,
-  takeFromInventory,
-  type ActiveProcess,
-  type DismantlingProcess,
-  type DropInventory,
   type EntityId,
-  type GatherEntity,
-  type GatherStructure,
-  type GatherTile,
-  type PlaceItem,
   type Task,
-  type TransferInventory,
-  type WorkProcess,
   type World,
 } from "@colony-builder/shared";
-import { checkExhausted, tuple } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { checkExhausted } from "niall-utils/core";
 
-import { handleProcessAction } from "../process/actionHandler.ts";
-import { finishDismantling } from "../process/dismantle.ts";
-import { pacedBy } from "../process/pace.ts";
-import type { ServerSystem } from "../system.ts";
+import type { ServerSystem } from "../system/types.ts";
 import {
-  approach,
-  centreOf,
-  collect,
-  destinationFor,
-  isInRange,
-  rollDrop,
-  tickTimer,
-  workDurationOf,
-} from "./helpers.ts";
+  dropInventoryTask,
+  gatherEntityTask,
+  gatherStructureTask,
+  gatherTileTask,
+  placeItemTask,
+  transferInventoryTask,
+  workProcessTask,
+} from "./runners/index.ts";
 import type {
   EntityParams,
   TaskByType,
-  TaskRunner,
   TaskRunnerCtx,
   TaskRunners,
 } from "./types.ts";
@@ -114,238 +90,6 @@ export const isValidTask = (
     default:
       return checkExhausted(task);
   }
-};
-
-const gatherTileTask: TaskRunner<GatherTile> = ctx => {
-  const { entity, task, world, time } = ctx;
-  // The target is wherever the tile was clicked.
-  const centre = centreOf(task.target.copy().floor());
-  const inRange = approach(world, entity, centre);
-
-  const result = tickTimer(task, inRange, time.now);
-  const targetTile = world.terrain.optTileAt(task.target.x(), task.target.y());
-  const drop =
-    targetTile != null ? getDataConfig().drops.tiles.get(targetTile) : null;
-
-  if (result.done && drop != null) {
-    collect(entity, centre, world, into => {
-      addItemToInventory(into, rollDrop(drop));
-    });
-  }
-  return result;
-};
-
-const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
-  const { entity, task, world, time } = ctx;
-  const structure = world.structures.optGetStructure(
-    task.regionId,
-    task.subRegionId
-  );
-  if (structure == null) return { done: true };
-
-  const position = Vector.create(...structure.worldPos);
-  const inRange = approach(world, entity, position);
-
-  const result = tickTimer(task, inRange, time.now);
-  const drop = getDataConfig().drops.structures.get(structure.type);
-
-  if (result.done) {
-    if (drop != null) {
-      collect(entity, position, world, into => {
-        addItemToInventory(into, rollDrop(drop));
-      });
-    }
-    world.structures.deleteStructure(task.regionId, task.subRegionId);
-  }
-  return result;
-};
-
-const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
-  const { entity, task, world, time } = ctx;
-  const srcDest = world.entities.optGet(entity.id, "destination");
-  const targetPos = world.entities.optGet(task.id, "position");
-  if (targetPos == null) return { done: true };
-
-  const { tasks } = getDataConfig();
-  const inRange = isInRange(entity, targetPos);
-  if (
-    !inRange &&
-    (srcDest == null || srcDest.sqrDistTo(targetPos) > tasks.radius ** 2)
-  ) {
-    world.entities.add(
-      entity.id,
-      "destination",
-      destinationFor(entity, targetPos)
-    );
-  }
-
-  // Entities are picked up instantly.
-  const result = tickTimer(task, inRange, time.now, 0);
-  const targetType = world.entities.optGet(task.id, "type");
-  const drop =
-    targetType != null ? getDataConfig().drops.entities.get(targetType) : null;
-
-  if (result.done) {
-    if (drop != null) {
-      collect(entity, targetPos, world, into => {
-        addItemToInventory(into, rollDrop(drop));
-        // Whatever it was holding comes with it.
-        const held = world.entities.optGet(task.id, "inventory");
-        if (held != null) {
-          moveItems(held, into);
-          // What there is no room for is left on the ground.
-          dropInventory(held, targetPos, world, entity.id);
-        }
-        // So does the work under way on it.
-        const process = world.entities.optGet(task.id, "process");
-        if (process?.type === "active") {
-          for (const item of getRecipe(process.recipe).inputs) {
-            addItemToInventory(into, item);
-          }
-        }
-      });
-    }
-    world.entities.despawn(task.id);
-  }
-  return result;
-};
-
-const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
-  const { entity, task, world } = ctx;
-  const { inventory } = entity;
-  // Nothing to drop.
-  if (inventory == null) return { done: true };
-
-  const { target, items } = task;
-  // A target is a tile, and everything lands around its middle.
-  const spot = target != null ? centreOf(target) : entity.position;
-  if (!approach(world, entity, spot)) return { done: false };
-
-  dropInventory(inventory, spot, world, entity.id, items);
-  return { done: true };
-};
-
-const transferInventoryTask: TaskRunner<TransferInventory> = ctx => {
-  const { entity, task, world } = ctx;
-  const { inventory } = entity;
-  const theirs = world.entities.optGet(task.targetId, "inventory");
-  const position = world.entities.optGet(task.targetId, "position");
-  // Nowhere to hold items, or the target has gone.
-  if (inventory == null || theirs == null || position == null) {
-    return { done: true };
-  }
-
-  if (!approach(world, entity, position, getDataConfig().placing.radius)) {
-    return { done: false };
-  }
-
-  const [from, to] =
-    task.direction === "give"
-      ? tuple(inventory, theirs)
-      : tuple(theirs, inventory);
-  moveItems(from, to, task.items);
-  world.entities.add(task.targetId, "inventory", theirs);
-  return { done: true };
-};
-
-const placeItemTask: TaskRunner<PlaceItem> = ctx => {
-  const { entity, task, world } = ctx;
-  const { itemType, target } = task;
-  const { inventory } = entity;
-  const held = inventory?.items[itemType];
-  const placeable = placeableAt(world, itemType, target);
-  // Not enough left to place, or the spot no longer allows it.
-  if (
-    inventory == null ||
-    held == null ||
-    placeable == null ||
-    held.count < placeable.cost
-  ) {
-    return { done: true };
-  }
-
-  if (!approach(world, entity, target, getDataConfig().placing.radius)) {
-    return { done: false };
-  }
-
-  takeFromInventory(inventory, itemType, placeable.cost);
-  // Unturned, things start at their top left and run right, so face that way.
-  place(world, placeable, target.copy(), task.facing ?? "right");
-  return { done: true };
-};
-
-const workProcessTask: TaskRunner<WorkProcess> = ctx => {
-  const { entity, task, world, time } = ctx;
-  const { processor, action } = task;
-
-  // The process changes only once the worker is there.
-  if (action != null) {
-    const position = world.entities.optGet(processor, "position");
-    if (position == null) return { done: true };
-    if (!approach(world, entity, position)) return { done: false };
-    handleProcessAction(world, processor, action, time.now);
-    delete task.action;
-    // Marks the task list as changed, as the action is spent.
-    world.entities.add(
-      entity.id,
-      "taskList",
-      world.entities.get(entity.id, "taskList")
-    );
-  }
-
-  const process = world.entities.optGet(processor, "process");
-  const result = world.entities.optGet(processor, "result");
-  const duration = workDurationOf(world, processor);
-  if (duration == null || process == null) return { done: true };
-
-  // With nothing to make yet, a building's worker waits for something to be
-  // chosen or delivered, and a pile's is done, as is one that was there to
-  // change it.
-  if (
-    process.type === "idle" ||
-    (process.type === "queued" &&
-      !holdsMaterials(world, processor, process.recipe))
-  ) {
-    return { done: action != null || !isBuilding(world, processor) };
-  }
-
-  if (!approach(world, entity, world.entities.get(processor, "position"))) {
-    return { done: false };
-  }
-
-  if (process.type === "dismantling" && progressOf(process, time.now) >= 1) {
-    finishDismantling(world, processor, process, entity);
-    return { done: true };
-  }
-
-  // The materials go into the work as it starts.
-  let working: ActiveProcess | DismantlingProcess;
-  if (process.type !== "queued") {
-    working = process;
-  } else {
-    const inventory = world.entities.get(processor, "inventory");
-    for (const { type: tpe, count } of getRecipe(process.recipe).inputs) {
-      takeFromInventory(inventory, tpe, count);
-    }
-    // A site being built has all it needs, so takes no more.
-    world.entities.add(
-      processor,
-      "inventory",
-      result != null ? { items: inventory.items, types: [] } : inventory
-    );
-    working = { type: "active", recipe: process.recipe, progress: 0 };
-  }
-
-  // Joining the work changes its pace.
-  const workers = working.pace?.workers ?? new Set<EntityId>();
-  if (!workers.has(entity.id)) {
-    world.entities.add(
-      processor,
-      "process",
-      pacedBy(working, new Set([...workers, entity.id]), duration, time.now)
-    );
-  }
-  return { done: false };
 };
 
 const taskRunners: TaskRunners = {
