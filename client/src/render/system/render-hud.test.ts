@@ -423,6 +423,57 @@ describe("renderHUD", () => {
       });
     });
 
+    describe("being taken apart", () => {
+      const spawnDismantling = () => {
+        const id = spawnSite();
+        world.entities.add(id, "process", {
+          type: "dismantling",
+          progress: 0.5,
+          previous: { type: "idle" },
+        });
+        click({ domain: "entity", type: "site", id });
+        return id;
+      };
+      const choose = (label: string) => {
+        buttons()
+          .find(button => button.textContent === label)
+          ?.click();
+      };
+
+      it("offers to carry on dismantling instead of working, and to cancel", () => {
+        spawnDismantling();
+
+        expect(labels()).toEqual(["Dismantle", "Cancel dismantle", "Details"]);
+      });
+
+      it("has the player carry on dismantling by working it", () => {
+        const id = spawnDismantling();
+
+        choose("Dismantle");
+
+        expect(send).toHaveBeenCalledExactlyOnceWith({
+          type: "taskAction",
+          id: playerId,
+          action: {
+            type: "add",
+            tasks: [{ type: "workProcess", processor: id }],
+          },
+        });
+      });
+
+      it("sends the ending of the dismantle on Cancel dismantle", () => {
+        const id = spawnDismantling();
+
+        choose("Cancel dismantle");
+
+        expect(send).toHaveBeenCalledExactlyOnceWith({
+          type: "processAction",
+          processor: id,
+          action: { type: "end" },
+        });
+      });
+    });
+
     it("offers to dismantle a site which needs materials, though not to work it", () => {
       const id = spawnSite();
 

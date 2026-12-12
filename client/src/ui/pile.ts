@@ -133,17 +133,9 @@ const renderRecipes = (
       }
     }
   );
-  // A site has no work to clear, but can have a dismantle called off.
-  end.hidden = result != null && !dismantling;
-  end.disabled = working.type === "idle" && !dismantling;
-  setText(
-    end,
-    dismantling
-      ? "Cancel dismantle"
-      : working.type === "active"
-        ? "Stop"
-        : "Clear"
-  );
+  end.hidden = result != null;
+  end.disabled = working.type === "idle" || dismantling;
+  setText(end, working.type === "active" ? "Stop" : "Clear");
 };
 
 /** Sends the recipe chosen, materials moved in, and the ending of work. */

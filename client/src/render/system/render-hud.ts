@@ -189,11 +189,26 @@ const entityRunFor = (
       },
     });
   }
+  const dismantling =
+    world.entities.optGet(id, "process")?.type === "dismantling";
   if (isWorkable(world, id)) {
+    // Working what is being taken apart is the dismantling.
     options.push({
-      label: "Work",
+      label: dismantling ? "Dismantle" : "Work",
       value: () => {
         order({ type: "workProcess", processor: target.id });
+      },
+    });
+  }
+  if (dismantling) {
+    options.push({
+      label: "Cancel dismantle",
+      value: () => {
+        send({
+          type: "processAction",
+          processor: id,
+          action: { type: "end" },
+        });
       },
     });
   }

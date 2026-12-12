@@ -358,14 +358,14 @@ describe("recipesTab while being taken apart", () => {
     expect(firstChip().disabled).toBe(true);
   });
 
-  it("turns the end button into one which cancels, even with nothing under way", () => {
-    shown(dismantling({ type: "idle" }));
+  it("locks the end button of the work which was under way", () => {
+    shown(dismantling({ type: "active", recipe, progress: 0.5 }));
 
-    expect(endButton().disabled).toBe(false);
-    expect(endButton().textContent).toBe("Cancel dismantle");
+    expect(endButton().disabled).toBe(true);
+    expect(endButton().textContent).toBe("Stop");
   });
 
-  it("shows a site that button too, which it has no other use for", () => {
+  it("keeps the end button of a site hidden", () => {
     const world = new World();
     const id = createSite(world, Vector.zero(2), {
       type: "carpenter",
@@ -375,8 +375,7 @@ describe("recipesTab while being taken apart", () => {
 
     recipesTab.render(world, id, undefined);
 
-    expect(endButton().hidden).toBe(false);
-    expect(endButton().textContent).toBe("Cancel dismantle");
+    expect(endButton().hidden).toBe(true);
   });
 });
 
@@ -490,23 +489,6 @@ describe("recipesTab setup", () => {
   it("sends the ending of the work when the end button is clicked", () => {
     const send = setup();
     shown({ type: "queued", recipe });
-
-    click(endButton());
-
-    expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "processAction",
-      processor,
-      action: { type: "end" },
-    });
-  });
-
-  it("calls off a dismantle with the same button", () => {
-    const send = setup();
-    shown({
-      type: "dismantling",
-      progress: 0.5,
-      previous: { type: "idle" },
-    });
 
     click(endButton());
 
