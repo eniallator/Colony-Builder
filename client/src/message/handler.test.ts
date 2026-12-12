@@ -16,10 +16,10 @@ import {
 import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
+import { INITIAL_POINTER_DETAILS } from "../input/clickable.ts";
+import type { Picking } from "../input/picking.ts";
 import type { State } from "../state.ts";
-import { INITIAL_POINTER_DETAILS } from "../ui/clickable.ts";
-import type { Dialog } from "../ui/dialog.ts";
-import type { Picking } from "../ui/picking.ts";
+import type { Dialog } from "../ui/dialog/dialog.ts";
 import { createStateful } from "../ui/types.ts";
 import { messageHandler } from "./handler.ts";
 

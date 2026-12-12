@@ -1,5 +1,6 @@
 import { predictionSystems, type System } from "@colony-builder/shared";
 
+import type { Keyboard, Mouse } from "./input/index.ts";
 import {
   prepareRender,
   renderAboveGround,
@@ -11,8 +12,6 @@ import {
   renderTiles,
 } from "./render/system/index.ts";
 import type { State } from "./state.ts";
-import type { Keyboard } from "./ui/keyboard.ts";
-import type { Mouse } from "./ui/mouse.ts";
 
 export type ClientSystem = System<
   {

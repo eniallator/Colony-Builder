@@ -1,9 +1,8 @@
 import type { ClientMessage, EntityId, World } from "@colony-builder/shared";
 
-import type { Camera } from "./ui/camera.ts";
-import type { PointerDetails } from "./ui/clickable.ts";
-import type { Dialog } from "./ui/dialog.ts";
-import type { Picking } from "./ui/picking.ts";
+import type { Picking, PointerDetails } from "./input/index.ts";
+import type { Camera } from "./render/camera.ts";
+import type { Dialog } from "./ui/dialog/dialog.ts";
 import type { Stateful } from "./ui/types.ts";
 
 export interface State {

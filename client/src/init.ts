@@ -3,8 +3,9 @@ import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
 import { frame, init } from "./index.ts";
+import { Keyboard, Mouse } from "./input/index.ts";
 import { getAtlas } from "./render/atlas.ts";
-import { Keyboard, Mouse, showScreen, type AppContext } from "./ui/index.ts";
+import { showScreen, type AppContext } from "./ui/index.ts";
 import { paintUiTextures } from "./ui/ui-textures.ts";
 
 const updateCanvasBounds = (canvas: HTMLCanvasElement) => {

@@ -8,8 +8,11 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import type { AtlasSprite } from "../atlas.ts";
-import { variantIndex } from "../sprite.ts";
-import { conveyorSpriteName, type ConveyorBend } from "../structure-sprites.ts";
+import { variantIndex } from "../sprites/sprite.ts";
+import {
+  conveyorSpriteName,
+  type ConveyorBend,
+} from "../sprites/structure-sprites.ts";
 import {
   CHUNK_PX,
   GHOST_ALPHA,

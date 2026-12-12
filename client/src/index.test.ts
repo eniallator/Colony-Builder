@@ -29,11 +29,12 @@ import {
 } from "vitest";
 
 import { init, frame as runFrame } from "./index.ts";
+import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
+import { Keyboard, Mouse, type Picking } from "./input/index.ts";
 import type { State } from "./state.ts";
 import type { ClientSystem } from "./system.ts";
-import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
-import type { Dialog } from "./ui/dialog.ts";
-import { Keyboard, Mouse, type AppContext, type Picking } from "./ui/index.ts";
+import type { Dialog } from "./ui/dialog/dialog.ts";
+import type { AppContext } from "./ui/index.ts";
 import { createStateful } from "./ui/types.ts";
 import { addTestDialog } from "#test/dialog";
 

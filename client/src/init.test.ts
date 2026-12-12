@@ -12,10 +12,11 @@ import {
   type Mock,
 } from "vitest";
 
+import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
+import type { Picking } from "./input/index.ts";
 import type { State } from "./state.ts";
-import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
-import type { Dialog } from "./ui/dialog.ts";
-import { createStateful, type AppContext, type Picking } from "./ui/index.ts";
+import type { Dialog } from "./ui/dialog/dialog.ts";
+import { createStateful, type AppContext } from "./ui/index.ts";
 
 const { init, frame, requestAnimationFrame, getAtlas, paintUiTextures } =
   vi.hoisted(

@@ -13,7 +13,7 @@ import {
   conveyorBends,
   conveyorSpriteName,
   type ConveyorBend,
-} from "../../../client/src/render/structure-sprites.ts";
+} from "../../../client/src/render/sprites/structure-sprites.ts";
 import { FACINGS, type Facing } from "../../../shared/src/facing.ts";
 import {
   blank,

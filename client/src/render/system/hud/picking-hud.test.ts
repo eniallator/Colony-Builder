@@ -1,0 +1,473 @@
+import {
+  createPlayer,
+  createRobot,
+  defaultDataConfig,
+  itemTypes,
+  regionPosToId,
+  tiles,
+  tileToId,
+  World,
+  type ClientMessage,
+} from "@colony-builder/shared";
+import { raise } from "niall-utils/core";
+import { getElement, toElement } from "niall-utils/ui";
+import { Vector } from "vectyped";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
+import {
+  INITIAL_POINTER_DETAILS,
+  type PointerDetails,
+} from "../../../input/clickable.ts";
+import { Keyboard } from "../../../input/keyboard.ts";
+import type { PickedTask, Picking } from "../../../input/picking.ts";
+import type { ClientSystemContext } from "../../../system.ts";
+import type { Dialog } from "../../../ui/dialog/dialog.ts";
+import { createStateful } from "../../../ui/types.ts";
+import { getAtlas } from "../../atlas.ts";
+import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
+import {
+  FADE_SEC,
+  previewSpritesOf,
+  REFUSED_ALPHA,
+  renderPickingHud,
+} from "./picking-hud.ts";
+import { addTestDialog } from "#test/dialog";
+import {
+  atlasOf,
+  CANVAS_SIZE,
+  createFakeContext,
+  createSystemArgs,
+  spriteOf,
+  TILE_SIZE,
+} from "#test/render";
+
+vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
+
+const { placeables } = defaultDataConfig.placing;
+
+// One which goes anywhere, and is previewed where the pointer is.
+const itemType =
+  itemTypes.find(tpe => {
+    const found = placeables.get(tpe);
+    return found?.rules.length === 0 && found.type !== "pile";
+  }) ?? raise(new Error("Nothing can be placed anywhere"));
+const placeable = placeables.get(itemType) ?? raise(new Error("Not placeable"));
+const [, sprite] = previewSpritesOf(placeable);
+const placing: PickedTask = { type: "placeItem", itemType };
+
+/** The item which goes down as a pile, and what placing it takes. */
+const pileItem =
+  itemTypes.find(tpe => placeables.get(tpe)?.type === "pile") ??
+  raise(new Error("Nothing places a pile"));
+const pileCost =
+  placeables.get(pileItem)?.cost ?? raise(new Error("Not placeable"));
+const unplaceable =
+  itemTypes.find(tpe => !placeables.has(tpe)) ??
+  raise(new Error("Everything can be placed"));
+
+describe("previewSpritesOf", () => {
+  it("shows an entity facing the viewer", () => {
+    expect(previewSpritesOf({ domain: "entity", type: "robot" })).toEqual([
+      "shadow",
+      "robot_down",
+    ]);
+  });
+
+  it("shows a structure as itself", () => {
+    expect(previewSpritesOf({ domain: "structure", type: "tree" })).toEqual([
+      "shadow_small",
+      "tree",
+    ]);
+  });
+
+  it("throws on a kind it does not know", () => {
+    // as-never-needed: it has to be outside `PlacedKind`, so no typed value fits.
+    const unknownKind = { domain: "unknown" } as never;
+
+    expect(() => previewSpritesOf(unknownKind)).toThrow("Value not exhausted");
+  });
+});
+
+describe("renderPickingHud", () => {
+  // The world position in the middle of the canvas.
+  const worldPos = Vector.zero(2);
+
+  let alert: HTMLElement;
+  let element: HTMLDialogElement;
+
+  beforeEach(() => {
+    document.body.replaceChildren(
+      toElement(
+        '<output id="alert" hidden><span class="message"></span></output>'
+      )
+    );
+    alert = getElement("#alert");
+    element = addTestDialog();
+    vi.mocked(getAtlas).mockReturnValue(
+      atlasOf({ [sprite]: spriteOf({ ground: TILE_SIZE }) })
+    );
+  });
+
+  /** The player picking for themself, unless `forRobot` is set. */
+  const setup = (
+    picked: PickedTask = placing,
+    {
+      forRobot = false,
+      ...overrides
+    }: Partial<ClientSystemContext> & { forRobot?: boolean } = {}
+  ) => {
+    const world = new World();
+    const playerId = createPlayer(world);
+    world.entities.add(playerId, "inventory", {
+      items: { [itemType]: { count: placeable.cost } },
+    });
+    const entityId = forRobot ? createRobot(world) : playerId;
+    const picking: Picking = { ...picked, entityId };
+    const fake = createFakeContext();
+    const alphas: number[] = [];
+    fake.context.drawImage.mockImplementation(() => {
+      alphas.push(fake.ctx.globalAlpha);
+    });
+    const send = vi.fn<(message: ClientMessage) => void>();
+    const args = createSystemArgs({
+      world,
+      playerId,
+      ctx: fake.ctx,
+      camera: { center: Vector.zero(2), zoom: 4 },
+      dialog: createStateful<Dialog | null>(null),
+      picking: createStateful<Picking | null>(picking),
+      pointerDetails: createStateful<PointerDetails>({
+        target: null,
+        worldPos,
+        clicked: false,
+      }),
+      send,
+      ...overrides,
+    });
+    const run = () => {
+      renderPickingHud(args, picking);
+    };
+    return { args, picking, playerId, entityId, send, run, alphas, ...fake };
+  };
+  const click = ({ pointerDetails }: ClientSystemContext) => {
+    pointerDetails.setValue({ ...pointerDetails.value, clicked: true });
+  };
+  const refuseEverywhere = () => {
+    placeable.rules.push({ type: "allowedTiles", tiles: new Set() });
+    return () => placeable.rules.pop();
+  };
+
+  it("says what is being picked", () => {
+    const { run } = setup({ type: "gather" });
+
+    run();
+
+    expect(alert.hidden).toBe(false);
+    expect(alert.textContent).toBe("Picking what to gather");
+  });
+
+  it("draws the preview standing under the pointer", () => {
+    const { run, context } = setup();
+
+    run();
+
+    const [, , , , , x, y, width] = context.drawImage.mock.calls[0] ?? [];
+    expect([x, y, width]).toEqual([
+      CANVAS_SIZE[0] / 2 - TILE_SIZE / 2,
+      CANVAS_SIZE[1] / 2 - TILE_SIZE,
+      TILE_SIZE,
+    ]);
+  });
+
+  it("fades the preview in and out, leaving the context opaque", () => {
+    const { args, run, alphas, ctx } = setup();
+
+    for (const quarter of [0, 1, 3]) {
+      args.time.now = (quarter * FADE_SEC) / 4;
+      run();
+    }
+
+    const [middle, most, least] = alphas;
+    expect(most).toBeGreaterThan(middle ?? 1);
+    expect(least).toBeLessThan(middle ?? 0);
+    expect(most).toBeLessThan(1);
+    expect(least).toBeGreaterThan(REFUSED_ALPHA);
+    expect(ctx.globalAlpha).toBe(1);
+  });
+
+  it("keeps the preview faint where the item is refused", () => {
+    const { run, alphas } = setup();
+    const allow = refuseEverywhere();
+
+    run();
+    allow();
+
+    expect(alphas).toEqual([REFUSED_ALPHA]);
+  });
+
+  it("previews nothing for a task which places nothing", () => {
+    const { run, context } = setup({ type: "dropInventory" });
+
+    run();
+
+    expect(context.drawImage).not.toHaveBeenCalled();
+  });
+
+  it("orders the task on the target clicked, then stops", () => {
+    const { args, run, playerId, send, context } = setup();
+    click(args);
+
+    run();
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: "taskAction",
+      id: playerId,
+      action: {
+        type: "add",
+        tasks: [{ type: "placeItem", itemType, target: worldPos }],
+      },
+    });
+    expect(args.picking.value).toBeNull();
+    expect(alert.hidden).toBe(true);
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(element.open).toBe(false);
+  });
+
+  it("goes back to a robot's dialog once its task is picked", () => {
+    const { args, run, entityId, send } = setup(
+      { type: "dropInventory" },
+      { forRobot: true }
+    );
+    click(args);
+
+    run();
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0]?.[0]).toHaveProperty("id", entityId);
+    expect(args.dialog.value).toEqual({ type: "robot", entityId });
+    expect(element.open).toBe(true);
+  });
+
+  it("keeps picking after a click on something which will not do", () => {
+    const { args, picking, run, send } = setup();
+    click(args);
+    const allow = refuseEverywhere();
+
+    run();
+    allow();
+
+    expect(send).not.toHaveBeenCalled();
+    expect(args.picking.value).toEqual(picking);
+  });
+
+  /** What it takes of a `setup` to see whether picking stops. */
+  interface Stoppable {
+    args: ClientSystemContext;
+    run: () => void;
+    send: Mock<(message: ClientMessage) => void>;
+  }
+  const expectStopped = ({ args, run, send }: Stoppable) => {
+    alert.hidden = false;
+    click(args);
+
+    run();
+
+    expect(args.picking.value).toBeNull();
+    expect(alert.hidden).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+  };
+
+  it("gives up on Escape", () => {
+    const keyboard = new Keyboard();
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { code: "Escape", bubbles: true })
+    );
+
+    expectStopped(setup(placing, { keyboard }));
+  });
+
+  it("stops once the player has none of the item", () => {
+    const picking = setup();
+    picking.args.world.entities.add(picking.playerId, "inventory", {
+      items: {},
+    });
+
+    expectStopped(picking);
+  });
+
+  it("stops for an item which can't be placed at all", () => {
+    expectStopped(setup({ type: "placeItem", itemType: unplaceable }));
+  });
+
+  describe("placing a pile", () => {
+    const pile: PickedTask = { type: "placeItem", itemType: pileItem };
+
+    /** The player picking where to put a pile, holding `count` of its item. */
+    const holding = (count: number, zoom: number = 4) => {
+      vi.mocked(getAtlas).mockReturnValue(
+        atlasOf({ [PILE_SPRITE]: spriteOf({ ground: TILE_SIZE }) })
+      );
+      const picking = setup(pile, { camera: { center: Vector.zero(2), zoom } });
+      const { world } = picking.args;
+      // Ground which can take it, under the pointer.
+      const ground =
+        tiles.find(tile => tile !== "water") ??
+        raise(new Error("Every tile is water"));
+      world.terrain.add(
+        regionPosToId(0, 0),
+        Array.from(
+          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          () => tileToId(ground)
+        )
+      );
+      world.entities.add(picking.playerId, "inventory", {
+        items: { [pileItem]: { count } },
+      });
+      return picking;
+    };
+
+    it("previews it over the whole of the tile under the pointer", () => {
+      const { args, run, context } = holding(pileCost);
+      args.pointerDetails.setValue({
+        target: null,
+        worldPos: Vector.create(0.75, 0.25),
+        clicked: false,
+      });
+
+      run();
+
+      // The tile whose top left corner is in the middle of the canvas.
+      const [, , , , , x, y, width] = context.drawImage.mock.calls[0] ?? [];
+      expect([x, y, width]).toEqual([
+        CANVAS_SIZE[0] / 2,
+        CANVAS_SIZE[1] / 2,
+        TILE_SIZE,
+      ]);
+    });
+
+    it("previews the smaller square it draws as, zoomed out", () => {
+      const { run, context } = holding(pileCost, 2);
+
+      run();
+
+      const [, , width] = context.fillRect.mock.calls[0] ?? [];
+      expect(width).toBe(2 ** 2 / 2);
+    });
+
+    it("stops once the player holds too little to make one", () => {
+      expectStopped(holding(pileCost - 1));
+    });
+  });
+
+  describe("placing a building", () => {
+    const mallet =
+      itemTypes.find(tpe => placeables.get(tpe)?.type === "carpenter") ??
+      raise(new Error("Nothing places a carpenter"));
+
+    const pressR = () => {
+      const keyboard = new Keyboard();
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "KeyR", bubbles: true })
+      );
+      return keyboard;
+    };
+
+    const placingIt = (
+      picked: PickedTask = { type: "placeItem", itemType: mallet },
+      overrides: Partial<ClientSystemContext> = {}
+    ) => {
+      vi.mocked(getAtlas).mockReturnValue(
+        atlasOf({
+          carpenter_right: spriteOf({
+            ground: 2 * TILE_SIZE,
+            rows: 2,
+            cols: 2,
+          }),
+        })
+      );
+      const picking = setup(picked, overrides);
+      picking.args.world.entities.add(picking.playerId, "inventory", {
+        items: { [mallet]: { count: 1 } },
+      });
+      return picking;
+    };
+
+    it("previews it over the whole tiles it will take", () => {
+      const { run, context } = placingIt();
+
+      run();
+
+      const [, , , , , x, y, width, height] =
+        context.drawImage.mock.calls[0] ?? [];
+      expect([x, y, width, height]).toEqual([
+        CANVAS_SIZE[0] / 2 - TILE_SIZE,
+        CANVAS_SIZE[1] / 2 - TILE_SIZE,
+        2 * TILE_SIZE,
+        2 * TILE_SIZE,
+      ]);
+    });
+
+    it.each([
+      [undefined, "down"],
+      ["down", "left"],
+      ["left", "up"],
+      ["up", "right"],
+    ] as const)("turns it a quarter from %s to %s on R", (from, to) => {
+      const { args, run } = placingIt(
+        { type: "placeItem", itemType: mallet, facing: from },
+        { keyboard: pressR() }
+      );
+
+      run();
+
+      expect(args.picking.value).toMatchObject({ facing: to });
+    });
+
+    it("leaves what isn't being placed unturned by R", () => {
+      const { args, picking, run } = setup(
+        { type: "gather" },
+        { keyboard: pressR() }
+      );
+
+      run();
+
+      expect(args.picking.value).toEqual(picking);
+    });
+  });
+
+  it("lets a robot be told to place what it does not hold yet", () => {
+    const { args, run, send } = setup(placing, { forRobot: true });
+    click(args);
+
+    run();
+
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("stops once the one the task is for has gone", () => {
+    const picking = setup({ type: "dropInventory" }, { forRobot: true });
+    picking.args.world.entities.despawn(picking.entityId);
+
+    expectStopped(picking);
+  });
+
+  it("draws nothing before the pointer is known", () => {
+    const { run, context } = setup(placing, {
+      pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
+    });
+
+    run();
+
+    expect(alert.hidden).toBe(false);
+    expect(context.drawImage).not.toHaveBeenCalled();
+  });
+
+  it("draws nothing before the atlas loads", () => {
+    vi.mocked(getAtlas).mockReturnValue(undefined);
+    const { run, context } = setup();
+
+    run();
+
+    expect(context.drawImage).not.toHaveBeenCalled();
+  });
+});

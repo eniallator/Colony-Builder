@@ -10,21 +10,20 @@ import { clamp } from "niall-utils/math";
 import { addListener } from "niall-utils/ui";
 import { Vector } from "vectyped";
 
+import { INITIAL_POINTER_DETAILS, type Picking } from "./input/index.ts";
 import { messageHandler } from "./message/handler.ts";
+import { fromCanvasCoords } from "./render/camera.ts";
 import type { State } from "./state.ts";
 import { clientSystems, type ClientSystemContext } from "./system.ts";
 import { connectLocal, connectWebSocket } from "./transport/index.ts";
-import { INITIAL_POINTER_DETAILS } from "./ui/clickable.ts";
 import {
   buildDialog,
   createStateful,
-  fromCanvasCoords,
   setupDialog,
   setupTooltip,
   showScreen,
   type AppContext,
   type Dialog,
-  type Picking,
 } from "./ui/index.ts";
 import { setupUiScale } from "./ui/ui-textures.ts";
 

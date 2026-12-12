@@ -1,6 +1,6 @@
 import { toElement } from "niall-utils/ui";
 
-import { buildDialog } from "#src/ui/dialog";
+import { buildDialog } from "#src/ui/dialog/dialog";
 
 /**
  * Puts a dialog shaped like the page's in the body, built from the real

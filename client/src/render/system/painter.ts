@@ -10,8 +10,11 @@ import { tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 
 import type { Atlas, AtlasSprite } from "../atlas.ts";
-import { patternFor, variantIndex } from "../sprite.ts";
-import { conveyorSpriteName, type ConveyorBend } from "../structure-sprites.ts";
+import { patternFor, variantIndex } from "../sprites/sprite.ts";
+import {
+  conveyorSpriteName,
+  type ConveyorBend,
+} from "../sprites/structure-sprites.ts";
 import { frameOf } from "./frame.ts";
 
 export interface Painter {

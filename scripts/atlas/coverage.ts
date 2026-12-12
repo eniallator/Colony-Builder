@@ -5,8 +5,8 @@
 
 import { typedKeys, typedToEntries } from "niall-utils/data";
 
-import { PILE_SPRITE } from "../../client/src/render/pile-sprites.ts";
-import { structureSprites } from "../../client/src/render/structure-sprites.ts";
+import { PILE_SPRITE } from "../../client/src/render/sprites/pile-sprites.ts";
+import { structureSprites } from "../../client/src/render/sprites/structure-sprites.ts";
 import { allEntityTypes, itemRegistry, tiles } from "../../shared/src/index.ts";
 
 /** A sprite the game needs, and the entry of its registry that needs it. */

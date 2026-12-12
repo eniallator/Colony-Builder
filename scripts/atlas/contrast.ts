@@ -7,7 +7,7 @@
 
 import { typedToEntries } from "niall-utils/data";
 
-import { structureSprites } from "../../client/src/render/structure-sprites.ts";
+import { structureSprites } from "../../client/src/render/sprites/structure-sprites.ts";
 import {
   allEntityTypes,
   defaultDataConfig,

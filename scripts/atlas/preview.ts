@@ -4,8 +4,8 @@
 import { writeFileSync } from "node:fs";
 import { raise } from "niall-utils/core";
 
-import { variantIndex } from "../../client/src/render/sprite.ts";
-import { conveyorSpriteName } from "../../client/src/render/structure-sprites.ts";
+import { variantIndex } from "../../client/src/render/sprites/sprite.ts";
+import { conveyorSpriteName } from "../../client/src/render/sprites/structure-sprites.ts";
 import type { Tile } from "../../shared/src/world/terrain/types.ts";
 import { TILE, tilesTall, type Pixels } from "./core.ts";
 import { blit, encodePng } from "./png.ts";

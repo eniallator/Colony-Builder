@@ -3,13 +3,13 @@ import { toElement } from "niall-utils/ui";
 import { Vector } from "vectyped";
 import { vi, type Mock } from "vitest";
 
+import { INITIAL_POINTER_DETAILS } from "#src/input/clickable";
+import { Keyboard } from "#src/input/keyboard";
+import { Mouse } from "#src/input/mouse";
+import type { Picking } from "#src/input/picking";
 import type { Atlas, AtlasSprite } from "#src/render/atlas";
 import type { ClientSystemContext } from "#src/system";
-import { INITIAL_POINTER_DETAILS } from "#src/ui/clickable";
-import type { Dialog } from "#src/ui/dialog";
-import { Keyboard } from "#src/ui/keyboard";
-import { Mouse } from "#src/ui/mouse";
-import type { Picking } from "#src/ui/picking";
+import type { Dialog } from "#src/ui/dialog/dialog";
 import { createStateful } from "#src/ui/types";
 
 // Helpers for testing what the render systems draw. jsdom cannot draw, so the
