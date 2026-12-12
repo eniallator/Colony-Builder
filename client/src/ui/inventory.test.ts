@@ -470,17 +470,20 @@ describe("moving items between two inventories", () => {
     itemType: ItemType,
     count: number
   ) => ({
-    type: "addTasks",
+    type: "taskAction",
     id: playerId,
-    index: 0,
-    tasks: [
-      {
-        type: "transferInventory",
-        targetId,
-        direction,
-        items: [{ type: itemType, count }],
-      },
-    ],
+    action: {
+      type: "add",
+      index: 0,
+      tasks: [
+        {
+          type: "transferInventory",
+          targetId,
+          direction,
+          items: [{ type: itemType, count }],
+        },
+      ],
+    },
   });
 
   it("shows the player's own below another's, both draggable", () => {
@@ -651,10 +654,15 @@ describe("inventory dialog setup", () => {
     clickOn(getElement(".drop .px-icon", listed(itemType)));
 
     expect(state.send).toHaveBeenCalledExactlyOnceWith({
-      type: "addTasks",
+      type: "taskAction",
       id: state.playerId,
-      index: 0,
-      tasks: [{ type: "dropInventory", items: [{ type: itemType, count: 1 }] }],
+      action: {
+        type: "add",
+        index: 0,
+        tasks: [
+          { type: "dropInventory", items: [{ type: itemType, count: 1 }] },
+        ],
+      },
     });
     expect(state.picking.value).toBeNull();
     expect(element.open).toBe(true);

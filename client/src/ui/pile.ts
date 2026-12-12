@@ -178,17 +178,20 @@ const setupRecipes = (state: State): void => {
     } else if (playerId != null) {
       const count = Number(button.dataset["count"]);
       send({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        index: 0,
-        tasks: [
-          {
-            type: "transferInventory",
-            targetId: processor,
-            direction: "give",
-            items: [{ type: itemType, count }],
-          },
-        ],
+        action: {
+          type: "add",
+          index: 0,
+          tasks: [
+            {
+              type: "transferInventory",
+              targetId: processor,
+              direction: "give",
+              items: [{ type: itemType, count }],
+            },
+          ],
+        },
       });
     }
   });

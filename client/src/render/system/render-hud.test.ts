@@ -298,9 +298,12 @@ describe("renderHUD", () => {
       choose("Pick up");
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+        action: {
+          type: "add",
+          tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+        },
       });
       expect(popovers()).toHaveLength(0);
     });
@@ -347,9 +350,12 @@ describe("renderHUD", () => {
       buttons()[0]?.click();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+        action: {
+          type: "add",
+          tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+        },
       });
       expect(popovers()).toHaveLength(0);
     });
@@ -358,9 +364,12 @@ describe("renderHUD", () => {
       buttons()[1]?.click();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        tasks: [{ type: "workProcess", processor: id }],
+        action: {
+          type: "add",
+          tasks: [{ type: "workProcess", processor: id }],
+        },
       });
       expect(popovers()).toHaveLength(0);
     });
@@ -405,9 +414,12 @@ describe("renderHUD", () => {
         action: { type: "dismantle" },
       });
       expect(send).toHaveBeenCalledWith({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        tasks: [{ type: "workProcess", processor: id }],
+        action: {
+          type: "add",
+          tasks: [{ type: "workProcess", processor: id }],
+        },
       });
     });
 
@@ -468,16 +480,19 @@ describe("renderHUD", () => {
 
       expect(popovers()).toHaveLength(0);
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "addTasks",
+        type: "taskAction",
         id: picked.entityId,
-        tasks: [
-          {
-            type: "gatherStructure",
-            regionId: target.regionId,
-            subRegionId: target.subRegionId,
-            endsAt: undefined,
-          },
-        ],
+        action: {
+          type: "add",
+          tasks: [
+            {
+              type: "gatherStructure",
+              regionId: target.regionId,
+              subRegionId: target.subRegionId,
+              endsAt: undefined,
+            },
+          ],
+        },
       });
     });
   });
@@ -532,9 +547,12 @@ describe("renderHUD", () => {
       nextFrame();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        tasks: [{ type: "gatherTile", target: orePos, endsAt: undefined }],
+        action: {
+          type: "add",
+          tasks: [{ type: "gatherTile", target: orePos, endsAt: undefined }],
+        },
       });
       expect(popovers()).toHaveLength(0);
     });
@@ -696,16 +714,19 @@ describe("renderHUD", () => {
       nextFrame();
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        tasks: [
-          {
-            type: "gatherStructure",
-            regionId: target.regionId,
-            subRegionId: target.subRegionId,
-            endsAt: undefined,
-          },
-        ],
+        action: {
+          type: "add",
+          tasks: [
+            {
+              type: "gatherStructure",
+              regionId: target.regionId,
+              subRegionId: target.subRegionId,
+              endsAt: undefined,
+            },
+          ],
+        },
       });
       expect(popovers()).toHaveLength(0);
     });

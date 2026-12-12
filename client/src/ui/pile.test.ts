@@ -411,17 +411,20 @@ describe("recipesTab setup", () => {
     click(getElement(".label", firstChip()));
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "addTasks",
+      type: "taskAction",
       id: player,
-      index: 0,
-      tasks: [
-        {
-          type: "transferInventory",
-          targetId: processor,
-          direction: "give",
-          items: [firstInput],
-        },
-      ],
+      action: {
+        type: "add",
+        index: 0,
+        tasks: [
+          {
+            type: "transferInventory",
+            targetId: processor,
+            direction: "give",
+            items: [firstInput],
+          },
+        ],
+      },
     });
   });
 

@@ -3,10 +3,17 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { findRecipeId } from "../../testing/recipe.ts";
-import { unsafeEntityId } from "../world/entity/types.ts";
+import { defaultDataConfig } from "../config/index.ts";
+import { unsafeEntityId, type EntityType } from "../world/entity/types.ts";
 import { createPile, createSite, World } from "../world/index.ts";
-import { holdsMaterials, isWorkable } from "./helpers.ts";
+import {
+  holdsMaterials,
+  isBuilding,
+  isDismantlable,
+  isWorkable,
+} from "./helpers.ts";
 import { getRecipe } from "./recipes.ts";
+import { IDLE_PROCESS } from "./types.ts";
 
 const recipeId = findRecipeId();
 const { type: itemType, count } =
@@ -55,6 +62,95 @@ describe("holdsMaterials", () => {
   });
 });
 
+describe("isBuilding", () => {
+  const spawnOf = (type: EntityType) => {
+    const world = new World();
+    const id = world.entities.spawn({ type, position: Vector.zero(2) });
+    return { world, id };
+  };
+  const buildable =
+    [...defaultDataConfig.processing.construction.keys()][0] ??
+    raise(new Error("Nothing can be built"));
+
+  it("is true of what a site becomes", () => {
+    const { world, id } = spawnOf(buildable);
+
+    expect(isBuilding(world, id)).toBe(true);
+  });
+
+  it("is false of a site, which is not yet one", () => {
+    const { world, id } = spawnOf("site");
+
+    expect(isBuilding(world, id)).toBe(false);
+  });
+
+  it("is false of a pile, which no site becomes", () => {
+    const { world, id } = spawnOf("pile");
+
+    expect(isBuilding(world, id)).toBe(false);
+  });
+
+  it("is false of what has no type", () => {
+    expect(isBuilding(new World(), unsafeEntityId(99))).toBe(false);
+  });
+});
+
+describe("isDismantlable", () => {
+  const buildable =
+    [...defaultDataConfig.processing.construction.keys()][0] ??
+    raise(new Error("Nothing can be built"));
+
+  const building = () => {
+    const world = new World();
+    const id = world.entities.spawn({
+      type: buildable,
+      position: Vector.zero(2),
+      process: IDLE_PROCESS,
+    });
+    return { world, id };
+  };
+
+  it("is true of a site", () => {
+    const world = new World();
+    const site = createSite(world, Vector.zero(2), {
+      type: "carpenter",
+      facing: "right",
+    });
+
+    expect(isDismantlable(world, site)).toBe(true);
+  });
+
+  it("is true of a building", () => {
+    const { world, id } = building();
+
+    expect(isDismantlable(world, id)).toBe(true);
+  });
+
+  it("is false of one already being taken apart", () => {
+    const { world, id } = building();
+    world.entities.add(id, "process", {
+      type: "dismantling",
+      progress: 0,
+      previous: { type: "idle" },
+    });
+
+    expect(isDismantlable(world, id)).toBe(false);
+  });
+
+  it("is false of a pile", () => {
+    const { world, pile } = pileHolding(0);
+
+    expect(isDismantlable(world, pile)).toBe(false);
+  });
+
+  it("is false of what has no process", () => {
+    const { world, id } = building();
+    world.entities.delete(id, "process");
+
+    expect(isDismantlable(world, id)).toBe(false);
+  });
+});
+
 describe("isWorkable", () => {
   const siteIn = (world: World) => {
     const site = createSite(world, Vector.zero(2), {
@@ -92,6 +188,18 @@ describe("isWorkable", () => {
           { count: input.count },
         ])
       ),
+    });
+
+    expect(isWorkable(world, site)).toBe(true);
+  });
+
+  it("works a site being taken apart, whatever it holds", () => {
+    const world = new World();
+    const { site } = siteIn(world);
+    world.entities.add(site, "process", {
+      type: "dismantling",
+      progress: 0,
+      previous: { type: "idle" },
     });
 
     expect(isWorkable(world, site)).toBe(true);

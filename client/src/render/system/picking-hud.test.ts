@@ -220,9 +220,12 @@ describe("renderPickingHud", () => {
     run();
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "addTasks",
+      type: "taskAction",
       id: playerId,
-      tasks: [{ type: "placeItem", itemType, target: worldPos }],
+      action: {
+        type: "add",
+        tasks: [{ type: "placeItem", itemType, target: worldPos }],
+      },
     });
     expect(args.picking.value).toBeNull();
     expect(alert.hidden).toBe(true);

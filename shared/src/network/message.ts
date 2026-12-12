@@ -2,16 +2,14 @@ import { encDataConfig } from "../config/types.ts";
 import {
   encExact,
   encNonEmptyArray,
-  encNumber,
   encObjectOf,
-  encOptional,
   encSetOf,
   encUnionOf,
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
 import { encProcessAction } from "../process/types.ts";
-import { encTask, encTaskId, encTaskMode } from "../task/types.ts";
+import { encTaskAction } from "../task/types.ts";
 import { encTime } from "../time.ts";
 import {
   encEntityId,
@@ -42,36 +40,13 @@ export type UnloadEntitiesMessage = EncodableType<
   typeof encUnloadEntitiesMessage
 >;
 
-export const encAddTasks = encObjectOf({
-  type: encExact("addTasks"),
+// Something done to the task list of an entity.
+export const encTaskActionMessage = encObjectOf({
+  type: encExact("taskAction"),
   id: encEntityId,
-  tasks: encNonEmptyArray(encTask, "u16"),
-  /** Where in the list they go: at its end, if left out. */
-  index: encOptional(encNumber("u16")),
+  action: encTaskAction,
 });
-export type AddTasks = EncodableType<typeof encAddTasks>;
-
-export const encRemoveTasks = encObjectOf({
-  type: encExact("removeTasks"),
-  id: encEntityId,
-  ids: encNonEmptyArray(encTaskId, "u16"),
-});
-export type RemoveTasks = EncodableType<typeof encRemoveTasks>;
-
-export const encReorderTask = encObjectOf({
-  type: encExact("reorderTask"),
-  id: encEntityId,
-  taskId: encTaskId,
-  index: encNumber("u16"),
-});
-export type ReorderTask = EncodableType<typeof encReorderTask>;
-
-export const encSetTaskMode = encObjectOf({
-  type: encExact("setTaskMode"),
-  id: encEntityId,
-  mode: encTaskMode,
-});
-export type SetTaskMode = EncodableType<typeof encSetTaskMode>;
+export type TaskActionMessage = EncodableType<typeof encTaskActionMessage>;
 
 // Something done to a processor's process.
 export const encProcessActionMessage = encObjectOf({
@@ -87,10 +62,7 @@ export const encClientMessage = encUnionOf(
   encMoveMessage,
   encUnloadMessage,
   encUnloadEntitiesMessage,
-  encAddTasks,
-  encRemoveTasks,
-  encReorderTask,
-  encSetTaskMode,
+  encTaskActionMessage,
   encProcessActionMessage
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;

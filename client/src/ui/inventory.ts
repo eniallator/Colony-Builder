@@ -208,17 +208,20 @@ export const inventoryTab: DialogTab = {
           ? Math.ceil(held.count / 2)
           : held.count;
       state.send({
-        type: "addTasks",
+        type: "taskAction",
         id: playerId,
-        index: 0,
-        tasks: [
-          {
-            type: "transferInventory",
-            targetId,
-            direction,
-            items: [{ type: itemType, count }],
-          },
-        ],
+        action: {
+          type: "add",
+          index: 0,
+          tasks: [
+            {
+              type: "transferInventory",
+              targetId,
+              direction,
+              items: [{ type: itemType, count }],
+            },
+          ],
+        },
       });
     });
 
@@ -233,12 +236,15 @@ export const inventoryTab: DialogTab = {
       // Dropped at the player's feet, so the dialog can stay open for more.
       if (button?.matches(".drop") === true) {
         state.send({
-          type: "addTasks",
+          type: "taskAction",
           id: entityId,
-          index: 0,
-          tasks: [
-            { type: "dropInventory", items: [{ type: itemType, count: 1 }] },
-          ],
+          action: {
+            type: "add",
+            index: 0,
+            tasks: [
+              { type: "dropInventory", items: [{ type: itemType, count: 1 }] },
+            ],
+          },
         });
         return;
       }

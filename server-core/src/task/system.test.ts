@@ -38,7 +38,7 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { messageHandler } from "../message/handler.ts";
+import { handleTaskAction } from "./actionHandler.ts";
 import { isValidTask, taskSystem as serverTaskSystem } from "./system.ts";
 
 // Only ever moves forwards, and tasks are relative to it, so tests share it.
@@ -1681,12 +1681,9 @@ describe("taskSystem", () => {
       const world = worldWithTile("iron_deposit");
       const id = createRobot(world, nearTarget());
       const latest = Vector.create(1, 1);
-      const state = stateOf(world);
-
       for (const position of [target.copy(), latest.copy()]) {
-        messageHandler(state, id, {
-          type: "addTasks",
-          id,
+        handleTaskAction(world, id, id, {
+          type: "add",
           tasks: [{ ...gather(), target: position }],
         });
       }

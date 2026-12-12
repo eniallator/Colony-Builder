@@ -433,9 +433,9 @@ describe("tasksTab setup", () => {
     modeButton(mode).click();
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "setTaskMode",
+      type: "taskAction",
       id: entityId,
-      mode,
+      action: { type: "setMode", mode },
     });
   });
 
@@ -445,9 +445,9 @@ describe("tasksTab setup", () => {
     getElement(".remove", row(1)).click();
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "removeTasks",
+      type: "taskAction",
       id: entityId,
-      ids: [unsafeTaskId(1)],
+      action: { type: "remove", ids: [unsafeTaskId(1)] },
     });
   });
 
@@ -466,10 +466,9 @@ describe("tasksTab setup", () => {
     dragOnto(row(0), getElement(".name", row(2)));
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "reorderTask",
+      type: "taskAction",
       id: entityId,
-      taskId: unsafeTaskId(0),
-      index: 2,
+      action: { type: "reorder", taskId: unsafeTaskId(0), index: 2 },
     });
   });
 

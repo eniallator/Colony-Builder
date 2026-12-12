@@ -7,6 +7,7 @@ import {
   encArrayOf,
   encExact,
   encMapOf,
+  encNonEmptyArray,
   encNumber,
   encObjectOf,
   encOneOf,
@@ -14,6 +15,7 @@ import {
   encTagged,
   encUnionOf,
   encVec2,
+  type EncodableType,
   type EncodableWritableType,
 } from "../encoding/index.ts";
 import { encFacing } from "../facing.ts";
@@ -106,6 +108,27 @@ export const TASK_MODES = tuple("rest", "once", "loop");
 export type TaskMode = (typeof TASK_MODES)[number];
 
 export const encTaskMode = encOneOf(TASK_MODES);
+
+/** Something a player can do to the task list of an entity. */
+export const encTaskAction = encUnionOf(
+  // Puts tasks in the list, at its end if `index` is left out.
+  encObjectOf({
+    type: encExact("add"),
+    tasks: encNonEmptyArray(encTask, "u16"),
+    index: encOptional(encNumber("u16")),
+  }),
+  encObjectOf({
+    type: encExact("remove"),
+    ids: encNonEmptyArray(encTaskId, "u16"),
+  }),
+  encObjectOf({
+    type: encExact("reorder"),
+    taskId: encTaskId,
+    index: encNumber("u16"),
+  }),
+  encObjectOf({ type: encExact("setMode"), mode: encTaskMode })
+);
+export type TaskAction = EncodableType<typeof encTaskAction>;
 
 export const encTaskList = encObjectOf({
   tasks: encMapOf(encTaskId, encTask),

@@ -255,7 +255,11 @@ const renderClickHud = ({
 }: ClientSystemContext): void => {
   const order = (task: Task) => {
     if (playerId != null) {
-      send({ type: "addTasks", id: playerId, tasks: [task] });
+      send({
+        type: "taskAction",
+        id: playerId,
+        action: { type: "add", tasks: [task] },
+      });
     }
   };
 

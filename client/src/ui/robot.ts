@@ -205,7 +205,9 @@ const setupTasks = ({ dialog, picking, send }: State): void => {
   for (const [mode, button] of modes) {
     addListener(button, "click", () => {
       const id = dialog.value?.entityId;
-      if (id != null) send({ type: "setTaskMode", id, mode });
+      if (id != null) {
+        send({ type: "taskAction", id, action: { type: "setMode", mode } });
+      }
     });
   }
 
@@ -218,7 +220,11 @@ const setupTasks = ({ dialog, picking, send }: State): void => {
       target instanceof Element &&
       target.closest(".remove") != null
     ) {
-      send({ type: "removeTasks", id, ids: [unsafeTaskId(Number(key))] });
+      send({
+        type: "taskAction",
+        id,
+        action: { type: "remove", ids: [unsafeTaskId(Number(key))] },
+      });
     }
   });
 
@@ -241,10 +247,13 @@ const setupTasks = ({ dialog, picking, send }: State): void => {
     if (row.dataset["key"] === key) return;
     // The dragged task takes the place of the one it is dropped on.
     send({
-      type: "reorderTask",
+      type: "taskAction",
       id,
-      taskId: unsafeTaskId(Number(key)),
-      index: [...list.children].indexOf(row),
+      action: {
+        type: "reorder",
+        taskId: unsafeTaskId(Number(key)),
+        index: [...list.children].indexOf(row),
+      },
     });
   });
 };

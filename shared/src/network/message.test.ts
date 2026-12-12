@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { defaultDataConfig } from "../config/index.ts";
 import { encDataConfig } from "../config/types.ts";
 import { itemTypes } from "../item/types.ts";
-import { unsafeTaskId } from "../task/types.ts";
+import type { ProcessAction } from "../process/types.ts";
+import { unsafeTaskId, type TaskAction } from "../task/types.ts";
 import { encTime, type Time } from "../time.ts";
 import {
   regionPosToId,
@@ -28,6 +29,7 @@ import {
   type ServerMessage,
 } from "./message.ts";
 import { entityComponents } from "#test/entity";
+import { findRecipeId } from "#test/recipe";
 
 const playerId = unsafeEntityId(1);
 const itemEntityId = unsafeEntityId(2);
@@ -93,10 +95,21 @@ describe("encClientMessage", () => {
   it.each([
     { type: "unload", ids: [] },
     { type: "unloadEntities", ids: [] },
-    { type: "addTasks", id: unsafeEntityId(3), tasks: [] },
-    { type: "removeTasks", id: unsafeEntityId(3), ids: [] },
   ])("rejects an empty $type message", message => {
     expect(encClientMessage.guard(message)).toBe(false);
+  });
+
+  it.each([
+    { type: "add", tasks: [] },
+    { type: "remove", ids: [] },
+  ])("rejects a task action to $type nothing", action => {
+    expect(
+      encClientMessage.guard({
+        type: "taskAction",
+        id: unsafeEntityId(3),
+        action,
+      })
+    ).toBe(false);
   });
 
   it("round-trips an unload entities message", () => {
@@ -110,41 +123,44 @@ describe("encClientMessage", () => {
     ).toEqual(unloadEntities);
   });
 
-  const taskMessages: ClientMessage[] = [
+  const taskActions: TaskAction[] = [
     {
-      type: "addTasks",
-      id: unsafeEntityId(3),
+      type: "add",
       tasks: [
         { type: "dropInventory", target: Vector.create(1, 2) },
         { type: "gatherEntity", id: unsafeEntityId(4), endsAt: undefined },
       ],
     },
-    {
-      type: "removeTasks",
-      id: unsafeEntityId(3),
-      ids: [unsafeTaskId(0), unsafeTaskId(65_535)],
-    },
-    {
-      type: "reorderTask",
-      id: unsafeEntityId(3),
-      taskId: unsafeTaskId(7),
-      index: 2,
-    },
-    { type: "setTaskMode", id: unsafeEntityId(3), mode: "once" },
+    // Where in the list they go.
+    { type: "add", tasks: [{ type: "dropInventory" }], index: 65_535 },
+    { type: "remove", ids: [unsafeTaskId(0), unsafeTaskId(65_535)] },
+    { type: "reorder", taskId: unsafeTaskId(7), index: 2 },
+    { type: "setMode", mode: "once" },
   ];
 
-  it.each(taskMessages)("round-trips a $type message", message => {
+  it.each(taskActions)("round-trips a task action to $type", action => {
+    const message: ClientMessage = {
+      type: "taskAction",
+      id: unsafeEntityId(3),
+      action,
+    };
+
     expect(encClientMessage.decode(encClientMessage.encode(message))).toEqual(
       message
     );
   });
 
-  it("round-trips where in the list tasks go", () => {
+  const processActions: ProcessAction[] = [
+    { type: "choose", recipe: findRecipeId() },
+    { type: "end" },
+    { type: "dismantle" },
+  ];
+
+  it.each(processActions)("round-trips a process action to $type", action => {
     const message: ClientMessage = {
-      type: "addTasks",
-      id: unsafeEntityId(3),
-      tasks: [{ type: "dropInventory" }],
-      index: 65_535,
+      type: "processAction",
+      processor: unsafeEntityId(3),
+      action,
     };
 
     expect(encClientMessage.decode(encClientMessage.encode(message))).toEqual(

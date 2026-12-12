@@ -107,7 +107,11 @@ export const renderPickingHud = (
   const task = pickedTask(picked, pointerDetails.value, world);
 
   if (clicked && task != null) {
-    send({ type: "addTasks", id: entityId, tasks: [task] });
+    send({
+      type: "taskAction",
+      id: entityId,
+      action: { type: "add", tasks: [task] },
+    });
     stop();
     // Back to the robot's list, to see the task on it.
     if (entityId !== playerId) openDialog(dialog, { type: "robot", entityId });

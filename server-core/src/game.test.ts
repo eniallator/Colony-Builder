@@ -501,16 +501,19 @@ describe("changed regions", () => {
   ) => {
     client.session.receive(
       encClientMessage.encode({
-        type: "addTasks",
+        type: "taskAction",
         id: playerIdOf(client),
-        tasks: [
-          {
-            type: "gatherStructure",
-            regionId,
-            subRegionId,
-            endsAt: undefined,
-          },
-        ],
+        action: {
+          type: "add",
+          tasks: [
+            {
+              type: "gatherStructure",
+              regionId,
+              subRegionId,
+              endsAt: undefined,
+            },
+          ],
+        },
       })
     );
   };
