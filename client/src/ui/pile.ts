@@ -4,6 +4,7 @@ import {
   itemTypes,
   progressOf,
   type EntityId,
+  type ProcessAction,
   type Recipe,
   type World,
 } from "@colony-builder/shared";
@@ -145,6 +146,20 @@ const setupRecipes = (state: State): void => {
   const { dialog, send } = state;
   const { list, end } = getRecipeElements();
 
+  // The player goes to the processor, and changes it once there.
+  const sendAction = (processor: EntityId, action: ProcessAction) => {
+    if (state.playerId == null) return;
+    send({
+      type: "taskAction",
+      id: state.playerId,
+      action: {
+        type: "add",
+        index: 0,
+        tasks: [{ type: "workProcess", processor, action }],
+      },
+    });
+  };
+
   addListener(list, "click", ({ target }) => {
     const processor = dialog.value?.entityId;
     const button =
@@ -162,13 +177,7 @@ const setupRecipes = (state: State): void => {
         .processing.processors.values()
         .flatMap(({ recipes }) => recipes)
         .find(id => `${id}` === key);
-      if (recipe != null) {
-        send({
-          type: "processAction",
-          processor,
-          action: { type: "choose", recipe },
-        });
-      }
+      if (recipe != null) sendAction(processor, { type: "choose", recipe });
     } else if (playerId != null) {
       const count = Number(button.dataset["count"]);
       send({
@@ -192,9 +201,7 @@ const setupRecipes = (state: State): void => {
 
   addListener(end, "click", () => {
     const processor = dialog.value?.entityId;
-    if (processor != null) {
-      send({ type: "processAction", processor, action: { type: "end" } });
-    }
+    if (processor != null) sendAction(processor, { type: "end" });
   });
 };
 

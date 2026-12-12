@@ -44,6 +44,7 @@ const { systems } = vi.hoisted((): { systems: Mock<ClientSystem>[] } => ({
 vi.mock("./system.ts", () => ({ clientSystems: systems }));
 
 class FakeWebSocket extends EventTarget {
+  static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static instances: FakeWebSocket[] = [];
 
@@ -171,6 +172,29 @@ describe("init", () => {
       );
 
       expect(state.playerId).toBe(4);
+    });
+  });
+
+  describe("connection", () => {
+    const screen = () => document.querySelector("main")?.dataset["screen"];
+    const withMain = () => {
+      const ctx = createAppContext();
+      document.body.append(toElement('<main data-screen="game"></main>'));
+      return ctx;
+    };
+
+    it("stays on its screen while the connection is up", () => {
+      init(withMain());
+
+      expect(screen()).toBe("game");
+    });
+
+    it("shows the disconnected screen once the connection is lost", () => {
+      init(withMain());
+
+      lastSocket().dispatchEvent(new Event("close"));
+
+      expect(screen()).toBe("disconnected");
     });
   });
 

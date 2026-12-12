@@ -6,6 +6,7 @@ import { connectWebSocket } from "./webSocket.ts";
 class FakeSocket extends EventTarget {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
+  static readonly CLOSED = 3;
   static instances: FakeSocket[] = [];
 
   readonly send = vi.fn<(bytes: Uint8Array) => void>();
@@ -59,6 +60,36 @@ describe("connectWebSocket", () => {
       transport.send(Uint8Array.of(1, 2, 3));
 
       expect(lastSocket().send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("onStatusChange", () => {
+    it.each([
+      [FakeSocket.CONNECTING, "connecting"],
+      [FakeSocket.OPEN, "open"],
+      [FakeSocket.CLOSED, "closed"],
+    ] as const)(
+      "reports a socket in state %i as %s, when given the listener",
+      (readyState, status) => {
+        const listener = vi.fn();
+        const transport = connectWebSocket();
+        lastSocket().readyState = readyState;
+
+        transport.onStatusChange(listener);
+
+        expect(listener).toHaveBeenCalledExactlyOnceWith(status);
+      }
+    );
+
+    it("reports when the socket opens, then when it closes", () => {
+      const listener = vi.fn();
+      connectWebSocket().onStatusChange(listener);
+      listener.mockClear();
+
+      lastSocket().dispatchEvent(new Event("open"));
+      lastSocket().dispatchEvent(new Event("close"));
+
+      expect(listener.mock.calls).toEqual([["open"], ["closed"]]);
     });
   });
 

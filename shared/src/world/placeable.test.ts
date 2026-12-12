@@ -94,6 +94,24 @@ describe("placeableAt", () => {
     expect(placeableAt(worldOf(), itemType, spot)).toBeNull();
   });
 
+  it("gives nothing for a building which can't be built", () => {
+    setDataConfig({
+      ...defaultDataConfig,
+      placing: {
+        ...defaultDataConfig.placing,
+        placeables: new Map([
+          [
+            itemType,
+            { domain: "entity", type: "carpenter", cost: 1, rules: [] },
+          ],
+        ]),
+      },
+      processing: { ...defaultDataConfig.processing, construction: new Map() },
+    });
+
+    expect(placeableAt(worldOf(), itemType, spot)).toBeNull();
+  });
+
   it("gives nothing where a rule applies and the terrain isn't loaded", () => {
     placingOnly(placing([{ type: "deniedTiles", tiles: new Set() }]));
 

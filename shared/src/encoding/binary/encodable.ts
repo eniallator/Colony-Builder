@@ -224,7 +224,7 @@ export const encTupleOf = <
   );
 
 export const encVec2 = encTransform(
-  encTupleOf(encNumber("f32"), encNumber("f32")),
+  encTupleOf(encNumber("f64"), encNumber("f64")),
   (value): value is Vector<2> =>
     value instanceof Vector && value.isSize(2) && value.every(Number.isFinite),
   ([x, y]) => Vector.create(x, y),

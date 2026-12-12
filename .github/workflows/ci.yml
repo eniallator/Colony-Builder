@@ -29,6 +29,8 @@ jobs:
             run: pnpm format:check
           - name: Test
             run: pnpm test
+          - name: Atlas check
+            run: pnpm atlas:check
           - name: Build
             run: pnpm build
     steps:

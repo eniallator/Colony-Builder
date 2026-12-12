@@ -4,9 +4,8 @@ import TerserPlugin from "terser-webpack-plugin";
 
 const path = url.fileURLToPath(new URL("public/", import.meta.url));
 
-const mode = process.env.NODE_ENV ?? "development";
-
-export default {
+// The mode comes from the command line, and is development unless given.
+export default (_env, { mode = "development" }) => ({
   mode,
 
   entry: { bundle: "./src/init.ts" },
@@ -34,7 +33,7 @@ export default {
   module: {
     rules: [
       {
-        test: /\.(ts|js)/,
+        test: /\.(ts|js)$/,
         exclude: /node_modules/,
         use: {
           loader: "babel-loader",
@@ -46,12 +45,16 @@ export default {
     ],
   },
 
-  plugins: [
-    new BrowserSyncPlugin({
-      host: "localhost",
-      port: 3000,
-      server: { baseDir: "public" },
-      files: ["worker/**/*.ts", "../*/src/**/*.ts"],
-    }),
-  ],
-};
+  // Only for developing: a build has nothing to serve.
+  plugins:
+    mode === "development"
+      ? [
+          new BrowserSyncPlugin({
+            host: "localhost",
+            port: 3000,
+            server: { baseDir: "public" },
+            files: ["worker/**/*.ts", "../*/src/**/*.ts"],
+          }),
+        ]
+      : [],
+});

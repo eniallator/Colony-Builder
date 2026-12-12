@@ -18,5 +18,13 @@ export const connectLocal = (): ClientTransport => {
         if (isBytes(data)) listener(data);
       });
     },
+    // A worker is there from the start, and one which fails is gone, as a
+    // closed socket is.
+    onStatusChange: listener => {
+      listener("open");
+      worker.addEventListener("error", () => {
+        listener("closed");
+      });
+    },
   };
 };

@@ -385,7 +385,7 @@ describe("recipesTab setup", () => {
   const player = unsafeEntityId(6);
 
   const setup = (
-    open: Dialog | null = { type: "pile", entityId: processor },
+    open: Dialog | null = { type: "process", entityId: processor },
     playerId: EntityId | null = player
   ) => {
     const send = vi.fn<(message: ClientMessage) => void>();
@@ -444,7 +444,7 @@ describe("recipesTab setup", () => {
   });
 
   it("moves nothing before the player is known", () => {
-    const send = setup({ type: "pile", entityId: processor }, null);
+    const send = setup({ type: "process", entityId: processor }, null);
     shownTo({ [firstInput.type]: { count: firstInput.count } });
 
     click(firstChip());
@@ -459,10 +459,30 @@ describe("recipesTab setup", () => {
     click(getElement(".made", rowOf(other)));
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "processAction",
-      processor,
-      action: { type: "choose", recipe: other },
+      type: "taskAction",
+      id: player,
+      action: {
+        type: "add",
+        index: 0,
+        tasks: [
+          {
+            type: "workProcess",
+            processor,
+            action: { type: "choose", recipe: other },
+          },
+        ],
+      },
     });
+  });
+
+  it("sends no action before the player is known", () => {
+    const send = setup({ type: "process", entityId: processor }, null);
+    shown({ type: "queued", recipe });
+
+    click(getElement(".made", rowOf(other)));
+    click(endButton());
+
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("sends nothing for a recipe which can't be chosen now", () => {
@@ -493,9 +513,13 @@ describe("recipesTab setup", () => {
     click(endButton());
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "processAction",
-      processor,
-      action: { type: "end" },
+      type: "taskAction",
+      id: player,
+      action: {
+        type: "add",
+        index: 0,
+        tasks: [{ type: "workProcess", processor, action: { type: "end" } }],
+      },
     });
   });
 

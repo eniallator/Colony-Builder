@@ -17,7 +17,7 @@ interface PlacedConveyor {
 }
 
 // Whether a belt facing `facing` covers `tile` and ends at its far side.
-const endsAt = (
+const endsOn = (
   structures: StructureStore,
   tile: Vector<2>,
   facing: Facing
@@ -46,7 +46,7 @@ export const conveyorBend = (
   const ahead = facingDirOf[belt.data.facing];
   // Whether a belt facing `facing` ends in the tile behind the head, feeding it.
   const feeds = (facing: Facing) =>
-    endsAt(structures, head.copy().sub(facingDirOf[facing]), facing);
+    endsOn(structures, head.copy().sub(facingDirOf[facing]), facing);
   if (feeds(belt.data.facing)) return null;
 
   const feeder = FACINGS.find(

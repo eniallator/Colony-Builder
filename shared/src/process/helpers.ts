@@ -62,3 +62,14 @@ export const isWorkable = (world: World, processor: EntityId): boolean => {
       holdsMaterials(world, processor, process.recipe))
   );
 };
+
+/** Whether `worker` is of a kind which can work `processor`: not a robot a pile. */
+export const canWork = (
+  world: World,
+  worker: EntityId,
+  processor: EntityId
+): boolean =>
+  !(
+    world.entities.optGet(worker, "type") === "robot" &&
+    world.entities.optGet(processor, "type") === "pile"
+  );

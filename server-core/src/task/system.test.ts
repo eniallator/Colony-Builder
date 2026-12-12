@@ -27,6 +27,7 @@ import {
   type Inventory,
   type ItemType,
   type PlaceItem,
+  type ProcessAction,
   type StructureData,
   type StructureType,
   type Task,
@@ -464,6 +465,85 @@ describe("dismantling", () => {
         totalOf([keepsakes], getRecipe(buildRecipe).inputs)
       );
     });
+  });
+});
+
+describe("workProcess with an action", () => {
+  // An idle carpenter, and a player at `from` set to do `action` to it.
+  const setup = (action: ProcessAction, from = centre()) => {
+    const world = new World();
+    const processor = world.entities.spawn({
+      type: "carpenter",
+      position: centre(),
+      bounds: defaultDataConfig.entities.bounds.carpenter,
+      inventory: { items: {} },
+      process: IDLE_PROCESS,
+    });
+    const worker = createPlayer(world, from);
+    queue(world, worker, { type: "workProcess", processor, action });
+    stopRepeating(world, worker);
+    return { world, processor, worker };
+  };
+
+  it("changes the process once the worker is there, then works it", () => {
+    const { world, processor, worker } = setup({ type: "dismantle" });
+    expect(world.entities.get(processor, "process")).toEqual(IDLE_PROCESS);
+
+    taskSystem({ world, dt: 0 });
+
+    expect(world.entities.get(processor, "process")).toMatchObject({
+      type: "dismantling",
+      pace: { workers: new Set([worker]) },
+    });
+    expect(tasksOf(world, worker)).toEqual([
+      { type: "workProcess", processor },
+    ]);
+  });
+
+  it("leaves the process as it is while the worker is on its way", () => {
+    const far = centre().add([defaultDataConfig.placing.radius + 1, 0]);
+    const { world, processor } = setup({ type: "dismantle" }, far);
+
+    taskSystem({ world, dt: 0 });
+
+    expect(world.entities.get(processor, "process")).toEqual(IDLE_PROCESS);
+  });
+
+  it("is done once the worker has made the change, if nothing is left to work", () => {
+    const { world, processor, worker } = setup({ type: "end" });
+
+    taskSystem({ world, dt: 0 });
+
+    expect(world.entities.get(processor, "process")).toEqual(IDLE_PROCESS);
+    expect(tasksOf(world, worker)).toEqual([]);
+  });
+
+  it("is done if the processor has gone", () => {
+    const { world, processor, worker } = setup({ type: "end" });
+    world.entities.despawn(processor);
+
+    taskSystem({ world, dt: 0 });
+
+    expect(tasksOf(world, worker)).toEqual([]);
+  });
+
+  it("is valid for a processor which can't be worked until the change", () => {
+    const { world, worker } = setup({ type: "dismantle" });
+    const site = createSite(world, centre(), {
+      type: "carpenter",
+      facing: "right",
+    });
+
+    expect(
+      isValidTask(world, worker, { type: "workProcess", processor: site })
+    ).toBe(false);
+    expect(
+      isValidTask(world, worker, {
+        type: "workProcess",
+        processor: site,
+        action: { type: "dismantle" },
+      })
+    ).toBe(true);
   });
 });
 

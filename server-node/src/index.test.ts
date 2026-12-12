@@ -56,6 +56,7 @@ class FakeSocket extends EventEmitter {
   readonly OPEN = 1;
   readyState = 1;
   readonly send = vi.fn<(data: Uint8Array) => void>();
+  readonly close = vi.fn<(code: number, reason: string) => void>();
 }
 
 const TICK_MS = 1000 / defaultDataConfig.time.tps;
@@ -154,6 +155,22 @@ describe("connections", () => {
 
     expect(latestEntities(stayer).has(leaverId)).toBe(false);
     expect(leaver.send).toHaveBeenCalledOnce();
+  });
+
+  it("turns away connections beyond a limit, until someone leaves", async () => {
+    const server = await load();
+    const sockets = Array.from({ length: 1000 }, () => connect(server));
+    const first = sockets[0] ?? raise(new Error("No socket"));
+    const last = sockets.at(-1) ?? raise(new Error("No socket"));
+
+    expect(first.close).not.toHaveBeenCalled();
+    expect(last.close).toHaveBeenCalledOnce();
+    expect(last.send).not.toHaveBeenCalled();
+
+    first.emit("close");
+    const next = connect(server);
+
+    expect(next.close).not.toHaveBeenCalled();
   });
 
   it("skips sockets that are not open", async () => {

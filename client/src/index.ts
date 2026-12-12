@@ -21,6 +21,7 @@ import {
   fromCanvasCoords,
   setupDialog,
   setupTooltip,
+  showScreen,
   type AppContext,
   type Dialog,
   type Picking,
@@ -55,6 +56,9 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   transport.onMessage(bytes => {
     const message = encServerMessage.decode(bytes);
     if (message != null) messageHandler(state, message);
+  });
+  transport.onStatusChange(status => {
+    if (status === "closed") showScreen("disconnected");
   });
 
   buildDialog();

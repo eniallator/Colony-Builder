@@ -191,11 +191,7 @@ export const writeAtlas = (
     new URL("fog_clouds.png", OUT_DIR),
     encodePng(cloudTiles, cloudTiles, cloudMap(cloudTiles))
   );
-  // atlas.json: `sprites[name] = { mode, cells: [[col, row], ...], colour:
-  // "#rrggbb", ground, rows?, frameSec?, stepPx?, raise? }`. `rows` is how many tiles
-  // tall each frame is (left out when 1); a cell is the frame's top-left tile.
-  // `mode`: "variants" = pick one per tile; "frames" = animation (or a single
-  // frame). Sprites that don't say are "frames".
+  // Says where each sprite is on the sheet, and how it is drawn.
   const json: AtlasJson = {
     tileSize: TILE,
     columns: COLUMNS,

@@ -6,9 +6,7 @@ import { robotDialog } from "./robot.ts";
 export const dialogs = {
   inventory: inventoryDialog,
   robot: robotDialog,
-  pile: pileDialog,
-  // A site lists what it takes as a pile does its recipes.
-  site: pileDialog,
-  // A building has recipes to choose from and a stock to fill, as a pile does.
-  carpenter: pileDialog,
+  // What has a process: recipes to choose from and a stock to fill, or for a
+  // site, what it takes.
+  process: pileDialog,
 };

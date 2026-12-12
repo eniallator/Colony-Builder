@@ -31,23 +31,31 @@ type Creator = (world: World, position: Vector<2>, facing: Facing) => unknown;
 
 /** What puts each kind of thing into the world. */
 const creators: {
-  entity: Record<Extract<PlacedKind, { domain: "entity" }>["type"], Creator>;
+  entity: Partial<
+    Record<Extract<PlacedKind, { domain: "entity" }>["type"], Creator>
+  >;
   structure: Partial<Record<StructureType, Creator>>;
 } = {
   entity: {
     robot: (world, position) => createRobot(world, position),
     pile: createPile,
-    // A building starts as its site.
-    carpenter: (world, position, facing) =>
-      createSite(world, position, { type: "carpenter", facing }),
   },
   structure: {},
 };
 
-const creatorOf = (kind: PlacedKind): Creator | undefined =>
-  kind.domain === "entity"
-    ? creators.entity[kind.type]
-    : creators.structure[kind.type];
+const creatorOf = (kind: PlacedKind): Creator | undefined => {
+  if (kind.domain === "structure") return creators.structure[kind.type];
+
+  // A building starts as its site.
+  const { type } = kind;
+  return (
+    creators.entity[type] ??
+    (getDataConfig().processing.construction.has(type)
+      ? (world, position, facing) =>
+          createSite(world, position, { type, facing })
+      : undefined)
+  );
+};
 
 const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   switch (rule.type) {
@@ -62,15 +70,8 @@ const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   }
 };
 
-/** Whether each type of entity stops anything being placed over it. */
-const blocksPlacing: Record<EntityType, boolean> = {
-  player: false,
-  robot: false,
-  item: false,
-  pile: true,
-  carpenter: true,
-  site: true,
-};
+/** The types of entity which don't stop anything being placed over them. */
+const passable = new Set<EntityType>(["player", "robot", "item"]);
 
 /**
  * Where something placed at `point` goes, and the room it takes. What blocks
@@ -84,7 +85,7 @@ export const placedAt = (
     kind.domain === "entity"
       ? getDataConfig().entities.bounds[kind.type]
       : TILE_BOUNDS;
-  if (kind.domain === "entity" && !blocksPlacing[kind.type]) {
+  if (kind.domain === "entity" && passable.has(kind.type)) {
     return { position: point.copy(), bounds };
   }
 
@@ -112,7 +113,7 @@ export const placeableAt = (
     .every(
       occupant =>
         occupant.domain === "entity" &&
-        !blocksPlacing[world.entities.get(occupant.id, "type")]
+        passable.has(world.entities.get(occupant.id, "type"))
     );
   const allowed = tilesCovered(centre, bounds).every(spot => {
     const tile = world.terrain.optTileAt(...spot);

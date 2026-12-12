@@ -1,3 +1,5 @@
+import { clamp } from "niall-utils/math";
+
 import { getDataConfig } from "./config/index.ts";
 import {
   encNumber,
@@ -17,13 +19,14 @@ export type Time = EncodableWritableType<typeof encTime>;
 /**
  * Moves `time` on to `nowMs`, a time in milliseconds such as `Date.now()`. The
  * step is no more than the config's `maxDelta`, so a long pause isn't stepped
- * through at once.
+ * through at once, and never backwards.
  */
 export const advanceTime = (time: Time, nowMs: number): void => {
   time.lastFrame = time.now;
   time.now = nowMs / 1000;
-  time.delta = Math.min(
+  time.delta = clamp(
     time.now - time.lastFrame,
+    0,
     getDataConfig().time.maxDelta
   );
 };

@@ -1,5 +1,6 @@
 import {
   addItemToInventory,
+  canWork,
   cleanTask,
   dropInventory,
   getDataConfig,
@@ -16,11 +17,9 @@ import {
   type DismantlingProcess,
   type DropInventory,
   type EntityId,
-  type EntityType,
   type GatherEntity,
   type GatherStructure,
   type GatherTile,
-  type Inventory,
   type PlaceItem,
   type Task,
   type TransferInventory,
@@ -30,6 +29,8 @@ import {
 import { checkExhausted, tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 
+import { handleProcessAction } from "../process/actionHandler.ts";
+import { finishDismantling } from "../process/dismantle.ts";
 import { pacedBy } from "../process/pace.ts";
 import type { ServerSystem } from "../system.ts";
 import {
@@ -102,14 +103,12 @@ export const isValidTask = (
     case "placeItem":
       return !repeat && placeableAt(world, task.itemType, task.target) != null;
 
-    // Robots can't work a pile.
+    // Robots can't work a pile. What is to be done to the process may be what
+    // makes it workable.
     case "workProcess":
       return (
-        isWorkable(world, task.processor) &&
-        !(
-          world.entities.optGet(id, "type") === "robot" &&
-          world.entities.optGet(task.processor, "type") === "pile"
-        )
+        (task.action != null || isWorkable(world, task.processor)) &&
+        canWork(world, id, task.processor)
       );
 
     default:
@@ -277,22 +276,37 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
 
 const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   const { entity, task, world, time } = ctx;
-  const { processor } = task;
+  const { processor, action } = task;
+
+  // The process changes only once the worker is there.
+  if (action != null) {
+    const position = world.entities.optGet(processor, "position");
+    if (position == null) return { done: true };
+    if (!approach(world, entity, position)) return { done: false };
+    handleProcessAction(world, processor, action, time.now);
+    delete task.action;
+    // Marks the task list as changed, as the action is spent.
+    world.entities.add(
+      entity.id,
+      "taskList",
+      world.entities.get(entity.id, "taskList")
+    );
+  }
+
   const process = world.entities.optGet(processor, "process");
-  const type = world.entities.optGet(processor, "type");
   const result = world.entities.optGet(processor, "result");
-  const { construction } = getDataConfig().processing;
   const duration = workDurationOf(world, processor);
   if (duration == null || process == null) return { done: true };
 
   // With nothing to make yet, a building's worker waits for something to be
-  // chosen or delivered, and a pile's is done.
+  // chosen or delivered, and a pile's is done, as is one that was there to
+  // change it.
   if (
     process.type === "idle" ||
     (process.type === "queued" &&
       !holdsMaterials(world, processor, process.recipe))
   ) {
-    return { done: !isBuilding(world, processor) };
+    return { done: action != null || !isBuilding(world, processor) };
   }
 
   if (!approach(world, entity, world.entities.get(processor, "position"))) {
@@ -300,39 +314,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   }
 
   if (process.type === "dismantling" && progressOf(process, time.now) >= 1) {
-    // Whoever finishes gets everything: what it holds, what its work under way
-    // took, what it was built from and what founded it.
-    const position = world.entities.get(processor, "position");
-    const built = result?.type ?? type;
-    const returned: Inventory = { items: {} };
-    moveItems(world.entities.get(processor, "inventory"), returned);
-    const { previous } = process;
-    // A site's were taken by its work, which is that under way.
-    // The type is there, or there would be no config to work it by.
-    const building =
-      result == null ? construction.get(type as EntityType) : undefined;
-    const materials = [
-      ...(previous.type === "active" ? getRecipe(previous.recipe).inputs : []),
-      ...(building != null ? getRecipe(building.recipe).inputs : []),
-    ];
-    for (const item of materials) addItemToInventory(returned, item);
-    const founder = [...getDataConfig().placing.placeables].find(
-      ([, placeable]) =>
-        placeable.domain === "entity" && placeable.type === built
-    );
-    if (founder != null) {
-      addItemToInventory(returned, {
-        type: founder[0],
-        count: founder[1].cost,
-      });
-    }
-
-    collect(entity, position, world, into => {
-      moveItems(returned, into);
-      // What there is no room for is left on the ground.
-      dropInventory(returned, position, world, entity.id);
-    });
-    world.entities.despawn(processor);
+    finishDismantling(world, processor, process, entity);
     return { done: true };
   }
 

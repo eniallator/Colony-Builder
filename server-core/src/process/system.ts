@@ -3,7 +3,6 @@ import {
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
-  isBuilding,
   moveItems,
   portsOfEntity,
   progressOf,
@@ -80,8 +79,8 @@ export const processSystem: ServerSystem = ({ world, time }) => {
 };
 
 /**
- * Takes what a belt has brought to a building's input port into the building,
- * as far as its recipe needs for a few runs. The rest waits at the port.
+ * Takes what a belt has brought to the input port of a site or building into
+ * it, as far as its recipe needs for a few runs. The rest waits at the port.
  */
 export const portSystem: ServerSystem = ({ world }) => {
   const { portRuns } = getDataConfig().conveyor;
@@ -92,8 +91,7 @@ export const portSystem: ServerSystem = ({ world }) => {
     if (
       process.type === "idle" ||
       process.type === "dismantling" ||
-      ports == null ||
-      !isBuilding(world, id)
+      ports == null
     ) {
       continue;
     }

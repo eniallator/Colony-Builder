@@ -1,9 +1,11 @@
 import {
   createPile,
+  createRobot,
   createSite,
   defaultDataConfig,
   itemTypes,
   regionPosToId,
+  structureTypes,
   tiles,
   tileToId,
   unsafeEntityId,
@@ -96,7 +98,7 @@ describe("gatherableAt", () => {
     const target = { domain: "entity", type, id: other } as const;
 
     expect(gatherableAt(at(target), new World())).toEqual({
-      title: type,
+      title: defaultDataConfig.drops.entities.get(type)?.label,
       task: { type: "gatherEntity", id: other, endsAt: undefined },
     });
   });
@@ -117,7 +119,7 @@ describe("gatherableAt", () => {
     } as const;
 
     expect(gatherableAt(at(target), new World())).toEqual({
-      title: target.type,
+      title: defaultDataConfig.drops.structures.get(target.type)?.label,
       task: {
         type: "gatherStructure",
         regionId,
@@ -125,6 +127,22 @@ describe("gatherableAt", () => {
         endsAt: undefined,
       },
     });
+  });
+
+  it("gathers no structure which drops nothing", () => {
+    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const type =
+      structureTypes.find(
+        tpe => !defaultDataConfig.drops.structures.has(tpe)
+      ) ?? raise(new Error("Every structure drops something"));
+    const target = {
+      domain: "structure",
+      type,
+      regionId,
+      subRegionId,
+    } as const;
+
+    expect(gatherableAt(at(target), new World())).toBeNull();
   });
 
   it("throws on a target it does not know", () => {
@@ -189,6 +207,21 @@ describe("pickedTask", () => {
       type: "workProcess",
       processor,
     });
+  });
+
+  it("does not have a robot work a pile", () => {
+    const world = new World();
+    const processor = createPile(world, worldPos);
+    const robotId = createRobot(world);
+    const target: ClickableTarget = {
+      domain: "entity",
+      type: "pile",
+      id: processor,
+    };
+
+    expect(
+      pickedTask({ type: "workProcess", entityId: robotId }, at(target), world)
+    ).toBeNull();
   });
 
   it("does not work a site which needs materials", () => {

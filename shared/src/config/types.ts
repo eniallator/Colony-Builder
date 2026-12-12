@@ -20,7 +20,11 @@ import {
 } from "../encoding/index.ts";
 import { encItemType } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
-import { allEntityTypes, type EntityType } from "../world/entity/types.ts";
+import {
+  allEntityTypes,
+  sizedEntityTypes,
+  type EntityType,
+} from "../world/entity/types.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
 
@@ -43,7 +47,12 @@ const encDropCount = encUnionOf(
 );
 
 /** What gathering something gives. */
-const encDrop = encObjectOf({ type: encItemType, count: encDropCount });
+const encDrop = encObjectOf({
+  /** What the thing gathered is called. */
+  label: encString("u8"),
+  type: encItemType,
+  count: encDropCount,
+});
 export type Drop = EncodableType<typeof encDrop>;
 
 /** The shape of a fractal noise. */
@@ -152,10 +161,7 @@ export const encDataConfig = encObjectOf({
 
   entities: encObjectOf({
     /** How large, in tiles, each type of entity of a fixed size is. */
-    bounds: encRecordOf(
-      encOneOf(allEntityTypes.filter(tpe => tpe !== "site")),
-      encBounds
-    ),
+    bounds: encRecordOf(encOneOf(sizedEntityTypes), encBounds),
   }),
 
   tasks: encObjectOf({
@@ -165,8 +171,8 @@ export const encDataConfig = encObjectOf({
     dismantleDuration: encFloat,
     /** How near, in tiles, an entity must be to its target to work on it. */
     radius: encFloat,
-    /** Most tasks an entity can hold. */
-    maxTasks: encCount,
+    /** Most tasks an entity can hold, within the ids a task can have. */
+    maxTasks: encNumber("u16"),
   }),
 
   processing: encObjectOf({

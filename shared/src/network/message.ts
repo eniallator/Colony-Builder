@@ -8,7 +8,6 @@ import {
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
-import { encProcessAction } from "../process/types.ts";
 import { encTaskAction } from "../task/types.ts";
 import { encTime } from "../time.ts";
 import {
@@ -48,22 +47,11 @@ export const encTaskActionMessage = encObjectOf({
 });
 export type TaskActionMessage = EncodableType<typeof encTaskActionMessage>;
 
-// Something done to a processor's process.
-export const encProcessActionMessage = encObjectOf({
-  type: encExact("processAction"),
-  processor: encEntityId,
-  action: encProcessAction,
-});
-export type ProcessActionMessage = EncodableType<
-  typeof encProcessActionMessage
->;
-
 export const encClientMessage = encUnionOf(
   encMoveMessage,
   encUnloadMessage,
   encUnloadEntitiesMessage,
-  encTaskActionMessage,
-  encProcessActionMessage
+  encTaskActionMessage
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;
 

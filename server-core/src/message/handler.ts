@@ -1,7 +1,6 @@
 import type { ClientMessage, EntityId } from "@colony-builder/shared";
 import { checkExhausted, raise } from "niall-utils/core";
 
-import { handleProcessAction } from "../process/index.ts";
 import type { State } from "../state.ts";
 import { handleTaskAction } from "../task/index.ts";
 
@@ -20,6 +19,8 @@ export const messageHandler = (
 
       if (message.type === "unload") {
         playerState.loadedRegions = playerState.loadedRegions.difference(ids);
+        // Regions to send again are found by going through them all.
+        playerState.cameraRegion = undefined;
       } else {
         playerState.loadedEntities = playerState.loadedEntities.difference(ids);
       }
@@ -27,23 +28,16 @@ export const messageHandler = (
     }
 
     case "move": {
+      // A player who has gone can't be moved.
+      const taskList = state.world.entities.optGet(playerId, "taskList");
+      if (taskList == null) break;
       state.world.entities.add(playerId, "destination", message.position);
-      state.world.entities.get(playerId, "taskList").tasks.clear();
+      taskList.tasks.clear();
       break;
     }
 
     case "taskAction": {
       handleTaskAction(state.world, playerId, message.id, message.action);
-      break;
-    }
-
-    case "processAction": {
-      handleProcessAction(
-        state.world,
-        message.processor,
-        message.action,
-        state.time.now
-      );
       break;
     }
 

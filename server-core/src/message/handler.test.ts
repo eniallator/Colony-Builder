@@ -1,7 +1,5 @@
 import {
-  createPile,
   createPlayer,
-  defaultDataConfig,
   regionPosToId,
   unsafeEntityId,
   World,
@@ -9,7 +7,6 @@ import {
   type RegionId,
   type Time,
 } from "@colony-builder/shared";
-import { findRecipeId } from "@colony-builder/shared/testing";
 import { Vector } from "vectyped";
 import { describe, expect, it, vi } from "vitest";
 
@@ -53,6 +50,19 @@ describe("messageHandler", () => {
       expect(world.entities.get(player, "destination").toArray()).toEqual([
         3, 4,
       ]);
+    });
+
+    it("leaves a player who has gone gone", () => {
+      const world = new World();
+      const player = createPlayer(world);
+      world.entities.despawn(player);
+
+      messageHandler(stateWith(world), player, {
+        type: "move",
+        position: Vector.create(3, 4),
+      });
+
+      expect(world.entities.optGet(player, "destination")).toBeUndefined();
     });
 
     it("only affects the given player", () => {
@@ -215,31 +225,6 @@ describe("messageHandler", () => {
       });
 
       expect(world.entities.get(player, "taskList").tasks.size).toBe(1);
-    });
-  });
-
-  describe("processAction", () => {
-    it("does the action to the process of the processor", () => {
-      const world = new World();
-      const player = createPlayer(world);
-      const pile = createPile(world, Vector.zero(2));
-      const recipe = findRecipeId(
-        id =>
-          defaultDataConfig.processing.processors
-            .get("pile")
-            ?.recipes.has(id) === true
-      );
-
-      messageHandler(stateWith(world, [player, []]), player, {
-        type: "processAction",
-        processor: pile,
-        action: { type: "choose", recipe },
-      });
-
-      expect(world.entities.get(pile, "process")).toEqual({
-        type: "queued",
-        recipe,
-      });
     });
   });
 

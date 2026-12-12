@@ -28,6 +28,8 @@ export const allEntityTypes = tuple(
   // Something not yet built.
   "site"
 );
+/** The types of entity which have a fixed size. */
+export const sizedEntityTypes = allEntityTypes.filter(tpe => tpe !== "site");
 export const encEntityType = encOneOf(allEntityTypes);
 export type EntityType = EncodableType<typeof encEntityType>;
 
@@ -58,7 +60,7 @@ export const encComponents = encObjectOf({
   process: encOptional(encProcess),
   // What a site becomes once its work is done.
   result: encOptional(
-    encObjectOf({ type: encOneOf(["carpenter"]), facing: encFacing })
+    encObjectOf({ type: encOneOf(sizedEntityTypes), facing: encFacing })
   ),
 });
 export type Components = EncodableType<typeof encComponents>;

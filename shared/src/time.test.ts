@@ -66,4 +66,12 @@ describe("advanceTime", () => {
     expect(clock.delta).toBe(maxDelta);
     expect(clock.now).toBeCloseTo(10 + 10 * maxDelta);
   });
+
+  it("doesn't step backwards when the clock does", () => {
+    const clock = startedAt(10);
+
+    advanceTime(clock, 5_000);
+
+    expect(clock.delta).toBe(0);
+  });
 });

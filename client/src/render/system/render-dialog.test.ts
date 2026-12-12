@@ -47,7 +47,7 @@ describe("renderDialog", () => {
   it.each([
     ["inventory", ["ul"]],
     ["robot", ["ul", "ol"]],
-    ["pile", ["ul"]],
+    ["process", ["ul"]],
   ] as const)("keeps every tab of the %s dialog up to date", (type, lists) => {
     run(type);
 

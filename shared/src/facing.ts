@@ -20,7 +20,7 @@ export const facingDirOf: Record<Facing, Vector<2>> = {
 /** How many clockwise quarter turns take right round to `facing`. */
 export const turnsOf = (facing: Facing): number => FACINGS.indexOf(facing);
 
-/** The facing `quarterTurns` clockwise quarter turns on from `facing`. */
+/** The facing `turns` clockwise quarter turns on from `facing`. */
 export const turnedFacing = (facing: Facing, turns: number = 1): Facing =>
   FACINGS[positiveMod(turnsOf(facing) + turns, FACINGS.length)] ??
   raise(new Error("No such facing"));

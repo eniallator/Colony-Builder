@@ -1,4 +1,5 @@
 import {
+  canWork,
   getDataConfig,
   isWorkable,
   placeableAt,
@@ -6,7 +7,6 @@ import {
   type Facing,
   type ItemType,
   type Task,
-  type Tile,
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -24,21 +24,16 @@ export type PickedTask =
 /** What the player is picking a target for, and whose task list it will join. */
 export type Picking = PickedTask & { entityId: EntityId };
 
-const depositTitles: Partial<Record<Tile, string>> = {
-  iron_deposit: "Iron Deposit",
-  copper_deposit: "Copper Deposit",
-  stone: "Stone",
-};
-
 /** What can be gathered at the pointer, and the task which would gather it. */
 export const gatherableAt = (
   { target, worldPos }: PointerDetails,
   world: World
 ): { title: string; task: Task } | null => {
+  const { drops } = getDataConfig();
   if (target == null) {
     if (worldPos == null) return null;
     const tile = world.terrain.optTileAt(...worldPos.toArray());
-    const title = tile != null ? depositTitles[tile] : undefined;
+    const title = tile != null ? drops.tiles.get(tile)?.label : undefined;
     return title != null
       ? {
           title,
@@ -48,20 +43,19 @@ export const gatherableAt = (
   }
 
   switch (target.domain) {
-    case "entity":
-      return target.type === "robot" || target.type === "pile"
-        ? {
-            title: target.type,
-            task: { type: "gatherEntity", id: target.id },
-          }
+    case "entity": {
+      const title = drops.entities.get(target.type)?.label;
+      return title != null
+        ? { title, task: { type: "gatherEntity", id: target.id } }
         : null;
+    }
 
     case "structure": {
       const { type, regionId, subRegionId } = target;
-      return {
-        title: type,
-        task: { type: "gatherStructure", regionId, subRegionId },
-      };
+      const title = drops.structures.get(type)?.label;
+      return title != null
+        ? { title, task: { type: "gatherStructure", regionId, subRegionId } }
+        : null;
     }
 
     default:
@@ -100,7 +94,9 @@ export const pickedTask = (
 
     case "workProcess": {
       const { target } = details;
-      return target?.domain === "entity" && isWorkable(world, target.id)
+      return target?.domain === "entity" &&
+        isWorkable(world, target.id) &&
+        canWork(world, picking.entityId, target.id)
         ? { type: "workProcess", processor: target.id }
         : null;
     }

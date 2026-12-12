@@ -1,3 +1,4 @@
+import type { EntityType } from "@colony-builder/shared";
 import type { Vector } from "vectyped";
 
 /** The sprite a pile draws as. It never shows what it holds. */
@@ -11,7 +12,7 @@ const FLAT_PILE_TILES = 0.5;
  * `height` tiles tall, and how many tiles it draws to each tile of its art.
  */
 export const stanceOf = (
-  type: string,
+  type: EntityType,
   centre: Vector<2>,
   height: number,
   textured: boolean

@@ -10,6 +10,9 @@ import { WebSocketServer } from "ws";
 /** The most bytes a client may send in one message. */
 const MAX_MESSAGE_BYTES = 64 * 1024;
 
+/** The most players connected at once. */
+const MAX_CONNECTIONS = 32;
+
 const game = createGame();
 const server = new WebSocketServer({
   port: SOCKET_PORT,
@@ -18,9 +21,18 @@ const server = new WebSocketServer({
   perMessageDeflate: { threshold: 128, zlibDeflateOptions: { level: 1 } },
 });
 
+let connections = 0;
+
 server.on("connection", socket => {
   // The socket closes itself, and an error nothing hears ends the process.
   socket.on("error", console.error);
+
+  // 1013 is "try again later".
+  if (connections >= MAX_CONNECTIONS) {
+    socket.close(1013, "Server full");
+    return;
+  }
+  connections++;
 
   const session = game.connect(bytes => {
     if (socket.readyState === socket.OPEN) socket.send(bytes);
@@ -32,7 +44,10 @@ server.on("connection", socket => {
     );
   });
 
-  socket.on("close", session.disconnect);
+  socket.on("close", () => {
+    connections--;
+    session.disconnect();
+  });
 });
 
 const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };

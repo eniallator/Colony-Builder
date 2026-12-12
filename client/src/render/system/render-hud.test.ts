@@ -341,7 +341,7 @@ describe("renderHUD", () => {
 
       buttons()[2]?.click();
 
-      expect(dialog.value).toEqual({ type: "pile", entityId: id });
+      expect(dialog.value).toEqual({ type: "process", entityId: id });
       expect(element.open).toBe(true);
       expect(popovers()).toHaveLength(0);
     });
@@ -400,7 +400,7 @@ describe("renderHUD", () => {
       expect(labels()).toEqual(["Work", "Dismantle", "Details"]);
     });
 
-    it("sends the dismantling and has the player work it", () => {
+    it("has the player dismantle it, once there", () => {
       const id = spawnSite();
       click({ domain: "entity", type: "site", id });
 
@@ -408,17 +408,18 @@ describe("renderHUD", () => {
         .find(button => button.textContent === "Dismantle")
         ?.click();
 
-      expect(send).toHaveBeenCalledWith({
-        type: "processAction",
-        processor: id,
-        action: { type: "dismantle" },
-      });
-      expect(send).toHaveBeenCalledWith({
+      expect(send).toHaveBeenCalledExactlyOnceWith({
         type: "taskAction",
         id: playerId,
         action: {
           type: "add",
-          tasks: [{ type: "workProcess", processor: id }],
+          tasks: [
+            {
+              type: "workProcess",
+              processor: id,
+              action: { type: "dismantle" },
+            },
+          ],
         },
       });
     });
@@ -461,15 +462,20 @@ describe("renderHUD", () => {
         });
       });
 
-      it("sends the ending of the dismantle on Cancel dismantle", () => {
+      it("has the player end the dismantle, once there, on Cancel dismantle", () => {
         const id = spawnDismantling();
 
         choose("Cancel dismantle");
 
         expect(send).toHaveBeenCalledExactlyOnceWith({
-          type: "processAction",
-          processor: id,
-          action: { type: "end" },
+          type: "taskAction",
+          id: playerId,
+          action: {
+            type: "add",
+            tasks: [
+              { type: "workProcess", processor: id, action: { type: "end" } },
+            ],
+          },
         });
       });
     });
@@ -658,13 +664,13 @@ describe("renderHUD", () => {
   });
 
   describe("a structure's select", () => {
-    it("opens a popover of its options, titled by its type", () => {
+    it("opens a popover of its options, titled by its label", () => {
       click(target);
 
       expect(popovers()).toHaveLength(1);
       expect(showPopover).toHaveBeenCalledOnce();
       expect(popover().querySelector(".click-popover-title")?.textContent).toBe(
-        structure.type
+        defaultDataConfig.drops.structures.get(structure.type)?.label
       );
       expect(buttons().map(button => button.textContent)).toEqual(["Gather"]);
     });

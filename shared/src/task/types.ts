@@ -20,6 +20,7 @@ import {
 } from "../encoding/index.ts";
 import { encFacing } from "../facing.ts";
 import { encItem, encItemType } from "../item/types.ts";
+import { encProcessAction } from "../process/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { structureRefShape } from "../world/structure/types.ts";
 
@@ -27,7 +28,7 @@ const encEndsAt = encOptional(
   binaryEncodable(
     (value): value is number =>
       isNumber(value) && Number.isFinite(value) && value >= 0,
-    codNumber.f32
+    codNumber.f64
   )
 );
 
@@ -86,6 +87,8 @@ export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
 export const encWorkProcess = encObjectOf({
   type: encExact("workProcess"),
   processor: encEntityId,
+  /** Done to the process once the worker is there, before it starts work. */
+  action: encOptional(encProcessAction),
 });
 export type WorkProcess = EncodableWritableType<typeof encWorkProcess>;
 

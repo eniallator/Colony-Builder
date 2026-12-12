@@ -57,6 +57,18 @@ describe("connectLocal", () => {
     });
   });
 
+  describe("onStatusChange", () => {
+    it("is open from the start, until the worker fails", () => {
+      const listener = vi.fn();
+      connectLocal().onStatusChange(listener);
+      expect(listener.mock.calls).toEqual([["open"]]);
+
+      lastWorker().dispatchEvent(new Event("error"));
+
+      expect(listener.mock.calls).toEqual([["open"], ["closed"]]);
+    });
+  });
+
   describe("onMessage", () => {
     it("passes bytes from the worker to the listener", () => {
       const listener = vi.fn();

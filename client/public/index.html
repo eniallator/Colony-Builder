@@ -11,11 +11,12 @@
     <link rel="preload" href="./styles.css" as="style" />
     <link rel="preload" fetchpriority="high" as="image" href="./logo.webp" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      href="./fonts/DotGothic16-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
     <link href="./styles.css" rel="stylesheet" />
   </head>
@@ -26,12 +27,15 @@
       <section data-screen="loading">
         <output>Loading</output>
       </section>
+      <section data-screen="disconnected">
+        <output>Connection lost. Reload to rejoin.</output>
+      </section>
       <section data-screen="game">
         <!-- The fog which shows where the canvas has nothing drawn. -->
         <div id="fog"></div>
         <canvas></canvas>
         <div id="credit">
-          <a href="https://cdrn.cc" target="_blank">
+          <a href="https://cdrn.cc" target="_blank" rel="noopener noreferrer">
             <img src="./logo.webp" alt="cdrn.cc logo" width="50" height="32" />
           </a>
         </div>

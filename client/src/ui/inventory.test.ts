@@ -405,7 +405,7 @@ describe("moving items between two inventories", () => {
       ...createSystemArgs(),
       playerId,
       dialog: createStateful<Dialog | null>({
-        type: "pile",
+        type: "process",
         entityId: targetId,
       }),
       send: vi.fn(),

@@ -5,8 +5,15 @@ import { describe, expect, it } from "vitest";
 import { findRecipeId } from "../../testing/recipe.ts";
 import { defaultDataConfig } from "../config/index.ts";
 import { unsafeEntityId, type EntityType } from "../world/entity/types.ts";
-import { createPile, createSite, World } from "../world/index.ts";
 import {
+  createPile,
+  createPlayer,
+  createRobot,
+  createSite,
+  World,
+} from "../world/index.ts";
+import {
+  canWork,
   holdsMaterials,
   isBuilding,
   isDismantlable,
@@ -194,6 +201,27 @@ describe("isDismantlable", () => {
     world.entities.delete(id, "process");
 
     expect(isDismantlable(world, id)).toBe(false);
+  });
+});
+
+describe("canWork", () => {
+  it("lets a player work a pile, which a robot can't", () => {
+    const { world, pile } = pileHolding(0);
+    const player = createPlayer(world);
+    const robot = createRobot(world);
+
+    expect(canWork(world, player, pile)).toBe(true);
+    expect(canWork(world, robot, pile)).toBe(false);
+  });
+
+  it("lets a robot work what isn't a pile", () => {
+    const world = new World();
+    const site = createSite(world, Vector.zero(2), {
+      type: "carpenter",
+      facing: "right",
+    });
+
+    expect(canWork(world, createRobot(world), site)).toBe(true);
   });
 });
 

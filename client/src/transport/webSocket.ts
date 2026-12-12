@@ -21,5 +21,21 @@ export const connectWebSocket = (): ClientTransport => {
         if (isArrayBuffer(data)) listener(new Uint8Array(data));
       });
     },
+    onStatusChange: listener => {
+      listener(
+        socket.readyState === WebSocket.CONNECTING
+          ? "connecting"
+          : socket.readyState === WebSocket.OPEN
+            ? "open"
+            : "closed"
+      );
+      socket.addEventListener("open", () => {
+        listener("open");
+      });
+      // An error always ends in a close.
+      socket.addEventListener("close", () => {
+        listener("closed");
+      });
+    },
   };
 };

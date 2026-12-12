@@ -80,4 +80,14 @@ describe("addTasks", () => {
 
     expect(list.tasks.size).toBe(defaultDataConfig.tasks.maxTasks);
   });
+
+  it("adds nothing to a list already over the limit", () => {
+    const list = listFrom(0);
+    addTasks(list, copies(defaultDataConfig.tasks.maxTasks));
+    list.tasks.set(unsafeTaskId(65_535), task);
+
+    addTasks(list, copies(1));
+
+    expect(list.tasks.size).toBe(defaultDataConfig.tasks.maxTasks + 1);
+  });
 });

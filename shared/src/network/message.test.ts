@@ -158,9 +158,12 @@ describe("encClientMessage", () => {
 
   it.each(processActions)("round-trips a process action to $type", action => {
     const message: ClientMessage = {
-      type: "processAction",
-      processor: unsafeEntityId(3),
-      action,
+      type: "taskAction",
+      id: unsafeEntityId(3),
+      action: {
+        type: "add",
+        tasks: [{ type: "workProcess", processor: unsafeEntityId(4), action }],
+      },
     };
 
     expect(encClientMessage.decode(encClientMessage.encode(message))).toEqual(
@@ -174,9 +177,9 @@ describe("encClientMessage", () => {
     );
   });
 
-  it("encodes a move as a tag and two f32 coordinates", () => {
-    expect(encMoveMessage.encode(move)).toHaveLength(8);
-    expect(encClientMessage.encode(move)).toHaveLength(9);
+  it("encodes a move as a tag and two f64 coordinates", () => {
+    expect(encMoveMessage.encode(move)).toHaveLength(16);
+    expect(encClientMessage.encode(move)).toHaveLength(17);
   });
 
   it("encodes unloaded ids as a count and i32 pairs", () => {

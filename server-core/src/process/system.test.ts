@@ -4,15 +4,18 @@ import {
   createPile,
   createPlayer,
   createSite,
+  FACINGS,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
   itemTypes,
   portsOf,
+  portsOfEntity,
   unsafeEntityId,
   World,
   type ActiveProcess,
   type EntityId,
+  type Facing,
   type ItemType,
 } from "@colony-builder/shared";
 import { findRecipeId, timeStep } from "@colony-builder/shared/testing";
@@ -161,6 +164,78 @@ describe("portSystem", () => {
     run(world, portSystem);
 
     expect(world.entities.get(id, "inventory").items).toEqual({});
+  });
+
+  describe("for a site", () => {
+    const { recipe: buildRecipe } =
+      getDataConfig().processing.construction.get("carpenter") ??
+      raise(new Error("A carpenter can't be built"));
+    const [needed = raise(new Error("Building takes nothing"))] =
+      getRecipe(buildRecipe).inputs;
+
+    /** A site facing `facing`, with `count` of an item at its input port. */
+    const fed = (
+      facing: Facing,
+      count: number = needed.count,
+      type: ItemType = needed.type
+    ) => {
+      const world = new World();
+      const site = createSite(world, Vector.create(10, 10), {
+        type: "carpenter",
+        facing,
+      });
+      const { input } =
+        portsOfEntity(world, site) ?? raise(new Error("No port"));
+      const item = leaveItem(world, input, type, count);
+      const held = (id: EntityId) =>
+        world.entities.optGet(id, "inventory")?.items[type]?.count ?? 0;
+      return { world, site, item, held };
+    };
+
+    it.each(FACINGS)("takes what is at its port, facing %s", facing => {
+      const { world, site, item, held } = fed(facing);
+
+      run(world, portSystem);
+
+      expect(held(site)).toBe(needed.count);
+      expect(world.entities.optGet(item, "inventory")).toBeUndefined();
+    });
+
+    it("takes only what it lacks, leaving the rest at the port", () => {
+      const { world, site, item, held } = fed("right", needed.count + 2);
+
+      run(world, portSystem);
+
+      expect(held(site)).toBe(needed.count);
+      expect(held(item)).toBe(2);
+    });
+
+    it("leaves what it isn't built from at the port", () => {
+      const other =
+        itemTypes.find(tpe =>
+          getRecipe(buildRecipe).inputs.every(input => input.type !== tpe)
+        ) ?? raise(new Error("Building takes everything"));
+      const { world, site, item, held } = fed("right", 1, other);
+
+      run(world, portSystem);
+
+      expect(held(site)).toBe(0);
+      expect(held(item)).toBe(1);
+    });
+
+    it("takes nothing once it is being built", () => {
+      const { world, site, held } = fed("right");
+      world.entities.add(site, "process", {
+        type: "active",
+        recipe: buildRecipe,
+        progress: 0,
+      });
+      world.entities.add(site, "inventory", { items: {}, types: [] });
+
+      run(world, portSystem);
+
+      expect(held(site)).toBe(0);
+    });
   });
 });
 

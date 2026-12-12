@@ -17,9 +17,6 @@ import { streamToPlayers } from "./stream.ts";
 import { serverSystems } from "./system.ts";
 import { createWorldGenerator } from "./terrain/worldGenerator.ts";
 
-// export interface Connection {
-//   send: (bytes: Uint8Array<ArrayBuffer>) => void;
-// }
 export type ConnectionSend = (bytes: Uint8Array<ArrayBuffer>) => void;
 
 export interface PlayerSession {
@@ -88,7 +85,12 @@ export const createGame = (
       const dirtyRegions = new Set(state.world.flushAllDirtyRegions());
       const dirtyEntities = new Set(state.world.entities.flushDirtyEntities());
       state.players.forEach(player => {
-        player.loadedRegions = player.loadedRegions.difference(dirtyRegions);
+        const kept = player.loadedRegions.difference(dirtyRegions);
+        // Regions to send again are found by going through them all.
+        if (kept.size < player.loadedRegions.size) {
+          player.cameraRegion = undefined;
+        }
+        player.loadedRegions = kept;
       });
 
       streamToPlayers(state, worldGenerator, dirtyEntities);

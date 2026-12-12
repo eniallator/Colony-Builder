@@ -1,10 +1,8 @@
 import {
-  facingDirOf,
   facingOf,
   getDataConfig,
   moveItems,
   portsAt,
-  portsOf,
   predictionSystems,
   type System,
 } from "@colony-builder/shared";
@@ -38,7 +36,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
   // A player takes what's near them, except what lies on a belt or at a port,
   // which is the belt's to carry in.
   const players = world.entities
-    .query("inventory", "type", "position")
+    .query("taskList", "inventory", "type", "position")
     .filter(id => world.entities.get(id, "type") === "player")
     .map(id => {
       const position = world.entities.get(id, "position");
@@ -52,33 +50,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
       };
     });
 
-  // A site takes what a belt brings to its input port.
-  const sites = world.entities
-    .query("result", "process", "inventory", "position")
-    .flatMap(id => {
-      if (world.entities.get(id, "process").type !== "queued") return [];
-
-      const { facing } = world.entities.get(id, "result");
-      const { input: spot } = portsOf(
-        world.entities.get(id, "position"),
-        world.entities.get(id, "bounds"),
-        facing
-      );
-      const feeder = spot.copy().sub(facingDirOf[facing]).toArray();
-      const belt = world.structures.structureAt(...feeder, "conveyor");
-      if (belt?.data.facing !== facing) return [];
-
-      const tile = spot.copy().floor();
-      return [
-        {
-          id,
-          spot,
-          reaches: (at: Vector<2>) => at.copy().floor().equals(tile),
-        },
-      ];
-    });
-
-  for (const { id, spot, reaches } of [...players, ...sites]) {
+  for (const { id, spot, reaches } of players) {
     const inventory = world.entities.get(id, "inventory");
     const nearbyPickups = world.entitiesAround(spot.x(), spot.y(), 3, [
       "canPickup",
