@@ -3,6 +3,8 @@
 //
 // Imports the game's own registries, so there is no second list to keep in sync.
 
+import { typedKeys, typedToEntries } from "niall-utils/data";
+
 import { PILE_SPRITE } from "../../client/src/render/pile-sprites.ts";
 import { structureSprites } from "../../client/src/render/structure-sprites.ts";
 import { allEntityTypes, itemRegistry, tiles } from "../../shared/src/index.ts";
@@ -17,7 +19,7 @@ export interface Requirement {
 /** The sprite names the game needs. */
 const REQUIRED_SPRITES: Requirement[] = [
   ...tiles.map(tile => ({ kind: "tile" as const, id: tile, sprite: tile })),
-  ...Object.keys(itemRegistry).map(id => ({
+  ...typedKeys(itemRegistry).map(id => ({
     kind: "item" as const,
     id,
     sprite: `item_${id}`,
@@ -33,7 +35,7 @@ const REQUIRED_SPRITES: Requirement[] = [
         sprite,
       }))
     ),
-  ...Object.entries(structureSprites).flatMap(([id, sprites]) =>
+  ...typedToEntries(structureSprites).flatMap(([id, sprites]) =>
     sprites.map(sprite => ({ kind: "structure" as const, id, sprite }))
   ),
 ];

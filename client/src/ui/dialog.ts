@@ -124,7 +124,5 @@ export const setupDialog = (state: State): void => {
     openDialog(state.dialog, next);
   };
   for (const { setup } of allTabs()) setup?.(state);
-  for (const { setup } of Object.values<DialogConfig>(dialogs)) {
-    setup?.(state, open);
-  }
+  for (const { setup } of Object.values(dialogs)) setup?.(state, open);
 };

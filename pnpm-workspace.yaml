@@ -4,4 +4,10 @@ packages:
   - server-node
   - shared
 minimumReleaseAgeExclude:
-  - webpack@5.113.0
+  - "@babel/core@8.1.7"
+  - "@babel/generator@8.1.7"
+  - "@babel/helper-globals@8.1.7"
+  - "@babel/helpers@8.1.7"
+  - "@babel/parser@8.1.7"
+  - "@babel/traverse@8.1.7"
+  - niall-utils@4.1.1

@@ -1,4 +1,4 @@
-import { carpenterDialog, inventoryDialog } from "./inventory.ts";
+import { inventoryDialog } from "./inventory.ts";
 import { pileDialog } from "./pile.ts";
 import { robotDialog } from "./robot.ts";
 
@@ -9,5 +9,6 @@ export const dialogs = {
   pile: pileDialog,
   // A site lists what it takes as a pile does its recipes.
   site: pileDialog,
-  carpenter: carpenterDialog,
+  // A building has recipes to choose from and a stock to fill, as a pile does.
+  carpenter: pileDialog,
 };

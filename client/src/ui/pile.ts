@@ -20,6 +20,7 @@ const getRecipeElements = () => {
   return {
     list: getElement<HTMLUListElement>("ul", section),
     end: getElement<HTMLButtonElement>(".end-process", section),
+    progress: getElement<HTMLProgressElement>("progress", section),
   };
 };
 
@@ -43,7 +44,9 @@ const renderRecipes = (
   }
 
   const held = world.entities.optGet(id, "inventory")?.items ?? {};
-  const { list, end } = getRecipeElements();
+  const { list, end, progress } = getRecipeElements();
+  progress.hidden = process.type !== "active";
+  progress.value = process.type === "active" ? process.progress : 0;
   const own =
     (playerId != null
       ? world.entities.optGet(playerId, "inventory")?.items
@@ -179,6 +182,7 @@ export const recipesTab: DialogTab = {
   id: "recipes",
   label: "Recipes",
   html: `<ul></ul>
+    <progress max="1" value="0" hidden></progress>
     <div class="recipe-controls">
       <button type="button" class="end-process">Clear</button>
     </div>`,

@@ -5,6 +5,7 @@ import {
   getDataConfig,
   getRecipe,
   holdsMaterials,
+  isBuilding,
   isWorkable,
   moveItems,
   place,
@@ -274,15 +275,16 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
       : type != null
         ? processors.get(type)
         : undefined;
-  // Nothing to make yet, so it is skipped.
+  if (config == null || process == null) return { done: true };
+
+  // With nothing to make yet, a building's worker waits for something to be
+  // chosen or delivered, and a pile's is done.
   if (
-    config == null ||
-    process == null ||
     process.type === "idle" ||
     (process.type === "queued" &&
       !holdsMaterials(world, processor, process.recipe))
   ) {
-    return { done: true };
+    return { done: !isBuilding(world, processor) };
   }
 
   if (!approach(world, entity, world.entities.get(processor, "position"))) {

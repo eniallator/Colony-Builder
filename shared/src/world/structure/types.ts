@@ -83,11 +83,6 @@ export const encStructureData = encUnionOf<StructureOf<StructureType>[]>(
 );
 export type StructureData = EncodableType<typeof encStructureData>;
 
-export const isStructureOfType = <T extends StructureType>(
-  structure: StructureData,
-  tpe: T
-): structure is StructureOf<T> => structure.type === tpe;
-
 export const encRegionStructures = encMapOf(encSubRegionId, encStructureData);
 export type RegionStructures = EncodableType<typeof encRegionStructures>;
 

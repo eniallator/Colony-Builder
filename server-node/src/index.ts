@@ -22,10 +22,8 @@ server.on("connection", socket => {
   // The socket closes itself, and an error nothing hears ends the process.
   socket.on("error", console.error);
 
-  const session = game.connect({
-    send: bytes => {
-      if (socket.readyState === socket.OPEN) socket.send(bytes);
-    },
+  const session = game.connect(bytes => {
+    if (socket.readyState === socket.OPEN) socket.send(bytes);
   });
 
   socket.on("message", data => {

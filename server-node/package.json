@@ -9,12 +9,12 @@
   "dependencies": {
     "@colony-builder/server-core": "workspace:*",
     "@colony-builder/shared": "workspace:*",
-    "niall-utils": "^4.1.0",
+    "niall-utils": "^4.1.1",
     "vectyped": "^1.2.1",
-    "ws": "^8.23.0"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2"
   },
   "scripts": {

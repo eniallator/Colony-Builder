@@ -60,11 +60,7 @@ export const gatherableAt = (
       const { type, regionId, subRegionId } = target;
       return {
         title: type,
-        task: {
-          type: "gatherStructure",
-          regionId,
-          subRegionId,
-        },
+        task: { type: "gatherStructure", regionId, subRegionId },
       };
     }
 

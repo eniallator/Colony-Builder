@@ -144,7 +144,7 @@ export class TileIndex {
 
   private slotOf(
     occupant: Occupant
-  ): [group: RegionId | null, key: SubRegionId | EntityId] {
+  ): [RegionId, SubRegionId] | [null, EntityId] {
     return occupant.domain === "structure"
       ? [occupant.regionId, occupant.subRegionId]
       : [null, occupant.id];

@@ -17,9 +17,10 @@ import { streamToPlayers } from "./stream.ts";
 import { serverSystems } from "./system.ts";
 import { createWorldGenerator } from "./terrain/worldGenerator.ts";
 
-export interface Connection {
-  send: (bytes: Uint8Array<ArrayBuffer>) => void;
-}
+// export interface Connection {
+//   send: (bytes: Uint8Array<ArrayBuffer>) => void;
+// }
+export type ConnectionSend = (bytes: Uint8Array<ArrayBuffer>) => void;
 
 export interface PlayerSession {
   receive: (bytes: Uint8Array) => void;
@@ -27,7 +28,7 @@ export interface PlayerSession {
 }
 
 export interface Game {
-  connect: (connection: Connection) => PlayerSession;
+  connect: (connection: ConnectionSend) => PlayerSession;
   tick: (time: Time) => void;
 }
 
@@ -52,10 +53,10 @@ export const createGame = (
   state.world.loadWorld(0, 0, worldGenerator);
 
   return {
-    connect: connection => {
+    connect: connectionSend => {
       const playerId = createPlayer(state.world);
       const send = (message: ServerMessage): void => {
-        connection.send(encServerMessage.encode(message));
+        connectionSend(encServerMessage.encode(message));
       };
 
       state.players.set(playerId, {

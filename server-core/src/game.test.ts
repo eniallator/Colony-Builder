@@ -24,13 +24,13 @@ import { describe, expect, it, vi, type Mock } from "vitest";
 
 import {
   createGame,
-  type Connection,
+  type ConnectionSend,
   type Game,
   type PlayerSession,
 } from "./game.ts";
 
 interface Client {
-  sent: Mock<Connection["send"]>;
+  sent: Mock<ConnectionSend>;
   received: ServerMessage[];
   session: PlayerSession;
 }
@@ -68,13 +68,13 @@ const connect = (game: Game): Client => {
   const received: ServerMessage[] = [];
   // Decoded just once, as it arrives: decoding a load is slow, and some tests
   // look through the messages after every tick.
-  const sent = vi.fn<Connection["send"]>(bytes => {
+  const sent = vi.fn<ConnectionSend>(bytes => {
     received.push(
       encServerMessage.decode(bytes) ??
         raise(new Error("Could not decode a message"))
     );
   });
-  return { sent, received, session: game.connect({ send: sent }) };
+  return { sent, received, session: game.connect(sent) };
 };
 
 const requestDestination = (client: Client, position: [number, number]) => {

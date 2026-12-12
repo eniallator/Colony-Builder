@@ -308,7 +308,7 @@ export const codRecordOf = <
 ): BinaryCodec<Record<K, V>> =>
   codTransform<[K, V][], Record<K, V>>(
     codArrayOf(codTupleOf<[K, V]>(codKey, codVal), lengthPrecision),
-    entries => Object.fromEntries(entries) as Record<K, V>,
+    entries => typedFromEntries<Record<K, V>>(entries),
     record => typedToEntries(record)
   );
 

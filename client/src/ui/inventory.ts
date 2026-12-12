@@ -250,9 +250,6 @@ export const inventoryTab: DialogTab = {
   },
 };
 
-/** What a carpenter holds. */
-export const carpenterDialog: DialogConfig = { tabs: [inventoryTab] };
-
 /** The player's own inventory, opened from the page. */
 export const inventoryDialog: DialogConfig = {
   tabs: [inventoryTab],

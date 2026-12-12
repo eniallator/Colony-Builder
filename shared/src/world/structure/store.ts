@@ -15,14 +15,13 @@ import {
 } from "../region.ts";
 import type { TileIndex } from "../tile-index.ts";
 import { structureBoundsOf } from "./helpers.ts";
-import {
-  isStructureOfType,
-  type RegionStructures,
-  type Structure,
-  type StructureData,
-  type StructureOf,
-  type StructureRef,
-  type StructureType,
+import type {
+  RegionStructures,
+  Structure,
+  StructureData,
+  StructureOf,
+  StructureRef,
+  StructureType,
 } from "./types.ts";
 
 type LocatedStructure = Structure & StructureRef;
@@ -117,10 +116,8 @@ export class StructureStore {
     return { ...data, worldPos: worldPos.toArray(), bounds };
   }
 
-  private located({
-    regionId,
-    subRegionId,
-  }: StructureRef): LocatedStructure | undefined {
+  private located(ref: StructureRef): LocatedStructure | undefined {
+    const { regionId, subRegionId } = ref;
     const structure = this.optGetStructure(regionId, subRegionId);
     return structure != null
       ? { ...structure, regionId, subRegionId }
@@ -158,7 +155,7 @@ export class StructureStore {
       if (occupant.domain !== "structure") continue;
 
       const found = this.located(occupant);
-      if (found != null && (type == null || isStructureOfType(found, type))) {
+      if (found != null && (type == null || found.type === type)) {
         return found as LocatedStructureOf<T>;
       }
     }

@@ -1,3 +1,4 @@
+import { getDataConfig } from "../config/holder.ts";
 import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 import { getRecipe, type RecipeId } from "./recipes.ts";
@@ -15,6 +16,12 @@ export const holdsMaterials = (
       ({ type: tpe, count }) => (inventory.items[tpe]?.count ?? 0) >= count
     )
   );
+};
+
+/** Whether `processor` is a finished building, as against a pile or a site. */
+export const isBuilding = (world: World, processor: EntityId): boolean => {
+  const tpe = world.entities.optGet(processor, "type");
+  return tpe != null && getDataConfig().processing.construction.has(tpe);
 };
 
 /**

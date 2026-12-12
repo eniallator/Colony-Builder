@@ -18,10 +18,8 @@ export interface WorkerScope {
 /** Runs one game with the scope's page as its only client. */
 export const serveGame = (scope: WorkerScope): void => {
   const game = createGame();
-  const session = game.connect({
-    send: bytes => {
-      scope.postMessage(bytes, [bytes.buffer]);
-    },
+  const session = game.connect(bytes => {
+    scope.postMessage(bytes, [bytes.buffer]);
   });
 
   scope.addEventListener("message", ({ data }) => {

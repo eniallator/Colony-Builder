@@ -6,6 +6,8 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
+import { typedRange } from "niall-utils/data";
+import { mapFilter } from "niall-utils/functional";
 import { positiveMod } from "niall-utils/math";
 import { getElement } from "niall-utils/ui";
 
@@ -26,10 +28,10 @@ const veilsFrom = (atlas: Atlas, step = 1): AtlasSprite[] => {
 
 /** The tiles a Chebyshev distance of `radius` away, as `[dx, dy]` steps. */
 const ringOf = (radius: number): [dx: number, dy: number][] => {
-  const steps = Array.from({ length: 2 * radius + 1 }, (_, i) => i - radius);
+  const steps = typedRange(2 * radius + 1).map(i => i - radius);
   return steps.flatMap(dx =>
-    steps.flatMap((dy): [number, number][] =>
-      Math.max(Math.abs(dx), Math.abs(dy)) === radius ? [[dx, dy]] : []
+    mapFilter(steps, (dy): [number, number] | null =>
+      Math.max(Math.abs(dx), Math.abs(dy)) === radius ? [dx, dy] : null
     )
   );
 };
@@ -65,10 +67,8 @@ const textureOf = (
   sprite: AtlasSprite,
   scale: number
 ): CanvasPattern => {
-  const pattern = patternFor(
-    ctx,
-    sprite.frames[0] ?? raise(new Error("Fog has no frames"))
-  );
+  const img = sprite.frames[0] ?? raise(new Error("Fog has no frames"));
+  const pattern = patternFor(ctx, img);
   pattern.setTransform({ a: scale, d: scale, e: 0, f: 0 });
   return pattern;
 };
@@ -253,9 +253,8 @@ export const renderFogEdge: ClientSystem = ({ canvas, ctx, camera, world }) => {
       ? textureOf(ctx, veil, 1 / atlas.tileSize)
       : veil.colour;
     // A flat colour has no dither to thin it, so it is faded to the same share.
-    if (!isTextured) {
-      ctx.globalAlpha = (index + 1) / (kit.veils.length + 1);
-    }
+    if (!isTextured) ctx.globalAlpha = (index + 1) / (kit.veils.length + 1);
+
     byVeil[index]?.forEach(path => {
       ctx.fill(path);
     });

@@ -6,6 +6,7 @@ import {
   posToCornerPos,
   type ConveyorData,
 } from "@colony-builder/shared";
+import { tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 
 import type { Atlas, AtlasSprite } from "../atlas.ts";
@@ -229,10 +230,10 @@ export const paintConveyor = (
   const firstTileCorner = screenOf(anchor.copy().sub(0.5));
   const scale = pxPerTile / atlas.tileSize;
 
-  const spans = [
+  const spans = tuple(
     [conveyorSpriteName(data.facing, bend), 0, Math.min(1, tiles)],
-    [conveyorSpriteName(data.facing), 1, tiles],
-  ] as const;
+    [conveyorSpriteName(data.facing), 1, tiles]
+  );
   for (const [name, from, to] of spans) {
     const sprite = atlas.sprites.get(name);
     if (sprite == null || to <= from) continue;

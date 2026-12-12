@@ -1,7 +1,7 @@
 import {
   getDataConfig,
   placedAt,
-  type Facing,
+  turnedFacing,
   type PlacedKind,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -23,14 +23,6 @@ export const FADE_SEC = 1.2;
 
 /** How see-through the preview is where the item can't go. */
 export const REFUSED_ALPHA = 0.2;
-
-/** The next way round, a quarter turn clockwise. */
-const turnedFrom: Record<Facing, Facing> = {
-  right: "down",
-  down: "left",
-  left: "up",
-  up: "right",
-};
 
 /** The sprites which preview something of this kind: its shadow, then itself. */
 export const previewSpritesOf = (
@@ -103,7 +95,7 @@ export const renderPickingHud = (
   if (picked.type === "placeItem" && keyboard.wasPressed("KeyR")) {
     picking.setValue({
       ...picked,
-      facing: turnedFrom[picked.facing ?? "right"],
+      facing: turnedFacing(picked.facing ?? "right"),
     });
   }
 
@@ -118,9 +110,7 @@ export const renderPickingHud = (
     send({ type: "addTasks", id: entityId, tasks: [task] });
     stop();
     // Back to the robot's list, to see the task on it.
-    if (entityId !== playerId) {
-      openDialog(dialog, { type: "robot", entityId });
-    }
+    if (entityId !== playerId) openDialog(dialog, { type: "robot", entityId });
     return;
   }
 

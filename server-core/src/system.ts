@@ -9,7 +9,7 @@ import {
 import { typedKeys } from "niall-utils/data";
 import { Vector } from "vectyped";
 
-import { processSystem } from "./process/index.ts";
+import { portSystem, processSystem } from "./process/index.ts";
 import type { State } from "./state.ts";
 import { taskSystem } from "./task/index.ts";
 
@@ -130,6 +130,7 @@ export const facingSystem: ServerSystem = ({ world, lastPositions }) => {
 export const serverSystems: ServerSystem[] = [
   ...predictionSystems(taskSystem),
   processSystem,
+  portSystem,
   pickupSystem,
   // Last, to see where everything has moved to.
   facingSystem,

@@ -17,10 +17,8 @@ import type { State } from "../state.ts";
 import { isValidTask } from "../task/index.ts";
 
 /** The id of the task being worked on, if any. */
-const activeTaskId = ({ mode, tasks }: TaskList): TaskId | undefined => {
-  const [first] = tasks.keys();
-  return mode !== "rest" ? first : undefined;
-};
+const activeTaskId = ({ mode, tasks }: TaskList): TaskId | undefined =>
+  mode !== "rest" ? tasks.keys().next().value : undefined;
 
 /**
  * Makes `edit` to the task list of `id`, if the player may: they manage their

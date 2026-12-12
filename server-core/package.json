@@ -11,13 +11,13 @@
   },
   "dependencies": {
     "@colony-builder/shared": "workspace:*",
-    "niall-utils": "^4.1.0",
+    "niall-utils": "^4.1.1",
     "vectyped": "^1.2.1",
     "simplex-noise": "4.0.3",
     "alea": "1.0.1"
   },
   "devDependencies": {
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.2.0"
   },
   "scripts": {
     "findissues": "pnpm typecheck && pnpm lint",

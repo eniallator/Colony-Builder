@@ -77,9 +77,7 @@ export const loadAtlas = async (): Promise<Atlas> => {
   const [json, sheet] = await Promise.all([
     fetchOk(jsonUrl).then((response): Promise<unknown> => response.json()),
     fetchOk(`${baseUrl}atlas.png`).then(async response =>
-      createImageBitmap(await response.blob(), {
-        colorSpaceConversion: "none",
-      })
+      createImageBitmap(await response.blob(), { colorSpaceConversion: "none" })
     ),
   ]);
   const { tileSize, sprites } = isAtlasJson(json)

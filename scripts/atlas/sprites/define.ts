@@ -18,6 +18,8 @@
 //   entity type `x`         -> sprites `x_up|down|left|right`
 //   structure type `x`      -> the sprites `structureSprites[x]` lists
 
+import { typedRange } from "niall-utils/data";
+
 import type { SpriteMode } from "../../../client/src/render/atlas.ts";
 import type { Facing } from "../../../shared/src/facing.ts";
 import { hash, mulberry32, type Pixels, type Rng } from "../core.ts";
@@ -41,8 +43,6 @@ export interface Sprite extends SpriteMeta {
 }
 
 export const DIRS: readonly Facing[] = ["up", "down", "left", "right"];
-
-const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /**
  * Random-variant sprite (e.g. terrain or plants), one variant per design.
@@ -77,7 +77,7 @@ export const animated = (
   meta: SpriteMeta = {}
 ): Sprite => ({
   name,
-  frames: range(count).map(frame => draw(mulberry32(hash(name)), frame)),
+  frames: typedRange(count).map(frame => draw(mulberry32(hash(name)), frame)),
   ...meta,
 });
 
@@ -101,6 +101,6 @@ export const directional = (
 ): Sprite[] =>
   DIRS.map(dir => ({
     name: `${name}_${dir}`,
-    frames: range(count).map(frame => draw(dir, frame)),
+    frames: typedRange(count).map(frame => draw(dir, frame)),
     ...meta,
   }));

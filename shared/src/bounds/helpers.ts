@@ -1,4 +1,5 @@
 import { tuple } from "niall-utils/core";
+import { typedRange } from "niall-utils/data";
 import type { Vector } from "vectyped";
 
 import type { Bounds } from "./types.ts";
@@ -20,7 +21,7 @@ export const tilesCovered = (
   const span = (from: number, size: number) => {
     const first = Math.floor(from);
     const length = Math.ceil(from + size) - first;
-    return Array.from({ length }, (_, i) => first + i);
+    return typedRange(length).map(i => first + i);
   };
   const rows = span(corner.y(), bounds.height);
   return span(corner.x(), bounds.width).flatMap(x =>

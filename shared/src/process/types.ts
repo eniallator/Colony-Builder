@@ -16,6 +16,7 @@ const encQueuedProcess = encObjectOf({
   type: encExact("queued"),
   recipe: encRecipeId,
 });
+export type QueuedProcess = EncodableType<typeof encQueuedProcess>;
 
 const encActiveProcess = encObjectOf({
   type: encExact("active"),

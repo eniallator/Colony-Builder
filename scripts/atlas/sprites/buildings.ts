@@ -1,20 +1,23 @@
 // Buildings, two tiles each way. Sprites `<type>_up|down|left|right`, turned the
 // way their ports run.
 
-import type { Facing } from "../../../shared/src/facing.ts";
-import { hex, TILE, type Mapping, type Pixels } from "../core.ts";
+import { typedRange } from "niall-utils/data";
+
+import { turnsOf, type Facing } from "../../../shared/src/facing.ts";
+import { hex, TILE, type Mapping, type Pixels, type Point } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { directional, type Sprite } from "./define.ts";
 
 const SIDE = 2 * TILE;
 
-/** Where a pixel of something facing right goes as it faces each way. */
-const turned: Record<Facing, Mapping> = {
-  right: (x, y) => [x, y],
-  down: (x, y) => [SIDE - 1 - y, x],
-  left: (x, y) => [SIDE - 1 - x, SIDE - 1 - y],
-  up: (x, y) => [y, SIDE - 1 - x],
-};
+/** Where a pixel of something facing right goes as it faces `facing`. */
+const turned =
+  (facing: Facing): Mapping =>
+  (x, y) =>
+    typedRange(turnsOf(facing)).reduce<Point>(
+      ([px, py]) => [SIDE - 1 - py, px],
+      [x, y]
+    );
 
 const rect = (
   s: Pixels,
@@ -23,7 +26,7 @@ const rect = (
   w: number,
   h: number,
   colour: string,
-  at: Mapping = turned.right
+  at: Mapping = turned("right")
 ): void => {
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -97,8 +100,8 @@ const carpenter = (facing: Facing): Pixels => {
   for (const x of [0, SIDE - 5]) {
     for (const y of [0, SIDE - 5]) block(s, x, y, 5, 5, WOOD);
   }
-  port(s, 0, turned[facing]);
-  port(s, SIDE - 6, turned[facing]);
+  port(s, 0, turned(facing));
+  port(s, SIDE - 6, turned(facing));
   return s;
 };
 

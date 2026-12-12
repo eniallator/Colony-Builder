@@ -7,6 +7,8 @@ import {
   facingDirOf,
   facingOf,
   FACINGS,
+  turnedFacing,
+  turnsOf,
   type Facing,
 } from "./facing.ts";
 
@@ -102,6 +104,33 @@ describe("facingOf", () => {
         expect(wrong).toEqual([]);
       }
     );
+  });
+});
+
+describe("turnsOf and turnedFacing", () => {
+  it.each(FACINGS)("takes right round to %s in turnsOf turns", facing => {
+    expect(turnedFacing("right", turnsOf(facing))).toBe(facing);
+  });
+
+  it.each(FACINGS)(
+    "goes round the same whichever way it is counted",
+    facing => {
+      expect(turnedFacing(facing, FACINGS.length)).toBe(facing);
+      expect(turnedFacing(facing, -FACINGS.length)).toBe(facing);
+      expect(turnedFacing(facing)).toBe(
+        turnedFacing(facing, 1 - FACINGS.length)
+      );
+    }
+  );
+
+  it("turns clockwise a quarter at a time by default", () => {
+    const turned = FACINGS.map(facing => turnedFacing(facing));
+
+    expect(turned).toEqual([...FACINGS.slice(1), ...FACINGS.slice(0, 1)]);
+  });
+
+  it("throws for a turn which is no number", () => {
+    expect(() => turnedFacing("right", NaN)).toThrow();
   });
 });
 

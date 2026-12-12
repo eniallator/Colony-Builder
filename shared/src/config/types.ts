@@ -139,6 +139,8 @@ export const encDataConfig = encObjectOf({
     centerSnapDistance: encFloat,
     /** How near, in tiles, an item comes to one in front before it waits. */
     spacing: encFloat,
+    /** How many runs of its recipe a building's input port takes in advance. */
+    portRuns: encCount,
   }),
 
   items: encObjectOf({

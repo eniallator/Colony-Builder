@@ -1343,6 +1343,26 @@ describe("taskSystem", () => {
       expect(tasksOf(world, worker)).toEqual([]);
     });
 
+    it("waits while a building has nothing to make", () => {
+      const { world, processor } = withProcess();
+      const worker = addWorker(world, processor);
+      world.entities.add(worker, "taskList", {
+        ...world.entities.get(worker, "taskList"),
+        mode: "once",
+      });
+      world.entities.add(
+        processor,
+        "type",
+        [...defaultDataConfig.processing.construction.keys()][0] ??
+          raise(new Error("Nothing can be built"))
+      );
+      world.entities.add(processor, "process", IDLE_PROCESS);
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, worker)).toHaveLength(1);
+    });
+
     it("is done when what it works on is no processor", () => {
       const { world, processor } = withProcess();
       const worker = addWorker(world, processor);

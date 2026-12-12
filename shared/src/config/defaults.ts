@@ -30,7 +30,7 @@ export const defaultDataConfig: DataConfig = {
   camera: { initialZoom: 6, minZoom: 1, maxZoom: 6 },
   player: { speed: 7 },
   robot: { speed: 5 },
-  conveyor: { speed: 2, centerSnapDistance: 0.08, spacing: 0.6 },
+  conveyor: { speed: 2, centerSnapDistance: 0.08, spacing: 0.6, portRuns: 3 },
   items: { pickupSqrRadius: 1, dropJitterRadius: 0.4 },
   entities: {
     bounds: {
