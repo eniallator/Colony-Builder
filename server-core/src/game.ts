@@ -43,9 +43,11 @@ export const createGame = (
   config: DataConfig = defaultDataConfig
 ): Game => {
   setDataConfig(config);
+  // A player who connects before the first tick is told the time as it is.
+  const now = Date.now() / 1000;
   const state: State = {
     world: new World({ trackChanges: true }),
-    time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
+    time: { start: now, lastFrame: now, now, delta: 0 },
     players: new Map(),
     lastPositions: new Map(),
   };

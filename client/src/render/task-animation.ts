@@ -40,11 +40,14 @@ export const taskAnimation = (
     case "workProcess": {
       const { radius } = getDataConfig().tasks;
       const at = world.entities.optGet(task.processor, "position");
-      const underWay =
-        world.entities.optGet(task.processor, "process")?.type === "active";
-      return underWay && at != null && position.sqrDistTo(at) <= radius ** 2
+      const process = world.entities.optGet(task.processor, "process");
+      if (at == null || position.sqrDistTo(at) > radius ** 2) return undefined;
+      // Taking something apart is swung at like gathering.
+      return process?.type === "active"
         ? "process"
-        : undefined;
+        : process?.type === "dismantling"
+          ? "gather"
+          : undefined;
     }
 
     case "gatherEntity":

@@ -110,6 +110,16 @@ describe("taskAnimation on working a process", () => {
     expect(taskAnimation(world, beside, work)).toBe("process");
   });
 
+  it("gathers in reach of a process being taken apart", () => {
+    const { world, work, beside } = setup({
+      type: "dismantling",
+      progress: 0,
+      previous: { type: "idle" },
+    });
+
+    expect(taskAnimation(world, beside, work)).toBe("gather");
+  });
+
   it("does nothing out of reach", () => {
     const { world, work, beside } = setup(active);
 

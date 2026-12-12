@@ -133,14 +133,23 @@ describe("connections", () => {
   it("tells a new player their id", () => {
     const client = connect(createTestGame());
 
-    expect(client.received).toEqual([
-      {
-        type: "init",
-        id: playerIdOf(client),
-        time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
-        config,
-      },
-    ]);
+    expect(client.received).toHaveLength(1);
+    expect(client.received[0]).toMatchObject({
+      type: "init",
+      id: playerIdOf(client),
+      config,
+    });
+  });
+
+  it("tells a player who connects before the first tick the time as it is", () => {
+    const before = Date.now() / 1000;
+
+    const client = connect(createTestGame());
+
+    const [init] = client.received;
+    expect(init?.type === "init" && init.time.now).toBeGreaterThanOrEqual(
+      before
+    );
   });
 
   it("runs on the config it is given, and tells the player it", () => {
