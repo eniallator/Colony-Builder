@@ -1,20 +1,10 @@
-import { itemTypes } from "@colony-builder/shared";
+import { defaultDataConfig, itemTypes } from "@colony-builder/shared";
 import { toElement } from "niall-utils/ui";
 import { describe, expect, it } from "vitest";
 
-import { amountOf, itemLabels } from "./item.ts";
+import { amountOf } from "./item.ts";
 
 const [itemType] = itemTypes;
-
-describe("itemLabels", () => {
-  it.each(itemTypes)("names %s", tpe => {
-    expect(itemLabels[tpe]).not.toBe("");
-  });
-
-  it("gives each item a different name", () => {
-    expect(new Set(Object.values(itemLabels)).size).toBe(itemTypes.length);
-  });
-});
 
 describe("amountOf", () => {
   const amount = toElement(
@@ -33,7 +23,7 @@ describe("amountOf", () => {
 
   it("names the item", () => {
     expect(amount.querySelector(".label")?.textContent).toBe(
-      itemLabels[itemType]
+      defaultDataConfig.localisation.items[itemType]
     );
   });
 });

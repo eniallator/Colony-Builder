@@ -4,6 +4,7 @@ import {
   createSite,
   defaultDataConfig,
   itemTypes,
+  placedName,
   regionPosToId,
   structureTypes,
   tiles,
@@ -16,7 +17,6 @@ import { raise, tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { itemLabels } from "../ui/widgets/item.ts";
 import type { ClickableTarget, PointerDetails } from "./clickable.ts";
 import {
   describePicking,
@@ -26,6 +26,7 @@ import {
 } from "./picking.ts";
 
 const { placeables } = defaultDataConfig.placing;
+const { localisation } = defaultDataConfig;
 
 // One which goes anywhere.
 const itemType =
@@ -40,13 +41,12 @@ const pileItem =
 const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
 const worldPos = Vector.create(5.5, 6.5);
-const deposit = "iron_deposit";
 /** The tiles which can be gathered from, and what each is titled. */
-const deposits = [
-  [deposit, "Iron Deposit"],
-  ["copper_deposit", "Copper Deposit"],
-  ["stone", "Stone"],
-] as const;
+const deposits = [...defaultDataConfig.drops.tiles.keys()].map(tile =>
+  tuple(tile, localisation.tiles[tile])
+);
+const [deposit = raise(new Error("No tile can be gathered from"))] =
+  deposits.map(([tile]) => tile);
 
 // as-never-needed: it has to be outside `PickedTask`, so no typed value fits.
 const unknownTask = { type: "unknown" } as never;
@@ -98,7 +98,7 @@ describe("gatherableAt", () => {
     const target = { domain: "entity", type, id: other } as const;
 
     expect(gatherableAt(at(target), new World())).toEqual({
-      title: defaultDataConfig.drops.entities.get(type)?.label,
+      title: localisation.entities[type],
       task: { type: "gatherEntity", id: other, endsAt: undefined },
     });
   });
@@ -119,7 +119,7 @@ describe("gatherableAt", () => {
     } as const;
 
     expect(gatherableAt(at(target), new World())).toEqual({
-      title: defaultDataConfig.drops.structures.get(target.type)?.label,
+      title: localisation.structures[target.type],
       task: {
         type: "gatherStructure",
         regionId,
@@ -258,11 +258,27 @@ describe("describePicking", () => {
   it.each([
     [{ type: "gather" }, "Picking what to gather"],
     [{ type: "dropInventory" }, "Picking where to drop"],
-    [{ type: "placeItem", itemType }, `Placing ${itemLabels[itemType]}`],
-    [{ type: "placeItem", itemType: pileItem }, "Placing Pile"],
+    [
+      { type: "placeItem", itemType },
+      `Placing ${placedName(placeables.get(itemType) ?? raise(new Error("Not placeable")))}`,
+    ],
+    [
+      { type: "placeItem", itemType: pileItem },
+      `Placing ${localisation.entities.pile}`,
+    ],
     [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {
     expect(describePicking(task)).toBe(text);
+  });
+
+  it("names the item when it places nothing", () => {
+    const unplaceable =
+      itemTypes.find(tpe => !placeables.has(tpe)) ??
+      raise(new Error("Everything can be placed"));
+
+    expect(describePicking({ type: "placeItem", itemType: unplaceable })).toBe(
+      `Placing ${localisation.items[unplaceable]}`
+    );
   });
 
   it("says a building being placed can be turned", () => {
@@ -271,7 +287,7 @@ describe("describePicking", () => {
       raise(new Error("Nothing places a carpenter"));
 
     expect(describePicking({ type: "placeItem", itemType: mallet })).toBe(
-      "Placing carpenter: R turns it"
+      `Placing ${localisation.entities.carpenter}: R turns it`
     );
   });
 

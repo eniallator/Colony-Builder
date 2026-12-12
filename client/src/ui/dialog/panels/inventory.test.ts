@@ -2,6 +2,7 @@ import {
   createItem,
   defaultDataConfig,
   itemTypes,
+  placedName,
   unsafeEntityId,
   World,
   type Inventory,
@@ -19,7 +20,6 @@ import {
 } from "../../../render/atlas.ts";
 import type { State } from "../../../state.ts";
 import { createStateful } from "../../types.ts";
-import { itemLabels } from "../../widgets/item.ts";
 import { openDialog, type Dialog } from "../dialog.ts";
 import {
   inventoryDialog,
@@ -30,6 +30,8 @@ import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
 vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
+
+const { items: itemLabels } = defaultDataConfig.localisation;
 
 const [itemB] = itemTypes;
 const labelB = itemLabels[itemB];
@@ -167,8 +169,9 @@ describe("renderInventoryList place buttons", () => {
   const costly =
     itemTypes.find(id => (placeables.get(id)?.cost ?? 0) > 1) ??
     raise(new Error("Nothing takes more than one to place"));
-  const { cost, type } =
-    placeables.get(costly) ?? raise(new Error("Not placeable"));
+  const placeable = placeables.get(costly) ?? raise(new Error("Not placeable"));
+  const { cost } = placeable;
+  const placed = placedName(placeable);
 
   it("says how many more are needed, until there are enough", () => {
     renderInventoryList(list, "", holding({ [costly]: stackOf(cost - 1) }));
@@ -176,14 +179,14 @@ describe("renderInventoryList place buttons", () => {
     expect(button().disabled).toBe(true);
     expect(button().classList.contains("short")).toBe(true);
     expect(button().dataset["tip"]).toBe(
-      `Need 1 more ${itemLabels[costly]} to place a ${type}`
+      `Need 1 more ${itemLabels[costly]} to place a ${placed}`
     );
 
     renderInventoryList(list, "", holding({ [costly]: stackOf(cost) }));
 
     expect(button().disabled).toBe(false);
     expect(button().classList.contains("short")).toBe(false);
-    expect(button().dataset["tip"]).toBe(`Place ${type}`);
+    expect(button().dataset["tip"]).toBe(`Place ${placed}`);
   });
 
   it("says nothing is missing from a read only inventory", () => {

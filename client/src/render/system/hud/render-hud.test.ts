@@ -670,7 +670,7 @@ describe("renderHUD", () => {
       expect(popovers()).toHaveLength(1);
       expect(showPopover).toHaveBeenCalledOnce();
       expect(popover().querySelector(".click-popover-title")?.textContent).toBe(
-        defaultDataConfig.drops.structures.get(structure.type)?.label
+        defaultDataConfig.localisation.structures[structure.type]
       );
       expect(buttons().map(button => button.textContent)).toEqual(["Gather"]);
     });

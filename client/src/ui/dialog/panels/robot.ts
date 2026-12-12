@@ -13,7 +13,6 @@ import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { PickedTask } from "../../../input/picking.ts";
 import type { State } from "../../../state.ts";
-import { itemLabels } from "../../widgets/item.ts";
 import { reconcileRows, setText } from "../../widgets/rows.ts";
 import type { DialogConfig, DialogTab } from "../dialog.ts";
 import { inventoryTab } from "./inventory.ts";
@@ -31,7 +30,7 @@ const newTasks = (): [label: string, task: PickedTask][] => [
     .placing.placeables.entries()
     .filter(([, placeable]) => placeable.type !== "pile")
     .map(([itemType]): [string, PickedTask] => [
-      `Place ${itemLabels[itemType]}`,
+      `Place ${getDataConfig().localisation.items[itemType]}`,
       { type: "placeItem", itemType },
     ])
     .toArray(),

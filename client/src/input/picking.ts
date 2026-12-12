@@ -3,6 +3,7 @@ import {
   getDataConfig,
   isWorkable,
   placeableAt,
+  placedName,
   type EntityId,
   type Facing,
   type ItemType,
@@ -11,7 +12,6 @@ import {
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
-import { itemLabels } from "../ui/widgets/item.ts";
 import type { PointerDetails } from "./clickable.ts";
 
 /** A kind of task whose target is picked in the world. */
@@ -29,32 +29,34 @@ export const gatherableAt = (
   { target, worldPos }: PointerDetails,
   world: World
 ): { title: string; task: Task } | null => {
-  const { drops } = getDataConfig();
+  const { drops, localisation } = getDataConfig();
   if (target == null) {
     if (worldPos == null) return null;
     const tile = world.terrain.optTileAt(...worldPos.toArray());
-    const title = tile != null ? drops.tiles.get(tile)?.label : undefined;
-    return title != null
+    return tile != null && drops.tiles.has(tile)
       ? {
-          title,
+          title: localisation.tiles[tile],
           task: { type: "gatherTile", target: worldPos },
         }
       : null;
   }
 
   switch (target.domain) {
-    case "entity": {
-      const title = drops.entities.get(target.type)?.label;
-      return title != null
-        ? { title, task: { type: "gatherEntity", id: target.id } }
+    case "entity":
+      return drops.entities.has(target.type)
+        ? {
+            title: localisation.entities[target.type],
+            task: { type: "gatherEntity", id: target.id },
+          }
         : null;
-    }
 
     case "structure": {
       const { type, regionId, subRegionId } = target;
-      const title = drops.structures.get(type)?.label;
-      return title != null
-        ? { title, task: { type: "gatherStructure", regionId, subRegionId } }
+      return drops.structures.has(type)
+        ? {
+            title: localisation.structures[type],
+            task: { type: "gatherStructure", regionId, subRegionId },
+          }
         : null;
     }
 
@@ -117,19 +119,18 @@ export const describePicking = (picked: PickedTask): string => {
 
     case "placeItem": {
       const { itemType } = picked;
-      const { placing, processing } = getDataConfig();
+      const { placing, processing, localisation } = getDataConfig();
       const placeable = placing.placeables.get(itemType);
+      // What goes down is named for what it becomes, not for the item.
+      const name =
+        placeable != null
+          ? placedName(placeable)
+          : localisation.items[itemType];
       // A building can be turned before it is put down.
-      if (
-        placeable?.domain === "entity" &&
+      return placeable?.domain === "entity" &&
         processing.construction.has(placeable.type)
-      ) {
-        return `Placing ${placeable.type}: R turns it`;
-      }
-      // Rock goes down as a pile, so that's what's being placed.
-      return placeable?.type === "pile"
-        ? "Placing Pile"
-        : `Placing ${itemLabels[itemType]}`;
+        ? `Placing ${name}: R turns it`
+        : `Placing ${name}`;
     }
 
     case "workProcess":

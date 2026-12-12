@@ -23,13 +23,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Picking } from "../../../input/picking.ts";
 import type { State } from "../../../state.ts";
 import { createStateful, type Stateful } from "../../types.ts";
-import { itemLabels } from "../../widgets/item.ts";
 import type { Dialog } from "../dialog.ts";
 import { describeTask, tasksTab } from "./robot.ts";
 import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
 const [tile] = tiles;
+const { items: itemLabels } = defaultDataConfig.localisation;
 
 const drop = (x: number): Task => ({
   type: "dropInventory",

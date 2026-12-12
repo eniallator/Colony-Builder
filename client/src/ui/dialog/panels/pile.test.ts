@@ -19,13 +19,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { State } from "../../../state.ts";
 import { createStateful } from "../../types.ts";
-import { itemLabels } from "../../widgets/item.ts";
 import type { Dialog } from "../dialog.ts";
 import { recipesTab } from "./pile.ts";
 import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
 vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
+
+const { items: itemLabels, entities: entityLabels } =
+  defaultDataConfig.localisation;
 
 const offered = [
   ...(defaultDataConfig.processing.processors.get("pile")?.recipes ?? []),
@@ -208,7 +210,7 @@ describe("recipesTab chips", () => {
 
     expect(firstChip().disabled).toBe(false);
     expect(firstChip().dataset["tip"]).toBe(
-      `Move ${firstInput.count} ${label} in. The pile holds 0`
+      `Move ${firstInput.count} ${label} in. The ${entityLabels.pile} holds 0`
     );
   });
 
@@ -217,7 +219,7 @@ describe("recipesTab chips", () => {
 
     expect(firstChip().disabled).toBe(true);
     expect(firstChip().dataset["tip"]).toBe(
-      `Need ${firstInput.count} more ${label}. The pile holds 1`
+      `Need ${firstInput.count} more ${label}. The ${entityLabels.pile} holds 1`
     );
   });
 
@@ -276,7 +278,9 @@ describe("recipesTab on a site", () => {
     showSite(0, 0);
 
     expect(rows()).toHaveLength(1);
-    expect(text(getElement(".made", rowOf(building)))).toBe("Build carpenter");
+    expect(text(getElement(".made", rowOf(building)))).toBe(
+      `Build ${entityLabels.carpenter}`
+    );
     expect(choose(building).disabled).toBe(true);
     expect(endButton().hidden).toBe(true);
   });
@@ -319,7 +323,7 @@ describe("recipesTab on a site", () => {
 
     expect(chip.disabled).toBe(true);
     expect(chip.dataset["tip"]).toBe(
-      `Enough ${itemLabels[needed.type]}. The site holds ${needed.count}`
+      `Enough ${itemLabels[needed.type]}. The ${entityLabels.site} holds ${needed.count}`
     );
   });
 });

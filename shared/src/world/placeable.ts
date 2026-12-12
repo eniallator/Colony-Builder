@@ -27,6 +27,14 @@ export type PlacedKind =
   | { domain: "entity"; type: Extract<Placeable, { domain: "entity" }>["type"] }
   | { domain: "structure"; type: StructureType };
 
+/** What the player reads a kind of placed thing as. */
+export const placedName = ({ domain, type }: PlacedKind): string => {
+  const { localisation } = getDataConfig();
+  return domain === "entity"
+    ? localisation.entities[type]
+    : localisation.structures[type];
+};
+
 type Creator = (world: World, position: Vector<2>, facing: Facing) => unknown;
 
 /** What puts each kind of thing into the world. */

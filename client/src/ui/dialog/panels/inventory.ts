@@ -1,6 +1,7 @@
 import {
   getDataConfig,
   itemTypes,
+  placedName,
   type Inventory,
   type ItemType,
 } from "@colony-builder/shared";
@@ -10,7 +11,7 @@ import { mapFilter } from "niall-utils/functional";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { State } from "../../../state.ts";
-import { itemLabels, paintItemIcon } from "../../widgets/item.ts";
+import { paintItemIcon } from "../../widgets/item.ts";
 import { reconcileRows, setText } from "../../widgets/rows.ts";
 import type { DialogConfig, DialogTab } from "../dialog.ts";
 
@@ -25,9 +26,9 @@ const updatePlaceButton = (
   count: number,
   readOnly: boolean
 ) => {
-  const offered = readOnly
-    ? undefined
-    : getDataConfig().placing.placeables.get(tpe);
+  const { placing, localisation } = getDataConfig();
+  const offered = readOnly ? undefined : placing.placeables.get(tpe);
+  const item = localisation.items[tpe];
   const missing = offered != null ? Math.max(0, offered.cost - count) : 0;
 
   button.disabled = offered == null || missing > 0;
@@ -36,8 +37,8 @@ const updatePlaceButton = (
     offered == null
       ? "Place"
       : missing > 0
-        ? `Need ${missing} more ${itemLabels[tpe]} to place a ${offered.type}`
-        : `Place ${offered.type}`;
+        ? `Need ${missing} more ${item} to place a ${placedName(offered)}`
+        : `Place ${placedName(offered)}`;
 };
 
 /**
@@ -51,6 +52,7 @@ export const renderInventoryList = (
   { items, types, showEmpty }: Inventory = { items: {} },
   readOnly: boolean = false
 ) => {
+  const names = getDataConfig().localisation.items;
   const query = search.trim().toLowerCase();
   const empty = showEmpty === true ? { count: 0 } : null;
   const listed = empty != null ? types : undefined;
@@ -59,7 +61,7 @@ export const renderInventoryList = (
     return value != null ? tuple(tpe, value) : null;
   });
   const matches = held.filter(([tpe]) =>
-    itemLabels[tpe].toLowerCase().includes(query)
+    names[tpe].toLowerCase().includes(query)
   );
 
   reconcileRows(
@@ -71,13 +73,13 @@ export const renderInventoryList = (
         `<li class="item">
           <div class="item-body">
             <span class="icon"></span>
-            <span class="label">${itemLabels[tpe]}</span>
+            <span class="label">${names[tpe]}</span>
             <span class="count"></span>
           </div>
-          <button type="button" class="place" aria-label="Place ${itemLabels[tpe]}">
+          <button type="button" class="place" aria-label="Place ${names[tpe]}">
             <span class="px-icon"></span>
           </button>
-          <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${itemLabels[tpe]}">
+          <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${names[tpe]}">
             <span class="px-icon"></span>
           </button>
         </li>`

@@ -6,20 +6,17 @@ import type { DataConfig, Drop } from "./types.ts";
 
 /** A drop of `min` to `max` of an item, favouring fewer as `exponent` grows. */
 const dropRange = (
-  label: string,
   tpe: ItemType,
   min: number,
   max: number,
   exponent: number = 1
 ): Drop => ({
-  label,
   type: tpe,
   count: { type: "range", min, max, exponent },
 });
 
 /** A drop of exactly `value` of an item. */
-const dropConstant = (label: string, tpe: ItemType, value: number): Drop => ({
-  label,
+const dropConstant = (tpe: ItemType, value: number): Drop => ({
   type: tpe,
   count: { type: "constant", value },
 });
@@ -121,20 +118,61 @@ export const defaultDataConfig: DataConfig = {
   },
   drops: {
     tiles: new Map([
-      ["iron_deposit", dropRange("Iron Deposit", "iron_ore", 1, 3)],
-      ["copper_deposit", dropRange("Copper Deposit", "copper_ore", 1, 3)],
-      ["stone", dropRange("Stone", "rock", 1, 3)],
+      ["iron_deposit", dropRange("iron_ore", 1, 3)],
+      ["copper_deposit", dropRange("copper_ore", 1, 3)],
+      ["stone", dropRange("rock", 1, 3)],
     ]),
     structures: new Map([
-      ["tree", dropRange("Tree", "log", 1, 4, 1.5)],
-      ["cactus", dropRange("Cactus", "cactus", 1, 4, 1.5)],
-      ["mushroom", dropRange("Mushroom", "mushroom", 1, 3)],
-      ["fern", dropRange("Fern", "fibre", 1, 3)],
+      ["tree", dropRange("log", 1, 4, 1.5)],
+      ["cactus", dropRange("cactus", 1, 4, 1.5)],
+      ["mushroom", dropRange("mushroom", 1, 3)],
+      ["fern", dropRange("fibre", 1, 3)],
     ]),
     entities: new Map([
-      ["robot", dropConstant("Robot", "robot", 1)],
-      ["pile", dropConstant("Pile", "rock", 4)],
+      ["robot", dropConstant("robot", 1)],
+      ["pile", dropConstant("rock", 4)],
     ]),
+  },
+  localisation: {
+    items: {
+      iron_ore: "Iron Ore",
+      copper_ore: "Copper Ore",
+      log: "Log",
+      cactus: "Cactus",
+      mushroom: "Mushroom",
+      fibre: "Fibre",
+      robot: "Robot",
+      rock: "Rock",
+      twine: "Twine",
+      split_logs: "Split Logs",
+      planks: "Planks",
+      mallet: "Mallet",
+    },
+    tiles: {
+      grass: "Grass",
+      marsh: "Marsh",
+      moss: "Moss",
+      water: "Water",
+      sand: "Sand",
+      stone: "Stone",
+      iron_deposit: "Iron Deposit",
+      copper_deposit: "Copper Deposit",
+    },
+    structures: {
+      cactus: "Cactus",
+      tree: "Tree",
+      mushroom: "Mushroom",
+      fern: "Fern",
+      conveyor: "Conveyor",
+    },
+    entities: {
+      player: "Player",
+      robot: "Robot",
+      item: "Item",
+      pile: "Pile",
+      carpenter: "Carpenter",
+      site: "Site",
+    },
   },
   generation: {
     water: {

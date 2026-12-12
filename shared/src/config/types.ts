@@ -18,7 +18,7 @@ import {
   type EncodableType,
 } from "../encoding/index.ts";
 import { encBounds } from "../geometry/bounds/types.ts";
-import { encItemType } from "../item/types.ts";
+import { encItemType, itemTypes } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import {
   allEntityTypes,
@@ -34,6 +34,9 @@ const encCount = encNumber("u32");
 const encU32AtLeast = (min: number) =>
   binaryEncodable(isIntegerIn(min, 2 ** 32 - 1), codNumber.u32);
 
+/** What one kind of game object is called. */
+const encName = encString("u8");
+
 /** How many of an item a drop gives. */
 const encDropCount = encUnionOf(
   encObjectOf({ type: encExact("constant"), value: encCount }),
@@ -48,8 +51,6 @@ const encDropCount = encUnionOf(
 
 /** What gathering something gives. */
 const encDrop = encObjectOf({
-  /** What the thing gathered is called. */
-  label: encString("u8"),
   type: encItemType,
   count: encDropCount,
 });
@@ -266,6 +267,14 @@ export const encDataConfig = encObjectOf({
       stoneHeight: encFloat,
       oreHeight: encFloat,
     }),
+  }),
+
+  /** What each kind of game object is called, as the player reads it. */
+  localisation: encObjectOf({
+    items: encRecordOf(encOneOf(itemTypes), encName),
+    tiles: encRecordOf(encOneOf(tiles), encName),
+    structures: encRecordOf(encOneOf(structureTypes), encName),
+    entities: encRecordOf(encOneOf(allEntityTypes), encName),
   }),
 
   textures: encObjectOf({

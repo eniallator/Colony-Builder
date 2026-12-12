@@ -227,9 +227,13 @@ const entityRunFor = (
       });
     },
   });
-  return clickableSelect(target.type, options, choose => {
-    choose();
-  });
+  return clickableSelect(
+    getDataConfig().localisation.entities[type],
+    options,
+    choose => {
+      choose();
+    }
+  );
 };
 
 /** What a click does: offers options, acts straight away, or nothing. */

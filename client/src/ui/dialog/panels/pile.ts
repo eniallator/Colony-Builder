@@ -12,7 +12,7 @@ import { tuple } from "niall-utils/core";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { State } from "../../../state.ts";
-import { amountOf, itemLabels, paintItemIcon } from "../../widgets/item.ts";
+import { amountOf, paintItemIcon } from "../../widgets/item.ts";
 import { reconcileRows, setText } from "../../widgets/rows.ts";
 import type { DialogConfig, DialogTab } from "../dialog.ts";
 import { inventoryTab } from "./inventory.ts";
@@ -62,8 +62,10 @@ const renderRecipes = (
       ? world.entities.optGet(playerId, "inventory")?.items
       : undefined) ?? {};
   const type = world.entities.get(id, "type");
+  const { localisation } = getDataConfig();
   // A site has the one thing to make: itself.
   const result = world.entities.optGet(id, "result");
+  const built = result != null ? localisation.entities[result.type] : undefined;
   const offered =
     result != null && working.type !== "idle"
       ? [working.recipe]
@@ -84,7 +86,11 @@ const renderRecipes = (
         `<li class="item recipe">
           <div class="item-body">
             <button type="button" class="choose">
-              <span class="made">${output != null ? amountOf(output) : `<span class="label">Build ${result?.type}</span>`}</span>
+              <span class="made">${
+                output != null
+                  ? amountOf(output)
+                  : `<span class="label">Build ${built}</span>`
+              }</span>
             </button>
             <span class="chips">${inputs
               .map(
@@ -125,14 +131,15 @@ const renderRecipes = (
         chip.dataset["count"] = `${wanted}`;
         chip.classList.toggle("met", inside >= input.count);
         chip.disabled = wanted === 0 || missing > 0 || dismantling;
-        const label = itemLabels[input.type];
+        const label = localisation.items[input.type];
         const tip =
           wanted === 0
             ? `Enough ${label}`
             : missing > 0
               ? `Need ${missing} more ${label}`
               : `Move ${wanted} ${label} in`;
-        chip.dataset["tip"] = `${tip}. The ${type} holds ${inside}`;
+        chip.dataset["tip"] =
+          `${tip}. The ${localisation.entities[type]} holds ${inside}`;
       }
     }
   );

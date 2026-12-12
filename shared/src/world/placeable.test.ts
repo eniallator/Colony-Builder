@@ -12,7 +12,7 @@ import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
 import { itemTypes } from "../item/types.ts";
 import { createItem } from "./entity/create/item.ts";
 import { createPile } from "./entity/create/pile.ts";
-import { place, placeableAt, placedAt } from "./placeable.ts";
+import { place, placeableAt, placedAt, placedName } from "./placeable.ts";
 import { worldPosToRegionIds } from "./space/region.ts";
 import { structureTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
@@ -292,5 +292,21 @@ describe("place", () => {
     );
 
     expect(world.entities.query("type")).toEqual([]);
+  });
+});
+
+describe("placedName", () => {
+  const { localisation } = defaultDataConfig;
+
+  it("names an entity from the entity names", () => {
+    expect(placedName({ domain: "entity", type: "robot" })).toBe(
+      localisation.entities.robot
+    );
+  });
+
+  it("names a structure from the structure names", () => {
+    expect(placedName({ domain: "structure", type: structureTypes[0] })).toBe(
+      localisation.structures[structureTypes[0]]
+    );
   });
 });
