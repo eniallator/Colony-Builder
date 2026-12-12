@@ -324,6 +324,62 @@ describe("recipesTab on a site", () => {
   });
 });
 
+describe("recipesTab while being taken apart", () => {
+  const progressBar = () =>
+    getElement<HTMLProgressElement>("progress", element);
+
+  const dismantling = (
+    previous: Extract<Process, { type: "dismantling" }>["previous"]
+  ): Process => ({ type: "dismantling", progress: 0.5, previous });
+
+  it("shows how far the dismantling is, over a bar which is greyed out otherwise", () => {
+    shown(IDLE_PROCESS);
+    expect(progressBar().classList.contains("idle")).toBe(true);
+    expect(progressBar().value).toBe(0);
+
+    shown(dismantling({ type: "idle" }));
+
+    expect(progressBar().classList.contains("idle")).toBe(false);
+    expect(progressBar().value).toBe(0.5);
+  });
+
+  it("goes on showing what was under way, with nothing to choose or move in", () => {
+    const { world, id } = shown(dismantling({ type: "queued", recipe }));
+    const playerId = world.entities.spawn({
+      inventory: {
+        items: { [firstInput.type]: { count: firstInput.count } },
+      },
+    });
+
+    recipesTab.render(world, id, playerId);
+
+    expect(choose(recipe).getAttribute("aria-pressed")).toBe("true");
+    expect(choose(other).disabled).toBe(true);
+    expect(firstChip().disabled).toBe(true);
+  });
+
+  it("turns the end button into one which cancels, even with nothing under way", () => {
+    shown(dismantling({ type: "idle" }));
+
+    expect(endButton().disabled).toBe(false);
+    expect(endButton().textContent).toBe("Cancel dismantle");
+  });
+
+  it("shows a site that button too, which it has no other use for", () => {
+    const world = new World();
+    const id = createSite(world, Vector.zero(2), {
+      type: "carpenter",
+      facing: "right",
+    });
+    world.entities.add(id, "process", dismantling({ type: "idle" }));
+
+    recipesTab.render(world, id, undefined);
+
+    expect(endButton().hidden).toBe(false);
+    expect(endButton().textContent).toBe("Cancel dismantle");
+  });
+});
+
 describe("recipesTab setup", () => {
   const processor: EntityId = unsafeEntityId(5);
 
@@ -401,9 +457,9 @@ describe("recipesTab setup", () => {
     click(getElement(".made", rowOf(other)));
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "chooseRecipe",
+      type: "processAction",
       processor,
-      recipe: other,
+      action: { type: "choose", recipe: other },
     });
   });
 
@@ -435,8 +491,26 @@ describe("recipesTab setup", () => {
     click(endButton());
 
     expect(send).toHaveBeenCalledExactlyOnceWith({
-      type: "endProcess",
+      type: "processAction",
       processor,
+      action: { type: "end" },
+    });
+  });
+
+  it("calls off a dismantle with the same button", () => {
+    const send = setup();
+    shown({
+      type: "dismantling",
+      progress: 0.5,
+      previous: { type: "idle" },
+    });
+
+    click(endButton());
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: "processAction",
+      processor,
+      action: { type: "end" },
     });
   });
 

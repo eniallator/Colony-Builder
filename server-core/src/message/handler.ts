@@ -1,10 +1,6 @@
 import {
   addTasks,
   cleanTask,
-  dropItem,
-  getDataConfig,
-  getRecipe,
-  IDLE_PROCESS,
   type ClientMessage,
   type EntityId,
   type TaskId,
@@ -13,6 +9,7 @@ import {
 } from "@colony-builder/shared";
 import { checkExhausted, raise } from "niall-utils/core";
 
+import { handleProcessAction } from "../process/index.ts";
 import type { State } from "../state.ts";
 import { isValidTask } from "../task/index.ts";
 
@@ -130,45 +127,8 @@ export const messageHandler = (
       break;
     }
 
-    // Work under way can't be swapped for another recipe.
-    case "chooseRecipe": {
-      const { world } = state;
-      const { processor, recipe } = message;
-      const type = world.entities.optGet(processor, "type");
-      const process = world.entities.optGet(processor, "process");
-      if (
-        type != null &&
-        process != null &&
-        process.type !== "active" &&
-        getDataConfig().processing.processors.get(type)?.recipes.has(recipe) ===
-          true
-      ) {
-        world.entities.add(processor, "process", { type: "queued", recipe });
-      }
-      break;
-    }
-
-    // What work was under way gives back its materials, on the ground.
-    case "endProcess": {
-      const { world } = state;
-      const { processor } = message;
-      const process = world.entities.optGet(processor, "process");
-      // A site only has the one thing to do.
-      if (
-        process == null ||
-        process.type === "idle" ||
-        world.entities.optGet(processor, "result") != null
-      ) {
-        break;
-      }
-
-      if (process.type === "active") {
-        const position = world.entities.get(processor, "position");
-        for (const item of getRecipe(process.recipe).inputs) {
-          dropItem(item, position, world, processor);
-        }
-      }
-      world.entities.add(processor, "process", IDLE_PROCESS);
+    case "processAction": {
+      handleProcessAction(state.world, message.processor, message.action);
       break;
     }
 

@@ -29,7 +29,8 @@ const getRecipeElements = () => {
  * as chips beneath. Those the processor and player have the materials for come
  * first. The one chosen is marked, and so is each material the processor holds.
  * A chip moves its material in, if the player has enough. A recipe can't be
- * swapped while work is under way.
+ * swapped while work is under way, or while it is being taken apart, when what
+ * was under way is still what's shown.
  */
 const renderRecipes = (
   world: World,
@@ -45,8 +46,14 @@ const renderRecipes = (
 
   const held = world.entities.optGet(id, "inventory")?.items ?? {};
   const { list, end, progress } = getRecipeElements();
-  progress.classList.toggle("idle", process.type !== "active");
-  progress.value = process.type === "active" ? process.progress : 0;
+  const dismantling = process.type === "dismantling";
+  const working = process.type === "dismantling" ? process.previous : process;
+  const worked =
+    process.type === "dismantling" || process.type === "active"
+      ? process.progress
+      : undefined;
+  progress.classList.toggle("idle", worked == null);
+  progress.value = worked ?? 0;
   const own =
     (playerId != null
       ? world.entities.optGet(playerId, "inventory")?.items
@@ -55,8 +62,8 @@ const renderRecipes = (
   // A site has the one thing to make: itself.
   const result = world.entities.optGet(id, "result");
   const offered =
-    result != null && process.type !== "idle"
-      ? [process.recipe]
+    result != null && working.type !== "idle"
+      ? [working.recipe]
       : [...(getDataConfig().processing.processors.get(type)?.recipes ?? [])];
   const isReady = ({ inputs }: Recipe) =>
     inputs.every(
@@ -91,9 +98,10 @@ const renderRecipes = (
       const button = getElement<HTMLButtonElement>(".choose", row);
       button.setAttribute(
         "aria-pressed",
-        `${process.type !== "idle" && process.recipe === recipe}`
+        `${working.type !== "idle" && working.recipe === recipe}`
       );
-      button.disabled = process.type === "active" || result != null;
+      button.disabled =
+        working.type === "active" || result != null || dismantling;
 
       for (const input of inputs) {
         const chip = getElement<HTMLButtonElement>(
@@ -106,14 +114,14 @@ const renderRecipes = (
         const wanted =
           result == null
             ? input.count
-            : process.type === "active"
+            : working.type === "active"
               ? 0
               : Math.max(0, input.count - inside);
         const missing = Math.max(0, wanted - (own[input.type]?.count ?? 0));
         setText(getElement(".count", chip), `${wanted}x`);
         chip.dataset["count"] = `${wanted}`;
         chip.classList.toggle("met", inside >= input.count);
-        chip.disabled = wanted === 0 || missing > 0;
+        chip.disabled = wanted === 0 || missing > 0 || dismantling;
         const label = itemLabels[input.type];
         const tip =
           wanted === 0
@@ -125,9 +133,17 @@ const renderRecipes = (
       }
     }
   );
-  end.hidden = result != null;
-  end.disabled = process.type === "idle";
-  setText(end, process.type === "active" ? "Stop" : "Clear");
+  // A site has no work to clear, but can have a dismantle called off.
+  end.hidden = result != null && !dismantling;
+  end.disabled = working.type === "idle" && !dismantling;
+  setText(
+    end,
+    dismantling
+      ? "Cancel dismantle"
+      : working.type === "active"
+        ? "Stop"
+        : "Clear"
+  );
 };
 
 /** Sends the recipe chosen, materials moved in, and the ending of work. */
@@ -152,7 +168,13 @@ const setupRecipes = (state: State): void => {
         .processing.processors.values()
         .flatMap(({ recipes }) => recipes)
         .find(id => `${id}` === key);
-      if (recipe != null) send({ type: "chooseRecipe", processor, recipe });
+      if (recipe != null) {
+        send({
+          type: "processAction",
+          processor,
+          action: { type: "choose", recipe },
+        });
+      }
     } else if (playerId != null) {
       const count = Number(button.dataset["count"]);
       send({
@@ -173,7 +195,9 @@ const setupRecipes = (state: State): void => {
 
   addListener(end, "click", () => {
     const processor = dialog.value?.entityId;
-    if (processor != null) send({ type: "endProcess", processor });
+    if (processor != null) {
+      send({ type: "processAction", processor, action: { type: "end" } });
+    }
   });
 };
 

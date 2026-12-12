@@ -15,6 +15,7 @@ import {
   type ActiveProcess,
   type ClientMessage,
   type EntityId,
+  type ProcessAction,
   type RecipeId,
   type RegionId,
   type Task,
@@ -657,11 +658,117 @@ describe("messageHandler", () => {
       const before = world.entities.get(site, "process");
 
       messageHandler(stateWith(world, [player, []]), player, {
-        type: "endProcess",
+        type: "processAction",
         processor: site,
+        action: { type: "end" },
       });
 
       expect(world.entities.get(site, "process")).toBe(before);
+    });
+  });
+
+  describe("dismantle", () => {
+    const act = (world: World, processor: EntityId, action: ProcessAction) => {
+      const player = createPlayer(world);
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "processAction",
+        processor,
+        action,
+      });
+    };
+
+    const site = (world: World) =>
+      createSite(world, Vector.zero(2), { type: "carpenter", facing: "right" });
+
+    // A finished building has nothing under way, but its type says what it is.
+    const building = (world: World) =>
+      world.entities.spawn({
+        type: "carpenter",
+        position: Vector.zero(2),
+        process: IDLE_PROCESS,
+      });
+
+    it.each([
+      ["site", site],
+      ["building", building],
+    ])(
+      "puts a %s to being taken apart, remembering what it was doing",
+      (_name, create) => {
+        const world = new World();
+        const id = create(world);
+        const before = world.entities.get(id, "process");
+
+        act(world, id, { type: "dismantle" });
+
+        expect(world.entities.get(id, "process")).toEqual({
+          type: "dismantling",
+          progress: 0,
+          previous: before,
+        });
+      }
+    );
+
+    it("throws for an action it doesn't know", () => {
+      const world = new World();
+      const id = building(world);
+
+      expect(() => {
+        // as-never-needed: it has to be outside the actions there are.
+        act(world, id, { type: "unknown" } as never);
+      }).toThrow();
+    });
+
+    it("leaves a pile alone", () => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+
+      act(world, pile, { type: "dismantle" });
+
+      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
+    });
+
+    it("doesn't start again over one being taken apart", () => {
+      const world = new World();
+      const id = building(world);
+      act(world, id, { type: "dismantle" });
+      const started = world.entities.get(id, "process");
+
+      act(world, id, { type: "dismantle" });
+
+      expect(world.entities.get(id, "process")).toBe(started);
+    });
+
+    it("puts back what it was when ended, keeping the work it had done", () => {
+      const world = new World();
+      const id = site(world);
+      const active: ActiveProcess = {
+        type: "active",
+        recipe: findRecipeId(),
+        progress: 0.5,
+      };
+      world.entities.add(id, "process", active);
+      act(world, id, { type: "dismantle" });
+
+      act(world, id, { type: "end" });
+
+      expect(world.entities.get(id, "process")).toEqual(active);
+    });
+
+    it("doesn't let a recipe be chosen meanwhile", () => {
+      const world = new World();
+      const id = building(world);
+      act(world, id, { type: "dismantle" });
+      const started = world.entities.get(id, "process");
+      const recipe = findRecipeId(
+        id =>
+          defaultDataConfig.processing.processors
+            .get("carpenter")
+            ?.recipes.has(id) === true
+      );
+
+      act(world, id, { type: "choose", recipe });
+
+      expect(world.entities.get(id, "process")).toBe(started);
     });
   });
 
@@ -679,9 +786,9 @@ describe("messageHandler", () => {
     ) => {
       const player = createPlayer(world);
       messageHandler(stateWith(world, [player, []]), player, {
-        type: "chooseRecipe",
+        type: "processAction",
         processor,
-        recipe: id,
+        action: { type: "choose", recipe: id },
       });
     };
 
@@ -754,8 +861,9 @@ describe("messageHandler", () => {
     const end = (world: World, processor: EntityId) => {
       const player = createPlayer(world);
       messageHandler(stateWith(world, [player, []]), player, {
-        type: "endProcess",
+        type: "processAction",
         processor,
+        action: { type: "end" },
       });
     };
 

@@ -13,9 +13,11 @@ import {
   takeFromInventory,
   type DropInventory,
   type EntityId,
+  type EntityType,
   type GatherEntity,
   type GatherStructure,
   type GatherTile,
+  type Inventory,
   type PlaceItem,
   type Task,
   type TransferInventory,
@@ -291,6 +293,58 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
     return { done: false };
   }
 
+  // The nth worker adds 1/n of the first's speed.
+  const numWorkers = (workers.get(processor) ?? 0) + 1;
+  workers.set(processor, numWorkers);
+  const share = time.delta / numWorkers;
+
+  if (process.type === "dismantling") {
+    const dismantled =
+      process.progress + share / getDataConfig().tasks.dismantleDuration;
+    if (dismantled < 1) {
+      world.entities.add(processor, "process", {
+        ...process,
+        progress: dismantled,
+      });
+      return { done: false };
+    }
+
+    // Whoever finishes gets everything: what it holds, what its work under way
+    // took, what it was built from and what founded it.
+    const position = world.entities.get(processor, "position");
+    const built = result?.type ?? type;
+    const returned: Inventory = { items: {} };
+    moveItems(world.entities.get(processor, "inventory"), returned);
+    const { previous } = process;
+    // A site's were taken by its work, which is that under way.
+    // The type is there, or there would be no config to work it by.
+    const building =
+      result == null ? construction.get(type as EntityType) : undefined;
+    const materials = [
+      ...(previous.type === "active" ? getRecipe(previous.recipe).inputs : []),
+      ...(building != null ? getRecipe(building.recipe).inputs : []),
+    ];
+    for (const item of materials) addItemToInventory(returned, item);
+    const founder = [...getDataConfig().placing.placeables].find(
+      ([, placeable]) =>
+        placeable.domain === "entity" && placeable.type === built
+    );
+    if (founder != null) {
+      addItemToInventory(returned, {
+        type: founder[0],
+        count: founder[1].cost,
+      });
+    }
+
+    collect(entity, position, world, into => {
+      moveItems(returned, into);
+      // What there is no room for is left on the ground.
+      dropInventory(returned, position, world, entity.id);
+    });
+    world.entities.despawn(processor);
+    return { done: true };
+  }
+
   // The materials go into the work as it starts.
   if (process.type === "queued") {
     const inventory = world.entities.get(processor, "inventory");
@@ -305,12 +359,9 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
     );
   }
 
-  // The nth worker adds 1/n of the first's speed.
-  const numWorkers = (workers.get(processor) ?? 0) + 1;
-  workers.set(processor, numWorkers);
   const progress =
     (process.type === "active" ? process.progress : 0) +
-    time.delta / config.duration / numWorkers;
+    share / config.duration;
   world.entities.add(processor, "process", {
     type: "active",
     recipe: process.recipe,

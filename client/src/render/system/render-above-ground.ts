@@ -219,7 +219,9 @@ export const renderAboveGround: ClientSystem = ({
 
       case "pile": {
         const process = world.entities.optGet(id, "process");
-        const making = process != null && process.type !== "idle";
+        const making =
+          process != null &&
+          (process.type === "queued" || process.type === "active");
         const name = PILE_SPRITE;
         const { height } = world.entities.get(id, "bounds");
         const { foot, tiles } = stanceOf(
@@ -277,7 +279,20 @@ export const renderAboveGround: ClientSystem = ({
         const { height } = world.entities.get(id, "bounds");
         const { foot } = stanceOf(entityType, pos, height, painter.textured);
         const process = world.entities.optGet(id, "process");
-        const share = process?.type === "active" ? process.progress : 0;
+        // A building is all there, a site as far as it has been raised, and
+        // either empties back to its ghost as it is taken apart.
+        const working =
+          process?.type === "dismantling" ? process.previous : process;
+        const raised =
+          result == null
+            ? 1
+            : working?.type === "active"
+              ? working.progress
+              : 0;
+        const share =
+          process?.type === "dismantling"
+            ? raised * (1 - process.progress)
+            : raised;
 
         considerTarget(
           { domain: "entity", type: entityType, id },
@@ -289,7 +304,10 @@ export const renderAboveGround: ClientSystem = ({
           // Its top edge, so everything standing on it is drawn after it.
           depth: pos.y() - height / 2,
           paint: () => {
-            if (result != null && painter.textured) {
+            if (
+              (result != null || process?.type === "dismantling") &&
+              painter.textured
+            ) {
               paintFilling(painter, name, footOf(foot), pxPerTile, share);
             } else {
               paintSprite(painter, name, footOf(foot), pxPerTile);

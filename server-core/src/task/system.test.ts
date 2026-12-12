@@ -18,6 +18,7 @@ import {
   unsafeEntityId,
   World,
   worldPosToRegionIds,
+  type DismantlingProcess,
   type EntityId,
   type GatherEntity,
   type GatherStructure,
@@ -272,7 +273,7 @@ describe("working a site", () => {
     });
     const process = world.entities.get(site, "process");
     const inventory = world.entities.get(site, "inventory");
-    if (process.type !== "idle") {
+    if (process.type === "queued") {
       for (const { type: tpe, count } of getRecipe(process.recipe).inputs) {
         inventory.items[tpe] = { count };
       }
@@ -290,6 +291,169 @@ describe("working a site", () => {
     expect(world.entities.get(site, "process")).toMatchObject({
       type: "active",
       progress: 0.25,
+    });
+  });
+});
+
+describe("dismantling", () => {
+  const { dismantleDuration } = defaultDataConfig.tasks;
+  const { recipe: buildRecipe } =
+    defaultDataConfig.processing.construction.get("carpenter") ??
+    raise(new Error("A carpenter can't be built"));
+  const makeRecipe = findRecipeId(
+    id =>
+      defaultDataConfig.processing.processors
+        .get("carpenter")
+        ?.recipes.has(id) === true
+  );
+  const mallet =
+    itemTypes.find(tpe => placeables.get(tpe)?.type === "carpenter") ??
+    raise(new Error("Nothing places a carpenter"));
+  const founder = placeables.get(mallet) ?? raise(new Error("No placeable"));
+  // Something a carpenter holds which nothing here accounts for otherwise.
+  const keepsake =
+    itemTypes.find(
+      tpe =>
+        tpe !== mallet &&
+        [buildRecipe, makeRecipe].every(id =>
+          getRecipe(id).inputs.every(input => input.type !== tpe)
+        )
+    ) ?? raise(new Error("Every item is accounted for"));
+
+  /** A carpenter being taken apart, which was doing `previous`. */
+  const dismantling = (
+    previous: DismantlingProcess["previous"] = { type: "idle" },
+    progress = 0
+  ) => {
+    const world = new World();
+    const id = world.entities.spawn({
+      type: "carpenter",
+      position: centre(),
+      bounds: defaultDataConfig.entities.bounds.carpenter,
+      inventory: { items: { [keepsake]: { count: 2 } } },
+      process: { type: "dismantling", progress, previous },
+    });
+    return { world, id };
+  };
+
+  const addWorker = (world: World, id: EntityId, inventory?: Inventory) => {
+    const worker = createPlayer(world, centre());
+    world.entities.add(worker, "inventory", inventory ?? { items: {} });
+    queue(world, worker, { type: "workProcess", processor: id });
+    return worker;
+  };
+
+  const progressOf = (world: World, id: EntityId) => {
+    const process = world.entities.get(id, "process");
+    return process.type === "dismantling"
+      ? process.progress
+      : raise(new Error("Not being dismantled"));
+  };
+
+  /** What putting each of `groups` of items into one inventory comes to. */
+  const totalOf = (...groups: { type: ItemType; count: number }[][]) => {
+    const total: Inventory = { items: {} };
+    for (const item of groups.flat()) addItemToInventory(total, item);
+    return total;
+  };
+
+  const malletItem = { type: mallet, count: founder.cost };
+  const keepsakes = { type: keepsake, count: 2 };
+
+  it("adds its share of the work each tick, which the others share too", () => {
+    const { world, id } = dismantling();
+    addWorker(world, id);
+
+    taskSystem({ world, dt: dismantleDuration / 4 });
+    expect(progressOf(world, id)).toBeCloseTo(0.25);
+
+    addWorker(world, id);
+    taskSystem({ world, dt: dismantleDuration / 4 });
+    // The second adds half of what the first does.
+    expect(progressOf(world, id)).toBeCloseTo(0.25 + 0.25 * 1.5);
+  });
+
+  it("gives whoever finishes what it held, what it was built from and what founded it", () => {
+    const { world, id } = dismantling();
+    const worker = addWorker(world, id);
+
+    taskSystem({ world, dt: dismantleDuration });
+
+    expect(world.entities.get(worker, "inventory")).toEqual(
+      totalOf([keepsakes], getRecipe(buildRecipe).inputs, [malletItem])
+    );
+    expect(world.entities.optGet(id, "position")).toBeUndefined();
+    expect(tasksOf(world, worker)).toEqual([]);
+  });
+
+  it("gives back the materials of a recipe under way", () => {
+    const { world, id } = dismantling({
+      type: "active",
+      recipe: makeRecipe,
+      progress: 0.5,
+    });
+    const worker = addWorker(world, id);
+
+    taskSystem({ world, dt: dismantleDuration });
+
+    expect(world.entities.get(worker, "inventory")).toEqual(
+      totalOf(
+        [keepsakes],
+        getRecipe(makeRecipe).inputs,
+        getRecipe(buildRecipe).inputs,
+        [malletItem]
+      )
+    );
+  });
+
+  it("gives back a site's materials just once, from the work which used them", () => {
+    const world = new World();
+    const id = createSite(world, centre(), {
+      type: "carpenter",
+      facing: "right",
+    });
+    world.entities.add(id, "inventory", { items: {}, types: [] });
+    world.entities.add(id, "process", {
+      type: "dismantling",
+      progress: 0,
+      previous: { type: "active", recipe: buildRecipe, progress: 0.5 },
+    });
+    const worker = addWorker(world, id);
+
+    taskSystem({ world, dt: dismantleDuration });
+
+    expect(world.entities.get(worker, "inventory")).toEqual(
+      totalOf(getRecipe(buildRecipe).inputs, [malletItem])
+    );
+  });
+
+  it("leaves what there is no room for on the ground", () => {
+    const { world, id } = dismantling();
+    const worker = addWorker(world, id, { items: {}, types: [] });
+
+    taskSystem({ world, dt: dismantleDuration });
+
+    expect(world.entities.get(worker, "inventory").items).toEqual({});
+    expect(droppedIn(world)).toEqual(
+      expect.arrayContaining([{ items: { [mallet]: { count: founder.cost } } }])
+    );
+  });
+
+  describe("with nothing which founds it", () => {
+    afterEach(() => {
+      placeables.set(mallet, founder);
+    });
+
+    it("gives back no more than the rest", () => {
+      placeables.delete(mallet);
+      const { world, id } = dismantling();
+      const worker = addWorker(world, id);
+
+      taskSystem({ world, dt: dismantleDuration });
+
+      expect(world.entities.get(worker, "inventory")).toEqual(
+        totalOf([keepsakes], getRecipe(buildRecipe).inputs)
+      );
     });
   });
 });

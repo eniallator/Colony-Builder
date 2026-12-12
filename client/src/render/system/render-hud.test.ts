@@ -375,18 +375,10 @@ describe("renderHUD", () => {
         facing: "right",
       });
 
-    it("offers only the details of a site which needs materials", () => {
-      const id = spawnSite();
-
-      click({ domain: "entity", type: "site", id });
-
-      expect(labels()).toEqual(["Details"]);
-    });
-
     it("offers to work a site being built, which can't be picked up", () => {
       const id = spawnSite();
       const process = world.entities.get(id, "process");
-      if (process.type !== "idle") {
+      if (process.type === "queued") {
         world.entities.add(id, "process", {
           type: "active",
           recipe: process.recipe,
@@ -396,7 +388,35 @@ describe("renderHUD", () => {
 
       click({ domain: "entity", type: "site", id });
 
-      expect(labels()).toEqual(["Work", "Details"]);
+      expect(labels()).toEqual(["Work", "Dismantle", "Details"]);
+    });
+
+    it("sends the dismantling and has the player work it", () => {
+      const id = spawnSite();
+      click({ domain: "entity", type: "site", id });
+
+      buttons()
+        .find(button => button.textContent === "Dismantle")
+        ?.click();
+
+      expect(send).toHaveBeenCalledWith({
+        type: "processAction",
+        processor: id,
+        action: { type: "dismantle" },
+      });
+      expect(send).toHaveBeenCalledWith({
+        type: "addTasks",
+        id: playerId,
+        tasks: [{ type: "workProcess", processor: id }],
+      });
+    });
+
+    it("offers to dismantle a site which needs materials, though not to work it", () => {
+      const id = spawnSite();
+
+      click({ domain: "entity", type: "site", id });
+
+      expect(labels()).toEqual(["Dismantle", "Details"]);
     });
 
     it("offers only the details of a carpenter", () => {

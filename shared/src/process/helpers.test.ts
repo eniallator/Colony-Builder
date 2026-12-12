@@ -63,7 +63,7 @@ describe("isWorkable", () => {
     });
     const process = world.entities.get(site, "process");
     const recipe =
-      process.type !== "idle"
+      process.type === "queued"
         ? process.recipe
         : raise(new Error("A site has nothing to make"));
     return { site, recipe };

@@ -161,6 +161,8 @@ export const encDataConfig = encObjectOf({
   tasks: encObjectOf({
     /** Seconds a gather takes. */
     duration: encFloat,
+    /** Seconds taking a site or building apart takes. */
+    dismantleDuration: encFloat,
     /** How near, in tiles, an entity must be to its target to work on it. */
     radius: encFloat,
     /** Most tasks an entity can hold. */

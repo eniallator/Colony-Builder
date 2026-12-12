@@ -24,6 +24,17 @@ export const isBuilding = (world: World, processor: EntityId): boolean => {
   return tpe != null && getDataConfig().processing.construction.has(tpe);
 };
 
+/** Whether `processor` is a site or building, not yet being taken apart. */
+export const isDismantlable = (world: World, processor: EntityId): boolean => {
+  const process = world.entities.optGet(processor, "process");
+  return (
+    process != null &&
+    process.type !== "dismantling" &&
+    (world.entities.optGet(processor, "result") != null ||
+      isBuilding(world, processor))
+  );
+};
+
 /**
  * Whether `processor` can be put to work. A site can't be until it holds what it
  * is built from, or has used it already.

@@ -56,7 +56,12 @@ export const portSystem: ServerSystem = ({ world }) => {
   for (const id of world.entities.query("process", "inventory")) {
     const process = world.entities.get(id, "process");
     const ports = portsOfEntity(world, id);
-    if (process.type === "idle" || ports == null || !isBuilding(world, id)) {
+    if (
+      process.type === "idle" ||
+      process.type === "dismantling" ||
+      ports == null ||
+      !isBuilding(world, id)
+    ) {
       continue;
     }
 

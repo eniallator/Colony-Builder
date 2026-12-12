@@ -136,6 +136,20 @@ describe("portSystem", () => {
     expect(world.entities.get(id, "inventory").items).toEqual({});
   });
 
+  it("takes nothing in while being taken apart", () => {
+    const { world, id, chosen, first, ports } = building();
+    world.entities.add(id, "process", {
+      type: "dismantling",
+      progress: 0,
+      previous: { type: "queued", recipe: chosen },
+    });
+    leaveItem(world, ports.input, first.type, first.count);
+
+    run(world, portSystem);
+
+    expect(world.entities.get(id, "inventory").items).toEqual({});
+  });
+
   it("takes nothing in while no recipe is chosen", () => {
     const { world, id, first, ports } = building();
     world.entities.add(id, "process", IDLE_PROCESS);
@@ -237,6 +251,19 @@ describe("processSystem", () => {
         world.entities.get(item, "position").distTo(ports.output)
       ).toBeLessThanOrEqual(dropJitterRadius * Math.SQRT2);
     }
+  });
+
+  it("finishes no recipe while being taken apart", () => {
+    const { world, id, chosen } = building();
+    world.entities.add(id, "process", {
+      type: "dismantling",
+      progress: 0,
+      previous: { type: "active", recipe: chosen, progress: 1 },
+    });
+
+    run(world);
+
+    expect(world.entities.query("canPickup")).toEqual([]);
   });
 
   it("leaves a queued recipe", () => {

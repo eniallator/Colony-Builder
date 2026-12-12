@@ -1,6 +1,8 @@
 import {
   getDataConfig,
+  isDismantlable,
   isWorkable,
+  type ClientMessage,
   type Task,
   type World,
 } from "@colony-builder/shared";
@@ -171,7 +173,8 @@ const entityRunFor = (
   target: Extract<ClickableTarget, { domain: "entity" }>,
   world: World,
   order: (task: Task) => void,
-  dialog: Stateful<Dialog | null>
+  dialog: Stateful<Dialog | null>,
+  send: (message: ClientMessage) => void
 ) => {
   const { type, id } = target;
   // Players and items have nothing to click for.
@@ -194,6 +197,20 @@ const entityRunFor = (
       },
     });
   }
+  if (isDismantlable(world, id)) {
+    options.push({
+      label: "Dismantle",
+      value: () => {
+        send({
+          type: "processAction",
+          processor: id,
+          action: { type: "dismantle" },
+        });
+        // The player sets about it at once.
+        order({ type: "workProcess", processor: id });
+      },
+    });
+  }
   options.push({
     label: "Details",
     value: () => {
@@ -210,10 +227,11 @@ const runFor = (
   details: PointerDetails,
   world: World,
   order: (task: Task) => void,
-  dialog: Stateful<Dialog | null>
+  dialog: Stateful<Dialog | null>,
+  send: (message: ClientMessage) => void
 ): AnyClickableSelect | ClickableCallback | null => {
   if (details.target?.domain === "entity") {
-    return entityRunFor(details.target, world, order, dialog);
+    return entityRunFor(details.target, world, order, dialog, send);
   }
   const gatherable = gatherableAt(details, world);
   return gatherable != null
@@ -245,7 +263,8 @@ const renderClickHud = ({
   const details = pointerDetails.value.clicked
     ? pointerDetails.value
     : shown?.details;
-  const run = details != null ? runFor(details, world, order, dialog) : null;
+  const run =
+    details != null ? runFor(details, world, order, dialog, send) : null;
 
   if (details == null || run == null) {
     dismiss();

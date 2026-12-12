@@ -180,7 +180,7 @@ describe("renderAboveGround", () => {
       const draws = () => run(world, here).context.drawImage.mock.calls.length;
       const before = draws();
       const process = world.entities.get(id, "process");
-      if (process.type !== "idle") {
+      if (process.type === "queued") {
         world.entities.add(id, "process", {
           type: "active",
           recipe: process.recipe,
@@ -189,6 +189,50 @@ describe("renderAboveGround", () => {
       }
 
       expect(draws()).toBeGreaterThan(before);
+    });
+
+    describe("being taken apart", () => {
+      const { recipe: building } =
+        defaultDataConfig.processing.construction.get("carpenter") ??
+        raise(new Error("A carpenter can't be built"));
+
+      /** How much is drawn of `id` once it is `progress` dismantled. */
+      const drawsWhen = (
+        world: World,
+        id: EntityId,
+        previous: Extract<Process, { type: "dismantling" }>["previous"],
+        progress: number
+      ) => {
+        world.entities.add(id, "process", {
+          type: "dismantling",
+          progress,
+          previous,
+        });
+        return run(world, here).context.drawImage.mock.calls.length;
+      };
+
+      it("empties a building back to its ghost", () => {
+        const { world, id } = withCarpenter();
+
+        expect(drawsWhen(world, id, { type: "idle" }, 0.5)).toBeGreaterThan(
+          drawsWhen(world, id, { type: "idle" }, 1)
+        );
+      });
+
+      it("empties a site as far as it was raised", () => {
+        const { world, id } = withSite();
+
+        expect(
+          drawsWhen(
+            world,
+            id,
+            { type: "active", recipe: building, progress: 0.5 },
+            0.5
+          )
+        ).toBeGreaterThan(
+          drawsWhen(world, id, { type: "queued", recipe: building }, 0.5)
+        );
+      });
     });
 
     it.each([

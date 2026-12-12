@@ -41,7 +41,7 @@ export const defaultDataConfig: DataConfig = {
       carpenter: { width: 2, height: 2 },
     },
   },
-  tasks: { duration: 3, radius: 0.5, maxTasks: 255 },
+  tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },
   processing: createProcessingConfig({
     recipes: {
       chop_log: {
