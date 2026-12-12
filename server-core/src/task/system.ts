@@ -10,7 +10,10 @@ import {
   moveItems,
   place,
   placeableAt,
+  progressOf,
   takeFromInventory,
+  type ActiveProcess,
+  type DismantlingProcess,
   type DropInventory,
   type EntityId,
   type EntityType,
@@ -27,6 +30,7 @@ import {
 import { checkExhausted, tuple } from "niall-utils/core";
 import { Vector } from "vectyped";
 
+import { pacedBy } from "../process/pace.ts";
 import type { ServerSystem } from "../system.ts";
 import {
   approach,
@@ -36,6 +40,7 @@ import {
   isInRange,
   rollDrop,
   tickTimer,
+  workDurationOf,
 } from "./helpers.ts";
 import type {
   EntityParams,
@@ -97,8 +102,15 @@ export const isValidTask = (
     case "placeItem":
       return !repeat && placeableAt(world, task.itemType, task.target) != null;
 
+    // Robots can't work a pile.
     case "workProcess":
-      return isWorkable(world, task.processor);
+      return (
+        isWorkable(world, task.processor) &&
+        !(
+          world.entities.optGet(id, "type") === "robot" &&
+          world.entities.optGet(task.processor, "type") === "pile"
+        )
+      );
 
     default:
       return checkExhausted(task);
@@ -264,20 +276,14 @@ const placeItemTask: TaskRunner<PlaceItem> = ctx => {
 };
 
 const workProcessTask: TaskRunner<WorkProcess> = ctx => {
-  const { entity, task, world, time, workers } = ctx;
+  const { entity, task, world, time } = ctx;
   const { processor } = task;
   const process = world.entities.optGet(processor, "process");
   const type = world.entities.optGet(processor, "type");
   const result = world.entities.optGet(processor, "result");
-  const { processors, construction } = getDataConfig().processing;
-  // A site is worked as what it will be is built.
-  const config =
-    result != null
-      ? construction.get(result.type)
-      : type != null
-        ? processors.get(type)
-        : undefined;
-  if (config == null || process == null) return { done: true };
+  const { construction } = getDataConfig().processing;
+  const duration = workDurationOf(world, processor);
+  if (duration == null || process == null) return { done: true };
 
   // With nothing to make yet, a building's worker waits for something to be
   // chosen or delivered, and a pile's is done.
@@ -293,22 +299,7 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
     return { done: false };
   }
 
-  // The nth worker adds 1/n of the first's speed.
-  const numWorkers = (workers.get(processor) ?? 0) + 1;
-  workers.set(processor, numWorkers);
-  const share = time.delta / numWorkers;
-
-  if (process.type === "dismantling") {
-    const dismantled =
-      process.progress + share / getDataConfig().tasks.dismantleDuration;
-    if (dismantled < 1) {
-      world.entities.add(processor, "process", {
-        ...process,
-        progress: dismantled,
-      });
-      return { done: false };
-    }
-
+  if (process.type === "dismantling" && progressOf(process, time.now) >= 1) {
     // Whoever finishes gets everything: what it holds, what its work under way
     // took, what it was built from and what founded it.
     const position = world.entities.get(processor, "position");
@@ -346,7 +337,10 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
   }
 
   // The materials go into the work as it starts.
-  if (process.type === "queued") {
+  let working: ActiveProcess | DismantlingProcess;
+  if (process.type !== "queued") {
+    working = process;
+  } else {
     const inventory = world.entities.get(processor, "inventory");
     for (const { type: tpe, count } of getRecipe(process.recipe).inputs) {
       takeFromInventory(inventory, tpe, count);
@@ -357,16 +351,18 @@ const workProcessTask: TaskRunner<WorkProcess> = ctx => {
       "inventory",
       result != null ? { items: inventory.items, types: [] } : inventory
     );
+    working = { type: "active", recipe: process.recipe, progress: 0 };
   }
 
-  const progress =
-    (process.type === "active" ? process.progress : 0) +
-    share / config.duration;
-  world.entities.add(processor, "process", {
-    type: "active",
-    recipe: process.recipe,
-    progress: Math.min(1, progress),
-  });
+  // Joining the work changes its pace.
+  const workers = working.pace?.workers ?? new Set<EntityId>();
+  if (!workers.has(entity.id)) {
+    world.entities.add(
+      processor,
+      "process",
+      pacedBy(working, new Set([...workers, entity.id]), duration, time.now)
+    );
+  }
   return { done: false };
 };
 
@@ -387,7 +383,6 @@ const runTask = <K extends keyof TaskByType>(
 ) => taskRunners[type](ctx);
 
 export const taskSystem: ServerSystem = ({ world, time }) => {
-  const workers = new Map<EntityId, number>();
   for (const id of world.entities.query("taskList", "position")) {
     // Gone if another entity gathered it earlier in this tick.
     const taskList = world.entities.optGet(id, "taskList");
@@ -401,7 +396,7 @@ export const taskSystem: ServerSystem = ({ world, time }) => {
     const [first] = taskList.tasks;
     if (first == null) continue;
     const [taskId, task] = first;
-    const result = runTask(task.type, { entity, task, world, time, workers });
+    const result = runTask(task.type, { entity, task, world, time });
 
     // Components are only tracked as changed when re-added
     if (result.done) {

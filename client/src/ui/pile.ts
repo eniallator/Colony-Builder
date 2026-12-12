@@ -2,6 +2,7 @@ import {
   getDataConfig,
   getRecipe,
   itemTypes,
+  progressOf,
   type EntityId,
   type Recipe,
   type World,
@@ -35,7 +36,8 @@ const getRecipeElements = () => {
 const renderRecipes = (
   world: World,
   id: EntityId,
-  playerId: EntityId | undefined
+  playerId: EntityId | undefined,
+  now: number
 ) => {
   const process = world.entities.optGet(id, "process");
   // The pile has gone.
@@ -50,7 +52,7 @@ const renderRecipes = (
   const working = process.type === "dismantling" ? process.previous : process;
   const worked =
     process.type === "dismantling" || process.type === "active"
-      ? process.progress
+      ? progressOf(process, now)
       : undefined;
   progress.classList.toggle("idle", worked == null);
   progress.value = worked ?? 0;

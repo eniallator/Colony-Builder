@@ -6,21 +6,54 @@ import {
   isBuilding,
   moveItems,
   portsOfEntity,
+  progressOf,
   TILE_BOUNDS,
 } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
 
 import type { ServerSystem } from "../system.ts";
+import { workDurationOf } from "../task/helpers.ts";
+import { pacedBy } from "./pace.ts";
 
 /**
  * Finishes each process whose work is done. A site becomes what it was building,
  * with nothing to make yet. Otherwise what the recipe makes is put in the world,
  * outside the output port of a building, and it stays queued, to be made again.
  */
-export const processSystem: ServerSystem = ({ world }) => {
+export const processSystem: ServerSystem = ({ world, time }) => {
+  const { radius } = getDataConfig().tasks;
   for (const id of world.entities.query("process", "position")) {
-    const process = world.entities.get(id, "process");
-    if (process.type !== "active" || process.progress < 1) continue;
+    let process = world.entities.get(id, "process");
+    if (process.type !== "active" && process.type !== "dismantling") continue;
+
+    // Those who have gone from the work, or on to other tasks, leave it.
+    const { workers } = process.pace ?? {};
+    const duration = workDurationOf(world, id);
+    if (workers != null && duration != null) {
+      const at = world.entities.get(id, "position");
+      const staying = new Set(
+        [...workers].filter(worker => {
+          const taskList = world.entities.optGet(worker, "taskList");
+          const position = world.entities.optGet(worker, "position");
+          const [first] = taskList?.tasks.values() ?? [];
+          return (
+            taskList?.mode !== "rest" &&
+            first?.type === "workProcess" &&
+            first.processor === id &&
+            position != null &&
+            position.sqrDistTo(at) <= radius ** 2
+          );
+        })
+      );
+      if (staying.size < workers.size) {
+        process = pacedBy(process, staying, duration, time.now);
+        world.entities.add(id, "process", process);
+      }
+    }
+
+    if (process.type !== "active" || progressOf(process, time.now) < 1) {
+      continue;
+    }
 
     const result = world.entities.optGet(id, "result");
     if (result != null) {

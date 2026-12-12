@@ -1,6 +1,7 @@
 import {
   getDataConfig,
   getRecipe,
+  progressOf,
   type EntityId,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -47,12 +48,15 @@ export const renderAboveGround: ClientSystem = ({
   camera,
   world,
   time,
+  serverOffset = 0,
   mouse,
   pointerDetails,
 }) => {
   const atlas = getAtlas();
   if (atlas == null) return;
 
+  // Work is timed by the server's clock.
+  const serverNow = time.now + serverOffset;
   const { regionSideLength } = getDataConfig().world;
   const pxPerTile = 2 ** camera.zoom;
   const origin = screenOrigin(canvas, camera);
@@ -255,7 +259,8 @@ export const renderAboveGround: ClientSystem = ({
             .copy()
             .sub([0, (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize]);
           // It fills in as the work is done: not as materials are added.
-          const share = process.type === "active" ? process.progress : 0;
+          const share =
+            process.type === "active" ? progressOf(process, serverNow) : 0;
 
           // Part of the pile, so it is clicked as the pile is.
           considerTarget(target, made, raised, pxPerTile);
@@ -287,11 +292,11 @@ export const renderAboveGround: ClientSystem = ({
           result == null
             ? 1
             : working?.type === "active"
-              ? working.progress
+              ? progressOf(working, serverNow)
               : 0;
         const share =
           process?.type === "dismantling"
-            ? raised * (1 - process.progress)
+            ? raised * (1 - progressOf(process, serverNow))
             : raised;
 
         considerTarget(

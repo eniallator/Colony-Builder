@@ -61,7 +61,7 @@ const shown = (process: Process, held: Inventory["items"] = {}) => {
   const id = createPile(world, Vector.zero(2));
   world.entities.add(id, "process", process);
   world.entities.add(id, "inventory", { items: held });
-  recipesTab.render(world, id, undefined);
+  recipesTab.render(world, id, undefined, 0);
   return { world, id };
 };
 
@@ -133,7 +133,7 @@ describe("recipesTab render", () => {
     const { world, id } = shown(IDLE_PROCESS);
     world.entities.delete(id, "inventory");
 
-    recipesTab.render(world, id, undefined);
+    recipesTab.render(world, id, undefined, 0);
 
     expect(element.querySelector(".chip.met")).toBeNull();
   });
@@ -173,7 +173,7 @@ describe("recipesTab render", () => {
       process: IDLE_PROCESS,
     });
 
-    recipesTab.render(world, id, undefined);
+    recipesTab.render(world, id, undefined, 0);
 
     expect(rows().map(text)).toEqual(["No recipes"]);
   });
@@ -181,7 +181,7 @@ describe("recipesTab render", () => {
   it("closes the dialog once the pile has gone", () => {
     element.open = true;
 
-    recipesTab.render(new World(), unsafeEntityId(1), undefined);
+    recipesTab.render(new World(), unsafeEntityId(1), undefined, 0);
 
     expect(element.open).toBe(false);
   });
@@ -191,7 +191,7 @@ describe("recipesTab render", () => {
 const shownTo = (own: Inventory["items"], held: Inventory["items"] = {}) => {
   const { world, id } = shown(IDLE_PROCESS, held);
   const playerId = world.entities.spawn({ inventory: { items: own } });
-  recipesTab.render(world, id, playerId);
+  recipesTab.render(world, id, playerId, 0);
   return { world, id, playerId };
 };
 
@@ -265,7 +265,7 @@ describe("recipesTab on a site", () => {
     const playerId = world.entities.spawn({
       inventory: { items: { [needed.type]: { count: own } } },
     });
-    recipesTab.render(world, id, playerId);
+    recipesTab.render(world, id, playerId, 0);
     return getElement<HTMLButtonElement>(
       `.chip[data-item="${needed.type}"]`,
       rowOf(building)
@@ -304,7 +304,7 @@ describe("recipesTab on a site", () => {
       inventory: { items: { [needed.type]: { count: needed.count } } },
     });
 
-    recipesTab.render(world, id, playerId);
+    recipesTab.render(world, id, playerId, 0);
 
     expect(
       getElement<HTMLButtonElement>(
@@ -351,7 +351,7 @@ describe("recipesTab while being taken apart", () => {
       },
     });
 
-    recipesTab.render(world, id, playerId);
+    recipesTab.render(world, id, playerId, 0);
 
     expect(choose(recipe).getAttribute("aria-pressed")).toBe("true");
     expect(choose(other).disabled).toBe(true);
@@ -373,7 +373,7 @@ describe("recipesTab while being taken apart", () => {
     });
     world.entities.add(id, "process", dismantling({ type: "idle" }));
 
-    recipesTab.render(world, id, undefined);
+    recipesTab.render(world, id, undefined, 0);
 
     expect(endButton().hidden).toBe(true);
   });
@@ -434,7 +434,7 @@ describe("recipesTab setup", () => {
       type: "carpenter",
       facing: "right",
     });
-    recipesTab.render(world, site, undefined);
+    recipesTab.render(world, site, undefined, 0);
     const button = getElement<HTMLButtonElement>(".choose", element);
     button.disabled = false;
 

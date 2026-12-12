@@ -11,6 +11,7 @@ import {
   getRecipe,
   IDLE_PROCESS,
   itemTypes,
+  progressOf,
   regionIdsToWorldPos,
   regionPosToId,
   tiles,
@@ -281,6 +282,7 @@ describe("working a site", () => {
     const worker = createPlayer(world, centre());
     queue(world, worker, { type: "workProcess", processor: site });
 
+    taskSystem({ world, dt: 0 });
     taskSystem({ world, dt: duration / 4 });
 
     // All it needs is in the work, so it takes no more.
@@ -288,10 +290,9 @@ describe("working a site", () => {
       items: {},
       types: [],
     });
-    expect(world.entities.get(site, "process")).toMatchObject({
-      type: "active",
-      progress: 0.25,
-    });
+    const working = world.entities.get(site, "process");
+    expect(working.type).toBe("active");
+    expect(progressOf(working, time.now)).toBeCloseTo(0.25);
   });
 });
 
@@ -343,11 +344,17 @@ describe("dismantling", () => {
     return worker;
   };
 
-  const progressOf = (world: World, id: EntityId) => {
+  const progressNow = (world: World, id: EntityId) => {
     const process = world.entities.get(id, "process");
     return process.type === "dismantling"
-      ? process.progress
+      ? progressOf(process, time.now)
       : raise(new Error("Not being dismantled"));
+  };
+
+  // The worker joins the work first, and then it is done once its time is up.
+  const dismantle = (world: World) => {
+    taskSystem({ world, dt: 0 });
+    taskSystem({ world, dt: dismantleDuration });
   };
 
   /** What putting each of `groups` of items into one inventory comes to. */
@@ -364,20 +371,22 @@ describe("dismantling", () => {
     const { world, id } = dismantling();
     addWorker(world, id);
 
+    taskSystem({ world, dt: 0 });
     taskSystem({ world, dt: dismantleDuration / 4 });
-    expect(progressOf(world, id)).toBeCloseTo(0.25);
+    expect(progressNow(world, id)).toBeCloseTo(0.25);
 
     addWorker(world, id);
+    taskSystem({ world, dt: 0 });
     taskSystem({ world, dt: dismantleDuration / 4 });
     // The second adds half of what the first does.
-    expect(progressOf(world, id)).toBeCloseTo(0.25 + 0.25 * 1.5);
+    expect(progressNow(world, id)).toBeCloseTo(0.25 + 0.25 * 1.5);
   });
 
   it("gives whoever finishes what it held, what it was built from and what founded it", () => {
     const { world, id } = dismantling();
     const worker = addWorker(world, id);
 
-    taskSystem({ world, dt: dismantleDuration });
+    dismantle(world);
 
     expect(world.entities.get(worker, "inventory")).toEqual(
       totalOf([keepsakes], getRecipe(buildRecipe).inputs, [malletItem])
@@ -394,7 +403,7 @@ describe("dismantling", () => {
     });
     const worker = addWorker(world, id);
 
-    taskSystem({ world, dt: dismantleDuration });
+    dismantle(world);
 
     expect(world.entities.get(worker, "inventory")).toEqual(
       totalOf(
@@ -420,7 +429,7 @@ describe("dismantling", () => {
     });
     const worker = addWorker(world, id);
 
-    taskSystem({ world, dt: dismantleDuration });
+    dismantle(world);
 
     expect(world.entities.get(worker, "inventory")).toEqual(
       totalOf(getRecipe(buildRecipe).inputs, [malletItem])
@@ -431,7 +440,7 @@ describe("dismantling", () => {
     const { world, id } = dismantling();
     const worker = addWorker(world, id, { items: {}, types: [] });
 
-    taskSystem({ world, dt: dismantleDuration });
+    dismantle(world);
 
     expect(world.entities.get(worker, "inventory").items).toEqual({});
     expect(droppedIn(world)).toEqual(
@@ -449,7 +458,7 @@ describe("dismantling", () => {
       const { world, id } = dismantling();
       const worker = addWorker(world, id);
 
-      taskSystem({ world, dt: dismantleDuration });
+      dismantle(world);
 
       expect(world.entities.get(worker, "inventory")).toEqual(
         totalOf([keepsakes], getRecipe(buildRecipe).inputs)
@@ -1394,10 +1403,10 @@ describe("taskSystem", () => {
       raise(new Error("A pile processes nothing"));
     const dt = duration / 4;
 
-    const progressOf = (world: World, processor: EntityId) => {
+    const progressNow = (world: World, processor: EntityId) => {
       const process = world.entities.get(processor, "process");
       return process.type === "active"
-        ? process.progress
+        ? progressOf(process, time.now)
         : raise(new Error("Not working"));
     };
 
@@ -1445,17 +1454,34 @@ describe("taskSystem", () => {
       taskSystem({ world, dt });
 
       expect(world.entities.optGet(worker, "destination")).toBeDefined();
-      expect(progressOf(world, processor)).toBe(0);
+      expect(progressNow(world, processor)).toBe(0);
     });
 
-    it("adds a share of the work each tick a worker is in reach", () => {
+    it("sets the pace once a worker is in reach, which the work follows", () => {
       const { world, processor } = withProcess();
       addWorker(world, processor);
 
+      taskSystem({ world, dt: 0 });
+      const joined = time.now;
       taskSystem({ world, dt });
       taskSystem({ world, dt });
 
-      expect(progressOf(world, processor)).toBeCloseTo(0.5);
+      expect(progressNow(world, processor)).toBeCloseTo(0.5);
+      expect(world.entities.get(processor, "process")).toMatchObject({
+        progress: 0,
+        pace: { at: joined, endsAt: joined + duration },
+      });
+    });
+
+    it("sends nothing more while the workers stay the same", () => {
+      const { world, processor } = withProcess();
+      addWorker(world, processor);
+      taskSystem({ world, dt: 0 });
+      world.entities.flushDirtyEntities();
+
+      taskSystem({ world, dt });
+
+      expect(world.entities.flushDirtyEntities()).not.toContain(processor);
     });
 
     // Each worker adds less than the one before: the nth adds 1/n of the first.
@@ -1468,29 +1494,35 @@ describe("taskSystem", () => {
       const { world, processor } = withProcess();
       for (let i = 0; i < workers; i++) addWorker(world, processor);
 
+      taskSystem({ world, dt: 0 });
       taskSystem({ world, dt });
 
-      expect(progressOf(world, processor)).toBeCloseTo(0.25 * speed, 2);
+      expect(progressNow(world, processor)).toBeCloseTo(0.25 * speed, 2);
     });
 
     it("never takes the progress past done", () => {
       const { world, processor } = withProcess(0.9);
       addWorker(world, processor);
 
+      taskSystem({ world, dt: 0 });
       taskSystem({ world, dt: duration });
 
-      expect(progressOf(world, processor)).toBe(1);
+      expect(progressNow(world, processor)).toBe(1);
     });
 
-    it("keeps the progress of a worker who leaves", () => {
+    it("sets the pace anew as each worker joins", () => {
       const { world, processor } = withProcess();
-      const worker = addWorker(world, processor);
+      addWorker(world, processor);
+      taskSystem({ world, dt: 0 });
       taskSystem({ world, dt });
 
-      world.entities.get(worker, "taskList").tasks.clear();
-      taskSystem({ world, dt });
+      addWorker(world, processor);
+      taskSystem({ world, dt: 0 });
 
-      expect(progressOf(world, processor)).toBeCloseTo(0.25);
+      const process = world.entities.get(processor, "process");
+      expect(process).toMatchObject({ type: "active" });
+      expect(process.type === "active" && process.pace?.workers.size).toBe(2);
+      expect(progressNow(world, processor)).toBeCloseTo(0.25);
     });
 
     it("is done when the processor is idle", () => {
@@ -1551,9 +1583,10 @@ describe("taskSystem", () => {
       const { world, processor, recipe } = withQueued(10);
       addWorker(world, processor);
 
+      taskSystem({ world, dt: 0 });
       taskSystem({ world, dt });
 
-      expect(progressOf(world, processor)).toBeCloseTo(0.25);
+      expect(progressNow(world, processor)).toBeCloseTo(0.25);
       const inventory = world.entities.get(processor, "inventory");
       for (const { type: tpe, count } of getRecipe(recipe).inputs) {
         expect(inventory.items[tpe]?.count).toBe(10 - count);
@@ -1581,11 +1614,24 @@ describe("taskSystem", () => {
       const world = new World();
       const processor = createPile(world, target.copy());
       const task: WorkProcess = { type: "workProcess", processor };
-      const robot = createRobot(world, centre(), [task]);
+      const worker = addWorker(world, processor);
 
       taskSystem({ world, dt });
 
-      expect(tasksOf(world, robot)).toEqual([task]);
+      expect(tasksOf(world, worker)).toEqual([task]);
+    });
+
+    it("is refused to a robot working a pile", () => {
+      const world = new World();
+      const processor = createPile(world, target.copy());
+      world.entities.add(processor, "process", { type: "queued", recipe });
+      const robot = createRobot(world, centre(), [
+        { type: "workProcess", processor },
+      ]);
+
+      taskSystem({ world, dt });
+
+      expect(tasksOf(world, robot)).toEqual([]);
     });
 
     it("is dropped from a repeating list when the processor is gone", () => {

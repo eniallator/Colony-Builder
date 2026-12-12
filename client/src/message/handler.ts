@@ -7,7 +7,7 @@ export const messageHandler = (state: State, message: ServerMessage): void => {
   switch (message.type) {
     case "init":
       state.playerId = message.id;
-      state.serverTime = message.time;
+      state.serverOffset = message.time.now - Date.now() / 1000;
       setDataConfig(message.config);
       state.camera.zoom = message.config.camera.initialZoom;
       break;

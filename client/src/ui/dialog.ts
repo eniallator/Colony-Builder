@@ -12,11 +12,15 @@ export interface DialogTab {
   label: string;
   /** The markup of its section. */
   html: string;
-  /** Brings what it shows up to date with the entity and the player. */
+  /**
+   * Brings what it shows up to date with the entity and the player, at `now` on
+   * the server's clock.
+   */
   render: (
     world: World,
     entityId: EntityId,
-    playerId: EntityId | undefined
+    playerId: EntityId | undefined,
+    now: number
   ) => void;
   /** Sends what is done in it, once the dialog is built. */
   setup?: (state: State) => void;

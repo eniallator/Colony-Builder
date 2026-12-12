@@ -222,7 +222,7 @@ describe("tasksTab render", () => {
   it("lists the robot's tasks in order", () => {
     const { world, id } = withRobot(drop(1), drop(2));
 
-    tasksTab.render(world, id, undefined);
+    tasksTab.render(world, id, undefined, 0);
 
     expect(descriptions()).toEqual([
       "everything held at 1, 0",
@@ -234,7 +234,7 @@ describe("tasksTab render", () => {
 
   it("moves a task's row along with the task", () => {
     const { world, id } = withRobot(drop(1), drop(2));
-    tasksTab.render(world, id, undefined);
+    tasksTab.render(world, id, undefined, 0);
     const [first, second] = rows();
     const { tasks } = world.entities.get(id, "taskList");
     const [entry] = tasks;
@@ -242,7 +242,7 @@ describe("tasksTab render", () => {
 
     tasks.delete(taskId);
     tasks.set(taskId, task);
-    tasksTab.render(world, id, undefined);
+    tasksTab.render(world, id, undefined, 0);
 
     expect(rows()).toEqual([second, first]);
   });
@@ -250,7 +250,7 @@ describe("tasksTab render", () => {
   it("says when the robot has no tasks", () => {
     const { world, id } = withRobot();
 
-    tasksTab.render(world, id, undefined);
+    tasksTab.render(world, id, undefined, 0);
 
     expect(list().textContent).toBe("No tasks");
   });
@@ -262,7 +262,7 @@ describe("tasksTab render", () => {
       ...world.entities.get(id, "taskList"),
       mode,
     });
-    tasksTab.render(world, id, undefined);
+    tasksTab.render(world, id, undefined, 0);
   };
   const pressed = () =>
     TASK_MODES.filter(
@@ -295,7 +295,7 @@ describe("tasksTab render", () => {
   it("closes the dialog once the robot has gone", () => {
     element.open = true;
 
-    tasksTab.render(new World(), unsafeEntityId(1), undefined);
+    tasksTab.render(new World(), unsafeEntityId(1), undefined, 0);
 
     expect(element.open).toBe(false);
   });
@@ -310,7 +310,7 @@ describe("tasksTab setup", () => {
     const send = vi.fn<(message: ClientMessage) => void>();
     const world = new World();
     const id = createRobot(world, Vector.zero(2), [drop(1), drop(2), drop(3)]);
-    tasksTab.render(world, id, undefined);
+    tasksTab.render(world, id, undefined, 0);
     picking = createStateful<Picking | null>(null);
     const state: State = {
       ...createSystemArgs(),

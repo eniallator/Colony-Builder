@@ -2,6 +2,7 @@ import { getDataConfig } from "../config/holder.ts";
 import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 import { getRecipe, type RecipeId } from "./recipes.ts";
+import type { Process } from "./types.ts";
 
 /** Whether `processor` holds every material of `recipe`. */
 export const holdsMaterials = (
@@ -16,6 +17,19 @@ export const holdsMaterials = (
       ({ type: tpe, count }) => (inventory.items[tpe]?.count ?? 0) >= count
     )
   );
+};
+
+/**
+ * How much of the work of `process` is done at `now`, in server time, from 0
+ * to 1. Work no one is doing is as far on as it was left.
+ */
+export const progressOf = (process: Process, now: number): number => {
+  if (process.type !== "active" && process.type !== "dismantling") return 0;
+  const { progress, pace } = process;
+  if (pace == null) return progress;
+  if (now >= pace.endsAt) return 1;
+  const elapsed = Math.max(0, now - pace.at);
+  return progress + (elapsed / (pace.endsAt - pace.at)) * (1 - progress);
 };
 
 /** Whether `processor` is a finished building, as against a pile or a site. */

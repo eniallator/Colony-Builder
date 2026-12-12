@@ -376,15 +376,15 @@ describe("inventoryTab render", () => {
       Vector.zero(2)
     );
 
-    inventoryTab.render(world, id, id);
+    inventoryTab.render(world, id, id, 0);
     world.entities.get(id, "inventory").items[itemA] = stackOf(smallCount);
-    inventoryTab.render(world, id, id);
+    inventoryTab.render(world, id, id, 0);
 
     expect(texts(list)).toEqual([`${labelA} ${smallCount}`]);
   });
 
   it("is empty for an entity which is not there", () => {
-    inventoryTab.render(new World(), unsafeEntityId(1), unsafeEntityId(1));
+    inventoryTab.render(new World(), unsafeEntityId(1), unsafeEntityId(1), 0);
 
     expect(texts(list)).toEqual(["Empty"]);
   });
@@ -421,7 +421,7 @@ describe("moving items between two inventories", () => {
       holding({ [itemB]: stackOf(held) })
     );
     inventoryTab.setup?.(state);
-    inventoryTab.render(state.world, targetId, playerId);
+    inventoryTab.render(state.world, targetId, playerId, 0);
   });
 
   const listOf = (name: "shown" | "own") =>
@@ -494,7 +494,7 @@ describe("moving items between two inventories", () => {
   });
 
   it("shows just the one, which isn't dragged, for the player's own", () => {
-    inventoryTab.render(state.world, playerId, playerId);
+    inventoryTab.render(state.world, playerId, playerId, 0);
 
     expect(own().hidden).toBe(true);
     expect(rowIn("shown").draggable).toBe(false);

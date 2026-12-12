@@ -24,8 +24,6 @@ export interface TaskRunnerCtx<T extends Task> {
   task: T;
   world: World;
   time: Time;
-  // How many have worked each processor so far this tick.
-  workers: Map<EntityId, number>;
 }
 
 export type TaskRunner<T extends Task> = (

@@ -11,9 +11,10 @@ import {
   isBuilding,
   isDismantlable,
   isWorkable,
+  progressOf,
 } from "./helpers.ts";
 import { getRecipe } from "./recipes.ts";
-import { IDLE_PROCESS } from "./types.ts";
+import { IDLE_PROCESS, type Process } from "./types.ts";
 
 const recipeId = findRecipeId();
 const { type: itemType, count } =
@@ -29,6 +30,51 @@ const pileHolding = (held: number) => {
   });
   return { world, pile };
 };
+
+describe("progressOf", () => {
+  const worked = (
+    progress: number,
+    pace?: { at: number; endsAt: number }
+  ): Process => ({
+    type: "active",
+    recipe: recipeId,
+    progress,
+    pace: pace != null ? { ...pace, workers: new Set() } : undefined,
+  });
+
+  it("is nothing for a process which does no work", () => {
+    expect(progressOf(IDLE_PROCESS, 5)).toBe(0);
+    expect(progressOf({ type: "queued", recipe: recipeId }, 5)).toBe(0);
+  });
+
+  it("is as far on as it was left, when no one works", () => {
+    expect(progressOf(worked(0.3), 100)).toBe(0.3);
+  });
+
+  it("goes on at the pace from where it was, until it ends", () => {
+    const process = worked(0.5, { at: 10, endsAt: 20 });
+
+    expect(progressOf(process, 10)).toBe(0.5);
+    expect(progressOf(process, 15)).toBeCloseTo(0.75);
+    expect(progressOf(process, 20)).toBe(1);
+    expect(progressOf(process, 30)).toBe(1);
+  });
+
+  it("goes no further back than it was, for a clock a little behind", () => {
+    expect(progressOf(worked(0.5, { at: 10, endsAt: 20 }), 9)).toBe(0.5);
+  });
+
+  it("follows the same pace being taken apart", () => {
+    const process: Process = {
+      type: "dismantling",
+      progress: 0,
+      previous: { type: "idle" },
+      pace: { at: 0, endsAt: 4, workers: new Set() },
+    };
+
+    expect(progressOf(process, 1)).toBeCloseTo(0.25);
+  });
+});
 
 describe("holdsMaterials", () => {
   it("holds them when it has exactly the amounts", () => {

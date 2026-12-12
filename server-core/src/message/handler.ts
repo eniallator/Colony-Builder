@@ -38,7 +38,12 @@ export const messageHandler = (
     }
 
     case "processAction": {
-      handleProcessAction(state.world, message.processor, message.action);
+      handleProcessAction(
+        state.world,
+        message.processor,
+        message.action,
+        state.time.now
+      );
       break;
     }
 

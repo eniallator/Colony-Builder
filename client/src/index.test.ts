@@ -214,7 +214,6 @@ describe("init", () => {
       );
 
       expect(state.playerId).toBe(4);
-      expect(state.serverTime).toEqual(serverTime);
     });
 
     it("ignores messages that are not binary", () => {

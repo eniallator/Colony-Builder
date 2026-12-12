@@ -4,6 +4,7 @@ import {
   getRecipe,
   IDLE_PROCESS,
   isDismantlable,
+  progressOf,
   type EntityId,
   type ProcessAction,
   type World,
@@ -14,7 +15,8 @@ import { checkExhausted } from "niall-utils/core";
 export const handleProcessAction = (
   world: World,
   processor: EntityId,
-  action: ProcessAction
+  action: ProcessAction,
+  now: number
 ): void => {
   const type = world.entities.optGet(processor, "type");
   const process = world.entities.optGet(processor, "process");
@@ -63,7 +65,15 @@ export const handleProcessAction = (
         world.entities.add(processor, "process", {
           type: "dismantling",
           progress: 0,
-          previous: process,
+          // Work under way is put on hold where it is.
+          previous:
+            process.type === "active"
+              ? {
+                  ...process,
+                  progress: progressOf(process, now),
+                  pace: undefined,
+                }
+              : process,
         });
       }
       break;

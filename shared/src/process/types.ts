@@ -2,9 +2,12 @@ import {
   encExact,
   encNumber,
   encObjectOf,
+  encOptional,
+  encSetOf,
   encUnionOf,
   type EncodableType,
 } from "../encoding/index.ts";
+import { encEntityId } from "../world/entity/id.ts";
 import { encRecipeId } from "./recipes.ts";
 
 const encIdleProcess = encObjectOf({ type: encExact("idle") });
@@ -18,11 +21,25 @@ const encQueuedProcess = encObjectOf({
 });
 export type QueuedProcess = EncodableType<typeof encQueuedProcess>;
 
+/**
+ * How work is going while it is done, in server time. It is sent only when the
+ * workers change, and the client works out the progress in between.
+ */
+const encPace = encObjectOf({
+  // When the progress was worked out.
+  at: encNumber("f64"),
+  endsAt: encNumber("f64"),
+  workers: encSetOf(encEntityId, "u8"),
+});
+export type Pace = EncodableType<typeof encPace>;
+
 const encActiveProcess = encObjectOf({
   type: encExact("active"),
   recipe: encRecipeId,
-  // How much of the work is done, from 0 to 1.
+  // How much of the work was done, from 0 to 1, when the pace was set.
   progress: encNumber("f32"),
+  // Absent while no one works it.
+  pace: encOptional(encPace),
 });
 export type ActiveProcess = EncodableType<typeof encActiveProcess>;
 
@@ -35,8 +52,10 @@ const encInterruptedProcess = encUnionOf(
 
 const encDismantlingProcess = encObjectOf({
   type: encExact("dismantling"),
-  // How much of the work is done, from 0 to 1.
+  // How much of the work was done, from 0 to 1, when the pace was set.
   progress: encNumber("f32"),
+  // Absent while no one works it.
+  pace: encOptional(encPace),
   // What is put back if the dismantling is called off.
   previous: encInterruptedProcess,
 });

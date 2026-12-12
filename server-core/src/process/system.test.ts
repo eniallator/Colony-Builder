@@ -1,12 +1,15 @@
 import {
+  addTasks,
   createItem,
   createPile,
+  createPlayer,
   createSite,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
   itemTypes,
   portsOf,
+  unsafeEntityId,
   World,
   type ActiveProcess,
   type EntityId,
@@ -276,6 +279,122 @@ describe("processSystem", () => {
     expect(world.entities.get(pile, "process")).toEqual({
       type: "queued",
       recipe,
+    });
+  });
+
+  describe("pace", () => {
+    const now = timeStep(1).now;
+
+    /** A pile worked by `workers`, whose work ends at `endsAt`. */
+    const paced = (workers: EntityId[], endsAt: number) => {
+      const world = new World();
+      const pile = createPile(world, Vector.zero(2));
+      const process: ActiveProcess = {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: { at: now - 1, endsAt, workers: new Set(workers) },
+      };
+      world.entities.add(pile, "process", process);
+      return { world, pile, process };
+    };
+
+    /** A player in reach of the pile, working it. */
+    const workerOf = (world: World, processor: EntityId) => {
+      const worker = createPlayer(world, Vector.zero(2));
+      addTasks(world.entities.get(worker, "taskList"), [
+        { type: "workProcess", processor },
+      ]);
+      return worker;
+    };
+
+    it("finishes work once the clock reaches the end of it", () => {
+      const { world, pile } = paced([], now);
+
+      run(world);
+
+      expect(world.entities.get(pile, "process")).toEqual({
+        type: "queued",
+        recipe,
+      });
+    });
+
+    it("leaves work whose end is yet to come", () => {
+      const { world, pile, process } = paced([], now + 1);
+
+      run(world);
+
+      expect(world.entities.get(pile, "process")).toBe(process);
+    });
+
+    it("keeps a worker who is still at it", () => {
+      const { world, pile, process } = paced([], now + 10);
+      const worker = workerOf(world, pile);
+      world.entities.add(pile, "process", {
+        ...process,
+        pace: { at: now - 1, endsAt: now + 10, workers: new Set([worker]) },
+      });
+      const before = world.entities.get(pile, "process");
+
+      run(world);
+
+      expect(world.entities.get(pile, "process")).toBe(before);
+    });
+
+    it("lets go of a worker who has gone, leaving the work where it has got to", () => {
+      const { world, pile } = paced([unsafeEntityId(99)], now + 1);
+
+      run(world);
+
+      // One of the two seconds the work takes is gone.
+      expect(world.entities.get(pile, "process")).toEqual({
+        type: "active",
+        recipe,
+        progress: 0.5,
+        pace: undefined,
+      });
+    });
+
+    it("lets go of a worker who has other tasks, and one out of reach", () => {
+      const { world, pile } = paced([], now + 10);
+      const busy = workerOf(world, pile);
+      world.entities.get(busy, "taskList").tasks.clear();
+      const far = workerOf(world, pile);
+      world.entities.add(far, "position", Vector.create(1000, 1000));
+      world.entities.add(pile, "process", {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: { at: now - 1, endsAt: now + 10, workers: new Set([busy, far]) },
+      });
+
+      run(world);
+
+      expect(world.entities.get(pile, "process")).toMatchObject({
+        pace: undefined,
+      });
+    });
+
+    it("speeds the work up for those who are left", () => {
+      const { world, pile } = paced([], now + 10);
+      const worker = workerOf(world, pile);
+      world.entities.add(pile, "process", {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: {
+          at: now - 1,
+          endsAt: now + 10,
+          workers: new Set([worker, unsafeEntityId(99)]),
+        },
+      });
+
+      run(world);
+
+      const process = world.entities.get(pile, "process");
+      expect(process.type === "active" && process.pace?.workers).toEqual(
+        new Set([worker])
+      );
     });
   });
 });

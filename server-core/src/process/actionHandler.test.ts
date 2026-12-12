@@ -17,8 +17,13 @@ import { describe, expect, it } from "vitest";
 
 import { handleProcessAction } from "./actionHandler.ts";
 
-const act = (world: World, processor: EntityId, action: ProcessAction) => {
-  handleProcessAction(world, processor, action);
+const act = (
+  world: World,
+  processor: EntityId,
+  action: ProcessAction,
+  now = 0
+) => {
+  handleProcessAction(world, processor, action, now);
 };
 
 const site = (world: World) =>
@@ -225,6 +230,26 @@ describe("handleProcessAction", () => {
         });
       }
     );
+
+    it("puts work under way on hold where it has got to", () => {
+      const world = new World();
+      const id = building(world);
+      const recipe = findRecipeId();
+      world.entities.add(id, "process", {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: { at: 10, endsAt: 20, workers: new Set([unsafeEntityId(1)]) },
+      });
+
+      act(world, id, { type: "dismantle" }, 15);
+
+      expect(world.entities.get(id, "process")).toEqual({
+        type: "dismantling",
+        progress: 0,
+        previous: { type: "active", recipe, progress: 0.5 },
+      });
+    });
 
     it("leaves a pile alone", () => {
       const world = new World();

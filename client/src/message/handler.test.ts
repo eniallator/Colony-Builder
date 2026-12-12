@@ -49,17 +49,33 @@ describe("messageHandler", () => {
   it("stores the player id from an init message", () => {
     const state = createState();
 
-    const time = { start: 1, lastFrame: 2, now: 3, delta: 1 };
-
     messageHandler(state, {
       type: "init",
       id: unsafeEntityId(3),
-      time,
+      time: { start: 1, lastFrame: 2, now: 3, delta: 1 },
       config: defaultDataConfig,
     });
 
     expect(state.playerId).toBe(3);
-    expect(state.serverTime).toEqual(time);
+  });
+
+  it("works out how far the server's clock is ahead from an init message", () => {
+    const state = createState();
+    const ahead = 100;
+
+    messageHandler(state, {
+      type: "init",
+      id: unsafeEntityId(3),
+      time: {
+        start: 0,
+        lastFrame: 0,
+        now: Date.now() / 1000 + ahead,
+        delta: 0,
+      },
+      config: defaultDataConfig,
+    });
+
+    expect(state.serverOffset).toBeCloseTo(ahead, 0);
   });
 
   it("makes the config from an init message the one in force", () => {
