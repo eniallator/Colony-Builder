@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { World } from "../index.ts";
+import { World } from "../../index.ts";
 import { createPile } from "./pile.ts";
 
 /** A point part way across a tile. */

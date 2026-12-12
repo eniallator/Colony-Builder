@@ -4,7 +4,7 @@ import {
   defaultDataConfig,
   setDataConfig,
   type DataConfig,
-} from "../config/index.ts";
+} from "../../config/index.ts";
 import {
   encRegionId,
   encSubRegionId,

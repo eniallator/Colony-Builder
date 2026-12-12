@@ -5,8 +5,8 @@ import { defaultDataConfig } from "../config/index.ts";
 import { encDataConfig } from "../config/types.ts";
 import { itemTypes } from "../item/types.ts";
 import type { ProcessAction } from "../process/types.ts";
+import { encTime, type Time } from "../system/time.ts";
 import { unsafeTaskId, type TaskAction } from "../task/types.ts";
-import { encTime, type Time } from "../time.ts";
 import {
   regionPosToId,
   tiles,

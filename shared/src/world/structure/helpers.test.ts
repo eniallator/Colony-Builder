@@ -1,9 +1,9 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { posToCornerPos, type Bounds } from "../../bounds/index.ts";
 import { defaultDataConfig } from "../../config/index.ts";
-import { facingDirOf, FACINGS, type Facing } from "../../facing.ts";
+import { posToCornerPos, type Bounds } from "../../geometry/bounds/index.ts";
+import { facingDirOf, FACINGS, type Facing } from "../../geometry/facing.ts";
 import {
   conveyorHead,
   conveyorSpan,

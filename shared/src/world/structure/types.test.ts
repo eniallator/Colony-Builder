@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { FACINGS } from "../../facing.ts";
-import { subRegionPosToId } from "../region.ts";
+import { FACINGS } from "../../geometry/facing.ts";
+import { subRegionPosToId } from "../space/region.ts";
 import {
   encConveyorLength,
   encRegionStructures,

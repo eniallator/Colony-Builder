@@ -1,8 +1,8 @@
 import { raise, type ReadonlyNonEmptyArray } from "niall-utils/core";
 import { typedFromEntries, typedToEntries } from "niall-utils/data";
 
-import { DirtyTracker } from "../dirty.ts";
-import type { TileIndex } from "../tile-index.ts";
+import { DirtyTracker } from "../../lib/dirty.ts";
+import type { TileIndex } from "../space/tile-index.ts";
 import {
   componentNames,
   unsafeEntityId,

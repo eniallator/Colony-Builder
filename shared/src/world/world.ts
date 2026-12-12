@@ -12,10 +12,10 @@ import {
   regionsAround,
   worldToRegionPos,
   type RegionId,
-} from "./region.ts";
+} from "./space/region.ts";
+import { TileIndex } from "./space/tile-index.ts";
 import { StructureStore } from "./structure/store.ts";
 import { TerrainStore } from "./terrain/store.ts";
-import { TileIndex } from "./tile-index.ts";
 import type { WorldGenerator, WorldSnapshot } from "./types.ts";
 
 export class World {

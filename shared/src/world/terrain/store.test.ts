@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { regionPosToId } from "../region.ts";
+import { regionPosToId } from "../space/region.ts";
 import { tiles, tileToId, type RegionTiles, type Tile } from "./index.ts";
 import { TerrainStore } from "./store.ts";
 

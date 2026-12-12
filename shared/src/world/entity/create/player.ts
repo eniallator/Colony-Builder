@@ -1,9 +1,9 @@
 import { Vector } from "vectyped";
 
-import { getDataConfig } from "../../config/index.ts";
-import { unsafeTaskId } from "../../task/types.ts";
-import type { World } from "../index.ts";
-import type { EntityId } from "./types.ts";
+import { getDataConfig } from "../../../config/index.ts";
+import { unsafeTaskId } from "../../../task/types.ts";
+import type { World } from "../../index.ts";
+import type { EntityId } from "../types.ts";
 
 export const createPlayer = (
   world: World,

@@ -3,7 +3,7 @@ import { mapFilter } from "niall-utils/functional";
 import { Vector } from "vectyped";
 
 import { getDataConfig } from "../../config/index.ts";
-import { DirtyTracker } from "../dirty.ts";
+import { DirtyTracker } from "../../lib/dirty.ts";
 import {
   regionIdsToWorldPos,
   regionIdToPos,
@@ -12,8 +12,8 @@ import {
   worldToRegionPos,
   type RegionId,
   type SubRegionId,
-} from "../region.ts";
-import type { TileIndex } from "../tile-index.ts";
+} from "../space/region.ts";
+import type { TileIndex } from "../space/tile-index.ts";
 import { structureBoundsOf } from "./helpers.ts";
 import type {
   RegionStructures,

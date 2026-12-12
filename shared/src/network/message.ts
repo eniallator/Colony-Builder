@@ -8,8 +8,8 @@ import {
   encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
+import { encTime } from "../system/time.ts";
 import { encTaskAction } from "../task/types.ts";
-import { encTime } from "../time.ts";
 import {
   encEntityId,
   encEntitySnapshot,

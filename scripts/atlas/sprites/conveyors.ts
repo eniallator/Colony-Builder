@@ -14,7 +14,7 @@ import {
   conveyorSpriteName,
   type ConveyorBend,
 } from "../../../client/src/render/sprites/structure-sprites.ts";
-import { FACINGS, type Facing } from "../../../shared/src/facing.ts";
+import { FACINGS, type Facing } from "../../../shared/src/geometry/facing.ts";
 import {
   blank,
   fill,

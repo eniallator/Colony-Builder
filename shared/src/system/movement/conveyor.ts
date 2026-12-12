@@ -1,9 +1,9 @@
 import { Vector } from "vectyped";
 
 import { getDataConfig } from "../../config/index.ts";
-import { facingDirOf, facingOf } from "../../facing.ts";
-import type { System } from "../../system/index.ts";
-import { conveyorHead } from "./helpers.ts";
+import { facingDirOf, facingOf } from "../../geometry/facing.ts";
+import { conveyorHead } from "../../world/structure/helpers.ts";
+import type { System } from "../types.ts";
 
 const TURN_RADIUS = 0.5;
 

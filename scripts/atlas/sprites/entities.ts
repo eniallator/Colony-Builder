@@ -2,7 +2,7 @@
 // `draw(dir, frame)` and add a `directional(...)` line. Sprite names must be
 // `<entityType>_<dir>`. Frame 1 bobs up 1px; shadows are drawn separately.
 
-import type { Facing } from "../../../shared/src/facing.ts";
+import type { Facing } from "../../../shared/src/geometry/facing.ts";
 import {
   blank,
   NEIGHBOURS,

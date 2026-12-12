@@ -1,4 +1,4 @@
-import type { System } from "../../system/index.ts";
+import type { System } from "../types.ts";
 
 export const selfMovementSystem: System = ({ world: { entities }, time }) => {
   for (const id of entities.query("destination", "speed", "position")) {

@@ -1,10 +1,10 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { predictionSystems } from "./system.ts";
-import type { System } from "./system/index.ts";
+import { World } from "../world/index.ts";
+import { predictionSystems } from "./prediction.ts";
 import type { Time } from "./time.ts";
-import { World } from "./world/index.ts";
+import type { System } from "./types.ts";
 
 const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
 

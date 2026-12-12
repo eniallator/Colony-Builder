@@ -2,18 +2,18 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { TILE_BOUNDS } from "../bounds/index.ts";
 import {
   defaultDataConfig,
   setDataConfig,
   type Placeable,
   type PlacementRule,
 } from "../config/index.ts";
+import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
 import { itemTypes } from "../item/types.ts";
-import { createItem } from "./entity/item.ts";
-import { createPile } from "./entity/pile.ts";
+import { createItem } from "./entity/create/item.ts";
+import { createPile } from "./entity/create/pile.ts";
 import { place, placeableAt, placedAt } from "./placeable.ts";
-import { worldPosToRegionIds } from "./region.ts";
+import { worldPosToRegionIds } from "./space/region.ts";
 import { structureTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
 import { World } from "./world.ts";

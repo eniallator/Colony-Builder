@@ -2,21 +2,21 @@ import { checkExhausted } from "niall-utils/core";
 import { Vector } from "vectyped";
 
 import {
-  posToCornerPos,
-  TILE_BOUNDS,
-  tilesCovered,
-  type Bounds,
-} from "../bounds/index.ts";
-import {
   getDataConfig,
   type Placeable,
   type PlacementRule,
 } from "../config/index.ts";
-import type { Facing } from "../facing.ts";
+import {
+  posToCornerPos,
+  TILE_BOUNDS,
+  tilesCovered,
+  type Bounds,
+} from "../geometry/bounds/index.ts";
+import type { Facing } from "../geometry/facing.ts";
 import type { ItemType } from "../item/types.ts";
-import { createPile } from "./entity/pile.ts";
-import { createRobot } from "./entity/robot.ts";
-import { createSite } from "./entity/site.ts";
+import { createPile } from "./entity/create/pile.ts";
+import { createRobot } from "./entity/create/robot.ts";
+import { createSite } from "./entity/create/site.ts";
 import type { EntityType } from "./entity/types.ts";
 import type { World } from "./index.ts";
 import type { StructureType } from "./structure/types.ts";

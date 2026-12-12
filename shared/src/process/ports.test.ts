@@ -2,8 +2,8 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
-import { FACINGS } from "../facing.ts";
-import { createSite } from "../world/entity/site.ts";
+import { FACINGS } from "../geometry/facing.ts";
+import { createSite } from "../world/entity/create/site.ts";
 import { World } from "../world/index.ts";
 import { portsAt, portsOf, portsOfEntity } from "./ports.ts";
 import { IDLE_PROCESS } from "./types.ts";

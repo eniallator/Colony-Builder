@@ -1,9 +1,9 @@
 import type { Vector } from "vectyped";
 
-import { getDataConfig } from "../../config/index.ts";
-import { IDLE_PROCESS } from "../../process/index.ts";
-import type { World } from "../index.ts";
-import type { EntityId } from "./types.ts";
+import { getDataConfig } from "../../../config/index.ts";
+import { IDLE_PROCESS } from "../../../process/index.ts";
+import type { World } from "../../index.ts";
+import type { EntityId } from "../types.ts";
 
 /**
  * Puts an empty pile at `position`. It stays where it is: players don't collect

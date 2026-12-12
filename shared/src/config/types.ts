@@ -1,6 +1,5 @@
 import type { NonEmptyArray } from "niall-utils/core";
 
-import { encBounds } from "../bounds/types.ts";
 import {
   binaryEncodable,
   codNumber,
@@ -18,6 +17,7 @@ import {
   isIntegerIn,
   type EncodableType,
 } from "../encoding/index.ts";
+import { encBounds } from "../geometry/bounds/types.ts";
 import { encItemType } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import {

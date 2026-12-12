@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "./config/index.ts";
+import { defaultDataConfig } from "../config/index.ts";
 import { advanceTime, encTime, type Time } from "./time.ts";
 
 const time: Time = {

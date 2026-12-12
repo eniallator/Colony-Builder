@@ -18,7 +18,7 @@ import {
   type EncodableType,
   type EncodableWritableType,
 } from "../encoding/index.ts";
-import { encFacing } from "../facing.ts";
+import { encFacing } from "../geometry/facing.ts";
 import { encItem, encItemType } from "../item/types.ts";
 import { encProcessAction } from "../process/types.ts";
 import { encEntityId } from "../world/entity/id.ts";

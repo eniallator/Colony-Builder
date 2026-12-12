@@ -1,8 +1,8 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { itemTypes, type Item } from "../../item/types.ts";
-import { World } from "../index.ts";
+import { itemTypes, type Item } from "../../../item/types.ts";
+import { World } from "../../index.ts";
 import { createItem } from "./item.ts";
 
 describe("createItem", () => {

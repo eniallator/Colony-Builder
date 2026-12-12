@@ -1,7 +1,7 @@
 import { typedFromEntries } from "niall-utils/data";
 import { Vector } from "vectyped";
 
-import { TILE_BOUNDS } from "#src/bounds/helpers";
+import { TILE_BOUNDS } from "#src/geometry/bounds/helpers";
 import {
   allEntityTypes,
   optionalComponentNames,

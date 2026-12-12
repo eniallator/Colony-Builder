@@ -1,12 +1,12 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { TILE_BOUNDS } from "../bounds/index.ts";
-import { defaultDataConfig } from "../config/index.ts";
-import { unsafeEntityId } from "./entity/id.ts";
+import { defaultDataConfig } from "../../config/index.ts";
+import { TILE_BOUNDS } from "../../geometry/bounds/index.ts";
+import { unsafeEntityId } from "../entity/id.ts";
+import { World } from "../world.ts";
 import { regionPosToId, subRegionPosToId } from "./region.ts";
 import { TileIndex, type Occupant } from "./tile-index.ts";
-import { World } from "./world.ts";
 import { entityComponents } from "#test/entity";
 
 const { regionSideLength } = defaultDataConfig.world;

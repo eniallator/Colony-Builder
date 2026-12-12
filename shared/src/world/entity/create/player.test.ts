@@ -1,8 +1,8 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
-import { World } from "../index.ts";
+import { defaultDataConfig } from "../../../config/index.ts";
+import { World } from "../../index.ts";
 import { createPlayer } from "./player.ts";
 
 describe("createPlayer", () => {

@@ -1,5 +1,5 @@
-import type { Time } from "../time.ts";
 import type { World } from "../world/index.ts";
+import type { Time } from "./time.ts";
 
 export interface SystemContext {
   world: World;

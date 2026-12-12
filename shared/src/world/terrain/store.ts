@@ -2,13 +2,13 @@ import { raise } from "niall-utils/core";
 import { positiveMod } from "niall-utils/math";
 
 import { getDataConfig } from "../../config/index.ts";
-import { DirtyTracker } from "../dirty.ts";
+import { DirtyTracker } from "../../lib/dirty.ts";
 import {
   regionIdToPos,
   regionPosToId,
   worldToRegionPos,
   type RegionId,
-} from "../region.ts";
+} from "../space/region.ts";
 import { idToTile, type RegionTiles, type Tile, type TileId } from "./types.ts";
 
 const flatRegionIdx = (x: number, y: number): number => {

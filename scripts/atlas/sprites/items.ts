@@ -1,5 +1,5 @@
 // Item icons, drawn as ASCII art. To add an item, add one `item(...)` entry
-// whose id matches the ItemId in shared/src/item/registry.ts - the sprite is
+// whose id matches the ItemId in shared/src/item/types.ts - the sprite is
 // named `item_<id>` automatically. Keep the art within roughly 12x12 pixels,
 // centred, with a 1px outline ('O').
 //

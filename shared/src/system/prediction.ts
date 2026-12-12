@@ -1,5 +1,8 @@
-import type { System } from "./system/index.ts";
-import { conveyorMovementSystem, selfMovementSystem } from "./world/index.ts";
+import {
+  conveyorMovementSystem,
+  selfMovementSystem,
+} from "./movement/index.ts";
+import type { System } from "./types.ts";
 
 export const reindexEntities: System = ({ world }) => {
   world.indexEntities();

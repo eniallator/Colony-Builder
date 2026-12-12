@@ -2,9 +2,9 @@ import { raise } from "niall-utils/core";
 import { Vector } from "vectyped";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defaultDataConfig, setDataConfig } from "../../config/index.ts";
-import { getRecipe } from "../../process/recipes.ts";
-import { World } from "../index.ts";
+import { defaultDataConfig, setDataConfig } from "../../../config/index.ts";
+import { getRecipe } from "../../../process/recipes.ts";
+import { World } from "../../index.ts";
 import { createSite } from "./site.ts";
 
 const here = Vector.create(10, 10);

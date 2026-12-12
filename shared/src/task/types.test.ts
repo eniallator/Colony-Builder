@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { itemTypes } from "../item/types.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
-import { regionPosToId, subRegionPosToId } from "../world/region.ts";
+import { regionPosToId, subRegionPosToId } from "../world/space/region.ts";
 import {
   encGatherStructure,
   encGatherTile,

@@ -2,7 +2,7 @@ import { raise, tuple } from "niall-utils/core";
 import { positiveMod } from "niall-utils/math";
 import { Vector } from "vectyped";
 
-import { encOneOf } from "./encoding/index.ts";
+import { encOneOf } from "../encoding/index.ts";
 
 /** In clockwise order, starting from the facing things are drawn in. */
 export const FACINGS = tuple("right", "down", "left", "up");

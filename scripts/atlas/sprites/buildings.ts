@@ -3,7 +3,7 @@
 
 import { typedRange } from "niall-utils/data";
 
-import { turnsOf, type Facing } from "../../../shared/src/facing.ts";
+import { turnsOf, type Facing } from "../../../shared/src/geometry/facing.ts";
 import { hex, TILE, type Mapping, type Pixels, type Point } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { directional, type Sprite } from "./define.ts";

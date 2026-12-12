@@ -1,6 +1,5 @@
 import type { ReadonlyNonEmptyArray } from "niall-utils/core";
 
-import type { Bounds } from "../../bounds/index.ts";
 import { encWithConfig } from "../../config/index.ts";
 import {
   encExact,
@@ -15,8 +14,9 @@ import {
   type BinaryEncodable,
   type EncodableType,
 } from "../../encoding/index.ts";
-import { encFacing } from "../../facing.ts";
-import { encRegionId, encSubRegionId } from "../region.ts";
+import type { Bounds } from "../../geometry/bounds/index.ts";
+import { encFacing } from "../../geometry/facing.ts";
+import { encRegionId, encSubRegionId } from "../space/region.ts";
 
 export const structureRefShape = {
   regionId: encRegionId,

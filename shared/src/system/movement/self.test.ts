@@ -1,8 +1,8 @@
 import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
-import { World } from "../index.ts";
-import { selfMovementSystem } from "./system.ts";
+import { World } from "../../world/index.ts";
+import { selfMovementSystem } from "./self.ts";
 import { timeStep } from "#test/time";
 
 const spawnMover = (

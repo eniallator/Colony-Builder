@@ -3,7 +3,7 @@ import {
   encObjectOf,
   type EncodableType,
 } from "../encoding/binary/encodable.ts";
-import { encRegionId, type RegionId } from "./region.ts";
+import { encRegionId, type RegionId } from "./space/region.ts";
 import {
   encRegionStructures,
   type RegionStructures,

@@ -1,8 +1,8 @@
 import type { Vector } from "vectyped";
 
-import type { Bounds } from "../../bounds/index.ts";
 import { getDataConfig } from "../../config/index.ts";
-import { facingDirOf, type Facing } from "../../facing.ts";
+import type { Bounds } from "../../geometry/bounds/index.ts";
+import { facingDirOf, type Facing } from "../../geometry/facing.ts";
 import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
 
 export const conveyorLengthToTiles = (length: number): number =>

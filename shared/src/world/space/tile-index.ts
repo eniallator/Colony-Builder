@@ -5,8 +5,9 @@ import {
   posToCornerPos,
   tilesCovered,
   type Bounds,
-} from "../bounds/index.ts";
-import type { EntityId } from "./entity/id.ts";
+} from "../../geometry/bounds/index.ts";
+import type { EntityId } from "../entity/id.ts";
+import type { StructureRef } from "../structure/types.ts";
 import {
   regionPosToId,
   tilePosToKey,
@@ -15,7 +16,6 @@ import {
   type SubRegionId,
   type TileKey,
 } from "./region.ts";
-import type { StructureRef } from "./structure/types.ts";
 
 /** Anything which takes up room in the world. */
 export type Occupant =

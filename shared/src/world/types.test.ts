@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
-import { FACINGS } from "../facing.ts";
-import { regionPosToId, subRegionPosToId } from "./region.ts";
+import { FACINGS } from "../geometry/facing.ts";
+import { regionPosToId, subRegionPosToId } from "./space/region.ts";
 import { tiles, tileToId, type RegionTiles } from "./terrain/types.ts";
 import { encWorldSnapshot, type WorldSnapshot } from "./types.ts";
 

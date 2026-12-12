@@ -1,7 +1,6 @@
 import { isOneOf } from "deep-guards";
 import { tuple, type UnionToTuple } from "niall-utils/core";
 
-import { encBounds } from "../../bounds/types.ts";
 import {
   encMapOf,
   encNumber,
@@ -11,7 +10,8 @@ import {
   encVec2,
   type EncodableType,
 } from "../../encoding/index.ts";
-import { encFacing } from "../../facing.ts";
+import { encBounds } from "../../geometry/bounds/types.ts";
+import { encFacing } from "../../geometry/facing.ts";
 import { encInventory } from "../../item/types.ts";
 import { encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";

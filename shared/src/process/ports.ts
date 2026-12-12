@@ -1,8 +1,8 @@
 import { typedKeys } from "niall-utils/data";
 import { Vector } from "vectyped";
 
-import type { Bounds } from "../bounds/types.ts";
-import { facingDirOf, turnsOf, type Facing } from "../facing.ts";
+import type { Bounds } from "../geometry/bounds/types.ts";
+import { facingDirOf, turnsOf, type Facing } from "../geometry/facing.ts";
 import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 

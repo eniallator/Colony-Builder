@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { EntityStore } from "./entity/index.ts";
-import { regionPosToId, type RegionId } from "./region.ts";
+import { regionPosToId, type RegionId } from "./space/region.ts";
 import { StructureStore } from "./structure/index.ts";
 import {
   TerrainStore,

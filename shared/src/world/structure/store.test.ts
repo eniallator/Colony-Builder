@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { facingDirOf, FACINGS } from "../../facing.ts";
+import { facingDirOf, FACINGS } from "../../geometry/facing.ts";
 import {
   regionPosToId,
   subRegionPosToId,
   worldPosToRegionIds,
-} from "../region.ts";
-import { TileIndex } from "../tile-index.ts";
+} from "../space/region.ts";
+import { TileIndex } from "../space/tile-index.ts";
 import { StructureStore } from "./store.ts";
 import type { RegionStructures, StructureData } from "./types.ts";
 

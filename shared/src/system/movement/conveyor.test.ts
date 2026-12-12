@@ -2,10 +2,10 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { facingDirOf, type Facing } from "../../facing.ts";
-import type { EntityId } from "../entity/id.ts";
-import { World } from "../index.ts";
-import { conveyorMovementSystem } from "./system.ts";
+import { facingDirOf, type Facing } from "../../geometry/facing.ts";
+import type { EntityId } from "../../world/entity/id.ts";
+import { World } from "../../world/index.ts";
+import { conveyorMovementSystem } from "./conveyor.ts";
 import { timeStep } from "#test/time";
 
 const FULL_REGION = defaultDataConfig.world.regionSideLength ** 2;

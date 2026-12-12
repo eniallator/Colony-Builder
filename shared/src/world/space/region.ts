@@ -1,13 +1,13 @@
 import { raise, type Tagged } from "niall-utils/core";
 import { positiveMod } from "niall-utils/math";
 
-import { encWithConfig, getDataConfig } from "../config/index.ts";
+import { encWithConfig, getDataConfig } from "../../config/index.ts";
 import {
   encNumber,
   encTagged,
   encTransform,
   encTupleOf,
-} from "../encoding/index.ts";
+} from "../../encoding/index.ts";
 
 // Two i32 region coordinates packed into one u64: `x` in the high 32 bits, `y` in the low 32.
 export type RegionId = Tagged<bigint, "RegionId">;
