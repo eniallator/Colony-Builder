@@ -14,7 +14,7 @@
     "method-monitor": "^1.0.0",
     "niall-utils": "^4.2.0",
     "seriform": "^3.0.0",
-    "vectyped": "^2.0.0"
+    "vectyped": "^2.0.1"
   },
   "devDependencies": {
     "@babel/core": "^8.1.7",

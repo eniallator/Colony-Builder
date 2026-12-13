@@ -14,7 +14,7 @@
   "dependencies": {
     "deep-guards": "^2.0.0",
     "niall-utils": "^4.2.0",
-    "vectyped": "^2.0.0"
+    "vectyped": "^2.0.1"
   },
   "devDependencies": {
     "jsdom": "^31.2.0"

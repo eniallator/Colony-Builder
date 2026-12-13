@@ -110,12 +110,12 @@ describe("gatherableAt", () => {
   });
 
   it("gathers a structure", () => {
-    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
     const target = {
       domain: "structure",
       type: "tree",
       regionId,
-      subRegionId,
+      subTileId,
     } as const;
 
     expect(gatherableAt(at(target), new World())).toEqual({
@@ -123,14 +123,14 @@ describe("gatherableAt", () => {
       task: {
         type: "gatherStructure",
         regionId,
-        subRegionId,
+        subTileId,
         endsAt: undefined,
       },
     });
   });
 
   it("gathers no structure which drops nothing", () => {
-    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
     const type =
       structureTypes.find(
         tpe => !defaultDataConfig.drops.structures.has(tpe)
@@ -139,7 +139,7 @@ describe("gatherableAt", () => {
       domain: "structure",
       type,
       regionId,
-      subRegionId,
+      subTileId,
     } as const;
 
     expect(gatherableAt(at(target), new World())).toBeNull();
@@ -236,12 +236,12 @@ describe("pickedTask", () => {
   });
 
   it("works nothing which can't process", () => {
-    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
     const structure: ClickableTarget = {
       domain: "structure",
       type: "tree",
       regionId,
-      subRegionId,
+      subTileId,
     };
 
     expect(picked({ type: "workProcess" }, at(robot()))).toBeNull();

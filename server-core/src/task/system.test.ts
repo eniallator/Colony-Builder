@@ -1047,15 +1047,15 @@ describe("taskSystem", () => {
       [x, y]: [number, number] = [30, 40]
     ) => {
       world.structures.addStructureAt(x, y, { type, data: undefined });
-      const [regionId, subRegionId] = worldPosToRegionIds(x, y);
+      const [regionId, subTileId] = worldPosToRegionIds(x, y);
       return {
         regionId,
-        subRegionId,
-        position: Vector.create(...regionIdsToWorldPos(regionId, subRegionId)),
+        subTileId,
+        position: Vector.create(...regionIdsToWorldPos(regionId, subTileId)),
         task: (endsAt?: number): GatherStructure => ({
           type: "gatherStructure",
           regionId,
-          subRegionId,
+          subTileId,
           endsAt,
         }),
       };
@@ -1147,7 +1147,7 @@ describe("taskSystem", () => {
 
     it("removes the structure once it has been gathered", () => {
       const world = new World();
-      const { position, task, regionId, subRegionId } = structureOf(
+      const { position, task, regionId, subTileId } = structureOf(
         world,
         "tree"
       );
@@ -1156,13 +1156,13 @@ describe("taskSystem", () => {
       runGather(world);
 
       expect(
-        world.structures.optGetStructure(regionId, subRegionId)
+        world.structures.optGetStructure(regionId, subTileId)
       ).toBeUndefined();
     });
 
     it("keeps the structure until it has been gathered", () => {
       const world = new World();
-      const { position, task, regionId, subRegionId } = structureOf(
+      const { position, task, regionId, subTileId } = structureOf(
         world,
         "tree"
       );
@@ -1172,7 +1172,7 @@ describe("taskSystem", () => {
       taskSystem({ world, dt: defaultDataConfig.tasks.duration / 2 });
 
       expect(
-        world.structures.optGetStructure(regionId, subRegionId)
+        world.structures.optGetStructure(regionId, subTileId)
       ).toBeDefined();
     });
 
@@ -1209,12 +1209,12 @@ describe("taskSystem", () => {
 
       it("leaves a region clean when its structure is already gone", () => {
         const world = new World();
-        const { position, task, regionId, subRegionId } = structureOf(
+        const { position, task, regionId, subTileId } = structureOf(
           world,
           "tree"
         );
         createRobot(world, position.copy(), [task()]);
-        world.structures.deleteStructure(regionId, subRegionId);
+        world.structures.deleteStructure(regionId, subTileId);
         world.flushAllDirtyRegions();
 
         taskSystem({ world, dt: defaultDataConfig.tasks.duration });
@@ -1984,11 +1984,11 @@ describe("isValidTask", () => {
 
   it("allows gathering only a structure that drops something", () => {
     const world = new World();
-    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
     const task: GatherStructure = {
       type: "gatherStructure",
       regionId,
-      subRegionId,
+      subTileId,
       endsAt: undefined,
     };
 

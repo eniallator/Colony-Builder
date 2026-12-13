@@ -16,22 +16,23 @@ import {
 } from "../../encoding/index.ts";
 import type { Bounds } from "../../geometry/bounds/index.ts";
 import { encFacing } from "../../geometry/facing.ts";
-import { encRegionId, encSubRegionId } from "../space/region.ts";
+import { encRegionId } from "../space/region.ts";
+import { encSubTileId } from "../space/sub-tile.ts";
 
 export const structureRefShape = {
   regionId: encRegionId,
-  subRegionId: encSubRegionId,
+  subTileId: encSubTileId,
 };
 
 /** Where a structure is stored. */
 export const encStructureRef = encObjectOf(structureRefShape);
 export type StructureRef = EncodableType<typeof encStructureRef>;
 
-// Belt lengths count sub-region steps. A belt is at least one step long, so it
+// Belt lengths count sub-tile steps. A belt is at least one step long, so it
 // is stored as its length minus one.
 export const encConveyorLength: BinaryEncodable<number> = encWithConfig(
   ({ world }) => {
-    const maxLength = world.regionSideLength * world.subRegionSideLength;
+    const maxLength = world.regionSideLength * world.subTileSideLength;
     return encTransform(
       encNumber("uChoose", maxLength - 1),
       isIntegerIn(1, maxLength),
@@ -83,7 +84,7 @@ export const encStructureData = encUnionOf<StructureOf<StructureType>[]>(
 );
 export type StructureData = EncodableType<typeof encStructureData>;
 
-export const encRegionStructures = encMapOf(encSubRegionId, encStructureData);
+export const encRegionStructures = encMapOf(encSubTileId, encStructureData);
 export type RegionStructures = EncodableType<typeof encRegionStructures>;
 
 export type Structure = StructureData & {

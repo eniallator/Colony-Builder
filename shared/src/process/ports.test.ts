@@ -83,7 +83,7 @@ describe("portsOfEntity and portsAt", () => {
       type: "conveyor",
       data: {
         facing: "right",
-        length: defaultDataConfig.world.subRegionSideLength,
+        length: defaultDataConfig.world.subTileSideLength,
       },
     });
     world.entities.spawn({

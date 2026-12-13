@@ -138,11 +138,11 @@ describe("describeTask", () => {
     ).toEqual(["Transfer", "everything to entity"]);
   });
 
-  const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+  const [regionId, subTileId] = worldPosToRegionIds(30, 40);
   const gatherStructure: Task = {
     type: "gatherStructure",
     regionId,
-    subRegionId,
+    subTileId,
     endsAt: undefined,
   };
 

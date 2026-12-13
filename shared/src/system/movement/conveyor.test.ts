@@ -17,7 +17,7 @@ const addBelt = (
   facing: Facing,
   length = FULL_REGION
 ) => {
-  const tiles = length / defaultDataConfig.world.subRegionSideLength;
+  const tiles = length / defaultDataConfig.world.subTileSideLength;
   const [x, y] = Vector.create(...head)
     .add(facingToVec[facing].copy().multiply((tiles - 1) / 2))
     .toArray();
@@ -291,7 +291,7 @@ describe("conveyorMovementSystem with one thing in front of another", () => {
       world,
       [0.5, 1.5],
       "right",
-      4 * defaultDataConfig.world.subRegionSideLength
+      4 * defaultDataConfig.world.subTileSideLength
     );
     return { world, stopped: spawnAt(world, 4.05) };
   };

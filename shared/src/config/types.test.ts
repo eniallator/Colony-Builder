@@ -27,9 +27,9 @@ describe("encDataConfig", () => {
   });
 
   it("needs a tile at least one step wide", () => {
-    const world = (subRegionSideLength: number) => ({
+    const world = (subTileSideLength: number) => ({
       ...defaultDataConfig,
-      world: { ...defaultDataConfig.world, subRegionSideLength },
+      world: { ...defaultDataConfig.world, subTileSideLength },
     });
 
     expect(encDataConfig.guard(world(1))).toBe(true);

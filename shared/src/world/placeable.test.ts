@@ -159,7 +159,7 @@ describe("placeableAt", () => {
       type: "conveyor",
       data: {
         facing: "right",
-        length: 4 * defaultDataConfig.world.subRegionSideLength,
+        length: 4 * defaultDataConfig.world.subTileSideLength,
       },
     });
 

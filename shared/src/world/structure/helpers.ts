@@ -6,7 +6,7 @@ import { facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
 
 export const conveyorLengthToTiles = (length: number): number =>
-  length / getDataConfig().world.subRegionSideLength;
+  length / getDataConfig().world.subTileSideLength;
 
 /** The centre of a belt's first tile. */
 export const conveyorHead = (
@@ -33,7 +33,7 @@ export const conveyorSpan = (
     .add(facingToVec[facing].copy().multiply((from + to - 1) / 2)),
   bounds: structureBoundsOf("conveyor", {
     facing,
-    length: (to - from) * getDataConfig().world.subRegionSideLength,
+    length: (to - from) * getDataConfig().world.subTileSideLength,
   }),
 });
 
@@ -62,7 +62,7 @@ export const splitConveyor = (
   facing: Facing,
   tiles: number
 ): { worldPos: [x: number, y: number]; data: ConveyorData }[] => {
-  const { regionSideLength, subRegionSideLength } = getDataConfig().world;
+  const { regionSideLength, subTileSideLength } = getDataConfig().world;
   const horizontal = facingToVec[facing].x() !== 0;
 
   // Pieces as `[start, length]` along the belt's axis, in tiles.
@@ -81,7 +81,7 @@ export const splitConveyor = (
     const middle = start + length / 2;
     return {
       worldPos: horizontal ? [middle, y] : [x, middle],
-      data: { facing, length: Math.round(length * subRegionSideLength) },
+      data: { facing, length: Math.round(length * subTileSideLength) },
     };
   });
 };

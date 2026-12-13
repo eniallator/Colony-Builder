@@ -1,28 +1,18 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import {
-  defaultDataConfig,
-  setDataConfig,
-  type DataConfig,
-} from "../../config/index.ts";
+import { defaultDataConfig } from "../../config/index.ts";
 import {
   encRegionId,
-  encSubRegionId,
   regionIdsToWorldPos,
   regionIdToPos,
   regionPosToId,
   regionsAround,
   regionToWorldPos,
-  relativePosToSubRegionPos,
-  subRegionIdToPos,
-  subRegionPosToId,
-  subRegionPosToRelativePos,
-  tileKeyToPos,
-  tilePosToKey,
   worldPosToRegionIds,
   worldToRegionPos,
   type RegionId,
 } from "./region.ts";
+import { relativePosToSubTilePos, subTileIdToPos } from "./sub-tile.ts";
 
 describe("regionPosToId / regionIdToPos", () => {
   it("packs x into the high 32 bits and y into the low 32 bits", () => {
@@ -43,26 +33,6 @@ describe("regionPosToId / regionIdToPos", () => {
 
     expect(regionIdToPos(regionPosToId(min, max))).toEqual([min, max]);
     expect(regionIdToPos(regionPosToId(max, min))).toEqual([max, min]);
-  });
-});
-
-describe("tilePosToKey / tileKeyToPos", () => {
-  // The first and last tile of the furthest regions each way.
-  const side = defaultDataConfig.world.regionSideLength;
-  const min = -(2 ** 31) * side;
-  const max = 2 ** 31 * side - 1;
-
-  it.each([
-    [0, 0],
-    [-3, 7],
-    [min, max],
-    [max, min],
-  ])("round-trips the tile at %s, %s", (x, y) => {
-    expect(tileKeyToPos(tilePosToKey(x, y))).toEqual([x, y]);
-  });
-
-  it("tells apart tiles which share their low 32 bits", () => {
-    expect(tilePosToKey(2 ** 32, 0)).not.toBe(tilePosToKey(0, 0));
   });
 });
 
@@ -158,73 +128,6 @@ describe("encRegionId", () => {
   });
 });
 
-/** The default config, with `world` changed. */
-const withWorld = (world: Partial<DataConfig["world"]>): DataConfig => ({
-  ...defaultDataConfig,
-  world: { ...defaultDataConfig.world, ...world },
-});
-
-afterEach(() => {
-  setDataConfig(defaultDataConfig);
-});
-
-describe("subRegionPosToId / subRegionIdToPos", () => {
-  const { regionSideLength, subRegionSideLength } = defaultDataConfig.world;
-  const extent = regionSideLength * subRegionSideLength;
-
-  it("counts the steps of a region row by row", () => {
-    expect(subRegionPosToId(0, 0)).toBe(0);
-    expect(subRegionPosToId(1, 2)).toBe(extent + 2);
-    expect(subRegionPosToId(extent - 1, extent - 1)).toBe(extent ** 2 - 1);
-  });
-
-  it("unpacks an id back into its position", () => {
-    expect(subRegionIdToPos(subRegionPosToId(1, 2))).toEqual([1, 2]);
-    expect(subRegionIdToPos(subRegionPosToId(extent - 8, 17))).toEqual([
-      extent - 8,
-      17,
-    ]);
-  });
-
-  it("takes its row length from the region's side and the steps in a tile", () => {
-    setDataConfig(withWorld({ regionSideLength: 3, subRegionSideLength: 5 }));
-
-    expect(subRegionPosToId(1, 2)).toBe(15 + 2);
-    expect(subRegionIdToPos(subRegionPosToId(14, 13))).toEqual([14, 13]);
-  });
-});
-
-describe("relativePosToSubRegionPos / subRegionPosToRelativePos", () => {
-  const { subRegionSideLength } = defaultDataConfig.world;
-
-  it("measures a position in a region in steps of a tile", () => {
-    expect(relativePosToSubRegionPos(0, 0)).toEqual([0, 0]);
-    expect(relativePosToSubRegionPos(1.5, 3)).toEqual([
-      1.5 * subRegionSideLength,
-      3 * subRegionSideLength,
-    ]);
-  });
-
-  it("rounds down to the sub-region position", () => {
-    expect(
-      relativePosToSubRegionPos(1 / subRegionSideLength + 0.01, 0)
-    ).toEqual([1, 0]);
-  });
-
-  it("takes its steps from the sub-region side length, not the region's", () => {
-    setDataConfig(withWorld({ regionSideLength: 3, subRegionSideLength: 4 }));
-
-    expect(relativePosToSubRegionPos(1.5, 2)).toEqual([6, 8]);
-    expect(subRegionPosToRelativePos(6, 8)).toEqual([1.5, 2]);
-  });
-
-  it("is inverted by subRegionPosToRelativePos", () => {
-    expect(
-      subRegionPosToRelativePos(...relativePosToSubRegionPos(2.5, 7))
-    ).toEqual([2.5, 7]);
-  });
-});
-
 describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
   it("finds the region and the position inside it", () => {
     const [region, sub] = worldPosToRegionIds(
@@ -233,7 +136,7 @@ describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
     );
 
     expect(region).toBe(regionPosToId(1, 2));
-    expect(subRegionIdToPos(sub)).toEqual(relativePosToSubRegionPos(1.5, 3));
+    expect(subTileIdToPos(sub)).toEqual(relativePosToSubTilePos(1.5, 3));
   });
 
   it("handles negative positions", () => {
@@ -243,8 +146,8 @@ describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
     );
 
     expect(region).toBe(regionPosToId(-1, -2));
-    expect(subRegionIdToPos(sub)).toEqual(
-      relativePosToSubRegionPos(
+    expect(subTileIdToPos(sub)).toEqual(
+      relativePosToSubTilePos(
         defaultDataConfig.world.regionSideLength - 0.5,
         defaultDataConfig.world.regionSideLength - 0.5
       )
@@ -262,38 +165,5 @@ describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
     for (const pos of positions) {
       expect(regionIdsToWorldPos(...worldPosToRegionIds(...pos))).toEqual(pos);
     }
-  });
-});
-
-describe("encSubRegionId", () => {
-  const { regionSideLength, subRegionSideLength } = defaultDataConfig.world;
-  const maxId = (regionSideLength * subRegionSideLength) ** 2 - 1;
-
-  it("accepts whole numbers up to the last step of a region", () => {
-    expect(encSubRegionId.guard(0)).toBe(true);
-    expect(encSubRegionId.guard(maxId)).toBe(true);
-  });
-
-  it("rejects anything else", () => {
-    expect(encSubRegionId.guard(-1)).toBe(false);
-    expect(encSubRegionId.guard(maxId + 1)).toBe(false);
-    expect(encSubRegionId.guard(1.5)).toBe(false);
-    expect(encSubRegionId.guard("1")).toBe(false);
-  });
-
-  it("is as wide as the last step of a region needs", () => {
-    setDataConfig(withWorld({ regionSideLength: 2, subRegionSideLength: 2 }));
-    expect(encSubRegionId.encode(subRegionPosToId(3, 3))).toHaveLength(1);
-
-    setDataConfig(withWorld({ regionSideLength: 20, subRegionSideLength: 20 }));
-    expect(encSubRegionId.encode(subRegionPosToId(399, 399))).toHaveLength(4);
-  });
-
-  it("fails when a region has more steps than four bytes count", () => {
-    setDataConfig(
-      withWorld({ regionSideLength: 2 ** 16 + 1, subRegionSideLength: 1 })
-    );
-
-    expect(() => encSubRegionId.guard(0)).toThrow("too many");
   });
 });

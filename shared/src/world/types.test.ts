@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { FACINGS } from "../geometry/facing.ts";
-import { regionPosToId, subRegionPosToId } from "./space/region.ts";
+import { regionPosToId } from "./space/region.ts";
+import { subTilePosToId } from "./space/sub-tile.ts";
 import { tiles, tileToId, type RegionTiles } from "./terrain/types.ts";
 import { encWorldSnapshot, type WorldSnapshot } from "./types.ts";
 
@@ -21,7 +22,7 @@ describe("encWorldSnapshot", () => {
         {
           tiles: regionTiles,
           structures: new Map([
-            [subRegionPosToId(1, 2), { type: "tree", data: undefined }],
+            [subTilePosToId(1, 2), { type: "tree", data: undefined }],
           ]),
         },
       ],
@@ -31,7 +32,7 @@ describe("encWorldSnapshot", () => {
           tiles: regionTiles,
           structures: new Map([
             [
-              subRegionPosToId(4, 5),
+              subTilePosToId(4, 5),
               { type: "conveyor", data: { facing, length: 2 } },
             ],
           ]),

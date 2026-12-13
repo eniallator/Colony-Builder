@@ -11,8 +11,8 @@ import {
   worldPosToRegionIds,
   worldToRegionPos,
   type RegionId,
-  type SubRegionId,
 } from "../space/region.ts";
+import type { SubTileId } from "../space/sub-tile.ts";
 import type { TileIndex } from "../space/tile-index.ts";
 import { structureBoundsOf } from "./helpers.ts";
 import type {
@@ -43,14 +43,10 @@ export class StructureStore {
     return this.regions.keys();
   }
 
-  private index(
-    regionId: RegionId,
-    subRegionId: SubRegionId,
-    data: StructureData
-  ) {
-    const { worldPos, bounds } = this.describe(regionId, subRegionId, data);
+  private index(regionId: RegionId, subTileId: SubTileId, data: StructureData) {
+    const { worldPos, bounds } = this.describe(regionId, subTileId, data);
     this.tileIndex.set(
-      { domain: "structure", regionId, subRegionId },
+      { domain: "structure", regionId, subTileId },
       Vector.create(...worldPos),
       bounds
     );
@@ -59,15 +55,15 @@ export class StructureStore {
   add(id: RegionId, structures: RegionStructures, addToDirty: boolean = true) {
     this.regions.set(id, structures);
     this.tileIndex.deleteRegion(id);
-    for (const [subRegionId, data] of structures) {
-      this.index(id, subRegionId, data);
+    for (const [subTileId, data] of structures) {
+      this.index(id, subTileId, data);
     }
     if (addToDirty) this.dirtyRegions.mark(id);
   }
 
-  addStructure(reg: RegionId, sub: SubRegionId, data: StructureData): void {
+  addStructure(reg: RegionId, sub: SubTileId, data: StructureData): void {
     const structures =
-      this.regions.get(reg) ?? new Map<SubRegionId, StructureData>();
+      this.regions.get(reg) ?? new Map<SubTileId, StructureData>();
     structures.set(sub, data);
     this.regions.set(reg, structures);
     this.index(reg, sub, data);
@@ -89,7 +85,7 @@ export class StructureStore {
     );
   }
 
-  optGetStructure(reg: RegionId, sub: SubRegionId): Structure | undefined {
+  optGetStructure(reg: RegionId, sub: SubTileId): Structure | undefined {
     const data = this.regions.get(reg)?.get(sub);
     return data != null ? this.describe(reg, sub, data) : undefined;
   }
@@ -97,30 +93,30 @@ export class StructureStore {
   /** Where `data` stands in the world, and how much room it takes. */
   private describe(
     reg: RegionId,
-    sub: SubRegionId,
+    sub: SubTileId,
     data: StructureData
   ): Structure {
     const bounds = structureBoundsOf(data.type, data.data);
     const worldPos = Vector.create(...regionIdsToWorldPos(reg, sub));
-    // A stored position is floored to a sub-region step, and a belt's centre may
+    // A stored position is floored to a sub-tile step, and a belt's centre may
     // be half a step past that.
     if (data.type === "conveyor") {
-      const { subRegionSideLength } = getDataConfig().world;
+      const { subTileSideLength } = getDataConfig().world;
       worldPos.add(
         Vector.create(bounds.width, bounds.height)
-          .multiply(subRegionSideLength)
+          .multiply(subTileSideLength)
           .map(steps => steps % 2)
-          .divide(2 * subRegionSideLength)
+          .divide(2 * subTileSideLength)
       );
     }
     return { ...data, worldPos: worldPos.toArray(), bounds };
   }
 
   private located(ref: StructureRef): LocatedStructure | undefined {
-    const { regionId, subRegionId } = ref;
-    const structure = this.optGetStructure(regionId, subRegionId);
+    const { regionId, subTileId } = ref;
+    const structure = this.optGetStructure(regionId, subTileId);
     return structure != null
-      ? { ...structure, regionId, subRegionId }
+      ? { ...structure, regionId, subTileId }
       : undefined;
   }
 
@@ -138,9 +134,8 @@ export class StructureStore {
       regionY + 0.5,
       Math.ceil(sideLength / regionSideLength)
     ).flatMap(regionId =>
-      mapFilter(
-        this.regions.get(regionId)?.keys().toArray() ?? [],
-        subRegionId => this.located({ regionId, subRegionId })
+      mapFilter(this.regions.get(regionId)?.keys().toArray() ?? [], subTileId =>
+        this.located({ regionId, subTileId })
       )
     );
   }
@@ -171,13 +166,13 @@ export class StructureStore {
     return deleted;
   }
 
-  deleteStructure(reg: RegionId, sub: SubRegionId): boolean {
+  deleteStructure(reg: RegionId, sub: SubTileId): boolean {
     const deleted = this.regions.get(reg)?.delete(sub) ?? false;
     if (deleted) {
       this.tileIndex.delete({
         domain: "structure",
         regionId: reg,
-        subRegionId: sub,
+        subTileId: sub,
       });
       this.dirtyRegions.mark(reg);
     }

@@ -53,7 +53,7 @@ export const isValidTask = (
     case "gatherStructure": {
       const structure = world.structures.optGetStructure(
         task.regionId,
-        task.subRegionId
+        task.subTileId
       );
       return structure != null && drops.structures.has(structure.type);
     }

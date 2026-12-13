@@ -13,7 +13,7 @@ import {
 import type { ConveyorData } from "./types.ts";
 
 const stepsOf = (tiles: number) =>
-  tiles * defaultDataConfig.world.subRegionSideLength;
+  tiles * defaultDataConfig.world.subTileSideLength;
 const belt = (facing: Facing, tiles: number): ConveyorData => ({
   facing,
   length: stepsOf(tiles),

@@ -6,7 +6,7 @@ import {
   getDataConfig,
   regionIdToPos,
   regionPosToId,
-  subRegionPosToId,
+  subTilePosToId,
   tiles,
   tileToId,
   unsafeEntityId,
@@ -482,14 +482,14 @@ describe("terrain", () => {
 describe("changed regions", () => {
   const origin = regionPosToId(0, 0);
   const northWest = regionPosToId(-1, -1);
-  // Sub-regions step in fractions of a tile, and this is a region's last step.
+  // Sub-tiles step in fractions of a tile, and this is a region's last step.
   const lastStep = defaultDataConfig.world.regionSideLength ** 2 - 1;
   // Players start at the world's origin, equally far from `corner` of the origin
   // region and `opposite` in the north west one, and from `east` and `south`.
-  const corner = subRegionPosToId(1, 1);
-  const east = subRegionPosToId(1, 0);
-  const south = subRegionPosToId(0, 1);
-  const opposite = subRegionPosToId(lastStep, lastStep);
+  const corner = subTilePosToId(1, 1);
+  const east = subTilePosToId(1, 0);
+  const south = subTilePosToId(0, 1);
+  const opposite = subTilePosToId(lastStep, lastStep);
   const treeSubs = [corner, east, south, opposite];
 
   /** Flat terrain with the same few trees in every region. */
@@ -506,7 +506,7 @@ describe("changed regions", () => {
   const requestGather = (
     client: Client,
     regionId = origin,
-    subRegionId = corner
+    subTileId = corner
   ) => {
     client.session.receive(
       encClientMessage.encode({
@@ -518,7 +518,7 @@ describe("changed regions", () => {
             {
               type: "gatherStructure",
               regionId,
-              subRegionId,
+              subTileId,
               endsAt: undefined,
             },
           ],

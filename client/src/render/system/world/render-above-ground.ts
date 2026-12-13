@@ -118,7 +118,7 @@ export const renderAboveGround: ClientSystem = ({
       continue;
     }
 
-    const { regionId, subRegionId, type, worldPos } = structure;
+    const { regionId, subTileId, type, worldPos } = structure;
     const pos = Vector.create(...worldPos);
     // The tile it stands on picks which look it has, the same way for every
     // player and every frame.
@@ -133,7 +133,7 @@ export const renderAboveGround: ClientSystem = ({
     });
 
     considerTarget(
-      { domain: "structure", type, regionId, subRegionId },
+      { domain: "structure", type, regionId, subTileId },
       type,
       pos,
       pxPerTile

@@ -150,15 +150,15 @@ describe("renderHUD", () => {
 
     world = new World();
     world.structures.addStructureAt(30, 40, structure);
-    const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
     target = {
       domain: "structure",
       type: structure.type,
       regionId,
-      subRegionId,
+      subTileId,
     };
     targetPos = Vector.create(
-      ...(world.structures.optGetStructure(regionId, subRegionId)?.worldPos ??
+      ...(world.structures.optGetStructure(regionId, subTileId)?.worldPos ??
         raise(new Error("Structure was not added")))
     );
 
@@ -545,7 +545,7 @@ describe("renderHUD", () => {
             {
               type: "gatherStructure",
               regionId: target.regionId,
-              subRegionId: target.subRegionId,
+              subTileId: target.subTileId,
               endsAt: undefined,
             },
           ],
@@ -779,7 +779,7 @@ describe("renderHUD", () => {
             {
               type: "gatherStructure",
               regionId: target.regionId,
-              subRegionId: target.subRegionId,
+              subTileId: target.subTileId,
               endsAt: undefined,
             },
           ],
@@ -814,9 +814,9 @@ describe("renderHUD", () => {
     });
 
     it("dismisses when the structure no longer exists", () => {
-      const [regionId, subRegionId] = worldPosToRegionIds(-500, -500);
+      const [regionId, subTileId] = worldPosToRegionIds(-500, -500);
 
-      click({ ...target, regionId, subRegionId });
+      click({ ...target, regionId, subTileId });
 
       expect(popovers()).toHaveLength(0);
     });

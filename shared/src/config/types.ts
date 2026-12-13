@@ -121,8 +121,8 @@ export const encDataConfig = encObjectOf({
   world: encObjectOf({
     /** Tiles along one side of a region. */
     regionSideLength: encU32AtLeast(2),
-    /** Steps along one side of a tile, which is what a sub-region is. */
-    subRegionSideLength: encU32AtLeast(1),
+    /** Steps along one side of a tile, which is what a sub-tile is. */
+    subTileSideLength: encU32AtLeast(1),
     /** Regions along one side of what a player has loaded. */
     loadedSideLength: encNumber("u8"),
     /** Regions along one side of what a player keeps before it is unloaded. */

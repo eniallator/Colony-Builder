@@ -8,14 +8,9 @@ import {
 } from "../../geometry/bounds/index.ts";
 import type { EntityId } from "../entity/id.ts";
 import type { StructureRef } from "../structure/types.ts";
-import {
-  regionPosToId,
-  tilePosToKey,
-  worldToRegionPos,
-  type RegionId,
-  type SubRegionId,
-  type TileKey,
-} from "./region.ts";
+import { regionPosToId, worldToRegionPos, type RegionId } from "./region.ts";
+import type { SubTileId } from "./sub-tile.ts";
+import { tilePosToKey, type TileKey } from "./tile.ts";
 
 /** Anything which takes up room in the world. */
 export type Occupant =
@@ -37,7 +32,7 @@ export class TileIndex {
   // Structures are grouped by their region, and entities together.
   private readonly entries = new Map<
     RegionId | null,
-    Map<SubRegionId | EntityId, Entry>
+    Map<SubTileId | EntityId, Entry>
   >();
 
   set(occupant: Occupant, position: Vector<2>, bounds: Bounds): void {
@@ -59,7 +54,7 @@ export class TileIndex {
 
     const [group, key] = this.slotOf(occupant);
     const grouped =
-      this.entries.get(group) ?? new Map<SubRegionId | EntityId, Entry>();
+      this.entries.get(group) ?? new Map<SubTileId | EntityId, Entry>();
     this.entries.set(group, grouped.set(key, entry));
     for (const tile of entry.tiles) {
       const sharing = this.tiles.get(tile) ?? new Set<Entry>();
@@ -142,11 +137,9 @@ export class TileIndex {
     );
   }
 
-  private slotOf(
-    occupant: Occupant
-  ): [RegionId, SubRegionId] | [null, EntityId] {
+  private slotOf(occupant: Occupant): [RegionId, SubTileId] | [null, EntityId] {
     return occupant.domain === "structure"
-      ? [occupant.regionId, occupant.subRegionId]
+      ? [occupant.regionId, occupant.subTileId]
       : [null, occupant.id];
   }
 }

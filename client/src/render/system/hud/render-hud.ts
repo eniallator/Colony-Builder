@@ -71,7 +71,7 @@ export const footPosOf = (
     case "structure": {
       const worldPos = world.structures.optGetStructure(
         target.regionId,
-        target.subRegionId
+        target.subTileId
       )?.worldPos;
       return worldPos != null ? Vector.create(...worldPos) : undefined;
     }

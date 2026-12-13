@@ -5,7 +5,8 @@ import { defaultDataConfig } from "../../config/index.ts";
 import { TILE_BOUNDS } from "../../geometry/bounds/index.ts";
 import { unsafeEntityId } from "../entity/id.ts";
 import { World } from "../world.ts";
-import { regionPosToId, subRegionPosToId } from "./region.ts";
+import { regionPosToId } from "./region.ts";
+import { subTilePosToId } from "./sub-tile.ts";
 import { TileIndex, type Occupant } from "./tile-index.ts";
 import { entityComponents } from "#test/entity";
 
@@ -17,7 +18,7 @@ const entity: Occupant = { domain: "entity", id: unsafeEntityId(1) };
 const structure: Occupant = {
   domain: "structure",
   regionId: origin,
-  subRegionId: subRegionPosToId(0, 0),
+  subTileId: subTilePosToId(0, 0),
 };
 
 const here = Vector.create(2.5, 3.5);

@@ -2,9 +2,9 @@ import {
   getDataConfig,
   regionIdToPos,
   regionToWorldPos,
-  relativePosToSubRegionPos,
+  relativePosToSubTilePos,
   structureBoundsOf,
-  subRegionPosToId,
+  subTilePosToId,
   tileToId,
   type Biome,
   type RegionId,
@@ -68,8 +68,8 @@ const generateStructures = (
     );
     // Its centre is picked so that all of it stays on the tile.
     structures.set(
-      subRegionPosToId(
-        ...relativePosToSubRegionPos(
+      subTilePosToId(
+        ...relativePosToSubTilePos(
           dx + width / 2 + offsetX * Math.max(0, 1 - width),
           dy + height / 2 + offsetY * Math.max(0, 1 - height)
         )

@@ -44,7 +44,7 @@ export const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
   const { entity, task, world, time } = ctx;
   const structure = world.structures.optGetStructure(
     task.regionId,
-    task.subRegionId
+    task.subTileId
   );
   if (structure == null) return { done: true };
 
@@ -60,7 +60,7 @@ export const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
         addItemToInventory(into, rollDrop(drop));
       });
     }
-    world.structures.deleteStructure(task.regionId, task.subRegionId);
+    world.structures.deleteStructure(task.regionId, task.subTileId);
   }
   return result;
 };

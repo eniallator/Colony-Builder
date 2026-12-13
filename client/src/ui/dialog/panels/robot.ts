@@ -69,9 +69,9 @@ export const describeTask = (
     }
 
     case "gatherStructure": {
-      const { regionId, subRegionId } = task;
-      const structure = world.structures.optGetStructure(regionId, subRegionId);
-      const position = regionIdsToWorldPos(regionId, subRegionId);
+      const { regionId, subTileId } = task;
+      const structure = world.structures.optGetStructure(regionId, subTileId);
+      const position = regionIdsToWorldPos(regionId, subTileId);
       return ["Gather", placed(structure?.type ?? "structure", position)];
     }
 

@@ -10,7 +10,7 @@
     "@colony-builder/server-core": "workspace:*",
     "@colony-builder/shared": "workspace:*",
     "niall-utils": "^4.2.0",
-    "vectyped": "^2.0.0",
+    "vectyped": "^2.0.1",
     "ws": "^8.23.2"
   },
   "devDependencies": {

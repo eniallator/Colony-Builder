@@ -51,11 +51,11 @@ export const gatherableAt = (
         : null;
 
     case "structure": {
-      const { type, regionId, subRegionId } = target;
+      const { type, regionId, subTileId } = target;
       return drops.structures.has(type)
         ? {
             title: localisation.structures[type],
-            task: { type: "gatherStructure", regionId, subRegionId },
+            task: { type: "gatherStructure", regionId, subTileId },
           }
         : null;
     }

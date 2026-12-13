@@ -122,11 +122,11 @@ const structureAt = (
   data: StructureData = structure
 ) => {
   world.structures.addStructureAt(x, y, data);
-  const [regionId, subRegionId] = worldPosToRegionIds(x, y);
+  const [regionId, subTileId] = worldPosToRegionIds(x, y);
   const worldPos =
-    world.structures.optGetStructure(regionId, subRegionId)?.worldPos ??
+    world.structures.optGetStructure(regionId, subTileId)?.worldPos ??
     raise(new Error("Structure was not added"));
-  return { regionId, subRegionId, pos: Vector.create(...worldPos) };
+  return { regionId, subTileId, pos: Vector.create(...worldPos) };
 };
 
 const beltData = {
@@ -451,7 +451,7 @@ describe("renderAboveGround", () => {
 
     describe("gathering", () => {
       const target = here.copy();
-      const [regionId, subRegionId] = worldPosToRegionIds(30, 40);
+      const [regionId, subTileId] = worldPosToRegionIds(30, 40);
       const spriteOfTask = (task: Task | undefined) => {
         const world = new World();
         const id = createRobot(world, here.copy(), task ? [task] : []);
@@ -474,7 +474,7 @@ describe("renderAboveGround", () => {
         const { name } = spriteOfTask({
           type: "gatherStructure",
           regionId,
-          subRegionId,
+          subTileId,
           endsAt: 1,
         });
 
@@ -865,7 +865,7 @@ describe("renderAboveGround", () => {
 
     it("targets the structure clicked, and says where in the world", () => {
       const world = new World();
-      const { pos, regionId, subRegionId } = structureAt(world, 30, 40);
+      const { pos, regionId, subTileId } = structureAt(world, 30, 40);
 
       // The middle of the sprite, a tile above the ground line.
       const details = clickAt(world, pos, [middleX, middleY - PX_PER_TILE]);
@@ -875,7 +875,7 @@ describe("renderAboveGround", () => {
         domain: "structure",
         type: structure.type,
         regionId,
-        subRegionId,
+        subTileId,
       });
       expect(details.worldPos?.toArray()).toEqual([pos.x(), pos.y() - 1]);
     });
@@ -913,11 +913,11 @@ describe("renderAboveGround", () => {
 
       expect(nearBack.target).toMatchObject({
         domain: "structure",
-        subRegionId: back.subRegionId,
+        subTileId: back.subTileId,
       });
       expect(nearFront.target).toMatchObject({
         domain: "structure",
-        subRegionId: front.subRegionId,
+        subTileId: front.subTileId,
       });
     });
 

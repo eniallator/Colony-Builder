@@ -19,7 +19,7 @@ import { currentTask, taskAnimation } from "./task-animation.ts";
 const recipe = findRecipeId();
 const [itemType] = itemTypes;
 const active: Process = { type: "active", recipe, progress: 0.5 };
-const [regionId, subRegionId] = worldPosToRegionIds(3, 4);
+const [regionId, subTileId] = worldPosToRegionIds(3, 4);
 const here = Vector.zero(2);
 
 const swing: Task = {
@@ -53,11 +53,11 @@ describe("currentTask", () => {
 describe("taskAnimation on gathering", () => {
   const started: Task[] = [
     swing,
-    { type: "gatherStructure", regionId, subRegionId, endsAt: 10 },
+    { type: "gatherStructure", regionId, subTileId, endsAt: 10 },
   ];
   const notStarted: Task[] = [
     { type: "gatherTile", target: Vector.create(3, 4) },
-    { type: "gatherStructure", regionId, subRegionId },
+    { type: "gatherStructure", regionId, subTileId },
   ];
 
   it.each(started)("gathers once a $type's swing has started", task => {

@@ -6,11 +6,5 @@ packages:
 allowBuilds:
   vectyped: false
 minimumReleaseAgeExclude:
-  - "@babel/core@8.1.7"
-  - "@babel/generator@8.1.7"
-  - "@babel/helper-globals@8.1.7"
-  - "@babel/helpers@8.1.7"
-  - "@babel/parser@8.1.7"
-  - "@babel/traverse@8.1.7"
-  - niall-utils@4.1.1 || 4.2.0
-  - vectyped@2.0.0
+  - niall-utils@4.2.0
+  - vectyped@2.0.1

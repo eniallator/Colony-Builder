@@ -23,7 +23,7 @@ export const defaultDataConfig: DataConfig = {
   time: { tps: 20, maxDelta: 1 / 10 },
   world: {
     regionSideLength: 16,
-    subRegionSideLength: 16,
+    subTileSideLength: 16,
     loadedSideLength: 16,
     unloadedSideLength: 20,
   },
