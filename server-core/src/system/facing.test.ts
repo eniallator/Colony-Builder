@@ -1,8 +1,8 @@
 import {
   createItem,
   createRobot,
-  facingDirOf,
   FACINGS,
+  facingToVec,
   itemTypes,
   World,
 } from "@colony-builder/shared";
@@ -48,24 +48,24 @@ describe("facingSystem", () => {
   it.each(FACINGS)("faces %s after moving that way", dir => {
     const { moveBy, facing } = seen();
 
-    moveBy(facingDirOf[dir]);
+    moveBy(facingToVec[dir]);
 
     expect(facing()).toBe(dir);
   });
 
   it("measures each move from where the entity was last", () => {
     const { moveBy, facing } = seen();
-    moveBy(facingDirOf.right.copy().multiply(3));
+    moveBy(facingToVec.right.copy().multiply(3));
 
     // Still to the right of where it started.
-    moveBy(facingDirOf.left);
+    moveBy(facingToVec.left);
 
     expect(facing()).toBe("left");
   });
 
   it("keeps the facing of an entity which changed without moving", () => {
     const { world, id, moveBy, facing, tick } = seen();
-    moveBy(facingDirOf.left);
+    moveBy(facingToVec.left);
 
     world.entities.add(id, "inventory", { items: {} });
     tick();
@@ -76,7 +76,7 @@ describe("facingSystem", () => {
   it("does not turn an entity which isn't dirty", () => {
     const { world, id, facing, tick } = seen();
     // Moved without being marked as changed.
-    world.entities.get(id, "position").add(facingDirOf.left);
+    world.entities.get(id, "position").add(facingToVec.left);
 
     expect(tick()).toEqual([]);
     expect(facing()).toBe("down");

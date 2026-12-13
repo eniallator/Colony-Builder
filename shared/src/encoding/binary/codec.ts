@@ -95,12 +95,12 @@ const precisionMax = typedFromEntries<Record<Precision, number>>(
   ])
 );
 
-export const chooseUIntCod = (value: number): BinaryCodec<number> =>
+export const uIntChoose = (value: number): BinaryCodec<number> =>
   codNumber[
     value <= precisionMax.u8 ? "u8" : value <= precisionMax.u16 ? "u16" : "u32"
   ];
 
-export const codBoolean = codTransform(codNumber.u8, v => !!v, Number);
+export const codBoolean = codTransform(codNumber.u8, Boolean, Number);
 
 export const codUInt = (precision: Precision): BinaryCodec<number> => ({
   size: value => codNumber[precision].size(value),
@@ -189,7 +189,7 @@ export const codOneOf = <
   precision?: Precision
 ): BinaryCodec<T[number]> => {
   const cod =
-    precision != null ? codUInt(precision) : chooseUIntCod(values.length);
+    precision != null ? codUInt(precision) : uIntChoose(values.length);
 
   return {
     size: () => cod.size(0),
@@ -209,7 +209,7 @@ export const codUnionOf = <const T extends CodecValue>(
   codecs: readonly BinaryCodec<T>[],
   variantOf: (value: T) => number
 ): BinaryCodec<T> => {
-  const tag = chooseUIntCod(codecs.length - 1);
+  const tag = uIntChoose(codecs.length - 1);
   const variant = (value: T) => {
     const index = variantOf(value);
     const codec =

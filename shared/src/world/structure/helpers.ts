@@ -2,7 +2,7 @@ import type { Vector } from "vectyped";
 
 import { getDataConfig } from "../../config/index.ts";
 import type { Bounds } from "../../geometry/bounds/index.ts";
-import { facingDirOf, type Facing } from "../../geometry/facing.ts";
+import { facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
 
 export const conveyorLengthToTiles = (length: number): number =>
@@ -16,7 +16,7 @@ export const conveyorHead = (
   position
     .copy()
     .sub(
-      facingDirOf[facing]
+      facingToVec[facing]
         .copy()
         .multiply((conveyorLengthToTiles(length) - 1) / 2)
     );
@@ -30,7 +30,7 @@ export const conveyorSpan = (
 ): { position: Vector<2>; bounds: Bounds } => ({
   position: head
     .copy()
-    .add(facingDirOf[facing].copy().multiply((from + to - 1) / 2)),
+    .add(facingToVec[facing].copy().multiply((from + to - 1) / 2)),
   bounds: structureBoundsOf("conveyor", {
     facing,
     length: (to - from) * getDataConfig().world.subRegionSideLength,
@@ -46,7 +46,7 @@ const boundsByType: {
   fern: () => getDataConfig().structures.bounds.fern,
   conveyor: ({ facing, length }) => {
     const tiles = conveyorLengthToTiles(length);
-    return facingDirOf[facing].x() !== 0
+    return facingToVec[facing].x() !== 0
       ? { width: tiles, height: 1 }
       : { width: 1, height: tiles };
   },
@@ -63,7 +63,7 @@ export const splitConveyor = (
   tiles: number
 ): { worldPos: [x: number, y: number]; data: ConveyorData }[] => {
   const { regionSideLength, subRegionSideLength } = getDataConfig().world;
-  const horizontal = facingDirOf[facing].x() !== 0;
+  const horizontal = facingToVec[facing].x() !== 0;
 
   // Pieces as `[start, length]` along the belt's axis, in tiles.
   const cut = (

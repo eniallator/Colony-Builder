@@ -10,12 +10,9 @@ export type Facing = (typeof FACINGS)[number];
 
 export const encFacing = encOneOf(FACINGS);
 
-export const facingDirOf: Record<Facing, Vector<2>> = {
-  up: Vector.UP,
-  down: Vector.DOWN,
-  left: Vector.LEFT,
-  right: Vector.RIGHT,
-};
+export const facingToVec = Object.fromEntries(
+  FACINGS.map(f => [f, Vector[f.toUpperCase() as Uppercase<Facing>]])
+) as Record<Facing, Vector<2>>;
 
 /** How many clockwise quarter turns take right round to `facing`. */
 export const turnsOf = (facing: Facing): number => FACINGS.indexOf(facing);
@@ -30,6 +27,6 @@ const DELTA_MULTIPLIER = 1 / Math.sqrt(2);
 export const facingOf = (delta: Vector<2>): Facing | undefined => {
   const facingMin = delta.getMagnitude() * DELTA_MULTIPLIER - FACING_EPSILON;
   return facingMin > 0
-    ? FACINGS.find(facing => delta.dot(facingDirOf[facing]) >= facingMin)
+    ? FACINGS.find(facing => delta.dot(facingToVec[facing]) >= facingMin)
     : undefined;
 };

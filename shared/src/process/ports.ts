@@ -2,7 +2,7 @@ import { typedKeys } from "niall-utils/data";
 import { Vector } from "vectyped";
 
 import type { Bounds } from "../geometry/bounds/types.ts";
-import { facingDirOf, turnsOf, type Facing } from "../geometry/facing.ts";
+import { facingToVec, turnsOf, type Facing } from "../geometry/facing.ts";
 import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 
@@ -35,7 +35,7 @@ export const portsOf = (
   return {
     input: turn(Vector.create(0.5 - width / 2, 0.5 - height / 2)),
     output: turn(Vector.create(width / 2 - 0.5, 0.5 - height / 2)).add(
-      facingDirOf[facing]
+      facingToVec[facing]
     ),
   };
 };

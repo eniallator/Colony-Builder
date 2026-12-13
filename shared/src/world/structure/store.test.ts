@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { facingDirOf, FACINGS } from "../../geometry/facing.ts";
+import { FACINGS, facingToVec } from "../../geometry/facing.ts";
 import {
   regionPosToId,
   subRegionPosToId,
@@ -230,7 +230,7 @@ describe("StructureStore", () => {
 
   describe("structureAt", () => {
     const length = 3;
-    const horizontal = facingDirOf[facing].x() !== 0;
+    const horizontal = facingToVec[facing].x() !== 0;
     // A point `along` tiles down the belt's axis and `across` it, from `start`.
     const from = (
       start: number,

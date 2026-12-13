@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
 import { posToCornerPos, type Bounds } from "../../geometry/bounds/index.ts";
-import { facingDirOf, FACINGS, type Facing } from "../../geometry/facing.ts";
+import { FACINGS, facingToVec, type Facing } from "../../geometry/facing.ts";
 import {
   conveyorHead,
   conveyorSpan,
@@ -19,7 +19,7 @@ const belt = (facing: Facing, tiles: number): ConveyorData => ({
   length: stepsOf(tiles),
 });
 
-const isHorizontal = (facing: Facing) => facingDirOf[facing].x() !== 0;
+const isHorizontal = (facing: Facing) => facingToVec[facing].x() !== 0;
 
 // Where a position along and across a belt's axis is in the world.
 const worldPosOf = (
@@ -60,7 +60,7 @@ describe("conveyorHead", () => {
     const head = conveyorHead(position, data);
 
     for (let tile = 0; tile < tiles; tile++) {
-      const point = head.copy().add(facingDirOf[facing].copy().multiply(tile));
+      const point = head.copy().add(facingToVec[facing].copy().multiply(tile));
       const bounds = structureBoundsOf("conveyor", data);
       expect(covers({ position, bounds }, point)).toBe(true);
     }
@@ -83,7 +83,7 @@ describe("conveyorSpan", () => {
     const head = conveyorHead(position, belt(facing, tiles));
     const span = conveyorSpan(head, facing, 1, tiles - 1);
     const at = (tile: number) =>
-      head.copy().add(facingDirOf[facing].copy().multiply(tile));
+      head.copy().add(facingToVec[facing].copy().multiply(tile));
 
     expect(covers(span, at(0))).toBe(false);
     expect(covers(span, at(1))).toBe(true);

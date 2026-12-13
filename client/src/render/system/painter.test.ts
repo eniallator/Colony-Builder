@@ -1,6 +1,6 @@
 import {
   defaultDataConfig,
-  facingDirOf,
+  facingToVec,
   type ConveyorData,
   type Facing,
 } from "@colony-builder/shared";
@@ -414,7 +414,7 @@ describe("paintConveyor", () => {
   ): { worldPos: [number, number]; data: ConveyorData } => ({
     // Its centre, so its first tile is centred on (10, 5).
     worldPos: Vector.create(10, 5)
-      .add(facingDirOf[facing].copy().multiply((tiles - 1) / 2))
+      .add(facingToVec[facing].copy().multiply((tiles - 1) / 2))
       .toArray(),
     data: { facing, length: tiles * defaultDataConfig.world.regionSideLength },
   });

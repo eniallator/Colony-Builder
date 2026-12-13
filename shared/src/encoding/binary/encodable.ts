@@ -25,7 +25,6 @@ import { Vector } from "vectyped";
 
 import type { Encodable } from "../format.ts";
 import {
-  chooseUIntCod,
   codArrayOf,
   codBoolean,
   codExact,
@@ -41,6 +40,7 @@ import {
   codTransform,
   codTupleOf,
   codUnionOf,
+  uIntChoose,
   type BinaryCodec,
   type CodecValue,
   type NumberCodec,
@@ -138,7 +138,7 @@ export const encNumber: {
   type === "uChoose"
     ? binaryEncodable(
         isIntegerIn(0, value as number),
-        chooseUIntCod(value as number)
+        uIntChoose(value as number)
       )
     : binaryEncodable(numberGuards[type], codNumber[type]);
 

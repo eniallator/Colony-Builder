@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  chooseUIntCod,
   codArrayOf,
   codBoolean,
   codExact,
@@ -19,6 +18,7 @@ import {
   codTupleOf,
   codUInt,
   codUnionOf,
+  uIntChoose,
   type BinaryCodec,
   type CodecValue,
 } from "./codec.ts";
@@ -147,7 +147,7 @@ describe("chooseUIntCod", () => {
     [65535, codNumber.u16],
     [65536, codNumber.u32],
   ])("picks the narrowest codec for %i", (value, expected) => {
-    expect(chooseUIntCod(value)).toBe(expected);
+    expect(uIntChoose(value)).toBe(expected);
   });
 });
 

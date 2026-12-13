@@ -1,7 +1,7 @@
 import {
   defaultDataConfig,
-  facingDirOf,
   FACINGS,
+  facingToVec,
   StructureStore,
   TileIndex,
   type ConveyorData,
@@ -18,7 +18,7 @@ const belt = (facing: Facing, tiles: number): ConveyorData => ({
 });
 
 const perpendicularsOf = (facing: Facing) =>
-  FACINGS.filter(other => facingDirOf[other].dot(facingDirOf[facing]) === 0);
+  FACINGS.filter(other => facingToVec[other].dot(facingToVec[facing]) === 0);
 
 describe("conveyorBend", () => {
   const head = Vector.create(
@@ -31,7 +31,7 @@ describe("conveyorBend", () => {
   const centreOf = (facing: Facing, anchor: Vector<2>, length: number) =>
     anchor
       .copy()
-      .add(facingDirOf[facing].copy().multiply((length - 1) / 2))
+      .add(facingToVec[facing].copy().multiply((length - 1) / 2))
       .toArray();
 
   const storeWith = (...belts: [Facing, Vector<2>, number][]) => {
@@ -56,7 +56,7 @@ describe("conveyorBend", () => {
     feeding: Facing
   ): [Facing, Vector<2>, number] => [
     feeding,
-    head.copy().sub(facingDirOf[feeding].copy().multiply(tiles)),
+    head.copy().sub(facingToVec[feeding].copy().multiply(tiles)),
     tiles,
   ];
 
@@ -126,7 +126,7 @@ describe("conveyorBend", () => {
     const [feeding, anchor, length] = feederInto(facing, side ?? facing);
     const store = storeWith(
       [facing, head, tiles],
-      [feeding, anchor.sub(facingDirOf[feeding]), length]
+      [feeding, anchor.sub(facingToVec[feeding]), length]
     );
 
     expect(conveyorBend(store, headOf(facing))).toBeNull();
@@ -136,12 +136,12 @@ describe("conveyorBend", () => {
     "ignores a belt behind it facing against it (%s)",
     facing => {
       const against = FACINGS.find(
-        other => facingDirOf[other].dot(facingDirOf[facing]) < 0
+        other => facingToVec[other].dot(facingToVec[facing]) < 0
       );
       const store = storeWith(
         [facing, head, tiles],
         // One tile, in the tile directly behind the head.
-        [against ?? facing, head.copy().sub(facingDirOf[facing]), 1]
+        [against ?? facing, head.copy().sub(facingToVec[facing]), 1]
       );
 
       expect(conveyorBend(store, headOf(facing))).toBeNull();

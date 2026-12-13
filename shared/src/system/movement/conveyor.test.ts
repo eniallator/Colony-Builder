@@ -2,7 +2,7 @@ import { Vector } from "vectyped";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { facingDirOf, type Facing } from "../../geometry/facing.ts";
+import { facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { EntityId } from "../../world/entity/id.ts";
 import { World } from "../../world/index.ts";
 import { conveyorMovementSystem } from "./conveyor.ts";
@@ -19,7 +19,7 @@ const addBelt = (
 ) => {
   const tiles = length / defaultDataConfig.world.subRegionSideLength;
   const [x, y] = Vector.create(...head)
-    .add(facingDirOf[facing].copy().multiply((tiles - 1) / 2))
+    .add(facingToVec[facing].copy().multiply((tiles - 1) / 2))
     .toArray();
   world.structures.addStructureAt(x, y, {
     type: "conveyor",
@@ -47,7 +47,7 @@ describe("conveyorMovementSystem", () => {
         down: [8.5, 0.5],
         up: [8.5, 15.5],
       };
-      const [dx, dy] = facingDirOf[facing].toArray();
+      const [dx, dy] = facingToVec[facing].toArray();
       const world = new World();
       addBelt(world, starts[facing], facing);
       const id = spawnConveyable(world, Vector.create(8.5, 8.5));

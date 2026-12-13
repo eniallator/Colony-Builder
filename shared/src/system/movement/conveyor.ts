@@ -1,7 +1,7 @@
 import { Vector } from "vectyped";
 
 import { getDataConfig } from "../../config/index.ts";
-import { facingDirOf, facingOf } from "../../geometry/facing.ts";
+import { facingOf, facingToVec } from "../../geometry/facing.ts";
 import { conveyorHead } from "../../world/structure/helpers.ts";
 import type { System } from "../types.ts";
 
@@ -26,7 +26,7 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
     if (belt == null) continue;
 
     const { facing } = belt.data;
-    const direction = facingDirOf[facing];
+    const direction = facingToVec[facing];
     const toCenter = conveyorHead(Vector.create(...belt.worldPos), belt.data)
       .sub(position)
       .map((n, i) => (direction.valueOf(i) === 0 ? n : 0));
