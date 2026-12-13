@@ -1,8 +1,10 @@
-import type { Tagged } from "niall-utils/core";
-import { positiveMod } from "niall-utils/math";
+import { unsafeTag, type Tagged } from "niall-utils/core";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
 import { encNumber, encTransform, encTupleOf } from "../../encoding/index.ts";
+import type { Pos } from "../../geometry/index.ts";
 import { I32_BITS, packPos, unpackPos } from "./pack.ts";
 import {
   relativePosToSubTilePos,
@@ -15,74 +17,64 @@ import {
 // Two i32 region coordinates packed into one u64: `x` in the high 32 bits, `y` in the low 32.
 export type RegionId = Tagged<bigint, "RegionId">;
 
+/** A position counted in regions. */
+export type RegionPos = Tagged<Pos, "RegionPos">;
+export const unsafeRegionPos = unsafeTag<RegionPos>();
+
 const U64_LIMIT = 1n << 64n;
 
-export const regionIdToPos = (id: RegionId): [x: number, y: number] =>
-  unpackPos(id, I32_BITS);
+export const regionIdToPos = (id: RegionId): RegionPos =>
+  unsafeRegionPos(unpackPos(id, I32_BITS));
 
-export const regionPosToId = (x: number, y: number): RegionId =>
+export const regionPosToId = ([x, y]: RegionPos): RegionId =>
   packPos(x, y, I32_BITS) as RegionId;
 
 export const encRegionId = encTransform(
   encTupleOf(encNumber("i32"), encNumber("i32")),
   (value): value is RegionId =>
     typeof value === "bigint" && value >= 0n && value < U64_LIMIT,
-  ([x, y]) => regionPosToId(x, y),
-  regionIdToPos
+  pos => regionPosToId(unsafeRegionPos(pos)),
+  id => unpackPos(id, I32_BITS)
 );
 
-export const worldToRegionPos = (
-  worldX: number,
-  worldY: number
-): [regionX: number, regionY: number] => {
-  const { regionSideLength } = getDataConfig().world;
-  return [
-    Math.floor(worldX / regionSideLength),
-    Math.floor(worldY / regionSideLength),
-  ];
-};
+export const worldToRegionPos = (pos: Pos): RegionPos =>
+  pipe(
+    pos,
+    vector.divide(getDataConfig().world.regionSideLength),
+    vector.floor,
+    unsafeRegionPos
+  );
 
-export const regionToWorldPos = (
-  regionX: number,
-  regionY: number
-): [worldX: number, worldY: number] => {
-  const { regionSideLength } = getDataConfig().world;
-  return [regionX * regionSideLength, regionY * regionSideLength];
-};
+export const regionToWorldPos = (pos: RegionPos): Pos =>
+  vector.multiply(pos, getDataConfig().world.regionSideLength);
 
 export const regionsAround = (
-  centerX: number,
-  centerY: number,
+  center: RegionPos,
   sideLength: number
 ): RegionId[] =>
   Array.from({ length: sideLength ** 2 }, (_, i) =>
     regionPosToId(
-      Math.floor(centerX - sideLength / 2 + Math.floor(i / sideLength)),
-      Math.floor(centerY - sideLength / 2 + (i % sideLength))
+      pipe(
+        center,
+        vector.sub(sideLength / 2),
+        vector.add([Math.floor(i / sideLength), i % sideLength]),
+        vector.floor
+      )
     )
   );
 
-export const worldPosToRegionIds = (
-  worldX: number,
-  worldY: number
-): [RegionId, SubTileId] => {
-  const { regionSideLength } = getDataConfig().world;
-  return [
-    regionPosToId(...worldToRegionPos(worldX, worldY)),
-    subTilePosToId(
-      ...relativePosToSubTilePos(
-        positiveMod(worldX, regionSideLength),
-        positiveMod(worldY, regionSideLength)
-      )
-    ),
-  ];
-};
+export const worldPosToRegionIds = (pos: Pos): [RegionId, SubTileId] => [
+  regionPosToId(worldToRegionPos(pos)),
+  pipe(
+    pos,
+    vector.positiveMod(getDataConfig().world.regionSideLength),
+    relativePosToSubTilePos,
+    subTilePosToId
+  ),
+];
 
-export const regionIdsToWorldPos = (
-  reg: RegionId,
-  sub: SubTileId
-): [worldX: number, worldY: number] => {
-  const [regionX, regionY] = regionToWorldPos(...regionIdToPos(reg));
-  const [relX, relY] = subTilePosToRelativePos(...subTileIdToPos(sub));
-  return [regionX + relX, regionY + relY];
-};
+export const regionIdsToWorldPos = (reg: RegionId, sub: SubTileId): Pos =>
+  vector.add(
+    regionToWorldPos(regionIdToPos(reg)),
+    subTilePosToRelativePos(subTileIdToPos(sub))
+  );

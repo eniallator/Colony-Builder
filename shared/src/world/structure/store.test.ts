@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
 import { FACINGS, facingToVec } from "../../geometry/facing.ts";
-import { regionPosToId, worldPosToRegionIds } from "../space/region.ts";
-import { subTilePosToId } from "../space/sub-tile.ts";
+import {
+  regionPosToId,
+  unsafeRegionPos,
+  worldPosToRegionIds,
+} from "../space/region.ts";
+import { subTilePosToId, unsafeSubTilePos } from "../space/sub-tile.ts";
 import { TileIndex } from "../space/tile-index.ts";
 import { StructureStore } from "./store.ts";
 import type { RegionStructures, StructureData } from "./types.ts";
@@ -17,13 +21,18 @@ const belt = (tiles: number): StructureData => ({
   data: { facing, length: tiles * defaultDataConfig.world.regionSideLength },
 });
 
-const origin = regionPosToId(0, 0);
-const other = regionPosToId(-1, 2);
+const origin = regionPosToId(unsafeRegionPos([0, 0]));
+const other = regionPosToId(unsafeRegionPos([-1, 2]));
 
 const regionWith = (
   ...entries: [x: number, y: number, data: StructureData][]
 ): RegionStructures =>
-  new Map(entries.map(([x, y, data]) => [subTilePosToId(x, y), data]));
+  new Map(
+    entries.map(([x, y, data]) => [
+      subTilePosToId(unsafeSubTilePos([x, y])),
+      data,
+    ])
+  );
 
 describe("StructureStore", () => {
   describe("add / optGet / get", () => {
@@ -55,7 +64,9 @@ describe("StructureStore", () => {
 
     it("throws from get when there is no region", () => {
       expect(() =>
-        new StructureStore(new TileIndex()).get(regionPosToId(3, -4))
+        new StructureStore(new TileIndex()).get(
+          regionPosToId(unsafeRegionPos([3, -4]))
+        )
       ).toThrow("No region exists at 3,-4");
     });
   });
@@ -73,7 +84,7 @@ describe("StructureStore", () => {
   describe("addStructure", () => {
     it("puts a structure at a region and sub-tile id", () => {
       const store = new StructureStore(new TileIndex());
-      const sub = subTilePosToId(1, 2);
+      const sub = subTilePosToId(unsafeSubTilePos([1, 2]));
       store.addStructure(other, sub, structure);
 
       expect(store.get(other).get(sub)).toBe(structure);
@@ -82,7 +93,11 @@ describe("StructureStore", () => {
     it("adds to a region that already has structures", () => {
       const store = new StructureStore(new TileIndex());
       store.add(origin, regionWith([0, 0, structure]));
-      store.addStructure(origin, subTilePosToId(1, 1), otherStructure);
+      store.addStructure(
+        origin,
+        subTilePosToId(unsafeSubTilePos([1, 1])),
+        otherStructure
+      );
 
       expect(store.get(origin).size).toBe(2);
     });
@@ -97,7 +112,9 @@ describe("StructureStore", () => {
         structure
       );
 
-      expect(store.optGet(regionPosToId(-1, -2))?.size).toBe(1);
+      expect(store.optGet(regionPosToId(unsafeRegionPos([-1, -2])))?.size).toBe(
+        1
+      );
     });
   });
 
@@ -107,7 +124,7 @@ describe("StructureStore", () => {
       const [x, y] = [defaultDataConfig.world.regionSideLength + 2.5, 4];
       store.addStructureAt(x, y, structure);
 
-      const [region, sub] = worldPosToRegionIds(x, y);
+      const [region, sub] = worldPosToRegionIds([x, y]);
       expect(store.optGetStructure(region, sub)).toEqual({
         ...structure,
         worldPos: [x, y],
@@ -120,10 +137,10 @@ describe("StructureStore", () => {
       store.add(origin, regionWith([1, 1, structure]));
 
       expect(
-        store.optGetStructure(origin, subTilePosToId(2, 2))
+        store.optGetStructure(origin, subTilePosToId(unsafeSubTilePos([2, 2])))
       ).toBeUndefined();
       expect(
-        store.optGetStructure(other, subTilePosToId(1, 1))
+        store.optGetStructure(other, subTilePosToId(unsafeSubTilePos([1, 1])))
       ).toBeUndefined();
     });
   });
@@ -152,8 +169,8 @@ describe("StructureStore", () => {
         2 * defaultDataConfig.world.regionSideLength
       );
 
-      const [nearRegion, nearSub] = worldPosToRegionIds(...near);
-      const [behindRegion, behindSub] = worldPosToRegionIds(...behind);
+      const [nearRegion, nearSub] = worldPosToRegionIds(near);
+      const [behindRegion, behindSub] = worldPosToRegionIds(behind);
       expect(found).toHaveLength(2);
       expect(found).toContainEqual({
         ...structure,
@@ -246,7 +263,7 @@ describe("StructureStore", () => {
     };
 
     it("finds the belt covering a position, with where it is", () => {
-      const [regionId, subTileId] = worldPosToRegionIds(...centre(1));
+      const [regionId, subTileId] = worldPosToRegionIds(centre(1));
 
       expect(
         storeWithBelt().structureAt(...from(1, length - 0.5), "conveyor")
@@ -285,7 +302,7 @@ describe("StructureStore", () => {
       store.addStructureAt(...middle, { type: "conveyor", data });
 
       expect(
-        store.optGetStructure(...worldPosToRegionIds(...middle))?.worldPos
+        store.optGetStructure(...worldPosToRegionIds(middle))?.worldPos
       ).toEqual(middle);
     });
 
@@ -303,7 +320,7 @@ describe("StructureStore", () => {
 
     it("finds nothing of a structure taken from its region's map", () => {
       const store = storeWithBelt();
-      const [regionId, subTileId] = worldPosToRegionIds(...centre(1));
+      const [regionId, subTileId] = worldPosToRegionIds(centre(1));
       store.get(regionId).delete(subTileId);
 
       expect(store.structureAt(...from(1, 0))).toBeNull();
@@ -311,7 +328,7 @@ describe("StructureStore", () => {
 
     it("forgets a structure which is deleted", () => {
       const store = storeWithBelt();
-      store.deleteStructure(...worldPosToRegionIds(...centre(1)));
+      store.deleteStructure(...worldPosToRegionIds(centre(1)));
 
       expect(store.structureAt(...from(1, 0))).toBeNull();
     });
@@ -345,8 +362,12 @@ describe("StructureStore", () => {
       const store = new StructureStore(new TileIndex());
       store.add(origin, regionWith([1, 2, structure], [3, 4, otherStructure]));
 
-      expect(store.deleteStructure(origin, subTilePosToId(1, 2))).toBe(true);
-      expect(store.deleteStructure(origin, subTilePosToId(1, 2))).toBe(false);
+      expect(
+        store.deleteStructure(origin, subTilePosToId(unsafeSubTilePos([1, 2])))
+      ).toBe(true);
+      expect(
+        store.deleteStructure(origin, subTilePosToId(unsafeSubTilePos([1, 2])))
+      ).toBe(false);
       expect(store.get(origin).size).toBe(1);
     });
 
@@ -354,14 +375,14 @@ describe("StructureStore", () => {
       expect(
         new StructureStore(new TileIndex()).deleteStructure(
           origin,
-          subTilePosToId(1, 2)
+          subTilePosToId(unsafeSubTilePos([1, 2]))
         )
       ).toBe(false);
     });
   });
 
   describe("dirty regions", () => {
-    const sub = subTilePosToId(1, 2);
+    const sub = subTilePosToId(unsafeSubTilePos([1, 2]));
 
     const cleanStoreWith = (
       ...entries: [reg: typeof origin, structures: RegionStructures][]
@@ -455,7 +476,9 @@ describe("StructureStore", () => {
     it("marks nothing dirty when deleting a structure that is not there", () => {
       const store = cleanStoreWith([origin, regionWith([1, 2, structure])]);
 
-      expect(store.deleteStructure(origin, subTilePosToId(9, 9))).toBe(false);
+      expect(
+        store.deleteStructure(origin, subTilePosToId(unsafeSubTilePos([9, 9])))
+      ).toBe(false);
       expect(store.deleteStructure(other, sub)).toBe(false);
       expect(store.flushDirtyRegions()).toEqual([]);
     });

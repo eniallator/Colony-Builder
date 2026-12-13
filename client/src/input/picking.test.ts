@@ -10,6 +10,7 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
   World,
   worldPosToRegionIds,
 } from "@colony-builder/shared";
@@ -54,7 +55,7 @@ const unknownTask = { type: "unknown" } as never;
 const worldOf = (tile: (typeof tiles)[number]) => {
   const world = new World();
   world.terrain.add(
-    regionPosToId(0, 0),
+    regionPosToId(unsafeRegionPos([0, 0])),
     Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
       tileToId(tile)
     )
@@ -110,7 +111,7 @@ describe("gatherableAt", () => {
   });
 
   it("gathers a structure", () => {
-    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
     const target = {
       domain: "structure",
       type: "tree",
@@ -130,7 +131,7 @@ describe("gatherableAt", () => {
   });
 
   it("gathers no structure which drops nothing", () => {
-    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
     const type =
       structureTypes.find(
         tpe => !defaultDataConfig.drops.structures.has(tpe)
@@ -236,7 +237,7 @@ describe("pickedTask", () => {
   });
 
   it("works nothing which can't process", () => {
-    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
     const structure: ClickableTarget = {
       domain: "structure",
       type: "tree",

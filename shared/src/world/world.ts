@@ -12,6 +12,7 @@ import {
   regionsAround,
   worldToRegionPos,
   type RegionId,
+  type RegionPos,
 } from "./space/region.ts";
 import { TileIndex } from "./space/tile-index.ts";
 import { StructureStore } from "./structure/store.ts";
@@ -53,7 +54,7 @@ export class World {
   indexEntities() {
     this.entityRegions = Map.groupBy(this.entityStore.query("position"), id =>
       regionPosToId(
-        ...worldToRegionPos(...this.entityStore.get(id, "position").toArray())
+        worldToRegionPos(this.entityStore.get(id, "position").toArray())
       )
     );
   }
@@ -65,7 +66,7 @@ export class World {
     componentNames: Exclude<ComponentName, "position">[] = []
   ): EntityId[] {
     const ids = regionsAround(
-      ...worldToRegionPos(worldX, worldY),
+      worldToRegionPos([worldX, worldY]),
       regionSideLength
     ).flatMap(id => this.entityRegions.get(id) ?? []);
 
@@ -93,7 +94,7 @@ export class World {
 
   loadWorld(x: number, y: number, generator: WorldGenerator): RegionId[] {
     const { loadedSideLength } = getDataConfig().world;
-    const ids = regionsAround(...worldToRegionPos(x, y), loadedSideLength);
+    const ids = regionsAround(worldToRegionPos([x, y]), loadedSideLength);
     for (const id of ids) {
       if (this.terrainStore.optGet(id) == null) {
         const { tiles, structures } = generator(id);
@@ -104,12 +105,11 @@ export class World {
     return ids;
   }
 
-  /** The `ids` whose region lies outside the square of regions centred on `x`, `y`. */
+  /** The `ids` whose region lies outside the square of regions centred on `center`. */
   private idsOutside<Id>(
     ids: MapIterator<Id>,
-    regionPosOf: (id: Id) => [regionX: number, regionY: number],
-    x: number,
-    y: number,
+    regionPosOf: (id: Id) => RegionPos,
+    [x, y]: RegionPos,
     sideLength: number
   ): Id[] {
     const half = sideLength / 2;
@@ -123,12 +123,11 @@ export class World {
       .toArray();
   }
 
-  unloadOutside(x: number, y: number, sideLength: number): RegionId[] {
+  unloadOutside(center: RegionPos, sideLength: number): RegionId[] {
     const unloaded = this.idsOutside(
       this.terrainStore.ids,
       regionIdToPos,
-      x,
-      y,
+      center,
       sideLength
     );
 
@@ -140,12 +139,11 @@ export class World {
     return unloaded;
   }
 
-  unloadEntitiesOutside(x: number, y: number, sideLength: number): EntityId[] {
+  unloadEntitiesOutside(center: RegionPos, sideLength: number): EntityId[] {
     const unloaded = this.idsOutside(
       this.entityStore.ids,
-      id => worldToRegionPos(...this.entityStore.get(id, "position").toArray()),
-      x,
-      y,
+      id => worldToRegionPos(this.entityStore.get(id, "position").toArray()),
+      center,
       sideLength
     );
 

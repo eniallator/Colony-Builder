@@ -102,7 +102,7 @@ export const frame = (
 
   if (playerPos != null) {
     const [firstReg, ...otherRegs] = world.unloadOutside(
-      ...worldToRegionPos(...playerPos.toArray()),
+      worldToRegionPos(playerPos.toArray()),
       unloadedSideLength
     );
     if (firstReg != null) {
@@ -110,7 +110,7 @@ export const frame = (
     }
 
     const [firstEnt, ...otherEnts] = world.unloadEntitiesOutside(
-      ...worldToRegionPos(...playerPos.toArray()),
+      worldToRegionPos(playerPos.toArray()),
       unloadedSideLength
     );
     if (firstEnt != null) {

@@ -3,6 +3,7 @@ import {
   regionIdToPos,
   regionPosToId,
   type RegionId,
+  type RegionPos,
   type World,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -10,6 +11,7 @@ import { typedRange } from "niall-utils/data";
 import { mapFilter } from "niall-utils/functional";
 import { positiveMod } from "niall-utils/math";
 import { getElement } from "niall-utils/ui";
+import { vector } from "vectyped/functional";
 
 import type { ClientSystem } from "../../../system.ts";
 import { artPxOf } from "../../../ui/ui-textures.ts";
@@ -146,10 +148,7 @@ const stateOf = (world: World): FogState => {
 const syncEdges = (world: World, state: FogState, kit: Kit): void => {
   const { regionSideLength: side } = getDataConfig().world;
   const reach = kit.veils.length;
-  const loaded = new Set<RegionId>();
-  for (const [rx, ry] of world.terrain.positions) {
-    loaded.add(regionPosToId(rx, ry));
-  }
+  const loaded = new Set<RegionId>(world.terrain.ids);
 
   const changed = loaded.symmetricDifference(state.regions);
   state.regions = loaded;
@@ -161,20 +160,22 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
     { length: 2 * regionReach + 1 },
     (_, i) => i - regionReach
   );
-  const affected = new Map<RegionId, [number, number]>();
+  const affected = new Map<RegionId, RegionPos>();
   for (const id of changed) {
-    const [rx, ry] = regionIdToPos(id);
+    const pos = regionIdToPos(id);
     for (const dx of steps) {
       for (const dy of steps) {
-        affected.set(regionPosToId(rx + dx, ry + dy), [rx + dx, ry + dy]);
+        const near = vector.add(pos, [dx, dy]);
+        affected.set(regionPosToId(near), near);
       }
     }
   }
 
-  const isNearUnloaded = (rx: number, ry: number) =>
+  const isNearUnloaded = (pos: RegionPos) =>
     steps.some(dx =>
       steps.some(
-        dy => world.terrain.optGet(regionPosToId(rx + dx, ry + dy)) == null
+        dy =>
+          world.terrain.optGet(regionPosToId(vector.add(pos, [dx, dy]))) == null
       )
     );
   // Which veil a tile gets, thinnest first: the one for how near unloaded
@@ -186,10 +187,11 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
     return index < 0 ? undefined : reach - 1 - index;
   };
 
-  for (const [id, [rx, ry]] of affected) {
+  for (const [id, pos] of affected) {
     state.edges.delete(id);
-    if (!loaded.has(id) || !isNearUnloaded(rx, ry)) continue;
+    if (!loaded.has(id) || !isNearUnloaded(pos)) continue;
 
+    const [rx, ry] = pos;
     const paths = kit.veils.map(() => new Path2D());
     for (let y = ry * side; y < (ry + 1) * side; y++) {
       for (let x = rx * side; x < (rx + 1) * side; x++) {

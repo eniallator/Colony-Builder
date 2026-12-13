@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { FACINGS } from "../geometry/facing.ts";
-import { regionPosToId } from "./space/region.ts";
-import { subTilePosToId } from "./space/sub-tile.ts";
+import { regionPosToId, unsafeRegionPos } from "./space/region.ts";
+import { subTilePosToId, unsafeSubTilePos } from "./space/sub-tile.ts";
 import { tiles, tileToId, type RegionTiles } from "./terrain/types.ts";
 import { encWorldSnapshot, type WorldSnapshot } from "./types.ts";
 
@@ -18,21 +18,24 @@ describe("encWorldSnapshot", () => {
   it("round-trips the tiles and structures of several regions", () => {
     const snapshot: WorldSnapshot = new Map([
       [
-        regionPosToId(0, 0),
-        {
-          tiles: regionTiles,
-          structures: new Map([
-            [subTilePosToId(1, 2), { type: "tree", data: undefined }],
-          ]),
-        },
-      ],
-      [
-        regionPosToId(-1, 3),
+        regionPosToId(unsafeRegionPos([0, 0])),
         {
           tiles: regionTiles,
           structures: new Map([
             [
-              subTilePosToId(4, 5),
+              subTilePosToId(unsafeSubTilePos([1, 2])),
+              { type: "tree", data: undefined },
+            ],
+          ]),
+        },
+      ],
+      [
+        regionPosToId(unsafeRegionPos([-1, 3])),
+        {
+          tiles: regionTiles,
+          structures: new Map([
+            [
+              subTilePosToId(unsafeSubTilePos([4, 5])),
               { type: "conveyor", data: { facing, length: 2 } },
             ],
           ]),

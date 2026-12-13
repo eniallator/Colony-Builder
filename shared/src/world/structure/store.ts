@@ -1,6 +1,7 @@
 import { raise } from "niall-utils/core";
-import { mapFilter } from "niall-utils/functional";
+import { mapFilter, pipe } from "niall-utils/functional";
 import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
 import { DirtyTracker } from "../../lib/dirty.ts";
@@ -71,7 +72,7 @@ export class StructureStore {
   }
 
   addStructureAt(worldX: number, worldY: number, data: StructureData): void {
-    this.addStructure(...worldPosToRegionIds(worldX, worldY), data);
+    this.addStructure(...worldPosToRegionIds([worldX, worldY]), data);
   }
 
   optGet(id: RegionId): RegionStructures | undefined {
@@ -126,12 +127,10 @@ export class StructureStore {
     sideLength: number
   ): LocatedStructure[] {
     const { regionSideLength } = getDataConfig().world;
-    const [regionX, regionY] = worldToRegionPos(worldX, worldY);
     // The half region centres the window on that region, rather than on its
     // corner, so it reaches as far right and down as it does left and up.
     return regionsAround(
-      regionX + 0.5,
-      regionY + 0.5,
+      pipe(worldToRegionPos([worldX, worldY]), vector.add(0.5)),
       Math.ceil(sideLength / regionSideLength)
     ).flatMap(regionId =>
       mapFilter(this.regions.get(regionId)?.keys().toArray() ?? [], subTileId =>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
-import { tileKeyToPos, tilePosToKey } from "./tile.ts";
+import { tileKeyToPos, tilePosToKey, unsafeTilePos } from "./tile.ts";
 
 describe("tilePosToKey / tileKeyToPos", () => {
   // The first and last tile of the furthest regions each way.
@@ -15,10 +15,12 @@ describe("tilePosToKey / tileKeyToPos", () => {
     [min, max],
     [max, min],
   ])("round-trips the tile at %s, %s", (x, y) => {
-    expect(tileKeyToPos(tilePosToKey(x, y))).toEqual([x, y]);
+    expect(tileKeyToPos(tilePosToKey(unsafeTilePos([x, y])))).toEqual([x, y]);
   });
 
   it("tells apart tiles which share their low 32 bits", () => {
-    expect(tilePosToKey(2 ** 32, 0)).not.toBe(tilePosToKey(0, 0));
+    expect(tilePosToKey(unsafeTilePos([2 ** 32, 0]))).not.toBe(
+      tilePosToKey(unsafeTilePos([0, 0]))
+    );
   });
 });

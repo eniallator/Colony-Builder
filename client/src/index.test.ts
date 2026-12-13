@@ -8,6 +8,7 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
   World,
   type ClientMessage,
   type EntityId,
@@ -203,7 +204,7 @@ describe("init", () => {
     const state = init(createAppContext());
 
     state.world.entities.spawn();
-    state.world.terrain.add(regionPosToId(0, 0), flatRegion);
+    state.world.terrain.add(regionPosToId(unsafeRegionPos([0, 0])), flatRegion);
 
     expect(state.world.entities.flushDirtyEntities()).toEqual([]);
     expect(state.world.flushAllDirtyRegions()).toEqual([]);
@@ -214,7 +215,7 @@ describe("init", () => {
       const state = init(createAppContext());
       const unload: ClientMessage = {
         type: "unload",
-        ids: [regionPosToId(3, -4)],
+        ids: [regionPosToId(unsafeRegionPos([3, -4]))],
       };
 
       state.send(unload);
@@ -496,7 +497,9 @@ describe("frame", () => {
   });
 
   describe("when the player has no position yet", () => {
-    const far = regionPosToId(defaultDataConfig.world.unloadedSideLength, 0);
+    const far = regionPosToId(
+      unsafeRegionPos([defaultDataConfig.world.unloadedSideLength, 0])
+    );
 
     const stateWithout = (playerId?: EntityId): State => {
       const world = new World();
@@ -601,13 +604,18 @@ describe("frame", () => {
 
     it("drops regions outside the unload square and tells the server", () => {
       const state = createState();
-      const far = regionPosToId(half, 0);
-      state.world.terrain.add(regionPosToId(0, 0), flatRegion);
+      const far = regionPosToId(unsafeRegionPos([half, 0]));
+      state.world.terrain.add(
+        regionPosToId(unsafeRegionPos([0, 0])),
+        flatRegion
+      );
       state.world.terrain.add(far, flatRegion);
 
       frame(state);
 
-      expect([...state.world.terrain.ids]).toEqual([regionPosToId(0, 0)]);
+      expect([...state.world.terrain.ids]).toEqual([
+        regionPosToId(unsafeRegionPos([0, 0])),
+      ]);
       expect(state.send).toHaveBeenCalledExactlyOnceWith({
         type: "unload",
         ids: [far],
@@ -616,21 +624,30 @@ describe("frame", () => {
 
     it("keeps regions on the inclusive lower and exclusive upper edge", () => {
       const state = createState();
-      state.world.terrain.add(regionPosToId(-half, 0), flatRegion);
-      state.world.terrain.add(regionPosToId(half - 1, 0), flatRegion);
+      state.world.terrain.add(
+        regionPosToId(unsafeRegionPos([-half, 0])),
+        flatRegion
+      );
+      state.world.terrain.add(
+        regionPosToId(unsafeRegionPos([half - 1, 0])),
+        flatRegion
+      );
 
       frame(state);
 
       expect([...state.world.terrain.ids]).toEqual([
-        regionPosToId(-half, 0),
-        regionPosToId(half - 1, 0),
+        regionPosToId(unsafeRegionPos([-half, 0])),
+        regionPosToId(unsafeRegionPos([half - 1, 0])),
       ]);
       expect(state.send).not.toHaveBeenCalled();
     });
 
     it("sends nothing when there is nothing to unload", () => {
       const state = createState();
-      state.world.terrain.add(regionPosToId(0, 0), flatRegion);
+      state.world.terrain.add(
+        regionPosToId(unsafeRegionPos([0, 0])),
+        flatRegion
+      );
 
       frame(state);
 
@@ -641,13 +658,18 @@ describe("frame", () => {
       const state = createState(
         Vector.create(5.5 * defaultDataConfig.world.regionSideLength, 0)
       );
-      const behind = regionPosToId(5 - half - 1, 0);
-      state.world.terrain.add(regionPosToId(0, 0), flatRegion);
+      const behind = regionPosToId(unsafeRegionPos([5 - half - 1, 0]));
+      state.world.terrain.add(
+        regionPosToId(unsafeRegionPos([0, 0])),
+        flatRegion
+      );
       state.world.terrain.add(behind, flatRegion);
 
       frame(state);
 
-      expect([...state.world.terrain.ids]).toEqual([regionPosToId(0, 0)]);
+      expect([...state.world.terrain.ids]).toEqual([
+        regionPosToId(unsafeRegionPos([0, 0])),
+      ]);
       expect(state.send).toHaveBeenCalledExactlyOnceWith({
         type: "unload",
         ids: [behind],
@@ -656,7 +678,10 @@ describe("frame", () => {
 
     it("unloads in one message, in store order", () => {
       const state = createState();
-      const [a, b] = [regionPosToId(half, 0), regionPosToId(0, -half - 1)];
+      const [a, b] = [
+        regionPosToId(unsafeRegionPos([half, 0])),
+        regionPosToId(unsafeRegionPos([0, -half - 1])),
+      ];
       state.world.terrain.add(a, flatRegion);
       state.world.terrain.add(b, flatRegion);
 
@@ -670,7 +695,7 @@ describe("frame", () => {
 
     it("happens before the systems run", () => {
       const state = createState();
-      const far = regionPosToId(half, 0);
+      const far = regionPosToId(unsafeRegionPos([half, 0]));
       state.world.terrain.add(far, flatRegion);
       const seenByFirstSystem: boolean[] = [];
       systems[0]?.mockImplementation(({ world }) => {

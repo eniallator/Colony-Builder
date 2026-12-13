@@ -55,7 +55,7 @@ const placingOnly = (placeable: Placeable): void => {
 /** A world with the region `spot` is in, all of it `tile`. */
 const worldOf = (tile: Tile = ground) => {
   const world = new World();
-  const [regionId] = worldPosToRegionIds(...spot.toArray());
+  const [regionId] = worldPosToRegionIds(spot.toArray());
   world.terrain.add(
     regionId,
     Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>

@@ -6,6 +6,7 @@ import {
   regionPosToId,
   tiles,
   tileToId,
+  unsafeRegionPos,
   World,
   type ClientMessage,
 } from "@colony-builder/shared";
@@ -314,7 +315,7 @@ describe("renderPickingHud", () => {
         tiles.find(tile => tile !== "water") ??
         raise(new Error("Every tile is water"));
       world.terrain.add(
-        regionPosToId(0, 0),
+        regionPosToId(unsafeRegionPos([0, 0])),
         Array.from(
           { length: defaultDataConfig.world.regionSideLength ** 2 },
           () => tileToId(ground)

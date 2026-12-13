@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
 import { FACINGS } from "../../geometry/facing.ts";
-import { subTilePosToId } from "../space/sub-tile.ts";
+import { subTilePosToId, unsafeSubTilePos } from "../space/sub-tile.ts";
 import {
   encConveyorLength,
   encRegionStructures,
@@ -34,9 +34,18 @@ describe("encRegionStructures", () => {
   it("round-trips the structures of a region", () => {
     const [facing] = FACINGS;
     const structures: RegionStructures = new Map([
-      [subTilePosToId(1, 2), { type: "tree", data: undefined }],
-      [subTilePosToId(200, 9), { type: "cactus", data: undefined }],
-      [subTilePosToId(7, 7), { type: "conveyor", data: { facing, length: 3 } }],
+      [
+        subTilePosToId(unsafeSubTilePos([1, 2])),
+        { type: "tree", data: undefined },
+      ],
+      [
+        subTilePosToId(unsafeSubTilePos([200, 9])),
+        { type: "cactus", data: undefined },
+      ],
+      [
+        subTilePosToId(unsafeSubTilePos([7, 7])),
+        { type: "conveyor", data: { facing, length: 3 } },
+      ],
     ]);
 
     expect(
@@ -53,7 +62,12 @@ describe("encRegionStructures", () => {
   it("rejects a structure that is not in the registry", () => {
     expect(
       encRegionStructures.guard(
-        new Map([[subTilePosToId(0, 0), { type: "rock", data: undefined }]])
+        new Map([
+          [
+            subTilePosToId(unsafeSubTilePos([0, 0])),
+            { type: "rock", data: undefined },
+          ],
+        ])
       )
     ).toBe(false);
   });

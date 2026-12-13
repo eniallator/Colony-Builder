@@ -10,6 +10,8 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
+  unsafeSubTilePos,
   type DataConfig,
   type EntityId,
   type RegionId,
@@ -378,9 +380,13 @@ describe("terrain", () => {
 
     const [first] = terrainSnapshots(client);
     expect(first?.size).toBe(config.world.loadedSideLength ** 2);
-    expect(first?.has(regionPosToId(-half, -half))).toBe(true);
-    expect(first?.has(regionPosToId(half - 1, half - 1))).toBe(true);
-    expect(first?.has(regionPosToId(half, 0))).toBe(false);
+    expect(first?.has(regionPosToId(unsafeRegionPos([-half, -half])))).toBe(
+      true
+    );
+    expect(
+      first?.has(regionPosToId(unsafeRegionPos([half - 1, half - 1])))
+    ).toBe(true);
+    expect(first?.has(regionPosToId(unsafeRegionPos([half, 0])))).toBe(false);
   });
 
   it("is sent after the init message and before the entities", () => {
@@ -444,14 +450,17 @@ describe("terrain", () => {
     const client = connect(game);
     tick(game);
 
-    requestUnload(client, [regionPosToId(0, 0), regionPosToId(1, 1)]);
+    requestUnload(client, [
+      regionPosToId(unsafeRegionPos([0, 0])),
+      regionPosToId(unsafeRegionPos([1, 1])),
+    ]);
     tick(game);
 
     const snapshotsSent = terrainSnapshots(client);
     expect(snapshotsSent).toHaveLength(2);
     expect([...(snapshotsSent[1]?.keys() ?? [])]).toEqual([
-      regionPosToId(0, 0),
-      regionPosToId(1, 1),
+      regionPosToId(unsafeRegionPos([0, 0])),
+      regionPosToId(unsafeRegionPos([1, 1])),
     ]);
   });
 
@@ -460,7 +469,7 @@ describe("terrain", () => {
     const client = connect(game);
     tick(game);
 
-    requestUnload(client, [regionPosToId(99, 99)]);
+    requestUnload(client, [regionPosToId(unsafeRegionPos([99, 99]))]);
     tick(game);
 
     expect(terrainSnapshots(client)).toHaveLength(1);
@@ -471,7 +480,7 @@ describe("terrain", () => {
     const [unloader, other] = [connect(game), connect(game)];
     tick(game);
 
-    requestUnload(unloader, [regionPosToId(0, 0)]);
+    requestUnload(unloader, [regionPosToId(unsafeRegionPos([0, 0]))]);
     tick(game);
 
     expect(terrainSnapshots(unloader)).toHaveLength(2);
@@ -480,16 +489,16 @@ describe("terrain", () => {
 });
 
 describe("changed regions", () => {
-  const origin = regionPosToId(0, 0);
-  const northWest = regionPosToId(-1, -1);
+  const origin = regionPosToId(unsafeRegionPos([0, 0]));
+  const northWest = regionPosToId(unsafeRegionPos([-1, -1]));
   // Sub-tiles step in fractions of a tile, and this is a region's last step.
   const lastStep = defaultDataConfig.world.regionSideLength ** 2 - 1;
   // Players start at the world's origin, equally far from `corner` of the origin
   // region and `opposite` in the north west one, and from `east` and `south`.
-  const corner = subTilePosToId(1, 1);
-  const east = subTilePosToId(1, 0);
-  const south = subTilePosToId(0, 1);
-  const opposite = subTilePosToId(lastStep, lastStep);
+  const corner = subTilePosToId(unsafeSubTilePos([1, 1]));
+  const east = subTilePosToId(unsafeSubTilePos([1, 0]));
+  const south = subTilePosToId(unsafeSubTilePos([0, 1]));
+  const opposite = subTilePosToId(unsafeSubTilePos([lastStep, lastStep]));
   const treeSubs = [corner, east, south, opposite];
 
   /** Flat terrain with the same few trees in every region. */

@@ -17,6 +17,7 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
   World,
   worldPosToRegionIds,
   type DismantlingProcess,
@@ -91,7 +92,7 @@ const expectOnlyGathered = (inventory: Inventory, item: ItemType) => {
 const worldWithTile = (tile: Tile) => {
   const world = new World();
   world.terrain.add(
-    regionPosToId(0, 0),
+    regionPosToId(unsafeRegionPos([0, 0])),
     Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
       tileToId(tile)
     )
@@ -1047,7 +1048,7 @@ describe("taskSystem", () => {
       [x, y]: [number, number] = [30, 40]
     ) => {
       world.structures.addStructureAt(x, y, { type, data: undefined });
-      const [regionId, subTileId] = worldPosToRegionIds(x, y);
+      const [regionId, subTileId] = worldPosToRegionIds([x, y]);
       return {
         regionId,
         subTileId,
@@ -1984,7 +1985,7 @@ describe("isValidTask", () => {
 
   it("allows gathering only a structure that drops something", () => {
     const world = new World();
-    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
     const task: GatherStructure = {
       type: "gatherStructure",
       regionId,

@@ -19,7 +19,7 @@ import { currentTask, taskAnimation } from "./task-animation.ts";
 const recipe = findRecipeId();
 const [itemType] = itemTypes;
 const active: Process = { type: "active", recipe, progress: 0.5 };
-const [regionId, subTileId] = worldPosToRegionIds(3, 4);
+const [regionId, subTileId] = worldPosToRegionIds([3, 4]);
 const here = Vector.zero(2);
 
 const swing: Task = {

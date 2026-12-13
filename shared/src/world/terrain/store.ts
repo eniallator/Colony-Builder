@@ -31,17 +31,13 @@ export class TerrainStore {
     return this.regions.keys();
   }
 
-  get positions(): MapIterator<[number, number]> {
-    return this.regions.keys().map(regionIdToPos);
-  }
-
   add(id: RegionId, region: RegionTiles, addToDirty: boolean = true) {
     this.regions.set(id, region);
     if (addToDirty) this.dirtyRegions.mark(id);
   }
 
   addTile(x: number, y: number, tile: TileId): void {
-    const id = regionPosToId(...worldToRegionPos(x, y));
+    const id = regionPosToId(worldToRegionPos([x, y]));
     const tiles =
       this.regions.get(id) ??
       raise(new Error(`No region exists for world pos ${x},${y}`));
@@ -70,7 +66,7 @@ export class TerrainStore {
   }
 
   optTileAt(x: number, y: number): Tile | undefined {
-    const id = this.regions.get(regionPosToId(...worldToRegionPos(x, y)))?.[
+    const id = this.regions.get(regionPosToId(worldToRegionPos([x, y])))?.[
       flatRegionIdx(x, y)
     ];
     return id != null ? idToTile(id) : undefined;

@@ -3,6 +3,7 @@ import {
   regionPosToId,
   tiles,
   tileToId,
+  unsafeRegionPos,
   World,
   type Tile,
 } from "@colony-builder/shared";
@@ -32,7 +33,7 @@ const [colourA, colourB] = ["#aa0000", "#0000bb"];
 const worldOf = (...changes: [x: number, y: number, tile: Tile][]) => {
   const world = new World();
   world.terrain.add(
-    regionPosToId(0, 0),
+    regionPosToId(unsafeRegionPos([0, 0])),
     Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
       tileToId(tileA)
     )

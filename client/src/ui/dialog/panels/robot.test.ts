@@ -8,6 +8,7 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
   unsafeTaskId,
   World,
   worldPosToRegionIds,
@@ -53,7 +54,7 @@ describe("describeTask", () => {
   const loaded = () => {
     const world = new World();
     world.terrain.add(
-      regionPosToId(0, 0),
+      regionPosToId(unsafeRegionPos([0, 0])),
       Array.from(
         { length: defaultDataConfig.world.regionSideLength ** 2 },
         () => tileToId(tile)
@@ -138,7 +139,7 @@ describe("describeTask", () => {
     ).toEqual(["Transfer", "everything to entity"]);
   });
 
-  const [regionId, subTileId] = worldPosToRegionIds(30, 40);
+  const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
   const gatherStructure: Task = {
     type: "gatherStructure",
     regionId,

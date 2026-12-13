@@ -35,7 +35,7 @@ const generateTerrain = (
   terrainAt: (x: number, y: number) => TerrainCell
 ): TerrainCell[] => {
   const { regionSideLength } = getDataConfig().world;
-  const [originX, originY] = regionToWorldPos(...regionIdToPos(id));
+  const [originX, originY] = regionToWorldPos(regionIdToPos(id));
   return Array.from({ length: regionSideLength ** 2 }, (_, idx) => {
     const [dx, dy] = idxToDeltaXY(idx);
     return terrainAt(originX + dx, originY + dy);
@@ -69,10 +69,10 @@ const generateStructures = (
     // Its centre is picked so that all of it stays on the tile.
     structures.set(
       subTilePosToId(
-        ...relativePosToSubTilePos(
+        relativePosToSubTilePos([
           dx + width / 2 + offsetX * Math.max(0, 1 - width),
-          dy + height / 2 + offsetY * Math.max(0, 1 - height)
-        )
+          dy + height / 2 + offsetY * Math.max(0, 1 - height),
+        ])
       ),
       growth.structure
     );

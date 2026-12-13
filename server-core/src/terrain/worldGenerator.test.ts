@@ -4,6 +4,7 @@ import {
   regionPosToId,
   regionToWorldPos,
   tileToId,
+  unsafeRegionPos,
   type Tile,
   type TileId,
 } from "@colony-builder/shared";
@@ -43,8 +44,12 @@ const sampleTiles = memoize(
     const biomeAt = createBiomeAt(seed);
 
     return sampledRegions.flatMap(([regionX, regionY]) => {
-      const { tiles } = generate(regionPosToId(regionX, regionY));
-      const [originX, originY] = regionToWorldPos(regionX, regionY);
+      const { tiles } = generate(
+        regionPosToId(unsafeRegionPos([regionX, regionY]))
+      );
+      const [originX, originY] = regionToWorldPos(
+        unsafeRegionPos([regionX, regionY])
+      );
       return tiles.map((tile, idx) => ({
         tile,
         biome: biomeAt(
@@ -59,7 +64,9 @@ const sampleTiles = memoize(
 
 describe("createWorldGenerator", () => {
   it("makes a full region of tiles", () => {
-    const { tiles } = createWorldGenerator("seed")(regionPosToId(3, -2));
+    const { tiles } = createWorldGenerator("seed")(
+      regionPosToId(unsafeRegionPos([3, -2]))
+    );
 
     expect(tiles).toHaveLength(defaultDataConfig.world.regionSideLength ** 2);
   });
@@ -69,7 +76,7 @@ describe("createWorldGenerator", () => {
     const b = createWorldGenerator("seed");
 
     for (let i = 0; i < 20; i++) {
-      const id = regionPosToId(i * 3 - 30, 17 - i * 2);
+      const id = regionPosToId(unsafeRegionPos([i * 3 - 30, 17 - i * 2]));
       expect(a(id).tiles).toEqual(b(id).tiles);
     }
   });
@@ -79,7 +86,9 @@ describe("createWorldGenerator", () => {
       const generate = createWorldGenerator(seed);
       return Array.from(
         { length: 40 },
-        (_, i) => generate(regionPosToId(i * 7 - 20, i * 11 - 20)).tiles
+        (_, i) =>
+          generate(regionPosToId(unsafeRegionPos([i * 7 - 20, i * 11 - 20])))
+            .tiles
       );
     };
 
@@ -115,7 +124,9 @@ describe("createWorldGenerator", () => {
     const tiles = new Set<TileId>();
     for (let regionX = -5; regionX < 5; regionX++) {
       for (let regionY = -5; regionY < 5; regionY++) {
-        for (const tile of generate(regionPosToId(regionX, regionY)).tiles) {
+        for (const tile of generate(
+          regionPosToId(unsafeRegionPos([regionX, regionY]))
+        ).tiles) {
           tiles.add(tile);
         }
       }
@@ -169,7 +180,9 @@ describe("createWorldGenerator before the config is set", () => {
     };
     shared.setDataConfig(config);
 
-    const { tiles } = generate(shared.regionPosToId(0, 0));
+    const { tiles } = generate(
+      shared.regionPosToId(shared.unsafeRegionPos([0, 0]))
+    );
 
     expect(new Set(tiles)).toEqual(new Set([shared.tileToId("water")]));
   });
@@ -178,7 +191,7 @@ describe("createWorldGenerator before the config is set", () => {
     const { shared, create } = await load();
     shared.setDataConfig(shared.defaultDataConfig);
     const generate = create("seed");
-    const id = shared.regionPosToId(0, 0);
+    const id = shared.regionPosToId(shared.unsafeRegionPos([0, 0]));
     const before = generate(id).tiles;
 
     shared.setDataConfig({

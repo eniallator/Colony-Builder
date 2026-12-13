@@ -9,6 +9,7 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
   World,
   worldPosToRegionIds,
   type ClientMessage,
@@ -150,7 +151,7 @@ describe("renderHUD", () => {
 
     world = new World();
     world.structures.addStructureAt(30, 40, structure);
-    const [regionId, subTileId] = worldPosToRegionIds(30, 40);
+    const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
     target = {
       domain: "structure",
       type: structure.type,
@@ -568,7 +569,7 @@ describe("renderHUD", () => {
 
     beforeEach(() => {
       world.terrain.add(
-        regionPosToId(0, 0),
+        regionPosToId(unsafeRegionPos([0, 0])),
         Array.from(
           { length: defaultDataConfig.world.regionSideLength ** 2 },
           () => tileToId(groundTile)
@@ -814,7 +815,7 @@ describe("renderHUD", () => {
     });
 
     it("dismisses when the structure no longer exists", () => {
-      const [regionId, subTileId] = worldPosToRegionIds(-500, -500);
+      const [regionId, subTileId] = worldPosToRegionIds([-500, -500]);
 
       click({ ...target, regionId, subTileId });
 

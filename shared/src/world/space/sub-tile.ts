@@ -1,13 +1,18 @@
-import { raise, type Tagged } from "niall-utils/core";
+import { raise, unsafeTag, type Tagged } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { encWithConfig, getDataConfig } from "../../config/index.ts";
 import { encNumber, encTagged } from "../../encoding/index.ts";
+import type { Pos } from "../../geometry/index.ts";
 
 const U32_MAX = 2 ** 32 - 1;
 
 export type SubTileId = Tagged<number, "SubTileId">;
+
+/** A position counted in sub-tiles. */
+export type SubTilePos = Tagged<Pos, "SubTilePos">;
+export const unsafeSubTilePos = unsafeTag<SubTilePos>();
 
 // A sub-tile is one of the steps a tile is divided into along each axis, and
 // its id counts them across a region row by row, so how many fit in a region
@@ -21,32 +26,24 @@ export const encSubTileId = encWithConfig(({ world }) => {
   return encTagged<SubTileId>(encNumber("uChoose", maxId));
 });
 
-export const subTileIdToPos = (id: SubTileId): [x: number, y: number] => {
+export const subTileIdToPos = (id: SubTileId): SubTilePos => {
   const { regionSideLength, subTileSideLength } = getDataConfig().world;
   const extent = regionSideLength * subTileSideLength;
-  return [Math.floor(id / extent), id % extent];
+  return unsafeSubTilePos([Math.floor(id / extent), id % extent]);
 };
 
-export const subTilePosToId = (x: number, y: number): SubTileId => {
+export const subTilePosToId = ([x, y]: SubTilePos): SubTileId => {
   const { regionSideLength, subTileSideLength } = getDataConfig().world;
   return (x * regionSideLength * subTileSideLength + y) as SubTileId;
 };
 
-export const subTilePosToRelativePos = (
-  subTileX: number,
-  subTileY: number
-): [relativeX: number, relativeY: number] =>
-  pipe(
-    [subTileX, subTileY],
-    vector.divide(getDataConfig().world.subTileSideLength)
-  );
+export const subTilePosToRelativePos = (pos: SubTilePos): Pos =>
+  vector.divide(pos, getDataConfig().world.subTileSideLength);
 
-export const relativePosToSubTilePos = (
-  relativeX: number,
-  relativeY: number
-): [subTileX: number, subTileY: number] =>
+export const relativePosToSubTilePos = (pos: Pos): SubTilePos =>
   pipe(
-    [relativeX, relativeY],
+    pos,
     vector.multiply(getDataConfig().world.subTileSideLength),
-    vector.floor
+    vector.floor,
+    unsafeSubTilePos
   );

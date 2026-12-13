@@ -12,6 +12,7 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
   type EntitySnapshot,
   type RegionTiles,
   type TileId,
@@ -69,15 +70,24 @@ const uniform = region(() => firstTile);
 const checkerboard = region(i => (i % 2 ? secondTile : firstTile));
 
 const terrain: WorldSnapshot = new Map([
-  [regionPosToId(0, 0), { tiles: uniform, structures: new Map() }],
-  [regionPosToId(-3, 7), { tiles: checkerboard, structures: new Map() }],
+  [
+    regionPosToId(unsafeRegionPos([0, 0])),
+    { tiles: uniform, structures: new Map() },
+  ],
+  [
+    regionPosToId(unsafeRegionPos([-3, 7])),
+    { tiles: checkerboard, structures: new Map() },
+  ],
 ]);
 
 describe("encClientMessage", () => {
   const move: ClientMessage = { type: "move", position: Vector.create(10, 20) };
   const unload: ClientMessage = {
     type: "unload",
-    ids: [regionPosToId(0, 0), regionPosToId(1, -1)],
+    ids: [
+      regionPosToId(unsafeRegionPos([0, 0])),
+      regionPosToId(unsafeRegionPos([1, -1])),
+    ],
   };
 
   it("round-trips a move message", () => {

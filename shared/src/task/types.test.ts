@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { itemTypes } from "../item/types.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
-import { regionPosToId } from "../world/space/region.ts";
-import { subTilePosToId } from "../world/space/sub-tile.ts";
+import { regionPosToId, unsafeRegionPos } from "../world/space/region.ts";
+import { subTilePosToId, unsafeSubTilePos } from "../world/space/sub-tile.ts";
 import {
   encGatherStructure,
   encGatherTile,
@@ -27,8 +27,8 @@ const gatherTile: GatherTile = {
 
 const gatherStructure: GatherStructure = {
   type: "gatherStructure",
-  regionId: regionPosToId(-2, 3),
-  subTileId: subTilePosToId(4, 5),
+  regionId: regionPosToId(unsafeRegionPos([-2, 3])),
+  subTileId: subTilePosToId(unsafeSubTilePos([4, 5])),
   endsAt: undefined,
 };
 

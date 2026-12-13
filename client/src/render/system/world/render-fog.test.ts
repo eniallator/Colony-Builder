@@ -3,6 +3,7 @@ import {
   regionPosToId,
   tiles,
   tileToId,
+  unsafeRegionPos,
   World,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -47,7 +48,7 @@ const worldOf = (...regions: [x: number, y: number][]) => {
   const world = new World();
   for (const [x, y] of regions) {
     world.terrain.add(
-      regionPosToId(x, y),
+      regionPosToId(unsafeRegionPos([x, y])),
       Array.from({ length: side ** 2 }, () => tileToId(tile))
     );
   }
@@ -315,7 +316,7 @@ describe("renderFogEdge", () => {
     it("veils a region's edge where ground has unloaded beside it", () => {
       const world = worldOf([0, 0], [1, 0]);
       edgeOf(world);
-      world.terrain.delete(regionPosToId(1, 0));
+      world.terrain.delete(regionPosToId(unsafeRegionPos([1, 0])));
 
       const { painted } = edgeOf(world);
 
@@ -326,7 +327,7 @@ describe("renderFogEdge", () => {
       const world = worldOf([0, 0]);
       edgeOf(world);
       world.terrain.add(
-        regionPosToId(1, 0),
+        regionPosToId(unsafeRegionPos([1, 0])),
         Array.from({ length: side ** 2 }, () => tileToId(tile))
       );
 

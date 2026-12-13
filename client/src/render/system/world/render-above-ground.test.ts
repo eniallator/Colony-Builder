@@ -122,7 +122,7 @@ const structureAt = (
   data: StructureData = structure
 ) => {
   world.structures.addStructureAt(x, y, data);
-  const [regionId, subTileId] = worldPosToRegionIds(x, y);
+  const [regionId, subTileId] = worldPosToRegionIds([x, y]);
   const worldPos =
     world.structures.optGetStructure(regionId, subTileId)?.worldPos ??
     raise(new Error("Structure was not added"));
@@ -451,7 +451,7 @@ describe("renderAboveGround", () => {
 
     describe("gathering", () => {
       const target = here.copy();
-      const [regionId, subTileId] = worldPosToRegionIds(30, 40);
+      const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
       const spriteOfTask = (task: Task | undefined) => {
         const world = new World();
         const id = createRobot(world, here.copy(), task ? [task] : []);

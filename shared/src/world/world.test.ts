@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { EntityStore } from "./entity/index.ts";
-import { regionPosToId, type RegionId } from "./space/region.ts";
+import {
+  regionPosToId,
+  unsafeRegionPos,
+  type RegionId,
+} from "./space/region.ts";
 import { StructureStore } from "./structure/index.ts";
 import {
   TerrainStore,
@@ -85,10 +89,12 @@ describe("World", () => {
       const ids = new World().loadWorld(0, 0, flatGenerator);
 
       expect(ids).toHaveLength(defaultDataConfig.world.loadedSideLength ** 2);
-      expect(ids).toContain(regionPosToId(-half, -half));
-      expect(ids).toContain(regionPosToId(half - 1, half - 1));
-      expect(ids).not.toContain(regionPosToId(half, 0));
-      expect(ids).not.toContain(regionPosToId(0, -half - 1));
+      expect(ids).toContain(regionPosToId(unsafeRegionPos([-half, -half])));
+      expect(ids).toContain(
+        regionPosToId(unsafeRegionPos([half - 1, half - 1]))
+      );
+      expect(ids).not.toContain(regionPosToId(unsafeRegionPos([half, 0])));
+      expect(ids).not.toContain(regionPosToId(unsafeRegionPos([0, -half - 1])));
     });
 
     it("centres the square on the region containing the position", () => {
@@ -98,9 +104,13 @@ describe("World", () => {
         flatGenerator
       );
 
-      expect(ids).toContain(regionPosToId(2 - half, -1 - half));
-      expect(ids).toContain(regionPosToId(2 + half - 1, -1 + half - 1));
-      expect(ids).not.toContain(regionPosToId(2 + half, -1));
+      expect(ids).toContain(
+        regionPosToId(unsafeRegionPos([2 - half, -1 - half]))
+      );
+      expect(ids).toContain(
+        regionPosToId(unsafeRegionPos([2 + half - 1, -1 + half - 1]))
+      );
+      expect(ids).not.toContain(regionPosToId(unsafeRegionPos([2 + half, -1])));
     });
 
     it("loads the generated tiles of every region it returns", () => {
@@ -117,16 +127,21 @@ describe("World", () => {
     it("keeps regions that already exist", () => {
       const world = new World();
       const existing = flatTiles(otherTile);
-      world.terrain.add(regionPosToId(0, 0), existing);
+      world.terrain.add(regionPosToId(unsafeRegionPos([0, 0])), existing);
 
       world.loadWorld(0, 0, flatGenerator);
 
-      expect(world.terrain.get(regionPosToId(0, 0))).toBe(existing);
+      expect(world.terrain.get(regionPosToId(unsafeRegionPos([0, 0])))).toBe(
+        existing
+      );
     });
 
     it("only calls the generator for regions that do not exist yet", () => {
       const world = new World();
-      world.terrain.add(regionPosToId(0, 0), flatTiles(otherTile));
+      world.terrain.add(
+        regionPosToId(unsafeRegionPos([0, 0])),
+        flatTiles(otherTile)
+      );
       const generated: RegionId[] = [];
 
       world.loadWorld(0, 0, id => {
@@ -137,7 +152,7 @@ describe("World", () => {
       expect(generated).toHaveLength(
         defaultDataConfig.world.loadedSideLength ** 2 - 1
       );
-      expect(generated).not.toContain(regionPosToId(0, 0));
+      expect(generated).not.toContain(regionPosToId(unsafeRegionPos([0, 0])));
     });
 
     it("returns the same ids when called again", () => {
@@ -177,7 +192,7 @@ describe("World", () => {
 
     it("keeps a region dirty when loading around it", () => {
       const world = new World();
-      const id = regionPosToId(0, 0);
+      const id = regionPosToId(unsafeRegionPos([0, 0]));
       world.terrain.add(id, flatTiles(otherTile));
       world.loadWorld(0, 0, flatGenerator);
 
@@ -198,7 +213,10 @@ describe("World", () => {
       );
 
       expect(dirtyAfter(world)).toEqual(
-        new Set([regionPosToId(0, 0), regionPosToId(1, 0)])
+        new Set([
+          regionPosToId(unsafeRegionPos([0, 0])),
+          regionPosToId(unsafeRegionPos([1, 0])),
+        ])
       );
     });
 
@@ -231,7 +249,7 @@ describe("World", () => {
       world.loadWorld(0, 0, flatGenerator);
       world.flushAllDirtyRegions();
 
-      const unloaded = world.unloadOutside(0, 0, 2);
+      const unloaded = world.unloadOutside(unsafeRegionPos([0, 0]), 2);
 
       expect(unloaded.length).toBeGreaterThan(0);
       expect(dirtyAfter(world)).toEqual(new Set(unloaded));
@@ -242,7 +260,7 @@ describe("World", () => {
       const world = new World();
       world.loadWorld(0, 0, flatGenerator);
       world.flushAllDirtyRegions();
-      const unloaded = world.unloadOutside(0, 0, 2);
+      const unloaded = world.unloadOutside(unsafeRegionPos([0, 0]), 2);
 
       world.loadWorld(0, 0, flatGenerator);
 

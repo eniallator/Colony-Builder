@@ -8,6 +8,7 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafeRegionPos,
   World,
   type DataConfig,
   type RegionTiles,
@@ -161,10 +162,14 @@ describe("messageHandler", () => {
 
     messageHandler(state, {
       type: "load",
-      snapshot: new Map([[regionPosToId(2, -3), loaded(first)]]),
+      snapshot: new Map([
+        [regionPosToId(unsafeRegionPos([2, -3])), loaded(first)],
+      ]),
     });
 
-    expect(state.world.terrain.get(regionPosToId(2, -3))).toBe(first);
+    expect(
+      state.world.terrain.get(regionPosToId(unsafeRegionPos([2, -3])))
+    ).toBe(first);
   });
 
   it("keeps regions that an earlier terrain message delivered", () => {
@@ -173,16 +178,24 @@ describe("messageHandler", () => {
     const second = region(secondTile);
     messageHandler(state, {
       type: "load",
-      snapshot: new Map([[regionPosToId(0, 0), loaded(first)]]),
+      snapshot: new Map([
+        [regionPosToId(unsafeRegionPos([0, 0])), loaded(first)],
+      ]),
     });
 
     messageHandler(state, {
       type: "load",
-      snapshot: new Map([[regionPosToId(1, 0), loaded(second)]]),
+      snapshot: new Map([
+        [regionPosToId(unsafeRegionPos([1, 0])), loaded(second)],
+      ]),
     });
 
-    expect(state.world.terrain.get(regionPosToId(0, 0))).toBe(first);
-    expect(state.world.terrain.get(regionPosToId(1, 0))).toBe(second);
+    expect(
+      state.world.terrain.get(regionPosToId(unsafeRegionPos([0, 0])))
+    ).toBe(first);
+    expect(
+      state.world.terrain.get(regionPosToId(unsafeRegionPos([1, 0])))
+    ).toBe(second);
   });
 
   it("throws on a message it does not know", () => {

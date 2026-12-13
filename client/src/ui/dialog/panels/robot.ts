@@ -4,6 +4,7 @@ import {
   TASK_MODES,
   unsafeTaskId,
   type EntityId,
+  type Pos,
   type Task,
   type TaskMode,
   type World,
@@ -44,7 +45,7 @@ const modeDetails: Record<TaskMode, string> = {
 };
 
 /** `what` and the tile it is on, if that's known. */
-const placed = (what: string, position: [number, number] | undefined) => {
+const placed = (what: string, position: Pos | undefined) => {
   const at =
     position != null ? ` at ${position.map(Math.floor).join(", ")}` : "";
   return `${what.replaceAll("_", " ")}${at}`;

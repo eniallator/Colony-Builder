@@ -8,6 +8,7 @@ import {
   regionPosToId,
   regionsAround,
   regionToWorldPos,
+  unsafeRegionPos,
   worldPosToRegionIds,
   worldToRegionPos,
   type RegionId,
@@ -16,9 +17,11 @@ import { relativePosToSubTilePos, subTileIdToPos } from "./sub-tile.ts";
 
 describe("regionPosToId / regionIdToPos", () => {
   it("packs x into the high 32 bits and y into the low 32 bits", () => {
-    expect(regionPosToId(0, 0)).toBe(0n);
-    expect(regionPosToId(1, 2)).toBe((1n << 32n) | 2n);
-    expect(regionPosToId(-3, 7)).toBe((0xfffffffdn << 32n) | 7n);
+    expect(regionPosToId(unsafeRegionPos([0, 0]))).toBe(0n);
+    expect(regionPosToId(unsafeRegionPos([1, 2]))).toBe((1n << 32n) | 2n);
+    expect(regionPosToId(unsafeRegionPos([-3, 7]))).toBe(
+      (0xfffffffdn << 32n) | 7n
+    );
   });
 
   it("unpacks an id back into numbers", () => {
@@ -31,38 +34,46 @@ describe("regionPosToId / regionIdToPos", () => {
     const min = -(2 ** 31);
     const max = 2 ** 31 - 1;
 
-    expect(regionIdToPos(regionPosToId(min, max))).toEqual([min, max]);
-    expect(regionIdToPos(regionPosToId(max, min))).toEqual([max, min]);
+    expect(regionIdToPos(regionPosToId(unsafeRegionPos([min, max])))).toEqual([
+      min,
+      max,
+    ]);
+    expect(regionIdToPos(regionPosToId(unsafeRegionPos([max, min])))).toEqual([
+      max,
+      min,
+    ]);
   });
 });
 
 describe("worldToRegionPos", () => {
   it("maps every position in a region to that region", () => {
-    expect(worldToRegionPos(0, 0)).toEqual([0, 0]);
+    expect(worldToRegionPos([0, 0])).toEqual([0, 0]);
     expect(
-      worldToRegionPos(defaultDataConfig.world.regionSideLength - 0.5, 1)
+      worldToRegionPos([defaultDataConfig.world.regionSideLength - 0.5, 1])
     ).toEqual([0, 0]);
     expect(
-      worldToRegionPos(
+      worldToRegionPos([
         defaultDataConfig.world.regionSideLength,
-        2 * defaultDataConfig.world.regionSideLength
-      )
+        2 * defaultDataConfig.world.regionSideLength,
+      ])
     ).toEqual([1, 2]);
   });
 
   it("rounds towards negative infinity", () => {
     expect(
-      worldToRegionPos(-0.5, -defaultDataConfig.world.regionSideLength)
+      worldToRegionPos([-0.5, -defaultDataConfig.world.regionSideLength])
     ).toEqual([-1, -1]);
     expect(
-      worldToRegionPos(-defaultDataConfig.world.regionSideLength - 0.5, 0)
+      worldToRegionPos([-defaultDataConfig.world.regionSideLength - 0.5, 0])
     ).toEqual([-2, 0]);
   });
 });
 
 describe("regionsAround", () => {
   it("lists the square of regions in x-major order", () => {
-    expect(regionsAround(0, 0, 2).map(regionIdToPos)).toEqual([
+    expect(
+      regionsAround(unsafeRegionPos([0, 0]), 2).map(regionIdToPos)
+    ).toEqual([
       [-1, -1],
       [-1, 0],
       [0, -1],
@@ -71,36 +82,40 @@ describe("regionsAround", () => {
   });
 
   it("is centred on the given region", () => {
-    const ids = regionsAround(3, -2, 4);
+    const ids = regionsAround(unsafeRegionPos([3, -2]), 4);
 
     expect(ids).toHaveLength(16);
-    expect(ids[0]).toBe(regionPosToId(1, -4));
-    expect(ids.at(-1)).toBe(regionPosToId(4, -1));
+    expect(ids[0]).toBe(regionPosToId(unsafeRegionPos([1, -4])));
+    expect(ids.at(-1)).toBe(regionPosToId(unsafeRegionPos([4, -1])));
   });
 
   it("is empty for a side length of zero", () => {
-    expect(regionsAround(0, 0, 0)).toEqual([]);
+    expect(regionsAround(unsafeRegionPos([0, 0]), 0)).toEqual([]);
   });
 });
 
 describe("regionToWorldPos", () => {
   it("gives the world position of a region's corner", () => {
-    expect(regionToWorldPos(0, 0)).toEqual([0, 0]);
-    expect(regionToWorldPos(2, -1)).toEqual([
+    expect(regionToWorldPos(unsafeRegionPos([0, 0]))).toEqual([0, 0]);
+    expect(regionToWorldPos(unsafeRegionPos([2, -1]))).toEqual([
       2 * defaultDataConfig.world.regionSideLength,
       -defaultDataConfig.world.regionSideLength,
     ]);
   });
 
   it("is inverted by worldToRegionPos", () => {
-    expect(worldToRegionPos(...regionToWorldPos(-3, 5))).toEqual([-3, 5]);
+    expect(
+      worldToRegionPos(regionToWorldPos(unsafeRegionPos([-3, 5])))
+    ).toEqual([-3, 5]);
   });
 });
 
 describe("encRegionId", () => {
   it("accepts a u64 bigint", () => {
     expect(encRegionId.guard(0n)).toBe(true);
-    expect(encRegionId.guard(regionPosToId(3, -4))).toBe(true);
+    expect(encRegionId.guard(regionPosToId(unsafeRegionPos([3, -4])))).toBe(
+      true
+    );
     expect(encRegionId.guard(2n ** 64n - 1n)).toBe(true);
   });
 
@@ -112,13 +127,13 @@ describe("encRegionId", () => {
   });
 
   it("encodes as two little-endian i32s", () => {
-    expect(encRegionId.encode(regionPosToId(1, -2))).toEqual(
+    expect(encRegionId.encode(regionPosToId(unsafeRegionPos([1, -2])))).toEqual(
       Uint8Array.of(1, 0, 0, 0, 0xfe, 0xff, 0xff, 0xff)
     );
   });
 
   it("round-trips", () => {
-    const id = regionPosToId(-70000, 123456);
+    const id = regionPosToId(unsafeRegionPos([-70000, 123456]));
 
     expect(encRegionId.decode(encRegionId.encode(id))).toBe(id);
   });
@@ -130,27 +145,27 @@ describe("encRegionId", () => {
 
 describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
   it("finds the region and the position inside it", () => {
-    const [region, sub] = worldPosToRegionIds(
+    const [region, sub] = worldPosToRegionIds([
       defaultDataConfig.world.regionSideLength + 1.5,
-      2 * defaultDataConfig.world.regionSideLength + 3
-    );
+      2 * defaultDataConfig.world.regionSideLength + 3,
+    ]);
 
-    expect(region).toBe(regionPosToId(1, 2));
-    expect(subTileIdToPos(sub)).toEqual(relativePosToSubTilePos(1.5, 3));
+    expect(region).toBe(regionPosToId(unsafeRegionPos([1, 2])));
+    expect(subTileIdToPos(sub)).toEqual(relativePosToSubTilePos([1.5, 3]));
   });
 
   it("handles negative positions", () => {
-    const [region, sub] = worldPosToRegionIds(
+    const [region, sub] = worldPosToRegionIds([
       -0.5,
-      -defaultDataConfig.world.regionSideLength - 0.5
-    );
+      -defaultDataConfig.world.regionSideLength - 0.5,
+    ]);
 
-    expect(region).toBe(regionPosToId(-1, -2));
+    expect(region).toBe(regionPosToId(unsafeRegionPos([-1, -2])));
     expect(subTileIdToPos(sub)).toEqual(
-      relativePosToSubTilePos(
+      relativePosToSubTilePos([
         defaultDataConfig.world.regionSideLength - 0.5,
-        defaultDataConfig.world.regionSideLength - 0.5
-      )
+        defaultDataConfig.world.regionSideLength - 0.5,
+      ])
     );
   });
 
@@ -163,7 +178,7 @@ describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
     ];
 
     for (const pos of positions) {
-      expect(regionIdsToWorldPos(...worldPosToRegionIds(...pos))).toEqual(pos);
+      expect(regionIdsToWorldPos(...worldPosToRegionIds(pos))).toEqual(pos);
     }
   });
 });

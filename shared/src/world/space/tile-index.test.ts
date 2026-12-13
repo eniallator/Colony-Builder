@@ -5,20 +5,20 @@ import { defaultDataConfig } from "../../config/index.ts";
 import { TILE_BOUNDS } from "../../geometry/bounds/index.ts";
 import { unsafeEntityId } from "../entity/id.ts";
 import { World } from "../world.ts";
-import { regionPosToId } from "./region.ts";
-import { subTilePosToId } from "./sub-tile.ts";
+import { regionPosToId, unsafeRegionPos } from "./region.ts";
+import { subTilePosToId, unsafeSubTilePos } from "./sub-tile.ts";
 import { TileIndex, type Occupant } from "./tile-index.ts";
 import { entityComponents } from "#test/entity";
 
 const { regionSideLength } = defaultDataConfig.world;
-const origin = regionPosToId(0, 0);
-const beside = regionPosToId(1, 0);
+const origin = regionPosToId(unsafeRegionPos([0, 0]));
+const beside = regionPosToId(unsafeRegionPos([1, 0]));
 
 const entity: Occupant = { domain: "entity", id: unsafeEntityId(1) };
 const structure: Occupant = {
   domain: "structure",
   regionId: origin,
-  subTileId: subTilePosToId(0, 0),
+  subTileId: subTilePosToId(unsafeSubTilePos([0, 0])),
 };
 
 const here = Vector.create(2.5, 3.5);

@@ -1,4 +1,5 @@
 import type { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 import {
   boundsOverlap,
@@ -10,7 +11,7 @@ import type { EntityId } from "../entity/id.ts";
 import type { StructureRef } from "../structure/types.ts";
 import { regionPosToId, worldToRegionPos, type RegionId } from "./region.ts";
 import type { SubTileId } from "./sub-tile.ts";
-import { tilePosToKey, type TileKey } from "./tile.ts";
+import { tilePosToKey, unsafeTilePos, type TileKey } from "./tile.ts";
 
 /** Anything which takes up room in the world. */
 export type Occupant =
@@ -38,17 +39,17 @@ export class TileIndex {
   set(occupant: Occupant, position: Vector<2>, bounds: Bounds): void {
     this.delete(occupant);
 
-    const home = regionPosToId(...worldToRegionPos(...position.toArray()));
+    const home = regionPosToId(worldToRegionPos(position.toArray()));
     const covered = tilesCovered(position, bounds);
     const reaches = new Set(
-      covered.map(tile => regionPosToId(...worldToRegionPos(...tile)))
+      covered.map(tile => regionPosToId(worldToRegionPos(tile)))
     );
     reaches.delete(home);
     const entry: Entry = {
       occupant,
       position: position.copy(),
       bounds,
-      tiles: covered.map(tile => tilePosToKey(...tile)),
+      tiles: covered.map(tile => tilePosToKey(unsafeTilePos(tile))),
       reaches: [...reaches],
     };
 
@@ -94,7 +95,9 @@ export class TileIndex {
 
   /** Whatever covers the point. */
   at(x: number, y: number): Occupant[] {
-    const sharing = this.tiles.get(tilePosToKey(Math.floor(x), Math.floor(y)));
+    const sharing = this.tiles.get(
+      tilePosToKey(unsafeTilePos(vector.floor([x, y])))
+    );
     return (
       sharing
         ?.values()
@@ -116,7 +119,7 @@ export class TileIndex {
   overlapping(position: Vector<2>, bounds: Bounds): Occupant[] {
     const near = new Set(
       tilesCovered(position, bounds).flatMap(tile => [
-        ...(this.tiles.get(tilePosToKey(...tile)) ?? []),
+        ...(this.tiles.get(tilePosToKey(unsafeTilePos(tile))) ?? []),
       ])
     );
     return [...near]

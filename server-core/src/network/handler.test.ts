@@ -2,6 +2,7 @@ import {
   createPlayer,
   regionPosToId,
   unsafeEntityId,
+  unsafeRegionPos,
   World,
   type EntityId,
   type RegionId,
@@ -13,9 +14,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { State } from "../state.ts";
 import { messageHandler } from "./handler.ts";
 
-const origin = regionPosToId(0, 0);
-const east = regionPosToId(1, 0);
-const north = regionPosToId(0, -1);
+const origin = regionPosToId(unsafeRegionPos([0, 0]));
+const east = regionPosToId(unsafeRegionPos([1, 0]));
+const north = regionPosToId(unsafeRegionPos([0, -1]));
 
 const stateWith = (
   world: World,
