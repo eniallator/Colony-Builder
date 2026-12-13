@@ -14,7 +14,7 @@ export const holdsMaterials = (
   return (
     inventory != null &&
     getRecipe(recipe).inputs.every(
-      ({ type: tpe, count }) => (inventory.items[tpe]?.count ?? 0) >= count
+      ({ type, count }) => (inventory.items[type]?.count ?? 0) >= count
     )
   );
 };
@@ -34,8 +34,8 @@ export const progressOf = (process: Process, now: number): number => {
 
 /** Whether `processor` is a finished building, as against a pile or a site. */
 export const isBuilding = (world: World, processor: EntityId): boolean => {
-  const tpe = world.entities.optGet(processor, "type");
-  return tpe != null && getDataConfig().processing.construction.has(tpe);
+  const type = world.entities.optGet(processor, "type");
+  return type != null && getDataConfig().processing.construction.has(type);
 };
 
 /** Whether `processor` is a site or building, not yet being taken apart. */

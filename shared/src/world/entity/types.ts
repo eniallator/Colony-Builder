@@ -29,7 +29,7 @@ export const allEntityTypes = tuple(
   "site"
 );
 /** The types of entity which have a fixed size. */
-export const sizedEntityTypes = allEntityTypes.filter(tpe => tpe !== "site");
+export const sizedEntityTypes = allEntityTypes.filter(type => type !== "site");
 export const encEntityType = encOneOf(allEntityTypes);
 export type EntityType = EncodableType<typeof encEntityType>;
 

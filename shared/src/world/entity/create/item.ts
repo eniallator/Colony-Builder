@@ -11,7 +11,7 @@ import type { EntityId } from "../types.ts";
  */
 export const createItem = (
   world: World,
-  { type: tpe, ...value }: Item,
+  { type, ...value }: Item,
   position: Vector<2>,
   droppedBy?: EntityId
 ): EntityId =>
@@ -22,5 +22,5 @@ export const createItem = (
     canPickup: true,
     pickupDenied: droppedBy,
     conveyable: true,
-    inventory: { items: { [tpe]: value } },
+    inventory: { items: { [type]: value } },
   });

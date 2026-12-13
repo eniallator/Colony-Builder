@@ -132,15 +132,15 @@ const numberGuards: Record<NumberCodec, Guard<number>> = {
 };
 
 export const encNumber: {
-  (tpe: NumberCodec): BinaryEncodable<number>;
-  (tpe: "uChoose", value: number): BinaryEncodable<number>;
-} = (tpe: NumberCodec | "uChoose", value?: number): BinaryEncodable<number> =>
-  tpe === "uChoose"
+  (type: NumberCodec): BinaryEncodable<number>;
+  (type: "uChoose", value: number): BinaryEncodable<number>;
+} = (type: NumberCodec | "uChoose", value?: number): BinaryEncodable<number> =>
+  type === "uChoose"
     ? binaryEncodable(
         isIntegerIn(0, value as number),
         chooseUIntCod(value as number)
       )
-    : binaryEncodable(numberGuards[tpe], codNumber[tpe]);
+    : binaryEncodable(numberGuards[type], codNumber[type]);
 
 /** UTF-8 text, led by its length in bytes. */
 export const encString = (

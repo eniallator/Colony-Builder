@@ -6,18 +6,15 @@ import type { DataConfig, Drop } from "./types.ts";
 
 /** A drop of `min` to `max` of an item, favouring fewer as `exponent` grows. */
 const dropRange = (
-  tpe: ItemType,
+  type: ItemType,
   min: number,
   max: number,
   exponent: number = 1
-): Drop => ({
-  type: tpe,
-  count: { type: "range", min, max, exponent },
-});
+): Drop => ({ type, count: { type: "range", min, max, exponent } });
 
 /** A drop of exactly `value` of an item. */
-const dropConstant = (tpe: ItemType, value: number): Drop => ({
-  type: tpe,
+const dropConstant = (type: ItemType, value: number): Drop => ({
+  type,
   count: { type: "constant", value },
 });
 

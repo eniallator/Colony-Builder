@@ -48,11 +48,11 @@ export type ItemType = EncodableType<typeof encItemType>;
 
 const encCount = encNumber("u32");
 
-const encItemOf = <const T extends ItemType>(tpe: T) =>
+const encItemOf = <const T extends ItemType>(type: T) =>
   encObjectOf({
-    type: encExact(tpe),
+    type: encExact(type),
     count: encCount,
-    data: itemRegistry[tpe],
+    data: itemRegistry[type],
   });
 
 type ItemOf<T extends ItemType> = T extends ItemType

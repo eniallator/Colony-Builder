@@ -22,13 +22,13 @@ import type { DialogConfig, DialogTab } from "../dialog.ts";
  */
 const updatePlaceButton = (
   button: HTMLButtonElement,
-  tpe: ItemType,
+  type: ItemType,
   count: number,
   readOnly: boolean
 ) => {
   const { placing, localisation } = getDataConfig();
-  const offered = readOnly ? undefined : placing.placeables.get(tpe);
-  const item = localisation.items[tpe];
+  const offered = readOnly ? undefined : placing.placeables.get(type);
+  const item = localisation.items[type];
   const missing = offered != null ? Math.max(0, offered.cost - count) : 0;
 
   button.disabled = offered == null || missing > 0;
@@ -56,41 +56,41 @@ export const renderInventoryList = (
   const query = search.trim().toLowerCase();
   const empty = showEmpty === true ? { count: 0 } : null;
   const listed = empty != null ? types : undefined;
-  const held = mapFilter(listed ?? typedKeys(items), tpe => {
-    const value = items[tpe] ?? empty;
-    return value != null ? tuple(tpe, value) : null;
+  const held = mapFilter(listed ?? typedKeys(items), type => {
+    const value = items[type] ?? empty;
+    return value != null ? tuple(type, value) : null;
   });
-  const matches = held.filter(([tpe]) =>
-    names[tpe].toLowerCase().includes(query)
+  const matches = held.filter(([type]) =>
+    names[type].toLowerCase().includes(query)
   );
 
   reconcileRows(
     list,
     matches,
     held.length > 0 ? "No matching items" : "Empty",
-    tpe =>
+    type =>
       toElement(
         `<li class="item">
           <div class="item-body">
             <span class="icon"></span>
-            <span class="label">${names[tpe]}</span>
+            <span class="label">${names[type]}</span>
             <span class="count"></span>
           </div>
-          <button type="button" class="place" aria-label="Place ${names[tpe]}">
+          <button type="button" class="place" aria-label="Place ${names[type]}">
             <span class="px-icon"></span>
           </button>
-          <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${names[tpe]}">
+          <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${names[type]}">
             <span class="px-icon"></span>
           </button>
         </li>`
       ),
-    (row, tpe, { count }) => {
-      paintItemIcon(row, tpe);
+    (row, type, { count }) => {
+      paintItemIcon(row, type);
       setText(getElement(".count", row), count.toLocaleString());
       // Rows outlast the inventory shown, so this is set every time.
       updatePlaceButton(
         getElement<HTMLButtonElement>(".place", row),
-        tpe,
+        type,
         count,
         readOnly
       );
@@ -184,7 +184,7 @@ export const inventoryTab: DialogTab = {
     addListener(section, "drop", evt => {
       const direction = directionInto(evt.target);
       const key = evt.dataTransfer?.getData(`application/x-item-${direction}`);
-      const itemType = itemTypes.find(tpe => tpe === key);
+      const itemType = itemTypes.find(type => type === key);
       const targetId = state.dialog.value?.entityId;
       const { playerId } = state;
       if (
@@ -231,7 +231,7 @@ export const inventoryTab: DialogTab = {
       const button =
         target instanceof Element ? target.closest("button:enabled") : null;
       const key = button?.closest("li")?.dataset["key"];
-      const itemType = itemTypes.find(tpe => tpe === key);
+      const itemType = itemTypes.find(type => type === key);
       const { playerId: entityId } = state;
       if (itemType == null || entityId == null) return;
 

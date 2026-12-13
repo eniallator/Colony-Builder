@@ -110,15 +110,15 @@ export const portSystem: ServerSystem = ({ world }) => {
       const moved = moveItems(
         carried,
         inventory,
-        inputs.map(({ type: tpe, count }) => ({
-          type: tpe,
-          count: count * portRuns - (inventory.items[tpe]?.count ?? 0),
+        inputs.map(({ type, count }) => ({
+          type: type,
+          count: count * portRuns - (inventory.items[type]?.count ?? 0),
         }))
       );
       if (moved.length === 0) continue;
 
       world.entities.add(id, "inventory", inventory);
-      if (typedKeys(carried.items).every(tpe => carried.items[tpe] == null)) {
+      if (typedKeys(carried.items).every(type => carried.items[type] == null)) {
         world.entities.despawn(occupant.id);
       } else {
         world.entities.add(occupant.id, "inventory", carried);

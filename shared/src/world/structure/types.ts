@@ -68,8 +68,8 @@ export const structureTypes = Object.keys(
 export const encStructureType = encOneOf(structureTypes);
 export type StructureType = EncodableType<typeof encStructureType>;
 
-const encStructureOf = <const T extends StructureType>(tpe: T) =>
-  encObjectOf({ type: encExact(tpe), data: structureRegistry[tpe] });
+const encStructureOf = <const T extends StructureType>(type: T) =>
+  encObjectOf({ type: encExact(type), data: structureRegistry[type] });
 
 export type StructureOf<T extends StructureType> = T extends StructureType
   ? // no-named-type: nothing exported names the structure of one type, which is what encStructureOf gives.

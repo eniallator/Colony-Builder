@@ -7,24 +7,24 @@ import { createItem, type EntityId, type World } from "../world/index.ts";
 import type { Inventory, Item, ItemType } from "./types.ts";
 
 export const addItemToInventory = (inventory: Inventory, item: Item) => {
-  const { type: tpe, ...value } = item;
-  const existing = inventory.items[tpe];
+  const { type, ...value } = item;
+  const existing = inventory.items[type];
 
   if (existing != null) existing.count += item.count;
-  else inventory.items[tpe] = value;
+  else inventory.items[type] = value;
 };
 
 export const takeFromInventory = (
   inventory: Inventory,
-  tpe: ItemType,
+  type: ItemType,
   count: number
 ): Item | null => {
-  const held = inventory.items[tpe];
+  const held = inventory.items[type];
   if (held == null || count === 0) return null;
 
-  const taken = { type: tpe, ...held, count: Math.min(held.count, count) };
+  const taken = { type, ...held, count: Math.min(held.count, count) };
   if (held.count > taken.count) held.count -= taken.count;
-  else inventory.items[tpe] = undefined;
+  else inventory.items[type] = undefined;
   return taken;
 };
 
@@ -46,11 +46,11 @@ export const dropItem = (
 export const takeItems = (
   inventory: Inventory,
   items: Pick<Item, "type" | "count">[] = typedKeys(inventory.items).map(
-    tpe => ({ type: tpe, count: Infinity })
+    type => ({ type, count: Infinity })
   )
 ): Item[] =>
-  mapFilter(items, ({ type: tpe, count }) =>
-    takeFromInventory(inventory, tpe, count)
+  mapFilter(items, ({ type, count }) =>
+    takeFromInventory(inventory, type, count)
   );
 
 /**
@@ -60,19 +60,19 @@ export const takeItems = (
 export const moveItems = (
   from: Inventory,
   to: Inventory,
-  items: Pick<Item, "type" | "count">[] = typedKeys(from.items).map(tpe => ({
-    type: tpe,
+  items: Pick<Item, "type" | "count">[] = typedKeys(from.items).map(type => ({
+    type,
     count: Infinity,
   }))
 ): Item[] =>
-  mapFilter(items, ({ type: tpe, count }) => {
+  mapFilter(items, ({ type, count }) => {
     const room =
-      to.types?.includes(tpe) === false
+      to.types?.includes(type) === false
         ? 0
-        : (to.max?.get(tpe) ?? Infinity) - (to.items[tpe]?.count ?? 0);
+        : (to.max?.get(type) ?? Infinity) - (to.items[type]?.count ?? 0);
     const moved = takeFromInventory(
       from,
-      tpe,
+      type,
       Math.max(0, Math.min(count, room))
     );
     if (moved != null) addItemToInventory(to, moved);

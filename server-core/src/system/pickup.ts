@@ -56,7 +56,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
       const taken = moveItems(lying, inventory);
       if (taken.length > 0) world.entities.add(id, "inventory", inventory);
 
-      if (typedKeys(lying.items).every(tpe => lying.items[tpe] == null)) {
+      if (typedKeys(lying.items).every(type => lying.items[type] == null)) {
         world.entities.despawn(pickupId);
       } else if (taken.length > 0) {
         world.entities.add(pickupId, "inventory", lying);

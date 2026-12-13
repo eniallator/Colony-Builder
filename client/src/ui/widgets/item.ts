@@ -8,10 +8,10 @@ import { getElement } from "niall-utils/ui";
 import { getAtlas } from "../../render/atlas.ts";
 
 /** Markup for an amount of an item, as `Nx [icon] Name`. */
-export const amountOf = ({ type: tpe, count }: Item): string =>
+export const amountOf = ({ type, count }: Item): string =>
   `<span class="count">${count}x</span>
    <span class="icon"></span>
-   <span class="label">${getDataConfig().localisation.items[tpe]}</span>`;
+   <span class="label">${getDataConfig().localisation.items[type]}</span>`;
 
 /**
  * Shows the item's atlas sprite in the `.icon` inside `container`, by
@@ -19,12 +19,12 @@ export const amountOf = ({ type: tpe, count }: Item): string =>
  * container with the sprite's colour. The atlas loads lazily, so this is
  * retried on every update until it succeeds.
  */
-export const paintItemIcon = (container: HTMLElement, tpe: ItemType): void => {
+export const paintItemIcon = (container: HTMLElement, type: ItemType): void => {
   const icon = getElement(".icon", container);
   if (icon.dataset["painted"] != null) return;
 
   const atlas = getAtlas();
-  const sprite = atlas?.sprites.get(`item_${tpe}`);
+  const sprite = atlas?.sprites.get(`item_${type}`);
   const cell = sprite?.cells.at(0);
   if (atlas == null || sprite == null || cell == null) return;
 

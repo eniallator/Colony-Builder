@@ -66,8 +66,8 @@ export const workProcessTask: TaskRunner<WorkProcess> = ctx => {
     working = process;
   } else {
     const inventory = world.entities.get(processor, "inventory");
-    for (const { type: tpe, count } of getRecipe(process.recipe).inputs) {
-      takeFromInventory(inventory, tpe, count);
+    for (const { type, count } of getRecipe(process.recipe).inputs) {
+      takeFromInventory(inventory, type, count);
     }
     // A site being built has all it needs, so takes no more.
     world.entities.add(

@@ -72,8 +72,8 @@ const renderRecipes = (
       : [...(getDataConfig().processing.processors.get(type)?.recipes ?? [])];
   const isReady = ({ inputs }: Recipe) =>
     inputs.every(
-      ({ type: tpe, count }) =>
-        (held[tpe]?.count ?? 0) + (own[tpe]?.count ?? 0) >= count
+      ({ type, count }) =>
+        (held[type]?.count ?? 0) + (own[type]?.count ?? 0) >= count
     );
   reconcileRows(
     list,
@@ -176,7 +176,7 @@ const setupRecipes = (state: State): void => {
     if (processor == null || button == null) return;
 
     // A chip names its item; the rest of a recipe chooses it.
-    const itemType = itemTypes.find(tpe => tpe === button.dataset["item"]);
+    const itemType = itemTypes.find(type => type === button.dataset["item"]);
     const { playerId } = state;
     if (itemType == null) {
       const key = button.closest("li")?.dataset["key"];
