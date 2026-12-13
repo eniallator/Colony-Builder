@@ -1,5 +1,5 @@
 import { tuple } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 // https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent/button#value
 const mouseButtons = tuple("left", "middle", "right", "back", "forward");

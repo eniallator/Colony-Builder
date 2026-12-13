@@ -1,6 +1,6 @@
 import { getDataConfig, moveItems, portsAt } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 import type { ServerSystem } from "./types.ts";
 

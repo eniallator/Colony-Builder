@@ -1,6 +1,6 @@
 import { typedKeys } from "niall-utils/data";
 import { mapFilter } from "niall-utils/functional";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { getDataConfig } from "../config/index.ts";
 import { createItem, type EntityId, type World } from "../world/index.ts";

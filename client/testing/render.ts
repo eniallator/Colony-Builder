@@ -1,6 +1,6 @@
 import { World } from "@colony-builder/shared";
 import { toElement } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { vi, type Mock } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "#src/input/clickable";

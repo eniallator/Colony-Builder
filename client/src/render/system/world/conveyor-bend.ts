@@ -7,7 +7,7 @@ import {
   type Facing,
   type StructureStore,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import type { ConveyorBend } from "../../sprites/structure-sprites.ts";
 

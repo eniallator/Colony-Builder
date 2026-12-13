@@ -7,7 +7,7 @@ import {
   type ConveyorData,
   type Facing,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { conveyorBend } from "./conveyor-bend.ts";

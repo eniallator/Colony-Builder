@@ -2,7 +2,7 @@ import { getDataConfig, type Biome, type Tile } from "@colony-builder/shared";
 import alea from "alea";
 import { tuple } from "niall-utils/core";
 import { memoize, typedToEntries } from "niall-utils/data";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { fbm, seededNoise } from "./noise.ts";
 

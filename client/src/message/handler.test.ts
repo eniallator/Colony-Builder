@@ -13,7 +13,7 @@ import {
   type RegionTiles,
   type Tile,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../input/clickable.ts";

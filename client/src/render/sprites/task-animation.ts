@@ -5,7 +5,7 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 /**
  * An animation a worker plays while it does a task. It names the worker's

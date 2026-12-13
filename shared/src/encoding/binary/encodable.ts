@@ -21,7 +21,7 @@ import {
   type Untag,
 } from "niall-utils/core";
 import { mapObject } from "niall-utils/data";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import type { Encodable } from "../format.ts";
 import {

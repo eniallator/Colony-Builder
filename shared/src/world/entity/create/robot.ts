@@ -1,4 +1,4 @@
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { getDataConfig } from "../../../config/index.ts";
 import { unsafeTaskId, type Task } from "../../../task/types.ts";

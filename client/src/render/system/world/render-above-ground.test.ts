@@ -18,7 +18,7 @@ import {
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../../../input/clickable.ts";

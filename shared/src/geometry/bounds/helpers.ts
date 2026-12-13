@@ -1,6 +1,6 @@
 import { tuple } from "niall-utils/core";
 import { typedRange } from "niall-utils/data";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 import type { Bounds } from "./types.ts";
 

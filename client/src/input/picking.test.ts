@@ -14,7 +14,7 @@ import {
   worldPosToRegionIds,
 } from "@colony-builder/shared";
 import { raise, tuple } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import type { ClickableTarget, PointerDetails } from "./clickable.ts";

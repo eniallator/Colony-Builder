@@ -9,7 +9,7 @@ import { checkExhausted } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
 import { addListener, toElement } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import {
   clickableSelect,

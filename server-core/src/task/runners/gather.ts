@@ -8,7 +8,7 @@ import {
   type GatherStructure,
   type GatherTile,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import {
   approach,

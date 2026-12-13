@@ -1,4 +1,4 @@
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi } from "vitest";
 
 import { Keyboard, type KeyboardListeners } from "./keyboard.ts";

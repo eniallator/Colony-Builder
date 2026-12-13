@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@colony-builder/shared": "workspace:*",
-    "niall-utils": "^4.1.1",
-    "vectyped": "^1.2.1",
+    "niall-utils": "^4.2.0",
+    "vectyped": "^2.0.0",
     "simplex-noise": "4.0.3",
     "alea": "1.0.1"
   },

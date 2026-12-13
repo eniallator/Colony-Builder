@@ -8,7 +8,7 @@ import {
 } from "@colony-builder/shared";
 import { clamp } from "niall-utils/math";
 import { addListener } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { INITIAL_POINTER_DETAILS, type Picking } from "./input/index.ts";
 import { messageHandler } from "./message/handler.ts";

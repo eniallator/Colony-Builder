@@ -11,7 +11,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import {

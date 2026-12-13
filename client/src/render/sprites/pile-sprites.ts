@@ -1,5 +1,5 @@
 import type { EntityType } from "@colony-builder/shared";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 /** The sprite a pile draws as. It never shows what it holds. */
 export const PILE_SPRITE = "pile";

@@ -19,7 +19,7 @@ import {
 } from "@colony-builder/shared";
 import { raise, type NonEmptyArray } from "niall-utils/core";
 import { mapFilter, mapFind } from "niall-utils/functional";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import {

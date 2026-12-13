@@ -1,4 +1,4 @@
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { getDataConfig } from "../../config/index.ts";
 import { facingOf, facingToVec } from "../../geometry/facing.ts";

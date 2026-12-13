@@ -1,5 +1,5 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";

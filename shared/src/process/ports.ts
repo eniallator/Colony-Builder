@@ -1,5 +1,5 @@
 import { typedKeys } from "niall-utils/data";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import type { Bounds } from "../geometry/bounds/types.ts";
 import { facingToVec, turnsOf, type Facing } from "../geometry/facing.ts";

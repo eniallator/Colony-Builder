@@ -1,6 +1,6 @@
 import { raise } from "niall-utils/core";
 import { mapFilter } from "niall-utils/functional";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { getDataConfig } from "../../config/index.ts";
 import { DirtyTracker } from "../../lib/dirty.ts";

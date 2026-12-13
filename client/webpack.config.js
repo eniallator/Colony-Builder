@@ -52,7 +52,7 @@ export default (_env, { mode = "development" }) => ({
           new BrowserSyncPlugin({
             host: "localhost",
             port: 3000,
-            server: { baseDir: "public" },
+            server: { baseDir: path },
             files: ["worker/**/*.ts", "../*/src/**/*.ts"],
           }),
         ]

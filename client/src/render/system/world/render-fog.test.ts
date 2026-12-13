@@ -7,7 +7,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { toElement } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientSystemContext } from "../../../system.ts";

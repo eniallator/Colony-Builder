@@ -1,5 +1,5 @@
 import { checkExhausted } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import {
   getDataConfig,

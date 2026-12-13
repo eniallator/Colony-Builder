@@ -1,4 +1,4 @@
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 export interface Camera {
   center: Vector<2>;

@@ -1,4 +1,4 @@
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 import { getDataConfig } from "../../config/index.ts";
 import type { Bounds } from "../../geometry/bounds/index.ts";

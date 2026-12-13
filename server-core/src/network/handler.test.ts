@@ -7,7 +7,7 @@ import {
   type RegionId,
   type Time,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi } from "vitest";
 
 import type { State } from "../state.ts";

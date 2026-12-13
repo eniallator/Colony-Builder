@@ -6,7 +6,7 @@ import {
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 import {
   describePicking,

@@ -11,7 +11,7 @@ import {
   type TaskList,
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { currentTask, taskAnimation } from "./task-animation.ts";

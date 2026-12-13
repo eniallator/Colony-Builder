@@ -6,7 +6,7 @@ import {
   itemTypes,
   World,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import type { State } from "../state.ts";

@@ -1,6 +1,6 @@
 import { raise, tuple } from "niall-utils/core";
 import { positiveMod } from "niall-utils/math";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { encOneOf } from "../encoding/index.ts";
 

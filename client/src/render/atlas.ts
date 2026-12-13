@@ -13,7 +13,7 @@ import {
 } from "deep-guards";
 import { attemptAsync, raise, tuple } from "niall-utils/core";
 import { typedToEntries } from "niall-utils/data";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 const SPRITE_MODES = tuple("variants", "frames");
 const isSpriteMode = isOneOf(...SPRITE_MODES);

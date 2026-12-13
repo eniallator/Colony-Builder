@@ -1,7 +1,7 @@
 import { raise } from "niall-utils/core";
 import { mapFilter } from "niall-utils/functional";
 import { addListener } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 type KeyCallback = (this: Keyboard, evt: KeyboardEvent) => void;
 

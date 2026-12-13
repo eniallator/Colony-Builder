@@ -7,7 +7,7 @@ import {
   type ConveyorData,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import type { Atlas, AtlasSprite } from "../atlas.ts";
 import { patternFor, variantIndex } from "../sprites/sprite.ts";

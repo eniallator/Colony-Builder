@@ -1,4 +1,4 @@
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../../config/index.ts";

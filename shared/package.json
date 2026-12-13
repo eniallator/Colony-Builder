@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "deep-guards": "^2.0.0",
-    "niall-utils": "^4.1.1",
-    "vectyped": "^1.2.1"
+    "niall-utils": "^4.2.0",
+    "vectyped": "^2.0.0"
   },
   "devDependencies": {
     "jsdom": "^31.2.0"

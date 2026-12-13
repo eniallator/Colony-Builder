@@ -20,7 +20,7 @@ import {
 } from "@colony-builder/shared";
 import { findRecipeId, timeStep } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import type { ServerSystem } from "../system/types.ts";

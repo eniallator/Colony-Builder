@@ -3,7 +3,7 @@ import type {
   Occupant,
   StructureType,
 } from "@colony-builder/shared";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 export type ClickableTarget =
   | (Extract<Occupant, { domain: "entity" }> & { type: EntityType })

@@ -5,7 +5,7 @@ import type {
   Time,
   World,
 } from "@colony-builder/shared";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 export interface EntityParams {
   id: EntityId;

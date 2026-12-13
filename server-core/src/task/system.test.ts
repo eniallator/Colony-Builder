@@ -37,7 +37,7 @@ import {
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { handleTaskAction } from "./actionHandler.ts";

@@ -1,5 +1,5 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {

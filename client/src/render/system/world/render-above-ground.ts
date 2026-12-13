@@ -6,7 +6,7 @@ import {
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import type { ClickableTarget } from "../../../input/clickable.ts";
 import type { ClientSystem } from "../../../system.ts";

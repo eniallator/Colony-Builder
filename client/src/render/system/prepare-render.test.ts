@@ -1,5 +1,5 @@
 import { createPlayer, unsafeEntityId, World } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { prepareRender } from "./prepare-render.ts";

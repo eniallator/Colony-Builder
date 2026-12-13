@@ -6,7 +6,7 @@ import {
   type Item,
   type World,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import type { EntityParams } from "./types.ts";
 

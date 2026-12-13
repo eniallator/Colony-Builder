@@ -11,7 +11,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { mapFilter, mapFind } from "niall-utils/functional";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface FakeServer extends EventEmitter {

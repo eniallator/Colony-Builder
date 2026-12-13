@@ -17,6 +17,9 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
+  "browserslist": [
+    "chrome 100"
+  ],
   "claudeLibDocs": [
     "deep-guards",
     "method-monitor",
@@ -30,7 +33,7 @@
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "deep-guards": "^2.0.0",
-    "niall-utils": "^4.1.1",
+    "niall-utils": "^4.2.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "prettier": "^3.10.2",

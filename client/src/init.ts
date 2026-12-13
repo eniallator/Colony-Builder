@@ -14,7 +14,7 @@ const updateCanvasBounds = (canvas: HTMLCanvasElement) => {
   canvas.height = height;
 };
 
-const canvas = getElement<HTMLCanvasElement>("canvas");
+const canvas = getElement<HTMLCanvasElement>("#canvas");
 updateCanvasBounds(canvas);
 
 addListener(getElement("#fullscreen-btn"), "click", () => {

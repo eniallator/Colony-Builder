@@ -1,5 +1,5 @@
 import { raise } from "niall-utils/core";
-import type { Vector } from "vectyped";
+import type { Vector } from "vectyped/classes";
 
 import { getDataConfig } from "../../../config/index.ts";
 import { getRecipe } from "../../../process/recipes.ts";

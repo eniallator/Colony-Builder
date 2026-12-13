@@ -12,7 +12,7 @@ import {
   type RecipeId,
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { handleProcessAction } from "./actionHandler.ts";

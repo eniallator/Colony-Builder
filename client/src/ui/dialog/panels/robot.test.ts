@@ -17,7 +17,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Picking } from "../../../input/picking.ts";

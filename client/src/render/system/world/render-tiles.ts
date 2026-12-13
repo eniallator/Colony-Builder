@@ -2,7 +2,7 @@ import type { Tile } from "@colony-builder/shared";
 import { isString } from "deep-guards";
 import { raise } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";

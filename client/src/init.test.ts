@@ -1,7 +1,7 @@
 import { defaultDataConfig, World } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import {
   afterEach,
   beforeEach,

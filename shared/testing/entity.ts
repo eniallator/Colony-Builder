@@ -1,5 +1,5 @@
 import { typedFromEntries } from "niall-utils/data";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 
 import { TILE_BOUNDS } from "#src/geometry/bounds/helpers";
 import {

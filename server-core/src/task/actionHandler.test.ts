@@ -11,7 +11,7 @@ import {
   type TaskAction,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped";
+import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { handleTaskAction } from "./actionHandler.ts";

@@ -179,8 +179,8 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0
       niall-utils:
-        specifier: ^4.1.1
-        version: 4.1.1
+        specifier: ^4.2.0
+        version: 4.2.0
       oxlint:
         specifier: ^1.97.0
         version: 1.97.0(oxlint-tsgolint@7.0.2009)
@@ -215,14 +215,14 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       niall-utils:
-        specifier: ^4.1.1
-        version: 4.1.1
+        specifier: ^4.2.0
+        version: 4.2.0
       seriform:
         specifier: ^3.0.0
         version: 3.0.0
       vectyped:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^2.0.0
+        version: 2.0.0
     devDependencies:
       '@babel/core':
         specifier: ^8.1.7
@@ -264,14 +264,14 @@ importers:
         specifier: 1.0.1
         version: 1.0.1
       niall-utils:
-        specifier: ^4.1.1
-        version: 4.1.1
+        specifier: ^4.2.0
+        version: 4.2.0
       simplex-noise:
         specifier: 4.0.3
         version: 4.0.3
       vectyped:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^2.0.0
+        version: 2.0.0
     devDependencies:
       jsdom:
         specifier: ^31.2.0
@@ -286,11 +286,11 @@ importers:
         specifier: workspace:*
         version: link:../shared
       niall-utils:
-        specifier: ^4.1.1
-        version: 4.1.1
+        specifier: ^4.2.0
+        version: 4.2.0
       vectyped:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^2.0.0
+        version: 2.0.0
       ws:
         specifier: ^8.23.2
         version: 8.23.2
@@ -308,11 +308,11 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0
       niall-utils:
-        specifier: ^4.1.1
-        version: 4.1.1
+        specifier: ^4.2.0
+        version: 4.2.0
       vectyped:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^2.0.0
+        version: 2.0.0
     devDependencies:
       jsdom:
         specifier: ^31.2.0
@@ -2159,12 +2159,8 @@ packages:
     resolution: {integrity: sha512-pNs20Y9aO1k/IS/Sa/iEun1Q39hR+jloaVt2YXMWFZczmX/4me0tPJB6JmrgVKc7TYai5dbnX/J17JoAfI90cg==}
     engines: {node: '>=20'}
 
-  niall-utils@2.0.1:
-    resolution: {integrity: sha512-AcAHsNorp91O0uB20tvZr3BinYAWWxNs2IbdvZ5H0ZRlQ5qm2hTUno+7X+oPA7+npyZp1YzmytPdZRuYi3WWRA==}
-    engines: {node: '>=22.13'}
-
-  niall-utils@4.1.1:
-    resolution: {integrity: sha512-+1TIY0J9NMmqDjprtkoemk59xDOTyXHqm6I/IC9zRr+CkBFGyfWMpYx2KfchvDDCB/yekhLqBkFwjTMtqmBjwQ==}
+  niall-utils@4.2.0:
+    resolution: {integrity: sha512-VFzYbRG/YOFI5LVnrLUGi1PAwR405DbNwUHqf3fXhZ8z5yYD6JOrVl1Q4Pj1laL7radS7afPnmMXa2N91weWgA==}
     engines: {node: '>=22.13'}
 
   node-releases@2.0.60:
@@ -2587,8 +2583,8 @@ packages:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
     engines: {node: '>= 0.8'}
 
-  vectyped@1.2.1:
-    resolution: {integrity: sha512-W/wA15UL81Je15tpxWIw5/mycnIMem6X+ByUO0xJ9FRcmkTYTRUvoGmwSKBX7RXfElu74UB52o56gO8BrmGC5Q==}
+  vectyped@2.0.0:
+    resolution: {integrity: sha512-nGax5PARBnnrWqAPdgIHZBdE2WEuBsHFN3OonbDNpU7JM4G1Mo54on3uirz6XSV67EsUplEB8DRBN6SxS1MO7w==}
     engines: {node: '>=25.4.0'}
 
   verkit@0.5.0:
@@ -4489,9 +4485,7 @@ snapshots:
 
   niall-utils@1.5.1: {}
 
-  niall-utils@2.0.1: {}
-
-  niall-utils@4.1.1: {}
+  niall-utils@4.2.0: {}
 
   node-releases@2.0.60: {}
 
@@ -4705,7 +4699,7 @@ snapshots:
   seriform@3.0.0:
     dependencies:
       deep-guards: 1.4.0
-      niall-utils: 4.1.1
+      niall-utils: 4.2.0
 
   serve-index@1.9.2(supports-color@8.1.1):
     dependencies:
@@ -4923,10 +4917,10 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vectyped@1.2.1:
+  vectyped@2.0.0:
     dependencies:
-      deep-guards: 1.4.0
-      niall-utils: 2.0.1
+      deep-guards: 2.0.0
+      niall-utils: 4.2.0
 
   verkit@0.5.0: {}
 
