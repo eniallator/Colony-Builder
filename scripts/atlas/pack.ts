@@ -1,10 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { TypeFromGuard } from "deep-guards";
 import { raise } from "niall-utils/core";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import type { Cell, isAtlasJson } from "../../client/src/render/atlas.ts";
 import { defaultDataConfig } from "../../shared/src/index.ts";
-import { byteAt, TILE, tilesTall, type Pixels } from "./core.ts";
+import { byteAt, pixelAt, TILE, tilesTall, type Pixels } from "./core.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
 import { cloudMap } from "./sprites/fog.ts";
@@ -79,24 +81,23 @@ export const layout = (
  * dilute it.
  */
 export const averageColour = (frames: readonly Pixels[]): string => {
-  const sum: [r: number, g: number, b: number] = [0, 0, 0];
+  let sum: readonly [r: number, g: number, b: number] = [0, 0, 0];
   let weight = 0;
   for (const frame of frames) {
     for (let i = 0; i < frame.length; i += 4) {
       const alpha = byteAt(frame, i + 3);
-      for (const c of [0, 1, 2] as const) {
-        sum[c] += byteAt(frame, i + c) * alpha;
-      }
+      const rgb = [
+        byteAt(frame, i),
+        byteAt(frame, i + 1),
+        byteAt(frame, i + 2),
+      ] as const;
+      sum = pipe(rgb, vector.multiply(alpha), vector.add(sum));
       weight += alpha;
     }
   }
   if (weight === 0) return "#000000";
-  return `#${sum
-    .map(v =>
-      Math.round(v / weight)
-        .toString(16)
-        .padStart(2, "0")
-    )
+  return `#${pipe(sum, vector.divide(weight), vector.round())
+    .map(v => v.toString(16).padStart(2, "0"))
     .join("")}`;
 };
 
@@ -118,7 +119,7 @@ const lowestLine = (frames: readonly Pixels[], cols: number): number => {
   for (const frame of frames) {
     for (let y = frame.length / (width * 4) - 1; y >= line; y--) {
       for (let x = 0; x < width; x++) {
-        if (byteAt(frame, (y * width + x) * 4 + 3) > 0) {
+        if (byteAt(frame, pixelAt([x, y], width) + 3) > 0) {
           line = y + 1;
           break;
         }
@@ -163,33 +164,33 @@ export const writeAtlas = (
   sprites: readonly Sprite[]
 ): { cells: Record<string, Cell[]>; rows: number } => {
   const { cells, rows } = layout(sprites);
-  const width = COLUMNS * TILE;
-  const height = rows * TILE;
+  const size = vector.multiply([COLUMNS, rows], TILE);
+  const [width, height] = size;
   const pixels = new Uint8Array(width * height * 4);
   const cellsOf = (name: string): Cell[] =>
     cells[name] ?? raise(new Error(`"${name}" was not laid out`));
   for (const { name, frames, cols = 1 } of sprites) {
-    cellsOf(name).forEach(([col, row], i) => {
+    cellsOf(name).forEach((cell, i) => {
       const frame = frames[i] ?? raise(new Error(`"${name}" lost a frame`));
-      blit(pixels, width, frame, col * TILE, row * TILE, { copy: true, cols });
+      blit(pixels, width, frame, vector.multiply(cell, TILE), {
+        copy: true,
+        cols,
+      });
     });
   }
   mkdirSync(OUT_DIR, { recursive: true });
-  writeFileSync(
-    new URL("atlas.png", OUT_DIR),
-    encodePng(width, height, pixels)
-  );
+  writeFileSync(new URL("atlas.png", OUT_DIR), encodePng(size, pixels));
   // The loading screen shows the fog before the atlas can be fetched (where
   // that is comes from the config the server sends), so it has a file to itself.
   const [fogTile = raise(new Error("There is no fog sprite"))] =
     sprites.find(({ name }) => name === "fog")?.frames ?? [];
-  writeFileSync(new URL("fog.png", OUT_DIR), encodePng(TILE, TILE, fogTile));
+  writeFileSync(new URL("fog.png", OUT_DIR), encodePng([TILE, TILE], fogTile));
   // Zoomed too far out for the fog tile, the fog is this map of cloud instead,
   // a pixel to each tile.
   const { cloudTiles } = defaultDataConfig.fog;
   writeFileSync(
     new URL("fog_clouds.png", OUT_DIR),
-    encodePng(cloudTiles, cloudTiles, cloudMap(cloudTiles))
+    encodePng([cloudTiles, cloudTiles], cloudMap(cloudTiles))
   );
   // Says where each sprite is on the sheet, and how it is drawn.
   const json: AtlasJson = {

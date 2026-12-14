@@ -86,10 +86,10 @@ const orePile = (
       // chunk in front sits lowest so the footprint reads as an ellipse.
       // Mostly ore, with stone and stone-and-ore mixed in. Back to front.
       [
-        [PEAK, 4, 1],
-        [BASE_MIXED, 1, 8],
-        [BASE_IRON, 8, 8],
-        [FRONT_STONE, 5, 11],
+        [PEAK, [4, 1]],
+        [BASE_MIXED, [1, 8]],
+        [BASE_IRON, [8, 8]],
+        [FRONT_STONE, [5, 11]],
       ],
       {
         // ore: light / mid / body / deep, plus stain
@@ -294,10 +294,10 @@ export const items = [
     "item_rock",
     compose(
       [
-        [ROCK_PEAK, 5, 3],
-        [ROCK_LEFT, 1, 7],
-        [ROCK_RIGHT, 10, 7],
-        [ROCK_FRONT, 5, 10],
+        [ROCK_PEAK, [5, 3]],
+        [ROCK_LEFT, [1, 7]],
+        [ROCK_RIGHT, [10, 7]],
+        [ROCK_FRONT, [5, 10]],
       ],
       {
         p: PALETTE.stone[3],
@@ -343,8 +343,8 @@ export const items = [
     "item_split_logs",
     compose(
       [
-        [HALF_LOG, 3, 3],
-        [HALF_LOG, 1, 8],
+        [HALF_LOG, [3, 3]],
+        [HALF_LOG, [1, 8]],
       ],
       {
         // split face and end grain: wood / grain

@@ -6,6 +6,7 @@
 // new content is checked without touching this file.
 
 import { typedToEntries } from "niall-utils/data";
+import { vector } from "vectyped/functional";
 
 import { structureSprites } from "../../client/src/render/sprites/structure-sprites.ts";
 import {
@@ -62,11 +63,8 @@ const toLab = (colour: string): [l: number, a: number, b: number] => {
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 };
 
-export const contrastOf = (first: string, second: string): number => {
-  const [l1, a1, b1] = toLab(first);
-  const [l2, a2, b2] = toLab(second);
-  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
-};
+export const contrastOf = (first: string, second: string): number =>
+  vector.distTo(toLab(first), toLab(second));
 
 /** Every pair of things which can appear side by side. */
 const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {

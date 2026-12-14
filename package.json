@@ -38,6 +38,7 @@
     "oxlint-tsgolint": "^7.0.2009",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
+    "vectyped": "^2.0.1",
     "vitest": "^5.1.2",
     "vitest-canvas-mock": "^1.2.0"
   },

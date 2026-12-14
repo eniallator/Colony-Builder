@@ -132,13 +132,11 @@ const isOnScreen = (
     foot,
     pxPerTile
   );
-  // On the canvas if its top left is from one sprite's size before the canvas
-  // to the canvas's far edge.
-  return vector.inBounds(
-    topLeft,
-    vector.add([canvas.width, canvas.height], dimensions),
-    vector.multiply(dimensions, -1)
-  );
+  // On the canvas if some of it is past the canvas's top left corner and its
+  // top left is short of the far edge, both strictly.
+  const bottomRight = vector.add(topLeft, dimensions);
+  const farEdge = vector.sub([canvas.width, canvas.height], topLeft);
+  return vector.getMin(bottomRight) > 0 && vector.getMin(farEdge) > 0;
 };
 
 const POPOVER_GAP_PX = 8;

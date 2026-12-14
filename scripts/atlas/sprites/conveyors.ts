@@ -9,6 +9,9 @@
 // one curved edge. It is painted after the belt is rotated, since which sides
 // face the viewer depends on the facing.
 
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
+
 import {
   conveyorBends,
   conveyorSpriteName,
@@ -16,8 +19,15 @@ import {
 } from "../../../client/src/render/sprites/structure-sprites.ts";
 import { FACINGS, type Facing } from "../../../shared/src/geometry/facing.ts";
 import {
+  idxToPos,
+  posToIdx,
+  type Pos,
+} from "../../../shared/src/geometry/pos.ts";
+import {
   blank,
   fill,
+  mirrorX,
+  pixelAt,
   put,
   putWrap,
   remap,
@@ -26,20 +36,19 @@ import {
   type Dot,
   type Mapping,
   type Pixels,
-  type Point,
 } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import type { Sprite } from "./define.ts";
 
 /** A pixel of one of a belt's beams. */
 interface Beam {
-  at: Point;
+  at: Pos;
   /** How deep into the beam from the bed, which faces roller rows. */
   depth?: number;
   /** The way the beam faces, if it can show rollers. */
-  faces?: Point;
+  faces?: Pos;
   /** The way the belt moves there. */
-  travels?: Point;
+  travels?: Pos;
 }
 
 /** How a shape of belt is drawn, going up. */
@@ -86,7 +95,7 @@ const ROLLER_PX = 2;
 const ROLLER_PHASES = [0, 2, 1, 3];
 // A roller's pixels, clockwise from its top left. A dark one going round them
 // turns the way the top of a roller under a belt moving right does.
-const ROLLER_RIM: readonly Point[] = [
+const ROLLER_RIM: readonly Pos[] = [
   [0, 0],
   [1, 0],
   [1, 1],
@@ -110,7 +119,7 @@ const rollerAt = (
   const x = column % ROLLER_SPACING_PX;
   if (x >= ROLLER_PX) return rail;
 
-  const place = ROLLER_RIM.findIndex(([rx, ry]) => rx === x && ry === row - 1);
+  const place = ROLLER_RIM.findIndex(rim => vector.equals(rim, [x, row - 1]));
   const roller = Math.floor(column / ROLLER_SPACING_PX) % ROLLER_PHASES.length;
   const turned = frame + (ROLLER_PHASES[roller] ?? 0);
   const marked =
@@ -124,16 +133,16 @@ const straight = (frame: number) => {
   const s = fill(base);
   for (let y = 0; y < TILE; y++) {
     BEAM.forEach((colour, i) => {
-      put(s, i, y, colour);
-      put(s, TILE - 1 - i, y, colour);
+      put(s, [i, y], colour);
+      put(s, [TILE - 1 - i, y], colour);
     });
   }
   const tip = -frame * STEP_PX;
   // Chevron: tip at the top, arms sweeping down and outwards.
   for (let i = 0; i < ARM_PX; i++) {
     const colour = i === 0 ? arrowHi : arrow;
-    putWrap(s, 7 - i, tip + i, colour);
-    putWrap(s, 8 + i, tip + i, colour);
+    putWrap(s, [7 - i, tip + i], colour);
+    putWrap(s, [8 + i, tip + i], colour);
   }
   return s;
 };
@@ -144,8 +153,8 @@ const straight = (frame: number) => {
  * bed. The belt is a quarter ring round the top left corner, so it is as wide
  * round the turn as it is on either side.
  */
-const turningPixelAt = (x: number, y: number) => {
-  const radius = Math.hypot(x + 0.5, y + 0.5);
+const turningPixelAt = (pos: Pos) => {
+  const radius = vector.getMagnitude(vector.add(pos, 0.5));
   if (radius >= TILE) return null;
   if (radius < RAIL_PX) return { beam: "inner", fromEdge: Math.floor(radius) };
   if (radius >= TILE - RAIL_PX) {
@@ -161,20 +170,19 @@ const turningPixelAt = (x: number, y: number) => {
  */
 const turning = () => {
   const s = blank();
-  for (let y = 0; y < TILE; y++) {
-    for (let x = 0; x < TILE; x++) {
-      const pixel = turningPixelAt(x, y);
-      if (pixel == null) continue;
+  for (let i = 0; i < TILE ** 2; i++) {
+    const at = idxToPos(i, TILE);
+    const pixel = turningPixelAt(at);
+    if (pixel == null) continue;
 
-      const beam = pixel.beam != null ? BEAM[pixel.fromEdge] : undefined;
-      put(s, x, y, beam ?? base);
-    }
+    const beam = pixel.beam != null ? BEAM[pixel.fromEdge] : undefined;
+    put(s, at, beam ?? base);
   }
   return s;
 };
 
 /**
- * The chevron pixels of a turn, as [x, y, colour], some of them off the tile.
+ * The chevron pixels of a turn, as [pos, colour], some of them off the tile.
  * A chevron rides the middle of the ring, from the left edge to the top, in as
  * long as it takes to cross a straight tile, so it stays in step with the belts
  * either side. As on a straight tile, a tip starts on the last pixel before
@@ -185,24 +193,29 @@ const turningChevrons = (frame: number) => {
   return [-0.5, SPACING_PX - 0.5].flatMap(lead => {
     const progress = (((frame * STEP_PX + lead) / TILE) * Math.PI) / 2;
     const angle = Math.PI / 2 - progress;
-    const ahead: Point = [Math.sin(angle), -Math.cos(angle)];
-    const outward: Point = [Math.cos(angle), Math.sin(angle)];
+    const ahead: Pos = [Math.sin(angle), -Math.cos(angle)];
+    const outward: Pos = [Math.cos(angle), Math.sin(angle)];
     return [-1, 1].flatMap(side => {
       // The pixel `i` along one arm, counting from the tip.
-      const along = (i: number): Point => {
-        const on = (axis: 0 | 1) =>
-          Math.floor(
-            (middle + side * (0.5 + i)) * outward[axis] - i * ahead[axis]
-          );
-        return [on(0), on(1)];
-      };
-      const [tipX, tipY] = along(0);
-      const [endX, endY] = along(ARM_PX - 1);
+      const along = (i: number): Pos =>
+        pipe(
+          outward,
+          vector.multiply(middle + side * (0.5 + i)),
+          vector.sub(vector.multiply(ahead, i)),
+          vector.floor
+        );
+      const tip = along(0);
+      const gap = vector.sub(along(ARM_PX - 1), tip);
       // Joined up from end to end, so a slanted arm never breaks apart.
-      const steps = Math.max(Math.abs(endX - tipX), Math.abs(endY - tipY));
+      const steps = vector.getMax(vector.abs(gap));
       return Array.from({ length: steps + 1 }, (_, i): Dot => [
-        Math.round(tipX + ((endX - tipX) * i) / steps),
-        Math.round(tipY + ((endY - tipY) * i) / steps),
+        pipe(
+          gap,
+          vector.multiply(i),
+          vector.divide(steps),
+          vector.add(tip),
+          vector.round()
+        ),
         i === 0 ? arrowHi : arrow,
       ]);
     });
@@ -233,12 +246,9 @@ const STRAIGHT_BEAMS: Beam[] = Array.from({ length: TILE }, (_, y) =>
 
 // A turn's beams show no rollers: `shadeCurvedFace` draws the side of a curve
 // that faces the viewer.
-const TURNING_BEAMS = Array.from({ length: TILE * TILE }, (_, i): Point => [
-  i % TILE,
-  Math.floor(i / TILE),
-]).flatMap(([x, y]): Beam[] =>
-  turningPixelAt(x, y)?.beam != null ? [{ at: [x, y] }] : []
-);
+const TURNING_BEAMS = Array.from({ length: TILE ** 2 }, (_, i) =>
+  idxToPos(i, TILE)
+).flatMap((at): Beam[] => (turningPixelAt(at)?.beam != null ? [{ at }] : []));
 
 /**
  * Redraws the outer side of a corner which faces the viewer, round the inner
@@ -247,56 +257,50 @@ const TURNING_BEAMS = Array.from({ length: TILE * TILE }, (_, i): Point => [
  * with that face in shadow under it.
  */
 const shadeCurvedFace = (s: Pixels, centreX: number) => {
-  // Whether a pixel, `across` and `down` from the centre, is on top of the belt.
-  const onTop = (across: number, down: number) =>
-    Math.hypot(across / (TILE - 1), down / (TILE - RAIL_PX)) <= 1;
+  // Whether a pixel, `offset` from the centre, is on top of the belt.
+  const onTop = (offset: Pos) =>
+    vector.getMagnitude(vector.divide(offset, [TILE - 1, TILE - RAIL_PX])) <= 1;
 
-  for (let y = 0; y < TILE; y++) {
-    for (let x = 0; x < TILE; x++) {
-      if (s[pixelAt(x, y) + 3] === 0) continue;
+  for (let i = 0; i < TILE ** 2; i++) {
+    const at = idxToPos(i, TILE);
+    if (s[pixelAt(at) + 3] === 0) continue;
 
-      const across = Math.abs(x + 0.5 - centreX);
-      const down = y + 0.5;
-      if (!onTop(across, down)) put(s, x, y, rail);
-      else if (!onTop(across + 1, down) || !onTop(across, down + 1)) {
-        put(s, x, y, railHi);
-      } else if (Math.hypot(across, down) >= TILE - RAIL_PX) {
-        put(s, x, y, base);
-      }
+    const offset = pipe(
+      at,
+      vector.add(0.5),
+      vector.sub([centreX, 0]),
+      vector.abs
+    );
+    if (!onTop(offset)) put(s, at, rail);
+    else if (
+      !onTop(vector.add(offset, [1, 0])) ||
+      !onTop(vector.add(offset, [0, 1]))
+    ) {
+      put(s, at, railHi);
+    } else if (vector.getMagnitude(offset) >= TILE - RAIL_PX) {
+      put(s, at, base);
     }
   }
 };
 
-const MIRROR: Mapping = (x, y) => [TILE - 1 - x, y];
 const FACING_ROTATIONS: Record<Facing, Mapping> = {
-  up: (x, y) => [x, y],
+  up: pos => pos,
   right: ROTATE.cw,
   down: ROTATE.half,
   left: ROTATE.ccw,
 };
 const BEND_ORIENTATIONS: Record<ConveyorBend, Mapping> = {
-  anticlockwise: (x, y) => [x, y],
-  clockwise: MIRROR,
+  anticlockwise: pos => pos,
+  clockwise: pos => mirrorX(pos),
 };
 
 const compose =
   (mappings: readonly Mapping[]): Mapping =>
-  (x, y) =>
-    mappings.reduce<Point>(([px, py], mapping) => mapping(px, py), [x, y]);
+  pos =>
+    mappings.reduce<Pos>((at, mapping) => mapping(at), pos);
 
-const pixelAt = (x: number, y: number) => (y * TILE + x) * 4;
-const copyPixel = (
-  from: Pixels,
-  fromX: number,
-  fromY: number,
-  to: Pixels,
-  toX: number,
-  toY: number
-) => {
-  to.set(
-    from.subarray(pixelAt(fromX, fromY), pixelAt(fromX, fromY) + 4),
-    pixelAt(toX, toY)
-  );
+const copyPixel = (from: Pixels, fromAt: Pos, to: Pixels, toAt: Pos) => {
+  to.set(from.subarray(pixelAt(fromAt), pixelAt(fromAt) + 4), pixelAt(toAt));
 };
 
 const STRAIGHT = { draw: straight, beams: STRAIGHT_BEAMS, wraps: true };
@@ -326,23 +330,20 @@ const sprite = (
   ...mappings: Mapping[]
 ): Sprite => {
   const place = compose(mappings);
-  const [originX, originY] = place(0, 0);
+  const origin = place([0, 0]);
   // Where a direction points once placed, so without moving it.
-  const direction = (x: number, y: number): Point => {
-    const [placedX, placedY] = place(x, y);
-    return [placedX - originX, placedY - originY];
-  };
+  const direction = (dir: Pos): Pos => vector.sub(place(dir), origin);
 
   const placedBeams = beams.map(({ at, depth, faces, travels }) => ({
-    at: place(...at),
+    at: place(at),
     depth,
-    front: faces != null && direction(...faces)[1] > 0.5,
-    clockwise: travels != null && direction(...travels)[0] >= 0,
+    front: faces != null && direction(faces)[1] > 0.5,
+    clockwise: travels != null && direction(travels)[0] >= 0,
   }));
-  const keyOf = (x: number, y: number) => y * TILE + x;
-  const beamAt = new Set(placedBeams.map(({ at }) => keyOf(...at)));
+  const keyOf = (at: Pos) => posToIdx(at, TILE);
+  const beamAt = new Set(placedBeams.map(({ at }) => keyOf(at)));
   const frontAt = new Set(
-    placedBeams.filter(({ front }) => front).map(({ at }) => keyOf(...at))
+    placedBeams.filter(({ front }) => front).map(({ at }) => keyOf(at))
   );
 
   return {
@@ -351,43 +352,36 @@ const sprite = (
       const placed = remap(draw(frame), place);
       const out = blank();
 
-      const bed: Point[] = [];
-      for (let y = 0; y < TILE; y++) {
-        for (let x = 0; x < TILE; x++) {
-          if (placed[pixelAt(x, y) + 3] === 0) continue;
+      const bed: Pos[] = [];
+      for (let i = 0; i < TILE ** 2; i++) {
+        const at = idxToPos(i, TILE);
+        if (placed[pixelAt(at) + 3] === 0) continue;
 
-          if (beamAt.has(keyOf(x, y))) copyPixel(placed, x, y, out, x, y);
-          else bed.push([x, y]);
-        }
+        if (beamAt.has(keyOf(at))) copyPixel(placed, at, out, at);
+        else bed.push(at);
       }
 
-      for (const [x, y] of bed) {
+      for (const at of bed) {
+        const [x, y] = at;
         const up = y > 0 ? y - 1 : wraps ? TILE - 1 : null;
-        if (up != null) copyPixel(placed, x, y, out, x, up);
-        if (!wraps && y === TILE - 1) copyPixel(placed, x, y, out, x, y);
+        if (up != null) copyPixel(placed, at, out, [x, up]);
+        if (!wraps && y === TILE - 1) copyPixel(placed, at, out, at);
       }
       // Where the bed was, the beam under it shows: the lit lip above a front
       // face, otherwise the beam's own colour, so no hole is left along a curve.
-      for (const [x, y] of bed) {
-        if (frontAt.has(keyOf(x, y + 1))) put(out, x, y, railHi);
-        else if (beamAt.has(keyOf(x, y + 1))) {
-          copyPixel(placed, x, y + 1, out, x, y);
-        }
+      for (const at of bed) {
+        const below = vector.add(at, [0, 1]);
+        if (frontAt.has(keyOf(below))) put(out, at, railHi);
+        else if (beamAt.has(keyOf(below))) copyPixel(placed, below, out, at);
       }
 
-      for (const {
-        at: [x, y],
-        depth,
-        front,
-        clockwise,
-      } of placedBeams) {
-        if (front) put(out, x, y, rollerAt(x, depth ?? 0, frame, clockwise));
+      for (const { at, depth, front, clockwise } of placedBeams) {
+        if (front) put(out, at, rollerAt(at[0], depth ?? 0, frame, clockwise));
       }
       if (curve != null) {
-        if (originY === 0) shadeCurvedFace(out, originX === 0 ? 0 : TILE);
-        for (const [x, y, colour] of curve(frame)) {
-          const [placedX, placedY] = place(x, y);
-          put(out, placedX, placedY - 1, colour);
+        if (origin[1] === 0) shadeCurvedFace(out, origin[0] === 0 ? 0 : TILE);
+        for (const [at, colour] of curve(frame)) {
+          put(out, vector.sub(place(at), [0, 1]), colour);
         }
       }
       return out;

@@ -2,17 +2,22 @@
 // `draw(dir, frame)` and add a `directional(...)` line. Sprite names must be
 // `<entityType>_<dir>`. Frame 1 bobs up 1px; shadows are drawn separately.
 
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
+
 import type { Facing } from "../../../shared/src/geometry/facing.ts";
+import { posToIdx, type Pos } from "../../../shared/src/geometry/pos.ts";
 import {
   blank,
+  mirrorX,
   NEIGHBOURS,
+  pixelAt,
   put,
   rect,
   roundBox,
   TILE,
   type Dot,
   type Pixels,
-  type Point,
 } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { blit } from "../png.ts";
@@ -25,9 +30,17 @@ type Draw = (dir: Facing, frame: number) => Pixels;
 /** One frame of a tool swing (see `SWINGS`). */
 interface Swing {
   lift: number;
-  handle: Point;
+  handle: Pos;
   len: number;
 }
+
+/** The pixels of a 2x2 square, from its top left corner. */
+const QUAD: readonly Pos[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+];
 
 // The panel on a robot's back, where it is programmed: a metal plate (s) with a
 // screen (v) of code (c) beside two buttons (r, k).
@@ -39,33 +52,33 @@ const robot: Draw = (dir, frame) => {
   const s = blank();
   const dy = frame === 1 ? -1 : 0;
   // Treads peek out below the body, which bobs up on the second frame.
-  for (const x of [4, 5, 10, 11]) put(s, x, 13, PALETTE.outline);
-  for (const x of [4, 11]) put(s, x, 12, PALETTE.outline);
-  roundBox(s, 3, 3 + dy, 10, 10, {
+  for (const x of [4, 5, 10, 11]) put(s, [x, 13], PALETTE.outline);
+  for (const x of [4, 11]) put(s, [x, 12], PALETTE.outline);
+  roundBox(s, [3, 3 + dy], [10, 10], {
     fillC: base,
     hi: light,
     lo: dark,
     outline: PALETTE.outline,
   });
   if (dir === "down") {
-    rect(s, 5, 8 + dy, 6, 2, visor);
-    put(s, 6, 9 + dy, glow);
-    put(s, 9, 9 + dy, glow);
+    rect(s, [5, 8 + dy], [6, 2], visor);
+    put(s, [6, 9 + dy], glow);
+    put(s, [9, 9 + dy], glow);
   } else if (dir === "up") {
     // The panel sits inside the body's lit and shaded edges.
     const legend = { s: metal, v: visor, c: code, r: led, k: key };
     stamp(s, PROGRAMMING_PANEL, legend, [5, 5 + dy]);
   } else if (dir === "left") {
-    rect(s, 4, 8 + dy, 2, 2, visor);
-    put(s, 4, 9 + dy, glow);
+    rect(s, [4, 8 + dy], [2, 2], visor);
+    put(s, [4, 9 + dy], glow);
     // Side-on, the panel stands a pixel out from the rear side.
-    rect(s, 12, 5 + dy, 1, 4, metal);
-    rect(s, 13, 5 + dy, 1, 4, PALETTE.outline);
+    rect(s, [12, 5 + dy], [1, 4], metal);
+    rect(s, [13, 5 + dy], [1, 4], PALETTE.outline);
   } else {
-    rect(s, 10, 8 + dy, 2, 2, visor);
-    put(s, 11, 9 + dy, glow);
-    rect(s, 2, 5 + dy, 1, 4, PALETTE.outline);
-    rect(s, 3, 5 + dy, 1, 4, metal);
+    rect(s, [10, 8 + dy], [2, 2], visor);
+    put(s, [11, 9 + dy], glow);
+    rect(s, [2, 5 + dy], [1, 4], PALETTE.outline);
+    rect(s, [3, 5 + dy], [1, 4], metal);
   }
   return s;
 };
@@ -75,33 +88,33 @@ const player: Draw = (dir, frame) => {
   const s = blank();
   const dy = frame === 1 ? -1 : 0;
   // Feet alternate between frames.
-  for (const x of frame === 0 ? [5, 10] : [6, 9]) put(s, x, 14, p.feet);
-  roundBox(s, 4, 9 + dy, 8, 5, {
+  for (const x of frame === 0 ? [5, 10] : [6, 9]) put(s, [x, 14], p.feet);
+  roundBox(s, [4, 9 + dy], [8, 5], {
     fillC: p.tunic,
     hi: p.tunicLight,
     lo: p.tunicDark,
     outline: PALETTE.outline,
   });
-  roundBox(s, 4, 2 + dy, 8, 8, {
+  roundBox(s, [4, 2 + dy], [8, 8], {
     fillC: p.skin,
     hi: p.skin,
     lo: p.skin,
     outline: PALETTE.outline,
   });
   if (dir === "down") {
-    rect(s, 5, 3 + dy, 6, 2, p.hair);
-    put(s, 6, 6 + dy, PALETTE.outline);
-    put(s, 9, 6 + dy, PALETTE.outline);
+    rect(s, [5, 3 + dy], [6, 2], p.hair);
+    put(s, [6, 6 + dy], PALETTE.outline);
+    put(s, [9, 6 + dy], PALETTE.outline);
   } else if (dir === "up") {
-    rect(s, 5, 3 + dy, 6, 6, p.hair);
+    rect(s, [5, 3 + dy], [6, 6], p.hair);
   } else if (dir === "left") {
-    rect(s, 5, 3 + dy, 6, 2, p.hair);
-    rect(s, 8, 5 + dy, 3, 3, p.hair);
-    put(s, 5, 6 + dy, PALETTE.outline);
+    rect(s, [5, 3 + dy], [6, 2], p.hair);
+    rect(s, [8, 5 + dy], [3, 3], p.hair);
+    put(s, [5, 6 + dy], PALETTE.outline);
   } else {
-    rect(s, 5, 3 + dy, 6, 2, p.hair);
-    rect(s, 5, 5 + dy, 3, 3, p.hair);
-    put(s, 10, 6 + dy, PALETTE.outline);
+    rect(s, [5, 3 + dy], [6, 2], p.hair);
+    rect(s, [5, 5 + dy], [3, 3], p.hair);
+    put(s, [10, 6 + dy], PALETTE.outline);
   }
   return s;
 };
@@ -146,49 +159,46 @@ const SWING_OF: Record<Facing, keyof typeof SWINGS> = {
 const GATHER = { frameSec: 0.15 };
 
 /**
- * The pixels of a tool held at `grip`, as [x, y, colour] with the grip hand
- * first, then the handle and a head across its tip.
+ * The pixels of a tool held at `grip`, with the grip hand first, then the
+ * handle and a head across its tip.
  */
 const toolPixels = (
-  [gx, gy]: Point,
-  [hx, hy]: Point,
+  grip: Pos,
+  handle: Pos,
   len: number,
   hand: string
 ): Dot[] => {
   const { ore, log } = PALETTE;
-  const tip: Point = [gx + len * hx, gy + len * hy];
+  const tip = vector.add(grip, vector.multiply(handle, len));
   // Across the handle's tip, so the head turns with the handle.
-  const [px, py] = [-hy, hx];
-  const handle = Array.from({ length: len - 1 }, (_, i): Dot => [
-    gx + (i + 1) * hx,
-    gy + (i + 1) * hy,
+  const across: Pos = [-handle[1], handle[0]];
+  const stem = Array.from({ length: len - 1 }, (_, i): Dot => [
+    pipe(handle, vector.multiply(i + 1), vector.add(grip)),
     log.bark,
   ]);
   return [
-    [gx, gy, hand],
-    ...handle,
-    [...tip, log.barkLight],
-    [tip[0] + px, tip[1] + py, ore[1]],
-    [tip[0] - px, tip[1] - py, ore[2]],
+    [grip, hand],
+    ...stem,
+    [tip, log.barkLight],
+    [vector.add(tip, across), ore[1]],
+    [vector.sub(tip, across), ore[2]],
   ];
 };
 
 /** Puts `pixels` on `s` with a 1px outline around them, like the rest of the art. */
 const drawOutlined = (s: Pixels, pixels: readonly Dot[]) => {
-  const covered = new Set(pixels.map(([x, y]) => y * TILE + x));
-  const isEmpty = (x: number, y: number) =>
-    x >= 0 &&
-    y >= 0 &&
-    x < TILE &&
-    y < TILE &&
-    s[(y * TILE + x) * 4 + 3] === 0 &&
-    !covered.has(y * TILE + x);
-  for (const [x, y] of pixels) {
-    for (const [dx, dy] of NEIGHBOURS) {
-      if (isEmpty(x + dx, y + dy)) put(s, x + dx, y + dy, PALETTE.outline);
+  const covered = new Set(pixels.map(([at]) => posToIdx(at, TILE)));
+  const isEmpty = (at: Pos) =>
+    vector.inBounds(at, [TILE, TILE], 0) &&
+    s[pixelAt(at) + 3] === 0 &&
+    !covered.has(posToIdx(at, TILE));
+  for (const [at] of pixels) {
+    for (const step of NEIGHBOURS) {
+      const next = vector.add(at, step);
+      if (isEmpty(next)) put(s, next, PALETTE.outline);
     }
   }
-  for (const [x, y, colour] of pixels) put(s, x, y, colour);
+  for (const [at, colour] of pixels) put(s, at, colour);
 };
 
 /**
@@ -202,7 +212,7 @@ const layered = (
 ): Pixels => {
   const s = blank();
   drawOutlined(s, behind);
-  blit(s, TILE, body, 0, 0);
+  blit(s, TILE, body, [0, 0]);
   drawOutlined(s, front);
   return s;
 };
@@ -216,13 +226,13 @@ const layered = (
  * it overlaps.
  */
 const gathering =
-  (draw: Draw, grip: Point, hand: string) =>
+  (draw: Draw, grip: Pos, hand: string) =>
   (dir: Facing, { lift, handle, len }: Swing): Pixels => {
     const body = draw(dir, lift);
     const mirrored = dir === "left" || dir === "up";
     const pixels = toolPixels(
-      [mirrored ? TILE - 1 - grip[0] : grip[0], grip[1] - lift],
-      [mirrored ? -handle[0] : handle[0], handle[1]],
+      vector.sub(mirrored ? mirrorX(grip) : grip, [0, lift]),
+      mirrored ? vector.multiply(handle, [-1, 1]) : handle,
       len,
       hand
     );
@@ -234,7 +244,7 @@ const gathering =
 const gatherSprites = (
   name: string,
   draw: Draw,
-  grip: Point,
+  grip: Pos,
   hand: string,
   meta: SpriteMeta
 ): Sprite[] =>
@@ -255,9 +265,9 @@ const gatherSprites = (
 interface Beat {
   lift: number;
   /** Hands in front of the body. */
-  near: readonly Point[];
+  near: readonly Pos[];
   /** Hands beyond the body, which hides them where they overlap. */
-  far: readonly Point[];
+  far: readonly Pos[];
 }
 
 const BEATS: Record<"side" | "toward" | "away", readonly Beat[]> = {
@@ -342,13 +352,9 @@ const BEATS: Record<"side" | "toward" | "away", readonly Beat[]> = {
 };
 const PROCESS = { frameSec: 0.12 };
 
-/** A 2x2 hand with its top left corner at `x`, `y`. */
-const handPixels = ([x, y]: Point, colour: string): Dot[] => [
-  [x, y, colour],
-  [x + 1, y, colour],
-  [x, y + 1, colour],
-  [x + 1, y + 1, colour],
-];
+/** A 2x2 hand with its top left corner at `at`. */
+const handPixels = (at: Pos, colour: string): Dot[] =>
+  QUAD.map((offset): Dot => [vector.add(at, offset), colour]);
 
 /**
  * An entity's processing frames in every facing. `anchors` says where the
@@ -357,20 +363,20 @@ const handPixels = ([x, y]: Point, colour: string): Dot[] => [
 const processSprites = (
   name: string,
   draw: Draw,
-  anchors: { side: Point; front: Point },
+  anchors: { side: Pos; front: Pos },
   hand: string,
   meta: SpriteMeta
 ): Sprite[] =>
   DIRS.map(dir => ({
     name: `${name}_process_${dir}`,
     frames: BEATS[SWING_OF[dir]].map(({ lift, near, far }) => {
-      const [ax, ay] = SWING_OF[dir] === "side" ? anchors.side : anchors.front;
+      const anchor = SWING_OF[dir] === "side" ? anchors.side : anchors.front;
       // Facing left mirrors facing right; a hand is 2px wide.
-      const place = ([dx, dy]: Point): Point => [
-        dir === "left" ? TILE - 2 - (ax + dx) : ax + dx,
-        ay + dy,
-      ];
-      const handsAt = (at: readonly Point[]) =>
+      const place = (delta: Pos): Pos => {
+        const at = vector.add(anchor, delta);
+        return dir === "left" ? mirrorX(at, 2) : at;
+      };
+      const handsAt = (at: readonly Pos[]) =>
         at.flatMap(point => handPixels(place(point), hand));
       return layered(draw(dir, lift), handsAt(far), handsAt(near));
     }),
@@ -379,7 +385,7 @@ const processSprites = (
   }));
 
 /** Where each frame's sparks fall: below the body, and ahead of it side-on. */
-const ENERGY_BEATS: readonly { down: readonly Point[]; side: Point }[] = [
+const ENERGY_BEATS: readonly { down: readonly Pos[]; side: Pos }[] = [
   {
     down: [
       [6, 13],
@@ -416,9 +422,9 @@ const ENERGY_BEATS: readonly { down: readonly Point[]; side: Point }[] = [
 
 interface Burst {
   /** Studs beyond the body, which hides them where they overlap. */
-  behind: readonly Point[];
+  behind: readonly Pos[];
   /** Studs in front of the body. */
-  front: readonly Point[];
+  front: readonly Pos[];
   /** The light between and around the studs, drawn over everything. */
   light: readonly Dot[];
 }
@@ -434,12 +440,6 @@ const energySprites = (
 ): Sprite[] => {
   const [, metal] = PALETTE.stone;
   const { glow, glowHot } = PALETTE.robot;
-  const studOffsets: readonly Point[] = [
-    [0, 0],
-    [1, 0],
-    [0, 1],
-    [1, 1],
-  ];
 
   return DIRS.map(dir => ({
     name: `${name}_process_${dir}`,
@@ -447,27 +447,25 @@ const energySprites = (
       const lit = beat % 2;
       const [bright, soft] = lit === 1 ? [glowHot, glow] : [glow, glowHot];
       // Facing left mirrors facing right.
-      const flip = ([x, y, colour]: Dot): Dot => [
-        dir === "left" ? TILE - 1 - x : x,
-        y,
+      const flip = ([at, colour]: Dot): Dot => [
+        dir === "left" ? mirrorX(at) : at,
         colour,
       ];
       // A 2x2 stud, one pixel of which glows.
-      const stud = ([x, y]: Point): Dot[] =>
-        studOffsets.map(([dx, dy]): Dot => [
-          x + dx,
-          y + dy,
-          dx === lit && dy === lit ? bright : metal,
+      const stud = (at: Pos): Dot[] =>
+        QUAD.map((offset): Dot => [
+          vector.add(at, offset),
+          vector.equals(offset, [lit, lit]) ? bright : metal,
         ]);
 
       const sideBurst: Burst = {
         behind: [[12, 9]],
         front: [[12, 12]],
         light: [
-          [14, 11, bright],
-          [15, 11, bright],
-          [...side, soft],
-          [15 - lit, 13 + lit, soft],
+          [[14, 11], bright],
+          [[15, 11], bright],
+          [side, soft],
+          [[15 - lit, 13 + lit], soft],
         ],
       };
       const bursts: Record<Facing, Burst> = {
@@ -478,8 +476,8 @@ const energySprites = (
             [11, 12],
           ],
           light: [
-            ...[6, 7, 8, 9].map((x): Dot => [x, 12, bright]),
-            ...down.map(([x, y]): Dot => [x, y, soft]),
+            ...[6, 7, 8, 9].map((x): Dot => [[x, 12], bright]),
+            ...down.map((at): Dot => [at, soft]),
           ],
         },
         up: {
@@ -489,10 +487,10 @@ const energySprites = (
           ],
           front: [],
           light: [
-            [2 + lit, 9, bright],
-            [13 - lit, 9, soft],
-            [1 + Math.floor(beat / 2), 10, soft],
-            [14 - Math.floor(beat / 2), 10, bright],
+            [[2 + lit, 9], bright],
+            [[13 - lit, 9], soft],
+            [[1 + Math.floor(beat / 2), 10], soft],
+            [[14 - Math.floor(beat / 2), 10], bright],
           ],
         },
         left: sideBurst,
@@ -505,7 +503,7 @@ const energySprites = (
         behind.flatMap(stud).map(flip),
         front.flatMap(stud).map(flip)
       );
-      for (const [x, y, colour] of light.map(flip)) put(sprite, x, y, colour);
+      for (const [at, colour] of light.map(flip)) put(sprite, at, colour);
       return sprite;
     }),
     ...PROCESS,

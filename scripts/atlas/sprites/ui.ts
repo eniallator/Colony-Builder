@@ -3,11 +3,12 @@
 // panel or button of any size. The client cuts them out of the atlas at runtime
 // (client/src/ui/ui-textures.ts) and exposes them as `--ui-<name>` variables.
 
-import { blank, fromAscii, put, roundBox, type Point } from "../core.ts";
+import type { Pos } from "../../../shared/src/geometry/pos.ts";
+import { blank, fromAscii, put, roundBox } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { still } from "./define.ts";
 
-const CORNERS: Point[] = [
+const CORNERS: Pos[] = [
   [0, 0],
   [15, 0],
   [0, 15],
@@ -16,10 +17,15 @@ const CORNERS: Point[] = [
 
 const box = ({ fill, hi, lo }: { fill: string; hi: string; lo: string }) => {
   const s = blank();
-  roundBox(s, 0, 0, 16, 16, { fillC: fill, hi, lo, outline: PALETTE.outline });
+  roundBox(s, [0, 0], [16, 16], {
+    fillC: fill,
+    hi,
+    lo,
+    outline: PALETTE.outline,
+  });
   // `roundBox` leaves the corner pixels out. Drawn at 2x each is a visible 2x2
   // notch, so UI boxes fill them with the outline instead.
-  for (const [x, y] of CORNERS) put(s, x, y, PALETTE.outline);
+  for (const corner of CORNERS) put(s, corner, PALETTE.outline);
   return s;
 };
 

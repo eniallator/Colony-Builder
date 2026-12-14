@@ -7,14 +7,17 @@
 // cacti and ferns are shaded in the brighter steps of their ramp, with a soft
 // outline in its darkest.
 
+import { vector } from "vectyped/functional";
+
+import { idxToPos, type Pos } from "../../../shared/src/geometry/pos.ts";
 import {
   blank,
   byteAt,
   NEIGHBOURS,
+  pixelAt,
   put,
   TILE,
   type Pixels,
-  type Point,
   type Rng,
 } from "../core.ts";
 import { PALETTE } from "../palette.ts";
@@ -24,18 +27,18 @@ import { variants } from "./define.ts";
 const { leaf, cactus, fern, mushroom, log, outline, flower } = PALETTE;
 
 type Ramp = readonly [dark: string, mid: string, light: string, high: string];
-type Blob = readonly [centreX: number, centreY: number, radius: number];
-type Rect = readonly [left: number, top: number, width: number, height: number];
+type Blob = readonly [centre: Pos, radius: number];
+type Rect = readonly [corner: Pos, size: Pos];
 
 interface TreeLook {
   blobs: readonly Blob[];
   trunk: { left: number; right: number; top: number };
-  blossoms?: readonly Point[];
+  blossoms?: readonly Pos[];
 }
 
 interface CactusLook {
   parts: readonly Rect[];
-  bloom: Point;
+  bloom: Pos;
 }
 
 /** One toadstool of a mushroom (see `MUSHROOM_LOOKS`). */
@@ -50,21 +53,16 @@ interface Toadstool {
 /** Adds a 1px outline around every opaque pixel's transparent neighbours. */
 const outlined = (s: Pixels, colour: string = outline) => {
   const height = s.length / (TILE * 4);
-  const opaque = (x: number, y: number) =>
-    x >= 0 &&
-    y >= 0 &&
-    x < TILE &&
-    y < height &&
-    byteAt(s, (y * TILE + x) * 4 + 3) > 0;
-  const edge: Point[] = [];
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < TILE; x++) {
-      if (opaque(x, y)) continue;
-      const touches = NEIGHBOURS.some(([dx, dy]) => opaque(x + dx, y + dy));
-      if (touches) edge.push([x, y]);
-    }
+  const opaque = (at: Pos) =>
+    vector.inBounds(at, [TILE, height], 0) && byteAt(s, pixelAt(at) + 3) > 0;
+  const edge: Pos[] = [];
+  for (let i = 0; i < TILE * height; i++) {
+    const at = idxToPos(i, TILE);
+    if (opaque(at)) continue;
+    const touches = NEIGHBOURS.some(step => opaque(vector.add(at, step)));
+    if (touches) edge.push(at);
   }
-  for (const [x, y] of edge) put(s, x, y, colour);
+  for (const at of edge) put(s, at, colour);
   return s;
 };
 
@@ -78,40 +76,40 @@ const TREE_LOOKS: readonly TreeLook[] = [
   {
     // Round: a two-tier crown.
     blobs: [
-      // [centreX, centreY, radius], back to front.
-      [8, 14, 5.5],
-      [5, 16, 4.5],
-      [11, 16, 4.5],
-      [8, 8, 5.5],
+      // [centre, radius], back to front.
+      [[8, 14], 5.5],
+      [[5, 16], 4.5],
+      [[11, 16], 4.5],
+      [[8, 8], 5.5],
     ],
     trunk: { left: 7, right: 8, top: 20 },
   },
   {
     // Tall and narrow: three tiers stacked like a fir.
     blobs: [
-      [8, 17, 4.8],
-      [8, 12, 5],
-      [8, 7.5, 4],
+      [[8, 17], 4.8],
+      [[8, 12], 5],
+      [[8, 7.5], 4],
     ],
     trunk: { left: 7, right: 8, top: 21 },
   },
   {
     // Wide and bushy: a low crown on a thick trunk.
     blobs: [
-      [5, 18, 4],
-      [11, 18, 4],
-      [8, 15, 5.5],
-      [8, 10.5, 4.5],
+      [[5, 18], 4],
+      [[11, 18], 4],
+      [[8, 15], 5.5],
+      [[8, 10.5], 4.5],
     ],
     trunk: { left: 7, right: 9, top: 22 },
   },
   {
     // Lopsided and in blossom: a crown leaning left.
     blobs: [
-      [6, 13, 5.5],
-      [11, 17, 4],
-      [12, 10.5, 3.5],
-      [7, 7, 5],
+      [[6, 13], 5.5],
+      [[11, 17], 4],
+      [[12, 10.5], 3.5],
+      [[7, 7], 5],
     ],
     trunk: { left: 7, right: 8, top: 20 },
     // Where each flower starts, on the lit side of the crown.
@@ -124,17 +122,18 @@ const TREE_LOOKS: readonly TreeLook[] = [
 ];
 const TREE_BASE = 31;
 
-/** A flower two pixels wide, starting at (x, y). */
-const bloomAt = (s: Pixels, [x, y]: Point) => {
-  put(s, x, y, flower);
-  put(s, x + 1, y, flower);
+/** A flower two pixels wide, starting at `at`. */
+const bloomAt = (s: Pixels, at: Pos) => {
+  put(s, at, flower);
+  put(s, vector.add(at, [1, 0]), flower);
 };
 
 /** The frontmost blob over a pixel, each with an evenly scalloped edge. */
-const blobAt = (blobs: readonly Blob[], x: number, y: number) =>
-  blobs.findLast(([cx, cy, r]) => {
-    const scallop = 0.55 * Math.sin(6 * Math.atan2(y - cy, x - cx));
-    return Math.hypot(x - cx, y - cy) <= r + scallop;
+const blobAt = (blobs: readonly Blob[], pos: Pos) =>
+  blobs.findLast(([centre, radius]) => {
+    const offset = vector.sub(pos, centre);
+    const scallop = 0.55 * Math.sin(6 * vector.getAngle(offset));
+    return vector.getMagnitude(offset) <= radius + scallop;
   });
 
 const tree = (_rng: Rng, { blobs, trunk, blossoms = [] }: TreeLook) => {
@@ -145,24 +144,23 @@ const tree = (_rng: Rng, { blobs, trunk, blossoms = [] }: TreeLook) => {
   for (let y = trunk.top; y <= TREE_BASE; y++) {
     const flare = y >= TREE_BASE - 1;
     for (let x = trunk.left; x <= trunk.right; x++) {
-      put(s, x, y, x === trunk.left ? log.barkLight : log.bark);
+      put(s, [x, y], x === trunk.left ? log.barkLight : log.bark);
     }
     if (flare) {
-      put(s, trunk.left - 1, y, log.bark);
-      put(s, trunk.right + 1, y, log.barkDark);
+      put(s, [trunk.left - 1, y], log.bark);
+      put(s, [trunk.right + 1, y], log.barkDark);
     }
   }
 
   // Canopy: the frontmost blob a pixel falls in decides its shading.
   const [, low, mid, high] = leaf;
-  for (let y = 0; y < trunk.top + 2; y++) {
-    for (let x = 1; x < TILE - 1; x++) {
-      const blob = blobAt(blobs, x, y);
-      if (blob == null) continue;
-      const [cx, cy, r] = blob;
-      const lit = (-(x - cx) - (y - cy)) / (r * 1.4);
-      put(s, x, y, lit > 0.3 ? high : lit > -0.4 ? mid : low);
-    }
+  for (let i = 0; i < (TILE - 2) * (trunk.top + 2); i++) {
+    const at = vector.add(idxToPos(i, TILE - 2), [1, 0]);
+    const blob = blobAt(blobs, at);
+    if (blob == null) continue;
+    const [centre, radius] = blob;
+    const lit = -vector.sum(vector.sub(at, centre)) / (radius * 1.4);
+    put(s, at, lit > 0.3 ? high : lit > -0.4 ? mid : low);
   }
   for (const at of blossoms) bloomAt(s, at);
   return outlined(s, leaf[0]);
@@ -174,37 +172,81 @@ const CACTUS_LOOKS: readonly CactusLook[] = [
   {
     // Two arms raised, the right one lower.
     parts: [
-      // [left, top, width, height], which merge into one shape.
-      [2, 4, 3, 7], // left arm
-      [3, 9, 4, 3], // left elbow into the trunk
-      [11, 6, 3, 6], // right arm
-      [9, 10, 3, 3], // right elbow into the trunk
-      [6, 1, 4, 14], // trunk
+      // [corner, size], which merge into one shape.
+      [
+        [2, 4],
+        [3, 7],
+      ], // left arm
+      [
+        [3, 9],
+        [4, 3],
+      ], // left elbow into the trunk
+      [
+        [11, 6],
+        [3, 6],
+      ], // right arm
+      [
+        [9, 10],
+        [3, 3],
+      ], // right elbow into the trunk
+      [
+        [6, 1],
+        [4, 14],
+      ], // trunk
     ],
     bloom: [7, 1],
   },
   {
     // Tall, with a single arm on the right.
     parts: [
-      [11, 3, 3, 7], // right arm
-      [9, 8, 3, 3], // right elbow into the trunk
-      [6, 1, 4, 14], // trunk
+      [
+        [11, 3],
+        [3, 7],
+      ], // right arm
+      [
+        [9, 8],
+        [3, 3],
+      ], // right elbow into the trunk
+      [
+        [6, 1],
+        [4, 14],
+      ], // trunk
     ],
     bloom: [7, 1],
   },
   {
     // A squat barrel with no arms.
-    parts: [[4, 5, 8, 10]],
+    parts: [
+      [
+        [4, 5],
+        [8, 10],
+      ],
+    ],
     bloom: [7, 5],
   },
   {
     // Two arms, the left one higher, on a shorter trunk.
     parts: [
-      [2, 2, 3, 6], // left arm
-      [3, 7, 4, 3], // left elbow into the trunk
-      [11, 8, 3, 5], // right arm
-      [9, 11, 3, 3], // right elbow into the trunk
-      [6, 3, 4, 12], // trunk
+      [
+        [2, 2],
+        [3, 6],
+      ], // left arm
+      [
+        [3, 7],
+        [4, 3],
+      ], // left elbow into the trunk
+      [
+        [11, 8],
+        [3, 5],
+      ], // right arm
+      [
+        [9, 11],
+        [3, 3],
+      ], // right elbow into the trunk
+      [
+        [6, 3],
+        [4, 12],
+      ], // trunk
     ],
     bloom: [2, 2],
   },
@@ -212,19 +254,16 @@ const CACTUS_LOOKS: readonly CactusLook[] = [
 
 const cactusPlant = (_rng: Rng, { parts, bloom }: CactusLook) => {
   const s = blank();
-  const inside = (x: number, y: number) =>
-    parts.some(
-      ([left, top, width, height]) =>
-        x >= left && x < left + width && y >= top && y < top + height
-    );
+  const inside = (at: Pos) =>
+    parts.some(([corner, size]) => vector.inBounds(at, size, corner));
   const [, low, mid, high] = cactus;
-  for (let y = 0; y < TILE; y++) {
-    for (let x = 0; x < TILE; x++) {
-      if (!inside(x, y)) continue;
-      // Lit on the left edge and the top, shaded on the right.
-      const lit = !inside(x - 1, y) || !inside(x, y - 1);
-      put(s, x, y, !inside(x + 1, y) ? low : lit ? high : mid);
-    }
+  for (let i = 0; i < TILE ** 2; i++) {
+    const at = idxToPos(i, TILE);
+    if (!inside(at)) continue;
+    // Lit on the left edge and the top, shaded on the right.
+    const lit =
+      !inside(vector.sub(at, [1, 0])) || !inside(vector.sub(at, [0, 1]));
+    put(s, at, !inside(vector.add(at, [1, 0])) ? low : lit ? high : mid);
   }
   // A single bloom on top of a trunk or an arm.
   bloomAt(s, bloom);
@@ -270,8 +309,7 @@ const toadstool = (
     for (let dx = 0; dx < stalkWidth; dx++) {
       put(
         s,
-        stalkLeft + dx,
-        y,
+        [stalkLeft + dx, y],
         dx === 0
           ? mushroom.stalk[2]
           : dx === stalkWidth - 1
@@ -294,8 +332,7 @@ const toadstool = (
       const spot = y < bottom && width >= 6 && lit > -0.2 && rng() < 0.12;
       put(
         s,
-        x,
-        y,
+        [x, y],
         y === bottom
           ? mushroom.cap[0]
           : spot

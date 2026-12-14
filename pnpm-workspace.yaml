@@ -3,8 +3,6 @@ packages:
   - server-core
   - server-node
   - shared
-allowBuilds:
-  vectyped: false
 minimumReleaseAgeExclude:
   - niall-utils@4.2.0
   - vectyped@2.0.1

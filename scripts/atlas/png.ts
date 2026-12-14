@@ -1,6 +1,9 @@
 import { crc32, deflateSync } from "node:zlib";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
-import { byteAt, TILE, type Pixels } from "./core.ts";
+import { idxToPos, type Pos } from "../../shared/src/geometry/pos.ts";
+import { byteAt, pixelAt, TILE, type Pixels } from "./core.ts";
 
 const chunk = (type: string, data: Buffer): Buffer => {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -12,11 +15,7 @@ const chunk = (type: string, data: Buffer): Buffer => {
 };
 
 /** Minimal dependency-free RGBA PNG encoder. */
-export const encodePng = (
-  width: number,
-  height: number,
-  rgba: Pixels
-): Buffer => {
+export const encodePng = ([width, height]: Pos, rgba: Pixels): Buffer => {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
@@ -43,8 +42,7 @@ export const blit = (
   dst: Pixels,
   dstWidth: number,
   sprite: Pixels,
-  ox: number,
-  oy: number,
+  origin: Pos,
   {
     scale = 1,
     copy = false,
@@ -52,28 +50,24 @@ export const blit = (
   }: { scale?: number; copy?: boolean; cols?: number } = {}
 ): void => {
   const width = TILE * cols;
-  const height = sprite.length / (width * 4);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const from = (y * width + x) * 4;
-      const a = byteAt(sprite, from + 3) / 255;
-      if (a === 0 && !copy) continue;
-      for (let sy = 0; sy < scale; sy++) {
-        for (let sx = 0; sx < scale; sx++) {
-          const to =
-            ((oy + y * scale + sy) * dstWidth + ox + x * scale + sx) * 4;
-          if (copy) {
-            dst.set(sprite.subarray(from, from + 4), to);
-            continue;
-          }
-          for (let c = 0; c < 3; c++) {
-            dst[to + c] = Math.round(
-              byteAt(sprite, from + c) * a + byteAt(dst, to + c) * (1 - a)
-            );
-          }
-          dst[to + 3] = Math.max(byteAt(dst, to + 3), byteAt(sprite, from + 3));
-        }
+  for (let i = 0; i < sprite.length / 4; i++) {
+    const at = idxToPos(i, width);
+    const from = pixelAt(at, width);
+    const a = byteAt(sprite, from + 3) / 255;
+    if (a === 0 && !copy) continue;
+    const corner = pipe(at, vector.multiply(scale), vector.add(origin));
+    for (let j = 0; j < scale ** 2; j++) {
+      const to = pixelAt(vector.add(corner, idxToPos(j, scale)), dstWidth);
+      if (copy) {
+        dst.set(sprite.subarray(from, from + 4), to);
+        continue;
       }
+      for (let c = 0; c < 3; c++) {
+        dst[to + c] = Math.round(
+          byteAt(sprite, from + c) * a + byteAt(dst, to + c) * (1 - a)
+        );
+      }
+      dst[to + 3] = Math.max(byteAt(dst, to + 3), byteAt(sprite, from + 3));
     }
   }
 };

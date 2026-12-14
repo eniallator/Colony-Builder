@@ -33,16 +33,17 @@ This file deliberately does not list what each library exports, because that goe
 
 **Before writing any utility, maths or guard by hand, search the relevant `lib-docs` file for an existing one.** Some of these files are large (niall-utils is the biggest), so search them by name and read the matching section instead of loading the whole file. `node_modules` is not in the codebase graph, so use Read/Grep on these files.
 
-### vectyped (`Vector`, `Matrix`)
+### vectyped (functional API)
 
-Use for all 2D/3D maths: positions, directions, bounds, colours-as-tuples.
+Use for all 2D/3D maths: positions, directions, bounds, colours-as-tuples. Import `vector` from `vectyped/functional`; never use the `Vector` class (`vectyped/classes`).
 
-- The vector size is in the type (`Vector<2>`).
-- Arithmetic methods **mutate in place** and return `this`. Call `.copy()` first if the original is still needed. Some operations have a non-mutating twin (e.g. `getNorm()` vs `normalise()`), so check the declaration.
-- Operands may be a number, another vector or a raw tuple.
-- Prefer the built-in operations (distance, dot product, angle, rotation, bounds checks, equality) over manual maths.
-- Components are read with methods (`x()`, `y()`), not properties.
-- Vectors spread into canvas calls via `.toArray()`.
+- Vectors are plain readonly tuples, never objects. Positions are `Pos` (`shared/src/geometry/pos.ts`); `RegionPos`, `TilePos` and `SubTilePos` are tagged variants, made only by the `unsafe*` casters and the converters in `shared/src/world/space`.
+- Every operation returns a new tuple and never mutates. Operands may be a number or another tuple.
+- Each operation works data-first (`vector.add(a, b)`) or data-last (`vector.add(b)(a)`), so chain them with niall-utils `pipe`: `pipe(pos, vector.sub(origin), vector.floor)`. `vector.inBounds(pos, size, origin)` needs the explicit origin (`0` for none) in data-first form; the lower bound is inclusive and the upper exclusive.
+- Prefer the built-in operations (distance, dot product, angle, bounds checks, equality, clamp, round) over manual maths. `vector.rotate` takes radians, so it is not for exact quarter turns.
+- Do not take a tuple apart to use its components one at a time when a `vector.*` operation or the tuple itself will do. Destructure only when the axes mean different things.
+- Spread a tuple into calls that take separate numbers (`ctx.translate(...pos)`).
+- Index to position and back: `idxToPos(idx, width)` and `posToIdx(pos, width)` (row-major), both usable data-first or data-last.
 
 ### niall-utils
 

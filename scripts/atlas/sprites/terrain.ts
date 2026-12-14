@@ -4,6 +4,8 @@
 // with the water. To add a tile: draw its shapes, lay them out and add one line
 // to the `terrain` list at the bottom. Sprite name must equal the Tile id.
 
+import { vector } from "vectyped/functional";
+
 import { fill, putWrap, type Legend, type Rng } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { stamp, type Placement } from "./compose.ts";
@@ -12,11 +14,11 @@ import { animated, variants } from "./define.ts";
 type Layout = readonly Placement[];
 type Ramp = readonly [dark: string, mid: string, light: string, high: string];
 
-/** A `base` tile with shapes on it. `layout` is [[rows, x, y], ...]. */
+/** A `base` tile with shapes on it. `layout` is [[rows, at], ...]. */
 const scatter = (base: string, legend: Legend, layout: Layout) => {
   const s = fill(base);
-  for (const [rows, x, y] of layout)
-    stamp(s, rows, legend, [x, y], { plot: putWrap });
+  for (const [rows, at] of layout)
+    stamp(s, rows, legend, at, { plot: putWrap });
   return s;
 };
 
@@ -58,33 +60,33 @@ const SPRIG = ["l.l", ".d."];
 const FLOWER = [".f.", "fhf", ".d."];
 const GRASS_LAYOUTS: readonly Layout[] = [
   [
-    [BROAD, 1, 3],
-    [SPRIG, 10, 11],
+    [BROAD, [1, 3]],
+    [SPRIG, [10, 11]],
   ],
   [
-    [SMALL_LIGHT, 7, 2],
-    [TUFT, 3, 10],
+    [SMALL_LIGHT, [7, 2]],
+    [TUFT, [3, 10]],
   ],
-  [[BROAD_LIGHT, 3, 8]],
+  [[BROAD_LIGHT, [3, 8]]],
   [
-    [SMALL, 1, 2],
-    [SMALL, 7, 10],
-  ],
-  [
-    [TUFT, 9, 3],
-    [SMALL, 2, 9],
+    [SMALL, [1, 2]],
+    [SMALL, [7, 10]],
   ],
   [
-    [BROAD, 2, 9],
-    [SMALL_LIGHT, 7, 1],
+    [TUFT, [9, 3]],
+    [SMALL, [2, 9]],
   ],
   [
-    [SMALL_LIGHT, 2, 5],
-    [SPRIG, 11, 11],
+    [BROAD, [2, 9]],
+    [SMALL_LIGHT, [7, 1]],
   ],
   [
-    [BROAD_LIGHT, 1, 2],
-    [FLOWER, 10, 10],
+    [SMALL_LIGHT, [2, 5]],
+    [SPRIG, [11, 11]],
+  ],
+  [
+    [BROAD_LIGHT, [1, 2]],
+    [FLOWER, [10, 10]],
   ],
 ];
 
@@ -95,33 +97,33 @@ const SHORT_RIPPLE = [".lll.", "ldddl", "d...d"];
 const SHELL = ["hh.", ".dd"];
 const SAND_LAYOUTS: readonly Layout[] = [
   [
-    [BROAD, 1, 3],
-    [SHORT_RIPPLE, 9, 11],
+    [BROAD, [1, 3]],
+    [SHORT_RIPPLE, [9, 11]],
   ],
   [
-    [SMALL_LIGHT, 2, 2],
-    [RIPPLE, 6, 9],
+    [SMALL_LIGHT, [2, 2]],
+    [RIPPLE, [6, 9]],
   ],
-  [[BROAD_LIGHT, 3, 8]],
+  [[BROAD_LIGHT, [3, 8]]],
   [
-    [SMALL, 1, 2],
-    [SMALL_LIGHT, 7, 10],
-  ],
-  [
-    [RIPPLE, 2, 3],
-    [SMALL, 7, 10],
+    [SMALL, [1, 2]],
+    [SMALL_LIGHT, [7, 10]],
   ],
   [
-    [BROAD, 2, 9],
-    [SMALL_LIGHT, 8, 2],
+    [RIPPLE, [2, 3]],
+    [SMALL, [7, 10]],
   ],
   [
-    [SMALL, 8, 4],
-    [SMALL_LIGHT, 1, 9],
+    [BROAD, [2, 9]],
+    [SMALL_LIGHT, [8, 2]],
   ],
   [
-    [BROAD_LIGHT, 1, 2],
-    [SHELL, 10, 11],
+    [SMALL, [8, 4]],
+    [SMALL_LIGHT, [1, 9]],
+  ],
+  [
+    [BROAD_LIGHT, [1, 2]],
+    [SHELL, [10, 11]],
   ],
 ];
 
@@ -139,36 +141,36 @@ const PEBBLE = [".ll.", "lmmd", ".dd."];
 const CRACK = ["dd....", "lld...", "..ld..", "...ldd", "....ll"];
 const STONE_LAYOUTS: readonly Layout[] = [
   [
-    [BOULDER, 2, 3],
-    [SMALL, 7, 10],
+    [BOULDER, [2, 3]],
+    [SMALL, [7, 10]],
   ],
   [
-    [BROAD, 2, 8],
-    [SMALL_LIGHT, 7, 2],
+    [BROAD, [2, 8]],
+    [SMALL_LIGHT, [7, 2]],
   ],
   [
-    [CRACK, 8, 3],
-    [SMALL, 1, 10],
+    [CRACK, [8, 3]],
+    [SMALL, [1, 10]],
   ],
   [
-    [BROAD_LIGHT, 1, 2],
-    [PEBBLE, 10, 11],
+    [BROAD_LIGHT, [1, 2]],
+    [PEBBLE, [10, 11]],
   ],
   [
-    [SLAB, 7, 9],
-    [SMALL_LIGHT, 1, 2],
+    [SLAB, [7, 9]],
+    [SMALL_LIGHT, [1, 2]],
   ],
   [
-    [BROAD, 3, 2],
-    [SMALL, 2, 10],
+    [BROAD, [3, 2]],
+    [SMALL, [2, 10]],
   ],
   [
-    [BROAD_LIGHT, 2, 9],
-    [SMALL, 8, 2],
+    [BROAD_LIGHT, [2, 9]],
+    [SMALL, [8, 2]],
   ],
   [
-    [SMALL, 1, 5],
-    [SMALL_LIGHT, 8, 10],
+    [SMALL, [1, 5]],
+    [SMALL_LIGHT, [8, 10]],
   ],
 ];
 
@@ -183,33 +185,33 @@ const PUDDLE = [
 const REED = ["l...l", "l.l.l", ".lll.", "..d.."];
 const MARSH_LAYOUTS: readonly Layout[] = [
   [
-    [PUDDLE, 2, 3],
-    [SMALL, 7, 11],
+    [PUDDLE, [2, 3]],
+    [SMALL, [7, 11]],
   ],
   [
-    [BROAD, 2, 9],
-    [SMALL_LIGHT, 7, 2],
+    [BROAD, [2, 9]],
+    [SMALL_LIGHT, [7, 2]],
   ],
   [
-    [REED, 9, 3],
-    [SMALL, 2, 9],
+    [REED, [9, 3]],
+    [SMALL, [2, 9]],
   ],
-  [[BROAD, 1, 2]],
+  [[BROAD, [1, 2]]],
   [
-    [SMALL_LIGHT, 1, 2],
-    [PUDDLE, 5, 9],
-  ],
-  [
-    [REED, 3, 9],
-    [SMALL, 7, 2],
+    [SMALL_LIGHT, [1, 2]],
+    [PUDDLE, [5, 9]],
   ],
   [
-    [BROAD_LIGHT, 3, 8],
-    [SMALL, 1, 1],
+    [REED, [3, 9]],
+    [SMALL, [7, 2]],
   ],
   [
-    [SMALL, 8, 9],
-    [SMALL_LIGHT, 2, 4],
+    [BROAD_LIGHT, [3, 8]],
+    [SMALL, [1, 1]],
+  ],
+  [
+    [SMALL, [8, 9]],
+    [SMALL_LIGHT, [2, 4]],
   ],
 ];
 
@@ -225,36 +227,36 @@ const FROND = [
 const LEAF = [".ll.", "llld", ".dd."];
 const MOSS_LAYOUTS: readonly Layout[] = [
   [
-    [FROND, 2, 2],
-    [SMALL, 7, 10],
+    [FROND, [2, 2]],
+    [SMALL, [7, 10]],
   ],
   [
-    [BROAD, 2, 8],
-    [LEAF, 10, 2],
+    [BROAD, [2, 8]],
+    [LEAF, [10, 2]],
   ],
   [
-    [SMALL_LIGHT, 2, 2],
-    [SMALL, 7, 9],
+    [SMALL_LIGHT, [2, 2]],
+    [SMALL, [7, 9]],
   ],
   [
-    [FROND, 7, 8],
-    [SMALL, 1, 2],
+    [FROND, [7, 8]],
+    [SMALL, [1, 2]],
   ],
   [
-    [BROAD_LIGHT, 1, 3],
-    [LEAF, 3, 11],
+    [BROAD_LIGHT, [1, 3]],
+    [LEAF, [3, 11]],
   ],
   [
-    [BROAD, 3, 2],
-    [SMALL_LIGHT, 2, 10],
+    [BROAD, [3, 2]],
+    [SMALL_LIGHT, [2, 10]],
   ],
   [
-    [FROND, 8, 2],
-    [SMALL_LIGHT, 1, 10],
+    [FROND, [8, 2]],
+    [SMALL_LIGHT, [1, 10]],
   ],
   [
-    [BROAD, 1, 9],
-    [SMALL, 6, 2],
+    [BROAD, [1, 9]],
+    [SMALL, [6, 2]],
   ],
 ];
 
@@ -272,30 +274,30 @@ const ORE_SLAB = [".hhhl..", "hAAlmd.", "lBCSAAd", ".ddBCd."];
 const ORE_PEBBLE = [".AB.", "lBCd", ".dd."];
 const ORE_LAYOUTS: readonly Layout[] = [
   [
-    [SMALL, 1, 8],
-    [SMALL_LIGHT, 8, 2],
-    [ORE_BOULDER, 1, 1],
-    [ORE_PEBBLE, 11, 4],
-    [ORE_SLAB, 8, 10],
+    [SMALL, [1, 8]],
+    [SMALL_LIGHT, [8, 2]],
+    [ORE_BOULDER, [1, 1]],
+    [ORE_PEBBLE, [11, 4]],
+    [ORE_SLAB, [8, 10]],
   ],
   [
-    [BROAD, 1, 1],
-    [ORE_SLAB, 8, 3],
-    [ORE_BOULDER, 2, 8],
-    [ORE_PEBBLE, 11, 12],
+    [BROAD, [1, 1]],
+    [ORE_SLAB, [8, 3]],
+    [ORE_BOULDER, [2, 8]],
+    [ORE_PEBBLE, [11, 12]],
   ],
   [
-    [BROAD_LIGHT, 3, 3],
-    [ORE_SLAB, 1, 2],
-    [ORE_PEBBLE, 2, 8],
-    [ORE_BOULDER, 6, 9],
+    [BROAD_LIGHT, [3, 3]],
+    [ORE_SLAB, [1, 2]],
+    [ORE_PEBBLE, [2, 8]],
+    [ORE_BOULDER, [6, 9]],
   ],
   [
-    [SMALL, 8, 8],
-    [SMALL_LIGHT, 1, 4],
-    [ORE_PEBBLE, 2, 2],
-    [ORE_BOULDER, 6, 1],
-    [ORE_SLAB, 1, 9],
+    [SMALL, [8, 8]],
+    [SMALL_LIGHT, [1, 4]],
+    [ORE_PEBBLE, [2, 2]],
+    [ORE_BOULDER, [6, 1]],
+    [ORE_SLAB, [1, 9]],
   ],
 ];
 
@@ -322,12 +324,12 @@ const deposit = (
 const WAVE = [".llll.", "ll..ll"];
 const GLINT = ["ll"];
 const WATER_PATCHES: Layout = [
-  [BROAD, 0, 9],
-  [SMALL_LIGHT, 8, 1],
+  [BROAD, [0, 9]],
+  [SMALL_LIGHT, [8, 1]],
 ];
 const WATER_WAVES: Layout = [
-  [WAVE, 1, 3],
-  [GLINT, 11, 12],
+  [WAVE, [1, 3]],
+  [GLINT, [11, 12]],
 ];
 
 /** Waves slide 4px per frame -> a seamless 4-frame loop. */
@@ -335,7 +337,10 @@ const water = (_rng: Rng, frame: number) => {
   const [d, m, l] = PALETTE.water;
   return scatter(m, { d, l, ...patches(PALETTE.patch.water) }, [
     ...WATER_PATCHES,
-    ...WATER_WAVES.map(([rows, x, y]): Placement => [rows, x + frame * 4, y]),
+    ...WATER_WAVES.map(([rows, at]): Placement => [
+      rows,
+      vector.add(at, [frame * 4, 0]),
+    ]),
   ]);
 };
 
