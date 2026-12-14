@@ -352,10 +352,6 @@ const BEATS: Record<"side" | "toward" | "away", readonly Beat[]> = {
 };
 const PROCESS = { frameSec: 0.12 };
 
-/** A 2x2 hand with its top left corner at `at`. */
-const handPixels = (at: Pos, colour: string): Dot[] =>
-  QUAD.map((offset): Dot => [vector.add(at, offset), colour]);
-
 /**
  * An entity's processing frames in every facing. `anchors` says where the
  * beat's hands are measured from: side-on (facing right), and otherwise.
@@ -376,8 +372,11 @@ const processSprites = (
         const at = vector.add(anchor, delta);
         return dir === "left" ? mirrorX(at, 2) : at;
       };
+      // Each hand is 2x2, with its top left corner at the point.
       const handsAt = (at: readonly Pos[]) =>
-        at.flatMap(point => handPixels(place(point), hand));
+        at.flatMap(point =>
+          QUAD.map((offset): Dot => [vector.add(place(point), offset), hand])
+        );
       return layered(draw(dir, lift), handsAt(far), handsAt(near));
     }),
     ...PROCESS,

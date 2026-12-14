@@ -48,13 +48,10 @@ window.onresize = () => {
 
 let isShown = false;
 
-/** Whether what the game draws from has arrived: the config, then the atlas. */
-const isReady = (): boolean => hasDataConfig() && getAtlas() != null;
-
 const animate = () => {
   // Nothing is stepped until the server has sent the config and the textures
   // are there to draw with.
-  if (isReady()) {
+  if (hasDataConfig() && getAtlas() != null) {
     if (!isShown) {
       isShown = true;
       paintUiTextures();

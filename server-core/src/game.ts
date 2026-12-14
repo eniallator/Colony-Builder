@@ -28,14 +28,14 @@ export interface Game {
   tick: (time: Time) => void;
 }
 
-const randomSeed = (): string => Math.random().toString(36).slice(2);
-
 /**
  * Creates a game from a `worldGenerator`. The `config` is what the game runs
  * on and what each player is sent.
  */
 export const createGame = (
-  worldGenerator: WorldGenerator = createWorldGenerator(randomSeed()),
+  worldGenerator: WorldGenerator = createWorldGenerator(
+    Math.random().toString(36).slice(2)
+  ),
   config: DataConfig = defaultDataConfig
 ): Game => {
   setDataConfig(config);

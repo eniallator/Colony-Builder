@@ -2,7 +2,6 @@ import {
   getDataConfig,
   getRecipe,
   progressOf,
-  type EntityId,
   type Pos,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
@@ -72,13 +71,6 @@ export const renderAboveGround: ClientSystem = ({
 
   const footOf = (pos: Pos) =>
     pipe(pos, vector.multiply(pxPerTile), vector.add(origin));
-  /** One of the items an entity holds, if it holds any. */
-  const heldBy = (id: EntityId) => {
-    const items = world.entities.optGet(id, "inventory")?.items;
-    return items != null
-      ? typedKeys(items).find(key => items[key] != null)
-      : undefined;
-  };
   const aboveGround: AboveGround[] = [];
 
   const clicked: [dist: number, target: ClickableTarget | null] = [
@@ -187,7 +179,12 @@ export const renderAboveGround: ClientSystem = ({
       }
 
       case "item": {
-        const itemType = heldBy(id);
+        // One of the items it holds, if it holds any.
+        const items = world.entities.optGet(id, "inventory")?.items;
+        const itemType =
+          items != null
+            ? typedKeys(items).find(key => items[key] != null)
+            : undefined;
 
         if (itemType != null) {
           const { width: itemTiles } = world.entities.get(id, "bounds");

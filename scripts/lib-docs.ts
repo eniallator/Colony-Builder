@@ -54,12 +54,6 @@ const posix = (path: string) => path.replaceAll("\\", "/");
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** Declaration file for an import specifier, e.g. "./x.js" -> "<dir>/x.d.ts" */
-const resolveDeclaration = (fromDir: string, specifier: string) => {
-  const base = resolve(fromDir, specifier.replace(/\.(?:[cm]?[jt]s)$/, ""));
-  return [`${base}.d.ts`, join(base, "index.d.ts")].find(existsSync) ?? null;
-};
-
 /** Every `types` target in package.json, keyed by public import path. */
 const typeEntries = (
   name: string,
@@ -83,11 +77,6 @@ const typeEntries = (
     : [[name, rootTypes]];
 };
 
-const relativeSpecifiers = (source: string) =>
-  [...source.matchAll(/\bfrom\s+["'](\.[^"']*)["']/g)].flatMap(
-    ([, specifier]) => (specifier != null ? [specifier] : [])
-  );
-
 /** Depth-first crawl, so files appear next to the barrel that exports them. */
 const crawl = (entryFiles: string[]) => {
   const seen = new Set<string>();
@@ -95,21 +84,20 @@ const crawl = (entryFiles: string[]) => {
     if (seen.has(file)) return;
     seen.add(file);
     const dir = dirname(file);
-    for (const specifier of relativeSpecifiers(readFileSync(file, "utf8"))) {
-      const next = resolveDeclaration(dir, specifier);
+    const source = readFileSync(file, "utf8");
+    for (const [, specifier] of source.matchAll(
+      /\bfrom\s+["'](\.[^"']*)["']/g
+    )) {
+      if (specifier == null) continue;
+      // The declaration file of an import specifier, e.g. "./x.js" -> "x.d.ts".
+      const base = resolve(dir, specifier.replace(/\.(?:[cm]?[jt]s)$/, ""));
+      const next = [`${base}.d.ts`, join(base, "index.d.ts")].find(existsSync);
       if (next != null) visit(next);
     }
   };
   entryFiles.forEach(visit);
   return [...seen];
 };
-
-const tidy = (source: string) =>
-  source
-    .replace(/^\/\/# sourceMappingURL=.*$/gm, "")
-    .replace(/^export \{\};?$/gm, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 
 /**
  * Workspace packages install their own dependencies, so look in each. Asks pnpm
@@ -145,7 +133,12 @@ const render = (name: string, workspaceDirs: string[]) => {
   );
   const files = crawl(entryFiles).map(file => {
     const path = posix(relative(pkgDir, file));
-    return `## ${path}\n\n\`\`\`ts\n${tidy(readFileSync(file, "utf8"))}\n\`\`\``;
+    const declarations = readFileSync(file, "utf8")
+      .replace(/^\/\/# sourceMappingURL=.*$/gm, "")
+      .replace(/^export \{\};?$/gm, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return `## ${path}\n\n\`\`\`ts\n${declarations}\n\`\`\``;
   });
 
   return [

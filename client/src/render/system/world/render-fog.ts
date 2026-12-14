@@ -22,11 +22,10 @@ import { screenOrigin } from "../../camera.ts";
 import { patternFor, usesTextures } from "../../sprites/sprite.ts";
 
 const FOG = "fog";
-/** The veils are `fog_veil_1` (the thickest) up to the thinnest. */
-const veilName = (step: number): string => `${FOG}_veil_${step}`;
 
+/** The veils are `fog_veil_1` (the thickest) up to the thinnest. */
 const veilsFrom = (atlas: Atlas, step = 1): AtlasSprite[] => {
-  const veil = atlas.sprites.get(veilName(step));
+  const veil = atlas.sprites.get(`${FOG}_veil_${step}`);
   return veil == null ? [] : [veil, ...veilsFrom(atlas, step + 1)];
 };
 
@@ -171,11 +170,6 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
     }
   }
 
-  const isNearUnloaded = (pos: RegionPos) =>
-    nearby.some(
-      offset =>
-        world.terrain.optGet(regionPosToId(vector.add(pos, offset))) == null
-    );
   // Which veil a tile gets, thinnest first: the one for how near unloaded
   // ground is.
   const veilAt = (pos: Pos): number | undefined => {
@@ -189,7 +183,13 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
 
   for (const [id, pos] of affected) {
     state.edges.delete(id);
-    if (!loaded.has(id) || !isNearUnloaded(pos)) continue;
+    if (!loaded.has(id)) continue;
+    // Only a region beside one which isn't loaded has any fog.
+    const isNearUnloaded = nearby.some(
+      offset =>
+        world.terrain.optGet(regionPosToId(vector.add(pos, offset))) == null
+    );
+    if (!isNearUnloaded) continue;
 
     const corner: Pos = vector.multiply(pos, side);
     const paths = kit.veils.map(() => new Path2D());

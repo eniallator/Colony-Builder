@@ -1,7 +1,7 @@
 // Piles: a stone slab to work on. What a pile makes is drawn on it by the game.
 // Sprite `pile`.
 
-import { fromAscii, TILE, type Pixels } from "../core.ts";
+import { fromAscii, TILE } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { still, type Sprite } from "./define.ts";
 
@@ -28,18 +28,15 @@ const SLAB = [
   "................",
 ];
 
-const slab = (): Pixels =>
-  fromAscii(SLAB, { o: PALETTE.outline, k: deep, d: dark, m: mid, l: light });
-
 // How high the item being made stands, above the slab's lower edge.
 const ITEM_RAISE = 5;
 
 // The art fills the tile, so it rests on the tile's bottom edge, a little below
 // its lowest pixel.
 export const piles: Sprite[] = [
-  still("pile", slab(), {
-    ground: TILE,
-    colour: PALETTE.flat.pile,
-    raise: ITEM_RAISE,
-  }),
+  still(
+    "pile",
+    fromAscii(SLAB, { o: PALETTE.outline, k: deep, d: dark, m: mid, l: light }),
+    { ground: TILE, colour: PALETTE.flat.pile, raise: ITEM_RAISE }
+  ),
 ];

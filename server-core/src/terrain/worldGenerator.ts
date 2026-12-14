@@ -28,18 +28,6 @@ interface TerrainCell {
   biome: Biome;
 }
 
-/** Generates a region's tiles, each with the biome it belongs to. */
-const generateTerrain = (
-  id: RegionId,
-  terrainAt: (pos: Pos) => TerrainCell
-): TerrainCell[] => {
-  const { regionSideLength } = getDataConfig().world;
-  const origin = regionToWorldPos(regionIdToPos(id));
-  return Array.from({ length: regionSideLength ** 2 }, (_, idx) =>
-    terrainAt(vector.add(origin, idxToPos(idx, regionSideLength)))
-  );
-};
-
 /** Grows structures on a region's land, according to each tile's biome. */
 const generateStructures = (
   seed: string,
@@ -86,17 +74,21 @@ const buildWorldGenerator = (seed: string): WorldGenerator => {
   const biomeAt = createBiomeAt(seed);
   const stoneAt = createStoneAt(seed);
 
-  const terrainAt = (pos: Pos): TerrainCell => {
-    const biome = biomeAt(pos);
-    const isLand = fbm(waterNoise, pos, water) >= waterLevel;
-    return {
-      biome,
-      tile: isLand ? (stoneAt(pos) ?? biomeTile(biome)) : "water",
-    };
-  };
-
   return id => {
-    const terrain = generateTerrain(id, terrainAt);
+    const { regionSideLength } = getDataConfig().world;
+    const origin = regionToWorldPos(regionIdToPos(id));
+    const terrain = Array.from(
+      { length: regionSideLength ** 2 },
+      (_, idx): TerrainCell => {
+        const pos = vector.add(origin, idxToPos(idx, regionSideLength));
+        const biome = biomeAt(pos);
+        const isLand = fbm(waterNoise, pos, water) >= waterLevel;
+        return {
+          biome,
+          tile: isLand ? (stoneAt(pos) ?? biomeTile(biome)) : "water",
+        };
+      }
+    );
     return {
       tiles: terrain.map(({ tile }) => tileToId(tile)),
       structures: generateStructures(seed, id, terrain),
