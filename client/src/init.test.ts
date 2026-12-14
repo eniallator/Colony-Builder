@@ -38,7 +38,7 @@ vi.mock("./index.ts", () => ({ init, frame }));
 vi.mock("./render/atlas.ts", () => ({ getAtlas }));
 vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
 
-const NOW_MS = 1_000_000;
+const NOW_MS = 1e6;
 
 const createState = (): State => ({
   camera: { center: [0, 0], zoom: 0 },

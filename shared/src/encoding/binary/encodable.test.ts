@@ -154,7 +154,7 @@ describe("encNumber", () => {
   it("chooses the narrowest unsigned width that fits the largest value", () => {
     expect(encNumber("uChoose", 255).encode(1)).toHaveLength(1);
     expect(encNumber("uChoose", 256).encode(1)).toHaveLength(2);
-    expect(encNumber("uChoose", 65536).encode(1)).toHaveLength(4);
+    expect(encNumber("uChoose", 2 ** 16).encode(1)).toHaveLength(4);
   });
 });
 

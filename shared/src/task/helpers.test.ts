@@ -63,12 +63,12 @@ describe("addTasks", () => {
   });
 
   it("wraps around after the last id a u16 holds, skipping those in use", () => {
-    const list = listFrom(65_535);
+    const list = listFrom(2 ** 16 - 1);
     list.tasks.set(unsafeTaskId(0), task);
 
     addTasks(list, copies(2));
 
-    expect([...list.tasks.keys()]).toEqual([0, 65_535, 1]);
+    expect([...list.tasks.keys()]).toEqual([0, 2 ** 16 - 1, 1]);
   });
 
   it("leaves out the tasks there is no room for", () => {
@@ -83,7 +83,7 @@ describe("addTasks", () => {
   it("adds nothing to a list already over the limit", () => {
     const list = listFrom(0);
     addTasks(list, copies(defaultDataConfig.tasks.maxTasks));
-    list.tasks.set(unsafeTaskId(65_535), task);
+    list.tasks.set(unsafeTaskId(2 ** 16 - 1), task);
 
     addTasks(list, copies(1));
 

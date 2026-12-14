@@ -61,10 +61,10 @@ describe("encEntityId", () => {
   });
 
   it("round-trips through four bytes", () => {
-    const id = unsafeEntityId(70000);
+    const id = unsafeEntityId(7e4);
 
     expect(encEntityId.encode(id)).toHaveLength(4);
-    expect(encEntityId.decode(encEntityId.encode(id))).toBe(70000);
+    expect(encEntityId.decode(encEntityId.encode(id))).toBe(7e4);
   });
 });
 

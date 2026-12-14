@@ -138,7 +138,7 @@ describe("encRegionId", () => {
   });
 
   it("round-trips", () => {
-    const id = regionPosToId(unsafeRegionPos([-70000, 123456]));
+    const id = regionPosToId(unsafeRegionPos([-7e4, 123456]));
 
     expect(encRegionId.decode(encRegionId.encode(id))).toBe(id);
   });

@@ -80,7 +80,7 @@ describe("signed integer codecs", () => {
   it("reads negative values and advances the cursor", () => {
     expect(read(codNumber.i8, [0x80])).toEqual({ value: -128, pos: 1 });
     expect(read(codNumber.i16, [0x00, 0x80])).toEqual({
-      value: -32768,
+      value: -(2 ** 15),
       pos: 2,
     });
     expect(read(codNumber.i32, [0, 0, 0, 0x80])).toEqual({
@@ -133,19 +133,17 @@ describe("codNumber.f16", () => {
 
   it("loses precision beyond half-float range", () => {
     expect(read(codNumber.f16, write(codNumber.f16, 0.1)).value).not.toBe(0.1);
-    expect(read(codNumber.f16, write(codNumber.f16, 70000)).value).toBe(
-      Infinity
-    );
+    expect(read(codNumber.f16, write(codNumber.f16, 7e4)).value).toBe(Infinity);
   });
 });
 
 describe("chooseUIntCod", () => {
   it.each([
     [0, codNumber.u8],
-    [255, codNumber.u8],
-    [256, codNumber.u16],
-    [65535, codNumber.u16],
-    [65536, codNumber.u32],
+    [2 ** 8 - 1, codNumber.u8],
+    [2 ** 8, codNumber.u16],
+    [2 ** 16 - 1, codNumber.u16],
+    [2 ** 16, codNumber.u32],
   ])("picks the narrowest codec for %i", (value, expected) => {
     expect(uIntChoose(value)).toBe(expected);
   });
@@ -463,8 +461,8 @@ describe("codUInt", () => {
 
   it("accepts the maximum and rejects anything larger", () => {
     expect(write(codUInt("u8"), 255)).toEqual([255]);
-    expect(() => write(codUInt("u8"), 256)).toThrow(RangeError);
-    expect(() => write(codUInt("u16"), 65536)).toThrow(RangeError);
+    expect(() => write(codUInt("u8"), 2 ** 8)).toThrow(RangeError);
+    expect(() => write(codUInt("u16"), 2 ** 16)).toThrow(RangeError);
   });
 
   it("throws when reading past the end of the buffer", () => {

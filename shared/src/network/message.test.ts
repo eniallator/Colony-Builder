@@ -141,8 +141,11 @@ describe("encClientMessage", () => {
       ],
     },
     // Where in the list they go.
-    { type: "add", tasks: [{ type: "dropInventory" }], index: 65_535 },
-    { type: "remove", ids: [unsafeTaskId(0), unsafeTaskId(65_535)] },
+    { type: "add", tasks: [{ type: "dropInventory" }], index: 2 ** 16 - 1 },
+    {
+      type: "remove",
+      ids: [unsafeTaskId(0), unsafeTaskId(2 ** 16 - 1)],
+    },
     { type: "reorder", taskId: unsafeTaskId(7), index: 2 },
     { type: "setMode", mode: "once" },
   ];

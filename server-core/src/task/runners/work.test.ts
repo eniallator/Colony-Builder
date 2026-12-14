@@ -117,7 +117,7 @@ describe("workProcessTask", () => {
     });
 
     it("joins the workers already on it", () => {
-      const other = unsafeEntityId(1_000);
+      const other = unsafeEntityId(1000);
       const working: ActiveProcess = {
         ...active,
         pace: { at: 0, endsAt: duration, workers: new Set([other]) },

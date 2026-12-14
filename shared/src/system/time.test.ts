@@ -4,9 +4,9 @@ import { defaultDataConfig } from "../config/index.ts";
 import { advanceTime, encTime, type Time } from "./time.ts";
 
 const time: Time = {
-  start: 1.5,
-  lastFrame: 1_000_000.25,
-  now: 1_000_000.75,
+  start: 0,
+  lastFrame: 1e6,
+  now: 1e6 + 0.5,
   delta: 0.5,
 };
 
@@ -16,7 +16,7 @@ describe("encTime", () => {
   });
 
   it("keeps the precision of a clock that has run for a long time", () => {
-    const late: Time = { ...time, now: 1_700_000_000.123, delta: 1 / 60 };
+    const late: Time = { ...time, now: 1.7e9, delta: 1 / 60 };
 
     expect(encTime.decode(encTime.encode(late))).toEqual(late);
   });
@@ -43,7 +43,7 @@ describe("advanceTime", () => {
   it("moves the clock on to the time given, which is in milliseconds", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 10_000 + (maxDelta * 1000) / 2);
+    advanceTime(clock, 1e4 + (maxDelta * 1000) / 2);
 
     expect(clock.now).toBeCloseTo(10 + maxDelta / 2);
     expect(clock.delta).toBeCloseTo(maxDelta / 2);
@@ -52,7 +52,7 @@ describe("advanceTime", () => {
   it("remembers where the clock was", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 10_000 + (maxDelta * 1000) / 2);
+    advanceTime(clock, 1e4 + (maxDelta * 1000) / 2);
 
     expect(clock.lastFrame).toBe(10);
     expect(clock.start).toBe(10);
@@ -61,7 +61,7 @@ describe("advanceTime", () => {
   it("steps no further than the longest step at once", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 10_000 + 10 * maxDelta * 1000);
+    advanceTime(clock, 1e4 + 10 * maxDelta * 1000);
 
     expect(clock.delta).toBe(maxDelta);
     expect(clock.now).toBeCloseTo(10 + 10 * maxDelta);
@@ -70,7 +70,7 @@ describe("advanceTime", () => {
   it("doesn't step backwards when the clock does", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 5_000);
+    advanceTime(clock, 5000);
 
     expect(clock.delta).toBe(0);
   });

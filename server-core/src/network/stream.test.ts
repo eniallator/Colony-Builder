@@ -306,7 +306,7 @@ describe("streamToPlayers", () => {
       const player = connect();
       stream();
 
-      stream([unsafeEntityId(99_999)]);
+      stream([unsafeEntityId(9.9999e4)]);
 
       expect(player.of("entities")).toHaveLength(1);
     });
