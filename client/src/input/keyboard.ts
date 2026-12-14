@@ -1,7 +1,7 @@
-import { raise } from "niall-utils/core";
-import { mapFilter } from "niall-utils/functional";
+import { facingToVec, type Pos } from "@colony-builder/shared";
+import { mapFilter, pipe } from "niall-utils/functional";
 import { addListener } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 type KeyCallback = (this: Keyboard, evt: KeyboardEvent) => void;
 
@@ -18,27 +18,20 @@ export interface Modifiers {
   meta: boolean;
 }
 
-/**
- * Maps `KeyboardEvent.code`s to the direction they push in, as an `N`
- * dimensional vector. These are only ever used as operands, never mutated.
- * `DirectionKeys<number>` is any number of dimensions, which is what lets
- * `Keyboard.direction` infer `N` from the keys it is given.
- */
-export type DirectionKeys<N extends number> = Readonly<
-  Record<string, Vector<N>>
->;
+/** Maps `KeyboardEvent.code`s to the direction they push in. */
+export type DirectionKeys = Readonly<Record<string, Pos>>;
 
 /** The default keys for `Keyboard.direction`, in canvas space (up is -y) */
 export const WASD_AND_ARROWS = {
-  KeyA: Vector.LEFT,
-  ArrowLeft: Vector.LEFT,
-  KeyD: Vector.RIGHT,
-  ArrowRight: Vector.RIGHT,
-  KeyW: Vector.UP,
-  ArrowUp: Vector.UP,
-  KeyS: Vector.DOWN,
-  ArrowDown: Vector.DOWN,
-} satisfies DirectionKeys<2>;
+  KeyA: facingToVec.left,
+  ArrowLeft: facingToVec.left,
+  KeyD: facingToVec.right,
+  ArrowRight: facingToVec.right,
+  KeyW: facingToVec.up,
+  ArrowUp: facingToVec.up,
+  KeyS: facingToVec.down,
+  ArrowDown: facingToVec.down,
+} satisfies DirectionKeys;
 
 const NO_MODIFIERS: Readonly<Modifiers> = {
   shift: false,
@@ -182,32 +175,20 @@ export class Keyboard {
    * Which way the held keys are pushing, using WASD and the arrow keys in
    * canvas space (up is negative y)
    *
-   * @returns {Vector<2>} A new vector, at most one long so diagonals aren't
-   * faster than straight lines
+   * @param {DirectionKeys} keys Which keys push which way
+   * @returns {Pos} A direction at most one long, so diagonals aren't faster
+   * than straight lines
    */
-  direction(): Vector<2>;
-  /**
-   * @param {DirKeys} keys Which keys push which way. The number of dimensions
-   * of the result is taken from these, so there must be at least one key
-   * @returns A new vector, at most one long
-   */
-  // oxlint-disable-next-line typescript/no-explicit-any
-  direction<const DirKeys extends DirectionKeys<any>>(
-    keys: DirKeys
-  ): DirKeys[keyof DirKeys];
-  direction(
-    // oxlint-disable-next-line typescript/no-explicit-any
-    keys: DirectionKeys<any> = WASD_AND_ARROWS
-  ): Vector<number> | Vector<2> {
-    const [
-      first = raise(new Error("Keyboard.direction needs at least one key")),
-    ] = Object.values(keys);
+  direction(keys: DirectionKeys = WASD_AND_ARROWS): Pos {
+    const sum = pipe(
+      mapFilter([...this._held], code => keys[code]).reduce<Pos>(
+        (total, dir) => vector.add(total, dir),
+        [0, 0]
+      ),
+      vector.clamp(-1, 1)
+    );
 
-    const sum = mapFilter([...this._held], code => keys[code])
-      .reduce((total, dir) => total.add(dir), Vector.zero(first.size()))
-      .clamp(-1, 1);
-
-    return sum.getSquaredMagnitude() > 1 ? sum.normalise() : sum;
+    return vector.getSquaredMagnitude(sum) > 1 ? vector.normalise(sum) : sum;
   }
 
   get held(): ReadonlySet<string> {

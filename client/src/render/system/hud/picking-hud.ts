@@ -3,10 +3,12 @@ import {
   placedAt,
   turnedFacing,
   type PlacedKind,
+  type Pos,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
+import { pipe } from "niall-utils/functional";
 import { getElement } from "niall-utils/ui";
-import type { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 import {
   describePicking,
@@ -133,8 +135,12 @@ export const renderPickingHud = (
   }
 
   const pxPerTile = 2 ** camera.zoom;
-  const footOf = (pos: Vector<2>) =>
-    pos.copy().multiply(pxPerTile).add(screenOrigin(canvas, camera));
+  const footOf = (pos: Pos) =>
+    pipe(
+      pos,
+      vector.multiply(pxPerTile),
+      vector.add(screenOrigin(canvas, camera))
+    );
   const painter: Painter = {
     ctx,
     atlas,

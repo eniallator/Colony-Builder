@@ -1,4 +1,4 @@
-import type { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import {
@@ -7,6 +7,7 @@ import {
   tilesCovered,
   type Bounds,
 } from "../../geometry/bounds/index.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import type { EntityId } from "../entity/id.ts";
 import type { StructureRef } from "../structure/types.ts";
 import { regionPosToId, worldToRegionPos, type RegionId } from "./region.ts";
@@ -19,7 +20,7 @@ export type Occupant =
 
 interface Entry {
   occupant: Occupant;
-  position: Vector<2>;
+  position: Pos;
   bounds: Bounds;
   tiles: TileKey[];
   /** The regions it reaches into, other than the one its position is in. */
@@ -36,10 +37,10 @@ export class TileIndex {
     Map<SubTileId | EntityId, Entry>
   >();
 
-  set(occupant: Occupant, position: Vector<2>, bounds: Bounds): void {
+  set(occupant: Occupant, position: Pos, bounds: Bounds): void {
     this.delete(occupant);
 
-    const home = regionPosToId(worldToRegionPos(position.toArray()));
+    const home = regionPosToId(worldToRegionPos(position));
     const covered = tilesCovered(position, bounds);
     const reaches = new Set(
       covered.map(tile => regionPosToId(worldToRegionPos(tile)))
@@ -47,7 +48,7 @@ export class TileIndex {
     reaches.delete(home);
     const entry: Entry = {
       occupant,
-      position: position.copy(),
+      position,
       bounds,
       tiles: covered.map(tile => tilePosToKey(unsafeTilePos(tile))),
       reaches: [...reaches],
@@ -94,29 +95,27 @@ export class TileIndex {
   }
 
   /** Whatever covers the point. */
-  at(x: number, y: number): Occupant[] {
+  at(point: Pos): Occupant[] {
     const sharing = this.tiles.get(
-      tilePosToKey(unsafeTilePos(vector.floor([x, y])))
+      tilePosToKey(pipe(point, vector.floor, unsafeTilePos))
     );
     return (
       sharing
         ?.values()
-        .filter(({ position, bounds }) => {
-          const [left, top] = posToCornerPos(position, bounds).toArray();
-          return (
-            x >= left &&
-            x < left + bounds.width &&
-            y >= top &&
-            y < top + bounds.height
-          );
-        })
+        .filter(({ position, bounds }) =>
+          vector.inBounds(
+            point,
+            [bounds.width, bounds.height],
+            posToCornerPos(position, bounds)
+          )
+        )
         .map(({ occupant }) => occupant)
         .toArray() ?? []
     );
   }
 
   /** Whatever shares any area with `bounds` at `position`. */
-  overlapping(position: Vector<2>, bounds: Bounds): Occupant[] {
+  overlapping(position: Pos, bounds: Bounds): Occupant[] {
     const near = new Set(
       tilesCovered(position, bounds).flatMap(tile => [
         ...(this.tiles.get(tilePosToKey(unsafeTilePos(tile))) ?? []),

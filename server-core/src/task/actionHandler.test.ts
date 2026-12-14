@@ -7,18 +7,18 @@ import {
   unsafeTaskId,
   World,
   type EntityId,
+  type Pos,
   type Task,
   type TaskAction,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { handleTaskAction } from "./actionHandler.ts";
 
 const drop = (x: number): Task => ({
   type: "dropInventory",
-  target: Vector.create(x, 0),
+  target: [x, 0],
 });
 const gatherEntity = (id: EntityId, endsAt?: number): Task => ({
   type: "gatherEntity",
@@ -28,7 +28,7 @@ const gatherEntity = (id: EntityId, endsAt?: number): Task => ({
 // Nothing is there to gather in an empty world.
 const impossible: Task = {
   type: "gatherTile",
-  target: Vector.create(3, 4),
+  target: [3, 4],
   endsAt: undefined,
 };
 
@@ -53,7 +53,7 @@ const setup = () => {
   /** Gives `id` the tasks as they are, and has it walking somewhere. */
   const busy = (id: EntityId, ...tasks: Task[]) => {
     addTasks(listOf(id), tasks);
-    const destination = Vector.create(1, 1);
+    const destination: Pos = [1, 1];
     world.entities.add(id, "destination", destination);
     world.entities.flushDirtyEntities();
     return destination;
@@ -159,7 +159,7 @@ describe("handleTaskAction", () => {
 
     it("lets a player or a robot pick a pile up", () => {
       const { world, player, robot, add, tasksOf } = setup();
-      const pile = createPile(world, Vector.create(3, 4));
+      const pile = createPile(world, [3, 4]);
 
       add(player, gatherEntity(pile));
       add(robot, gatherEntity(pile));

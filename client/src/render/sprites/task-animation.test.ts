@@ -6,12 +6,13 @@ import {
   unsafeEntityId,
   World,
   worldPosToRegionIds,
+  type Pos,
   type Process,
   type Task,
   type TaskList,
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { currentTask, taskAnimation } from "./task-animation.ts";
@@ -20,19 +21,19 @@ const recipe = findRecipeId();
 const [itemType] = itemTypes;
 const active: Process = { type: "active", recipe, progress: 0.5 };
 const [regionId, subTileId] = worldPosToRegionIds([3, 4]);
-const here = Vector.zero(2);
+const here: Pos = [0, 0];
 
 const swing: Task = {
   type: "gatherTile",
-  target: Vector.create(3, 4),
+  target: [3, 4],
   endsAt: 10,
 };
-const drop: Task = { type: "dropInventory", target: Vector.zero(2) };
+const drop: Task = { type: "dropInventory", target: [0, 0] };
 
 /** The task list of a new robot with `tasks`. */
 const listOf = (...tasks: Task[]): TaskList => {
   const world = new World();
-  return world.entities.get(createRobot(world, here.copy(), tasks), "taskList");
+  return world.entities.get(createRobot(world, here, tasks), "taskList");
 };
 
 describe("currentTask", () => {
@@ -56,7 +57,7 @@ describe("taskAnimation on gathering", () => {
     { type: "gatherStructure", regionId, subTileId, endsAt: 10 },
   ];
   const notStarted: Task[] = [
-    { type: "gatherTile", target: Vector.create(3, 4) },
+    { type: "gatherTile", target: [3, 4] },
     { type: "gatherStructure", regionId, subTileId },
   ];
 
@@ -73,7 +74,7 @@ describe("taskAnimation on tasks which play none", () => {
   it.each<Task>([
     { type: "gatherEntity", id: unsafeEntityId(1) },
     drop,
-    { type: "placeItem", itemType, target: Vector.zero(2) },
+    { type: "placeItem", itemType, target: [0, 0] },
   ])("does nothing for a $type", task => {
     expect(taskAnimation(new World(), here, task)).toBeUndefined();
   });
@@ -96,11 +97,11 @@ describe("taskAnimation on working a process", () => {
   /** A pile with `process`, and the task of working it. */
   const setup = (process: Process) => {
     const world = new World();
-    const processor = createPile(world, Vector.zero(2));
+    const processor = createPile(world, [0, 0]);
     world.entities.add(processor, "process", process);
     const work: Task = { type: "workProcess", processor };
     // Right on the processor, which is in the middle of its tile.
-    const beside = world.entities.get(processor, "position").copy();
+    const beside = world.entities.get(processor, "position");
     return { world, processor, work, beside };
   };
 
@@ -126,7 +127,7 @@ describe("taskAnimation on working a process", () => {
     expect(
       taskAnimation(
         world,
-        beside.add(Vector.create(defaultDataConfig.tasks.radius * 2, 0)),
+        vector.add(beside, [defaultDataConfig.tasks.radius * 2, 0]),
         work
       )
     ).toBeUndefined();

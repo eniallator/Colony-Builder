@@ -1,9 +1,9 @@
 import { raise } from "niall-utils/core";
 import { mapFilter, pipe } from "niall-utils/functional";
-import { Vector } from "vectyped/classes";
 import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import { DirtyTracker } from "../../lib/dirty.ts";
 import {
   regionIdsToWorldPos,
@@ -48,7 +48,7 @@ export class StructureStore {
     const { worldPos, bounds } = this.describe(regionId, subTileId, data);
     this.tileIndex.set(
       { domain: "structure", regionId, subTileId },
-      Vector.create(...worldPos),
+      worldPos,
       bounds
     );
   }
@@ -71,8 +71,8 @@ export class StructureStore {
     this.dirtyRegions.mark(reg);
   }
 
-  addStructureAt(worldX: number, worldY: number, data: StructureData): void {
-    this.addStructure(...worldPosToRegionIds([worldX, worldY]), data);
+  addStructureAt(pos: Pos, data: StructureData): void {
+    this.addStructure(...worldPosToRegionIds(pos), data);
   }
 
   optGet(id: RegionId): RegionStructures | undefined {
@@ -98,19 +98,23 @@ export class StructureStore {
     data: StructureData
   ): Structure {
     const bounds = structureBoundsOf(data.type, data.data);
-    const worldPos = Vector.create(...regionIdsToWorldPos(reg, sub));
+    const stored = regionIdsToWorldPos(reg, sub);
+    const { subTileSideLength } = getDataConfig().world;
     // A stored position is floored to a sub-tile step, and a belt's centre may
     // be half a step past that.
-    if (data.type === "conveyor") {
-      const { subTileSideLength } = getDataConfig().world;
-      worldPos.add(
-        Vector.create(bounds.width, bounds.height)
-          .multiply(subTileSideLength)
-          .map(steps => steps % 2)
-          .divide(2 * subTileSideLength)
-      );
-    }
-    return { ...data, worldPos: worldPos.toArray(), bounds };
+    const worldPos =
+      data.type === "conveyor"
+        ? vector.add(
+            stored,
+            pipe(
+              [bounds.width, bounds.height],
+              vector.multiply(subTileSideLength),
+              vector.mod(2),
+              vector.divide(2 * subTileSideLength)
+            )
+          )
+        : stored;
+    return { ...data, worldPos, bounds };
   }
 
   private located(ref: StructureRef): LocatedStructure | undefined {
@@ -121,16 +125,12 @@ export class StructureStore {
       : undefined;
   }
 
-  structuresAround(
-    worldX: number,
-    worldY: number,
-    sideLength: number
-  ): LocatedStructure[] {
+  structuresAround(pos: Pos, sideLength: number): LocatedStructure[] {
     const { regionSideLength } = getDataConfig().world;
     // The half region centres the window on that region, rather than on its
     // corner, so it reaches as far right and down as it does left and up.
     return regionsAround(
-      pipe(worldToRegionPos([worldX, worldY]), vector.add(0.5)),
+      pipe(worldToRegionPos(pos), vector.add(0.5)),
       Math.ceil(sideLength / regionSideLength)
     ).flatMap(regionId =>
       mapFilter(this.regions.get(regionId)?.keys().toArray() ?? [], subTileId =>
@@ -141,11 +141,10 @@ export class StructureStore {
 
   /** A structure covering the point, of `type` if given. */
   structureAt<T extends StructureType = StructureType>(
-    worldX: number,
-    worldY: number,
+    pos: Pos,
     type?: T
   ): LocatedStructureOf<T> | null {
-    for (const occupant of this.tileIndex.at(worldX, worldY)) {
+    for (const occupant of this.tileIndex.at(pos)) {
       if (occupant.domain !== "structure") continue;
 
       const found = this.located(occupant);

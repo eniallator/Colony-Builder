@@ -1,5 +1,5 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -9,6 +9,7 @@ import {
   type PlacementRule,
 } from "../config/index.ts";
 import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
+import type { Pos } from "../geometry/pos.ts";
 import { itemTypes } from "../item/types.ts";
 import { createItem } from "./entity/create/item.ts";
 import { createPile } from "./entity/create/pile.ts";
@@ -30,8 +31,8 @@ const otherGround =
   raise(new Error("Only one tile exists"));
 
 /** A point part way across a tile. */
-const spot = Vector.create(20.75, 6.25);
-const centre = Vector.create(20.5, 6.5);
+const spot: Pos = [20.75, 6.25];
+const centre: Pos = [20.5, 6.5];
 
 /** What `itemType` places in the tests, under the rules a test gives. */
 const placing = (rules: PlacementRule[] = []): Placeable => ({
@@ -55,7 +56,7 @@ const placingOnly = (placeable: Placeable): void => {
 /** A world with the region `spot` is in, all of it `tile`. */
 const worldOf = (tile: Tile = ground) => {
   const world = new World();
-  const [regionId] = worldPosToRegionIds(spot.toArray());
+  const [regionId] = worldPosToRegionIds(spot);
   world.terrain.add(
     regionId,
     Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
@@ -131,7 +132,7 @@ describe("placeableAt", () => {
   ])("gives nothing where a structure stands at %s, %s", (x, y) => {
     placingOnly(placing());
     const world = worldOf();
-    world.structures.addStructureAt(x, y, { type: "tree", data: undefined });
+    world.structures.addStructureAt([x, y], { type: "tree", data: undefined });
 
     expect(placeableAt(world, itemType, spot)).toBeNull();
   });
@@ -143,7 +144,7 @@ describe("placeableAt", () => {
     // Just touching what would be placed.
     const apart =
       (entities.bounds.robot.width + structures.bounds.tree.width) / 2;
-    world.structures.addStructureAt(spot.x() + apart, spot.y(), {
+    world.structures.addStructureAt(vector.add(spot, [apart, 0]), {
       type: "tree",
       data: undefined,
     });
@@ -155,7 +156,7 @@ describe("placeableAt", () => {
     placingOnly(placing());
     const world = worldOf();
     // Four tiles from the one two to the left of `spot`, running right.
-    world.structures.addStructureAt(20, 6.5, {
+    world.structures.addStructureAt([20, 6.5], {
       type: "conveyor",
       data: {
         facing: "right",
@@ -165,25 +166,25 @@ describe("placeableAt", () => {
 
     expect(placeableAt(world, itemType, spot)).toBeNull();
     expect(
-      placeableAt(world, itemType, spot.copy().add([0, 2]))
+      placeableAt(world, itemType, vector.add(spot, [0, 2]))
     ).not.toBeNull();
   });
 
   it("gives nothing where a pile already is, but does beside it", () => {
     placingOnly(placing());
     const world = worldOf();
-    createPile(world, centre.copy());
+    createPile(world, centre);
 
     expect(placeableAt(world, itemType, centre)).toBeNull();
     expect(
-      placeableAt(world, itemType, spot.copy().add([1, 0]))
+      placeableAt(world, itemType, vector.add(spot, [1, 0]))
     ).not.toBeNull();
   });
 
   it("gives what it places where something else lies", () => {
     placingOnly(placing());
     const world = worldOf();
-    createItem(world, { type: otherType, count: 1 }, centre.copy());
+    createItem(world, { type: otherType, count: 1 }, centre);
 
     expect(placeableAt(world, itemType, spot)).not.toBeNull();
   });
@@ -265,16 +266,14 @@ describe("place", () => {
     place(
       world,
       { domain: "entity", type: "carpenter", cost: 1, rules: [] },
-      Vector.create(10.2, 9.8),
+      [10.2, 9.8],
       "up"
     );
 
     const [id] = world.entities.query("type", "position");
     expect(id != null && world.entities.get(id, "type")).toBe("site");
     // Where the corner its tiles share is.
-    expect(id != null && world.entities.get(id, "position")).toEqual(
-      Vector.create(10, 10)
-    );
+    expect(id != null && world.entities.get(id, "position")).toEqual([10, 10]);
     expect(id != null && world.entities.get(id, "result")).toEqual({
       type: "carpenter",
       facing: "up",

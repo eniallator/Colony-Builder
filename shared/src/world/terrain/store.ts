@@ -1,7 +1,9 @@
 import { raise } from "niall-utils/core";
-import { positiveMod } from "niall-utils/math";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import { DirtyTracker } from "../../lib/dirty.ts";
 import {
   regionIdToPos,
@@ -11,12 +13,10 @@ import {
 } from "../space/region.ts";
 import { idToTile, type RegionTiles, type Tile, type TileId } from "./types.ts";
 
-const flatRegionIdx = (x: number, y: number): number => {
+const flatRegionIdx = (pos: Pos): number => {
   const { regionSideLength } = getDataConfig().world;
-  return (
-    positiveMod(Math.floor(y), regionSideLength) * regionSideLength +
-    positiveMod(Math.floor(x), regionSideLength)
-  );
+  const [x, y] = pipe(pos, vector.floor, vector.positiveMod(regionSideLength));
+  return y * regionSideLength + x;
 };
 
 export class TerrainStore {
@@ -36,12 +36,12 @@ export class TerrainStore {
     if (addToDirty) this.dirtyRegions.mark(id);
   }
 
-  addTile(x: number, y: number, tile: TileId): void {
-    const id = regionPosToId(worldToRegionPos([x, y]));
+  addTile(pos: Pos, tile: TileId): void {
+    const id = regionPosToId(worldToRegionPos(pos));
     const tiles =
       this.regions.get(id) ??
-      raise(new Error(`No region exists for world pos ${x},${y}`));
-    const idx = flatRegionIdx(x, y);
+      raise(new Error(`No region exists for world pos ${pos.join(",")}`));
+    const idx = flatRegionIdx(pos);
     if (tiles[idx] !== tile) {
       tiles[idx] = tile;
       this.dirtyRegions.mark(id);
@@ -65,17 +65,17 @@ export class TerrainStore {
     return deleted;
   }
 
-  optTileAt(x: number, y: number): Tile | undefined {
-    const id = this.regions.get(regionPosToId(worldToRegionPos([x, y])))?.[
-      flatRegionIdx(x, y)
+  optTileAt(pos: Pos): Tile | undefined {
+    const id = this.regions.get(regionPosToId(worldToRegionPos(pos)))?.[
+      flatRegionIdx(pos)
     ];
     return id != null ? idToTile(id) : undefined;
   }
 
-  tileAt(x: number, y: number): Tile {
+  tileAt(pos: Pos): Tile {
     return (
-      this.optTileAt(x, y) ??
-      raise(new Error(`No region exists for position ${x}, ${y}`))
+      this.optTileAt(pos) ??
+      raise(new Error(`No region exists for position ${pos.join(", ")}`))
     );
   }
 

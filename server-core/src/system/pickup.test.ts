@@ -7,9 +7,11 @@ import {
   portsOfEntity,
   World,
   type Item,
+  type Pos,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { pickupSystem } from "./pickup.ts";
@@ -35,15 +37,15 @@ describe("pickupSystem", () => {
   const itemType =
     itemTypes.find(tpe => newPlayerInventory.items[tpe] == null) ??
     raise(new Error("New players hold every item"));
-  const here = Vector.create(5, 5);
+  const here: Pos = [5, 5];
   const itemOf = (count: number): Item => ({ type: itemType, count });
   const contentsOf = (count: number): { count: number } => ({ count });
 
   it("moves nearby items into the player's inventory and despawns them", () => {
     const world = new World();
-    const player = createPlayer(world, here.copy());
+    const player = createPlayer(world, here);
     const dropped = itemOf(1);
-    const item = createItem(world, dropped, here.copy());
+    const item = createItem(world, dropped, here);
 
     runPickup(world);
 
@@ -56,9 +58,9 @@ describe("pickupSystem", () => {
   it("stacks onto items the player already holds", () => {
     const [held, dropped] = [1, 2];
     const world = new World();
-    const player = createPlayer(world, here.copy());
+    const player = createPlayer(world, here);
     world.entities.get(player, "inventory").items[itemType] = contentsOf(held);
-    createItem(world, itemOf(dropped), here.copy());
+    createItem(world, itemOf(dropped), here);
 
     runPickup(world);
 
@@ -69,21 +71,17 @@ describe("pickupSystem", () => {
 
   it("leaves items outside the pickup radius", () => {
     const world = new World();
-    const player = createPlayer(world, here.copy());
+    const player = createPlayer(world, here);
     const startingInventory = structuredClone(
       world.entities.get(player, "inventory")
     );
     const item = createItem(
       world,
       itemOf(1),
-      here
-        .copy()
-        .add(
-          Vector.create(
-            Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
-            0
-          )
-        )
+      vector.add(here, [
+        Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
+        0,
+      ])
     );
 
     runPickup(world);
@@ -93,17 +91,17 @@ describe("pickupSystem", () => {
   });
 
   describe("of a dropped item", () => {
-    const away = Vector.create(
+    const away: Pos = [
       Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
-      0
-    );
+      0,
+    ];
 
     /** A player standing on an item they dropped. */
     const dropper = () => {
       const world = new World();
-      const player = createPlayer(world, here.copy());
-      const item = createItem(world, itemOf(1), here.copy(), player);
-      const standAt = (position: Vector<2>) => {
+      const player = createPlayer(world, here);
+      const item = createItem(world, itemOf(1), here, player);
+      const standAt = (position: Pos) => {
         world.entities.add(player, "position", position);
         runPickup(world);
       };
@@ -124,12 +122,12 @@ describe("pickupSystem", () => {
     it("is picked up once they've left it and come back", () => {
       const { world, item, standAt, held } = dropper();
 
-      standAt(here.copy().add(away));
+      standAt(vector.add(here, away));
 
       expect(world.entities.optGet(item, "pickupDenied")).toBeUndefined();
       expect(held()).toBeUndefined();
 
-      standAt(here.copy());
+      standAt(here);
 
       expect(held()).toEqual(contentsOf(1));
       expect(world.entities.optGet(item, "position")).toBeUndefined();
@@ -137,7 +135,7 @@ describe("pickupSystem", () => {
 
     it("can be picked up by another player straight away", () => {
       const { world, held } = dropper();
-      const other = createPlayer(world, here.copy());
+      const other = createPlayer(world, here);
 
       runPickup(world);
 
@@ -158,8 +156,8 @@ describe("pickupSystem", () => {
   it("ignores non-player entities with an inventory", () => {
     const world = new World();
     const heldCount = 1;
-    const holder = createItem(world, itemOf(heldCount), Vector.zero(2));
-    const other = createItem(world, itemOf(2), Vector.zero(2));
+    const holder = createItem(world, itemOf(heldCount), [0, 0]);
+    const other = createItem(world, itemOf(2), [0, 0]);
 
     runPickup(world);
 
@@ -171,8 +169,8 @@ describe("pickupSystem", () => {
 
   it("marks the player dirty when it picks something up", () => {
     const world = new World();
-    const player = createPlayer(world, here.copy());
-    createItem(world, itemOf(1), here.copy());
+    const player = createPlayer(world, here);
+    createItem(world, itemOf(1), here);
     world.entities.flushDirtyEntities();
 
     runPickup(world);
@@ -182,9 +180,9 @@ describe("pickupSystem", () => {
 
   it("leaves what the player has no room for where it lies", () => {
     const world = new World();
-    const player = createPlayer(world, here.copy());
+    const player = createPlayer(world, here);
     world.entities.add(player, "inventory", { items: {}, types: [] });
-    const item = createItem(world, itemOf(1), here.copy());
+    const item = createItem(world, itemOf(1), here);
     world.entities.flushDirtyEntities();
 
     runPickup(world);
@@ -197,13 +195,13 @@ describe("pickupSystem", () => {
 
   it("takes what the player has room for, leaving the rest where it lies", () => {
     const world = new World();
-    const player = createPlayer(world, here.copy());
+    const player = createPlayer(world, here);
     world.entities.add(player, "inventory", {
       items: {},
       types: [itemType],
       max: new Map([[itemType, 1]]),
     });
-    const item = createItem(world, itemOf(3), here.copy());
+    const item = createItem(world, itemOf(3), here);
 
     runPickup(world);
 
@@ -217,18 +215,14 @@ describe("pickupSystem", () => {
 
   it("leaves the player clean when nothing is in reach", () => {
     const world = new World();
-    createPlayer(world, here.copy());
+    createPlayer(world, here);
     createItem(
       world,
       itemOf(1),
-      here
-        .copy()
-        .add(
-          Vector.create(
-            Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
-            0
-          )
-        )
+      vector.add(here, [
+        Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
+        0,
+      ])
     );
     world.entities.flushDirtyEntities();
 
@@ -238,8 +232,8 @@ describe("pickupSystem", () => {
   });
 
   describe("of what a belt carries", () => {
-    const belt = (world: World, at: Vector<2>) => {
-      world.structures.addStructureAt(...at.toArray(), {
+    const belt = (world: World, at: Pos) => {
+      world.structures.addStructureAt(at, {
         type: "conveyor",
         data: {
           facing: "right",
@@ -250,9 +244,9 @@ describe("pickupSystem", () => {
 
     it("leaves what lies on a belt", () => {
       const world = new World();
-      const player = createPlayer(world, here.copy());
-      belt(world, here.copy().floor().add(0.5));
-      const item = createItem(world, itemOf(1), here.copy());
+      const player = createPlayer(world, here);
+      belt(world, pipe(here, vector.floor, vector.add(0.5)));
+      const item = createItem(world, itemOf(1), here);
 
       runPickup(world);
 
@@ -268,14 +262,14 @@ describe("pickupSystem", () => {
         const world = new World();
         const building = world.entities.spawn({
           type: "carpenter",
-          position: here.copy(),
+          position: here,
           bounds: defaultDataConfig.entities.bounds.carpenter,
           facing: "right",
           process: IDLE_PROCESS,
         });
-        const at = portsOfEntity(world, building)?.[port] ?? Vector.zero(2);
-        const player = createPlayer(world, at.copy());
-        const item = createItem(world, itemOf(1), at.copy());
+        const at = portsOfEntity(world, building)?.[port] ?? [0, 0];
+        const player = createPlayer(world, at);
+        const item = createItem(world, itemOf(1), at);
 
         runPickup(world);
 

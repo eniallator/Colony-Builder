@@ -1,8 +1,9 @@
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
 import { TILE_BOUNDS } from "../../geometry/bounds/index.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import { unsafeEntityId } from "../entity/id.ts";
 import { World } from "../world.ts";
 import { regionPosToId, unsafeRegionPos } from "./region.ts";
@@ -21,11 +22,11 @@ const structure: Occupant = {
   subTileId: subTilePosToId(unsafeSubTilePos([0, 0])),
 };
 
-const here = Vector.create(2.5, 3.5);
+const here: Pos = [2.5, 3.5];
 // Part in the first region and part in the one to its right.
-const astride = Vector.create(regionSideLength - 0.25, 3.5);
+const astride: Pos = [regionSideLength - 0.25, 3.5];
 
-const indexWith = (occupant: Occupant, position: Vector<2> = here) => {
+const indexWith = (occupant: Occupant, position: Pos = here) => {
   const index = new TileIndex();
   index.set(occupant, position, TILE_BOUNDS);
   return index;
@@ -34,33 +35,31 @@ const indexWith = (occupant: Occupant, position: Vector<2> = here) => {
 describe("TileIndex", () => {
   describe("at", () => {
     it("lists what covers a point", () => {
-      expect(indexWith(entity).at(2, 3)).toEqual([entity]);
+      expect(indexWith(entity).at([2, 3])).toEqual([entity]);
     });
 
     it("leaves out what shares the tile but not the point", () => {
-      const index = indexWith(entity, Vector.create(2.75, 3.5));
+      const index = indexWith(entity, [2.75, 3.5]);
 
-      expect(index.at(2, 3.5)).toEqual([]);
+      expect(index.at([2, 3.5])).toEqual([]);
     });
 
     it("lists nothing where there is nothing", () => {
-      expect(new TileIndex().at(2, 3)).toEqual([]);
+      expect(new TileIndex().at([2, 3])).toEqual([]);
     });
   });
 
   describe("overlapping", () => {
     it("lists what shares area, once however many tiles they share", () => {
-      const index = indexWith(entity, Vector.create(3, 3.5));
+      const index = indexWith(entity, [3, 3.5]);
 
-      expect(index.overlapping(Vector.create(3, 3.5), TILE_BOUNDS)).toEqual([
-        entity,
-      ]);
+      expect(index.overlapping([3, 3.5], TILE_BOUNDS)).toEqual([entity]);
     });
 
     it("leaves out what only touches", () => {
       const index = indexWith(entity);
 
-      expect(index.overlapping(here.copy().add([1, 0]), TILE_BOUNDS)).toEqual(
+      expect(index.overlapping(vector.add(here, [1, 0]), TILE_BOUNDS)).toEqual(
         []
       );
     });
@@ -81,9 +80,9 @@ describe("TileIndex", () => {
 
       index.set(entity, here, TILE_BOUNDS);
 
-      expect(index.at(...astride.toArray())).toEqual([]);
+      expect(index.at(astride)).toEqual([]);
       expect(index.reaching(beside)).toEqual([]);
-      expect(index.at(...here.toArray())).toEqual([entity]);
+      expect(index.at(here)).toEqual([entity]);
     });
   });
 
@@ -94,7 +93,7 @@ describe("TileIndex", () => {
 
       index.delete(entity);
 
-      expect(index.at(...astride.toArray())).toEqual([structure]);
+      expect(index.at(astride)).toEqual([structure]);
       expect(index.reaching(beside)).toEqual([structure]);
     });
 
@@ -103,7 +102,7 @@ describe("TileIndex", () => {
 
       index.delete(structure);
 
-      expect(index.at(...here.toArray())).toEqual([entity]);
+      expect(index.at(here)).toEqual([entity]);
     });
   });
 
@@ -114,7 +113,7 @@ describe("TileIndex", () => {
 
       index.deleteRegion(origin);
 
-      expect(index.at(...here.toArray())).toEqual([entity]);
+      expect(index.at(here)).toEqual([entity]);
     });
   });
 });
@@ -123,17 +122,17 @@ describe("World lookup", () => {
   it("follows an entity as it is spawned, moved and despawned", () => {
     const world = new World();
     const id = world.entities.spawn(entityComponents({ position: here }));
-    const there = here.copy().add(5);
+    const there = vector.add(here, 5);
     const found = [{ domain: "entity", id }];
 
-    expect(world.lookup.at(...here.toArray())).toEqual(found);
+    expect(world.lookup.at(here)).toEqual(found);
 
     world.entities.add(id, "position", there);
-    expect(world.lookup.at(...here.toArray())).toEqual([]);
-    expect(world.lookup.at(...there.toArray())).toEqual(found);
+    expect(world.lookup.at(here)).toEqual([]);
+    expect(world.lookup.at(there)).toEqual(found);
 
     world.entities.despawn(id);
-    expect(world.lookup.at(...there.toArray())).toEqual([]);
+    expect(world.lookup.at(there)).toEqual([]);
   });
 
   it("forgets an entity which loses its bounds", () => {
@@ -142,6 +141,6 @@ describe("World lookup", () => {
 
     world.entities.delete(id, "bounds");
 
-    expect(world.lookup.at(...here.toArray())).toEqual([]);
+    expect(world.lookup.at(here)).toEqual([]);
   });
 });

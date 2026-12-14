@@ -1,9 +1,11 @@
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
 import { posToCornerPos, type Bounds } from "../../geometry/bounds/index.ts";
 import { FACINGS, facingToVec, type Facing } from "../../geometry/facing.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import {
   conveyorHead,
   conveyorSpan,
@@ -19,21 +21,18 @@ const belt = (facing: Facing, tiles: number): ConveyorData => ({
   length: stepsOf(tiles),
 });
 
-const isHorizontal = (facing: Facing) => facingToVec[facing].x() !== 0;
+const isHorizontal = (facing: Facing) => facingToVec[facing][0] !== 0;
 
 // Where a position along and across a belt's axis is in the world.
-const worldPosOf = (
-  facing: Facing,
-  along: number,
-  across: number
-): [x: number, y: number] =>
+const worldPosOf = (facing: Facing, along: number, across: number): Pos =>
   isHorizontal(facing) ? [along, across] : [across, along];
 
 const covers = (
-  { position, bounds }: { position: Vector<2>; bounds: Bounds },
-  point: Vector<2>
+  { position, bounds }: { position: Pos; bounds: Bounds },
+  point: Pos
 ) =>
-  point.inBounds(
+  vector.inBounds(
+    point,
     [bounds.width, bounds.height],
     posToCornerPos(position, bounds)
   );
@@ -53,14 +52,18 @@ describe("structureBoundsOf", () => {
 
 describe("conveyorHead", () => {
   const tiles = 3;
-  const position = Vector.create(2, 5);
+  const position: Pos = [2, 5];
 
   it.each(FACINGS)("has the whole belt running from it, facing %s", facing => {
     const data = belt(facing, tiles);
     const head = conveyorHead(position, data);
 
     for (let tile = 0; tile < tiles; tile++) {
-      const point = head.copy().add(facingToVec[facing].copy().multiply(tile));
+      const point = pipe(
+        facingToVec[facing],
+        vector.multiply(tile),
+        vector.add(head)
+      );
       const bounds = structureBoundsOf("conveyor", data);
       expect(covers({ position, bounds }, point)).toBe(true);
     }
@@ -69,13 +72,13 @@ describe("conveyorHead", () => {
 
 describe("conveyorSpan", () => {
   const tiles = 4;
-  const position = Vector.create(2, 5);
+  const position: Pos = [2, 5];
 
   it.each(FACINGS)("is the whole belt from end to end (%s)", facing => {
     const data = belt(facing, tiles);
     const span = conveyorSpan(conveyorHead(position, data), facing, 0, tiles);
 
-    expect(span.position.toArray()).toEqual(position.toArray());
+    expect(span.position).toEqual(position);
     expect(span.bounds).toEqual(structureBoundsOf("conveyor", data));
   });
 
@@ -83,7 +86,7 @@ describe("conveyorSpan", () => {
     const head = conveyorHead(position, belt(facing, tiles));
     const span = conveyorSpan(head, facing, 1, tiles - 1);
     const at = (tile: number) =>
-      head.copy().add(facingToVec[facing].copy().multiply(tile));
+      pipe(facingToVec[facing], vector.multiply(tile), vector.add(head));
 
     expect(covers(span, at(0))).toBe(false);
     expect(covers(span, at(1))).toBe(true);

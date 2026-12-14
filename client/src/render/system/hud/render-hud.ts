@@ -2,14 +2,16 @@ import {
   getDataConfig,
   isDismantlable,
   isWorkable,
+  type Pos,
   type Task,
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
+import { pipe } from "niall-utils/functional";
 import { clamp } from "niall-utils/math";
 import { addListener, toElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 import {
   clickableSelect,
@@ -63,18 +65,14 @@ const listenForDismissal = memoize(() => {
 export const footPosOf = (
   world: World,
   target: ClickableTarget
-): Vector<2> | undefined => {
+): Pos | undefined => {
   switch (target.domain) {
     case "entity":
       return world.entities.optGet(target.id, "position");
 
-    case "structure": {
-      const worldPos = world.structures.optGetStructure(
-        target.regionId,
-        target.subTileId
-      )?.worldPos;
-      return worldPos != null ? Vector.create(...worldPos) : undefined;
-    }
+    case "structure":
+      return world.structures.optGetStructure(target.regionId, target.subTileId)
+        ?.worldPos;
 
     default:
       return checkExhausted(target);
@@ -117,7 +115,7 @@ const isOnScreen = (
   canvas: HTMLCanvasElement,
   camera: Camera,
   target: ClickableTarget | null,
-  foot: Vector<2>
+  foot: Pos
 ): boolean => {
   const atlas = getAtlas();
   const sprite =
@@ -125,7 +123,7 @@ const isOnScreen = (
       ? atlas?.sprites.get(target.type)
       : undefined;
   if (atlas == null || sprite == null) {
-    return foot.inBounds([canvas.width, canvas.height]);
+    return vector.inBounds(foot, [canvas.width, canvas.height], 0);
   }
 
   const pxPerTile = 2 ** camera.zoom;
@@ -135,12 +133,12 @@ const isOnScreen = (
     foot,
     pxPerTile
   );
-  const bottomRight = topLeft.copy().add(dimensions);
-  return (
-    bottomRight.x() > 0 &&
-    bottomRight.y() > 0 &&
-    topLeft.x() < canvas.width &&
-    topLeft.y() < canvas.height
+  // On the canvas if its top left is from one sprite's size before the canvas
+  // to the canvas's far edge.
+  return vector.inBounds(
+    topLeft,
+    vector.add([canvas.width, canvas.height], dimensions),
+    vector.multiply(dimensions, -1)
   );
 };
 
@@ -152,20 +150,23 @@ const POPOVER_GAP_PX = 8;
  * outside the canvas.
  */
 const popoverPosOf = (
-  foot: Vector<2>,
-  size: Vector<2>,
+  [footX, footY]: Pos,
+  [width, height]: Pos,
   canvas: HTMLCanvasElement
-): Vector<2> => {
-  const below = foot.y() + POPOVER_GAP_PX;
-  const fitsBelow = below + size.y() <= canvas.height;
-  return Vector.create(
-    clamp(foot.x() - size.x() / 2, 0, Math.max(0, canvas.width - size.x())),
-    clamp(
-      fitsBelow ? below : foot.y() - POPOVER_GAP_PX - size.y(),
-      0,
-      Math.max(0, canvas.height - size.y())
-    )
-  ).round();
+): Pos => {
+  const below = footY + POPOVER_GAP_PX;
+  const fitsBelow = below + height <= canvas.height;
+  return pipe(
+    [
+      clamp(footX - width / 2, 0, Math.max(0, canvas.width - width)),
+      clamp(
+        fitsBelow ? below : footY - POPOVER_GAP_PX - height,
+        0,
+        Math.max(0, canvas.height - height)
+      ),
+    ],
+    vector.round()
+  );
 };
 
 const entityRunFor = (
@@ -315,9 +316,9 @@ const renderClickHud = ({
 
   const [left, top] = popoverPosOf(
     foot,
-    Vector.create(shown.popover.offsetWidth, shown.popover.offsetHeight),
+    [shown.popover.offsetWidth, shown.popover.offsetHeight],
     canvas
-  ).toArray();
+  );
   shown.popover.style.left = `${left}px`;
   shown.popover.style.top = `${top}px`;
 };

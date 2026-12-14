@@ -1,7 +1,7 @@
 import { raise } from "niall-utils/core";
-import type { Vector } from "vectyped/classes";
 
 import { getDataConfig } from "../../../config/index.ts";
+import type { Pos } from "../../../geometry/pos.ts";
 import { getRecipe } from "../../../process/recipes.ts";
 import type { World } from "../../index.ts";
 import type { EntityId, StoreComponents } from "../types.ts";
@@ -9,7 +9,7 @@ import type { EntityId, StoreComponents } from "../types.ts";
 /** Puts a site at `position`, waiting for what it takes to build `result`. */
 export const createSite = (
   world: World,
-  position: Vector<2>,
+  position: Pos,
   result: StoreComponents["result"]
 ): EntityId => {
   const { entities, processing } = getDataConfig();

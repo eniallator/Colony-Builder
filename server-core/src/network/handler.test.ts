@@ -8,7 +8,6 @@ import {
   type RegionId,
   type Time,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi } from "vitest";
 
 import type { State } from "../state.ts";
@@ -45,12 +44,10 @@ describe("messageHandler", () => {
 
       messageHandler(stateWith(world, [player, []]), player, {
         type: "move",
-        position: Vector.create(3, 4),
+        position: [3, 4],
       });
 
-      expect(world.entities.get(player, "destination").toArray()).toEqual([
-        3, 4,
-      ]);
+      expect(world.entities.get(player, "destination")).toEqual([3, 4]);
     });
 
     it("leaves a player who has gone gone", () => {
@@ -60,7 +57,7 @@ describe("messageHandler", () => {
 
       messageHandler(stateWith(world), player, {
         type: "move",
-        position: Vector.create(3, 4),
+        position: [3, 4],
       });
 
       expect(world.entities.optGet(player, "destination")).toBeUndefined();
@@ -73,7 +70,7 @@ describe("messageHandler", () => {
 
       messageHandler(stateWith(world, [player, []], [other, []]), player, {
         type: "move",
-        position: Vector.create(3, 4),
+        position: [3, 4],
       });
 
       expect(world.entities.optGet(other, "destination")).toBeUndefined();
@@ -221,7 +218,7 @@ describe("messageHandler", () => {
         id: player,
         action: {
           type: "add",
-          tasks: [{ type: "dropInventory", target: Vector.create(1, 0) }],
+          tasks: [{ type: "dropInventory", target: [1, 0] }],
         },
       });
 

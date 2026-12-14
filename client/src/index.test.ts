@@ -12,13 +12,14 @@ import {
   World,
   type ClientMessage,
   type EntityId,
+  type Pos,
   type RegionTiles,
   type ServerMessage,
   type Time,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { toElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import {
   afterEach,
   beforeEach,
@@ -128,7 +129,7 @@ describe("init", () => {
 
     expect(state.world.entities.query("position")).toEqual([]);
     expect([...state.world.terrain.ids]).toEqual([]);
-    expect(state.camera.center.toArray()).toEqual([0, 0]);
+    expect(state.camera.center).toEqual([0, 0]);
     expect(state.playerId).toBeUndefined();
   });
 
@@ -294,7 +295,7 @@ describe("init", () => {
       expect(lastSocket().send).toHaveBeenCalledExactlyOnceWith(
         encClientMessage.encode({
           type: "move",
-          position: Vector.create(10, 5).divide(2 ** state.camera.zoom),
+          position: vector.divide([10, 5], 2 ** state.camera.zoom),
         })
       );
     });
@@ -302,7 +303,7 @@ describe("init", () => {
     it("accounts for the camera", () => {
       const ctx = createAppContext();
       const state = init(ctx);
-      state.camera.center = Vector.create(100, 100);
+      state.camera.center = [100, 100];
       state.camera.zoom = 1;
 
       ctx.canvas.onmousedown?.(
@@ -312,7 +313,7 @@ describe("init", () => {
       expect(lastSocket().send).toHaveBeenCalledExactlyOnceWith(
         encClientMessage.encode({
           type: "move",
-          position: Vector.create(105, 102.5),
+          position: [105, 102.5],
         })
       );
     });
@@ -446,11 +447,11 @@ describe("frame", () => {
     return ctx;
   };
 
-  const createState = (playerPosition?: Vector<2>): State => {
+  const createState = (playerPosition?: Pos): State => {
     const world = new World();
 
     return {
-      camera: { center: Vector.zero(2), zoom: 0 },
+      camera: { center: [0, 0], zoom: 0 },
       world,
       playerId: createPlayer(world, playerPosition),
       pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
@@ -506,7 +507,7 @@ describe("frame", () => {
       world.terrain.add(far, flatRegion);
 
       return {
-        camera: { center: Vector.zero(2), zoom: 0 },
+        camera: { center: [0, 0], zoom: 0 },
         world,
         playerId,
         pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
@@ -544,8 +545,10 @@ describe("frame", () => {
 
   describe("unloading entities", () => {
     const half = defaultDataConfig.world.unloadedSideLength / 2;
-    const atRegion = (x: number) =>
-      Vector.create((x + 0.5) * defaultDataConfig.world.regionSideLength, 0);
+    const atRegion = (x: number): Pos => [
+      (x + 0.5) * defaultDataConfig.world.regionSideLength,
+      0,
+    ];
 
     it("drops entities outside the unload square and tells the server", () => {
       const state = createState();
@@ -575,9 +578,10 @@ describe("frame", () => {
     });
 
     it("is centred on the region the player is in", () => {
-      const state = createState(
-        Vector.create(5.5 * defaultDataConfig.world.regionSideLength, 0)
-      );
+      const state = createState([
+        5.5 * defaultDataConfig.world.regionSideLength,
+        0,
+      ]);
       const behind = state.world.entities.spawn({
         position: atRegion(5 - half - 1),
       });
@@ -655,9 +659,10 @@ describe("frame", () => {
     });
 
     it("is centred on the region the player is in", () => {
-      const state = createState(
-        Vector.create(5.5 * defaultDataConfig.world.regionSideLength, 0)
-      );
+      const state = createState([
+        5.5 * defaultDataConfig.world.regionSideLength,
+        0,
+      ]);
       const behind = regionPosToId(unsafeRegionPos([5 - half - 1, 0]));
       state.world.terrain.add(
         regionPosToId(unsafeRegionPos([0, 0])),

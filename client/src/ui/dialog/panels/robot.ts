@@ -58,14 +58,14 @@ export const describeTask = (
 ): [name: string, description: string] => {
   switch (task.type) {
     case "gatherTile": {
-      const position = task.target.toArray();
-      const tile = world.terrain.optTileAt(...position);
-      return ["Gather", placed(tile ?? "tile", position)];
+      const { target } = task;
+      const tile = world.terrain.optTileAt(target);
+      return ["Gather", placed(tile ?? "tile", target)];
     }
 
     case "gatherEntity": {
       const type = world.entities.optGet(task.id, "type");
-      const position = world.entities.optGet(task.id, "position")?.toArray();
+      const position = world.entities.optGet(task.id, "position");
       return ["Pick up", placed(type ?? "entity", position)];
     }
 
@@ -81,15 +81,13 @@ export const describeTask = (
         "Drop inventory",
         placed(
           task.items == null ? "everything held" : "some items",
-          task.target?.toArray()
+          task.target
         ),
       ];
 
     case "transferInventory": {
       const type = world.entities.optGet(task.targetId, "type");
-      const position = world.entities
-        .optGet(task.targetId, "position")
-        ?.toArray();
+      const position = world.entities.optGet(task.targetId, "position");
       const what = task.items == null ? "everything" : "some items";
       const way = task.direction === "give" ? "to" : "from";
       return [
@@ -99,13 +97,11 @@ export const describeTask = (
     }
 
     case "placeItem":
-      return ["Place", placed(task.itemType, task.target.toArray())];
+      return ["Place", placed(task.itemType, task.target)];
 
     case "workProcess": {
       const type = world.entities.optGet(task.processor, "type");
-      const position = world.entities
-        .optGet(task.processor, "position")
-        ?.toArray();
+      const position = world.entities.optGet(task.processor, "position");
       return ["Work", placed(type ?? "processor", position)];
     }
 

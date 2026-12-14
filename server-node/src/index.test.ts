@@ -11,7 +11,6 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { mapFilter, mapFind } from "niall-utils/functional";
-import { Vector } from "vectyped/classes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface FakeServer extends EventEmitter {
@@ -78,7 +77,7 @@ const connect = (server: FakeServer) => {
 const moveBytes = (position: [number, number]) =>
   encClientMessage.encode({
     type: "move",
-    position: Vector.create(...position),
+    position: position,
   });
 
 const received = (socket: FakeSocket) =>
@@ -95,7 +94,7 @@ const latestEntities = (socket: FakeSocket) =>
   ).at(-1) ?? raise(new Error("No snapshot was sent"));
 
 const playerX = (socket: FakeSocket) =>
-  latestEntities(socket).get(playerIdOf(socket))?.position.x() ??
+  latestEntities(socket).get(playerIdOf(socket))?.position[0] ??
   raise(new Error("Player not in snapshot"));
 
 const tick = () => {

@@ -48,7 +48,7 @@ export const createGame = (
     lastPositions: new Map(),
   };
 
-  state.world.loadWorld(0, 0, worldGenerator);
+  state.world.loadWorld([0, 0], worldGenerator);
 
   return {
     connect: connectionSend => {

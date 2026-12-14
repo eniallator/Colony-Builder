@@ -1,4 +1,5 @@
 import { facingOf } from "@colony-builder/shared";
+import { vector } from "vectyped/functional";
 
 import type { ServerSystem } from "./types.ts";
 
@@ -16,9 +17,9 @@ export const facingSystem: ServerSystem = ({ world, lastPositions }) => {
     }
 
     const last = lastPositions.get(id);
-    lastPositions.set(id, position.copy());
+    lastPositions.set(id, position);
     const facing =
-      last != null ? facingOf(position.copy().sub(last)) : undefined;
+      last != null ? facingOf(vector.sub(position, last)) : undefined;
     if (facing != null) world.entities.add(id, "facing", facing);
   }
 };

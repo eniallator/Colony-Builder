@@ -2,7 +2,8 @@ import type { Tile } from "@colony-builder/shared";
 import { isString } from "deep-guards";
 import { raise } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
@@ -50,29 +51,31 @@ export const renderTiles: ClientSystem = ({
   );
 
   const cornerOf = (x: number, y: number) =>
-    Vector.create(x, y).multiply(pxPerTile).add(origin).floor();
+    pipe([x, y], vector.multiply(pxPerTile), vector.add(origin), vector.floor);
 
-  const min = origin.copy().divide(-pxPerTile).floor();
-  const max = Vector.create(canvas.width, canvas.height)
-    .sub(origin)
-    .divide(pxPerTile)
-    .floor();
+  const [minX, minY] = pipe(origin, vector.divide(-pxPerTile), vector.floor);
+  const [maxX, maxY] = pipe(
+    [canvas.width, canvas.height],
+    vector.sub(origin),
+    vector.divide(pxPerTile),
+    vector.floor
+  );
 
   const paths = new Map<FillStyle, Path2D>();
-  for (let y = min.y(); y <= max.y(); y++) {
+  for (let y = minY; y <= maxY; y++) {
     const styleAt = (x: number) => {
-      const tile = world.terrain.optTileAt(x, y);
+      const tile = world.terrain.optTileAt([x, y]);
       const styles = tile != null ? stylesFor(tile) : undefined;
       return styles?.[variantIndex(x, y, styles.length)];
     };
 
     // Merge neighbours with the same look into one rect.
-    for (const [style, start, end] of runsOf(min.x(), max.x() + 1, styleAt)) {
+    for (const [style, start, end] of runsOf(minX, maxX + 1, styleAt)) {
       if (style != null) {
         const topLeft = cornerOf(start, y);
-        const size = cornerOf(end, y + 1).sub(topLeft);
+        const size = vector.sub(cornerOf(end, y + 1), topLeft);
         const path = paths.get(style) ?? new Path2D();
-        path.rect(...topLeft.toArray(), ...size.toArray());
+        path.rect(...topLeft, ...size);
         paths.set(style, path);
       }
     }
@@ -81,7 +84,7 @@ export const renderTiles: ClientSystem = ({
   // Minifying (zoomed out but still textured) is smoothed; magnifying is not.
   ctx.imageSmoothingEnabled = scale < 1;
   // Scale the 16px art to the tile size, anchored so each tile shows one whole texture.
-  const [e, f] = origin.toArray();
+  const [e, f] = origin;
   const patternTransform = { a: scale, d: scale, e, f };
   for (const [style, path] of paths) {
     if (!isString(style)) style.setTransform(patternTransform);

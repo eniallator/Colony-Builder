@@ -1,5 +1,7 @@
+import type { Pos } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 // https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent/button#value
 const mouseButtons = tuple("left", "middle", "right", "back", "forward");
@@ -23,8 +25,8 @@ const isMouseEvent = (evt: MouseEvent | TouchEvent): evt is MouseEvent =>
 
 export class Mouse {
   private readonly listeners: MouseListeners;
-  private readonly _pos: Vector<2> = Vector.zero(2);
-  private readonly _relativePos: Vector<2> = Vector.zero(2);
+  private _pos: Pos = [0, 0];
+  private _relativePos: Pos = [0, 0];
   private readonly _clicked: Record<MouseButton, boolean> = {
     left: false,
     middle: false,
@@ -43,10 +45,10 @@ export class Mouse {
 
     const track = (evt: MouseEvent | TouchEvent) => {
       const evtPos = isMouseEvent(evt) ? evt : evt.touches[0];
-      if (evtPos != null) this._pos.setHead(evtPos.clientX, evtPos.clientY);
+      if (evtPos != null) this._pos = [evtPos.clientX, evtPos.clientY];
 
       const { width, height } = element.getBoundingClientRect();
-      this._relativePos.setHead(this._pos.x() / width, this._pos.y() / height);
+      this._relativePos = pipe(this._pos, vector.divide([width, height]));
     };
     const onChange = (cb: MouseCallback) => (evt: MouseEvent | TouchEvent) => {
       track(evt);
@@ -117,11 +119,11 @@ export class Mouse {
     return this._down;
   }
 
-  get pos(): Vector<2> {
+  get pos(): Pos {
     return this._pos;
   }
 
-  get relativePos(): Vector<2> {
+  get relativePos(): Pos {
     return this._relativePos;
   }
 

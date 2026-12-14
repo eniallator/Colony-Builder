@@ -5,15 +5,16 @@ import {
   facingToVec,
   itemTypes,
   World,
+  type Pos,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import type { State } from "../state.ts";
 import { facingSystem } from "./facing.ts";
 
 describe("facingSystem", () => {
-  const here = Vector.create(5, 5);
+  const here: Pos = [5, 5];
 
   /** A world, with a way to run a tick of the system on it. */
   const setup = () => {
@@ -34,11 +35,11 @@ describe("facingSystem", () => {
   /** A robot which has been seen standing at `here`. */
   const seen = () => {
     const context = setup();
-    const id = createRobot(context.world, here.copy());
+    const id = createRobot(context.world, here);
     context.tick();
-    const moveBy = (delta: Vector<2>) => {
+    const moveBy = (delta: Pos) => {
       const position = context.world.entities.get(id, "position");
-      context.world.entities.add(id, "position", position.copy().add(delta));
+      context.world.entities.add(id, "position", vector.add(position, delta));
       context.tick();
     };
     const facing = () => context.world.entities.get(id, "facing");
@@ -55,7 +56,7 @@ describe("facingSystem", () => {
 
   it("measures each move from where the entity was last", () => {
     const { moveBy, facing } = seen();
-    moveBy(facingToVec.right.copy().multiply(3));
+    moveBy(vector.multiply(facingToVec.right, 3));
 
     // Still to the right of where it started.
     moveBy(facingToVec.left);
@@ -75,8 +76,10 @@ describe("facingSystem", () => {
 
   it("does not turn an entity which isn't dirty", () => {
     const { world, id, facing, tick } = seen();
-    // Moved without being marked as changed.
-    world.entities.get(id, "position").add(facingToVec.left);
+    // Moved, then marked as unchanged.
+    const position = world.entities.get(id, "position");
+    world.entities.add(id, "position", vector.add(position, facingToVec.left));
+    world.entities.flushDirtyEntities();
 
     expect(tick()).toEqual([]);
     expect(facing()).toBe("down");
@@ -84,7 +87,7 @@ describe("facingSystem", () => {
 
   it("leaves an entity it has not seen before as it is", () => {
     const { world, lastPositions, tick } = setup();
-    const id = createRobot(world, here.copy());
+    const id = createRobot(world, here);
 
     tick();
 
@@ -94,7 +97,7 @@ describe("facingSystem", () => {
 
   it("remembers nothing of an entity which doesn't face any way", () => {
     const { world, lastPositions, tick } = setup();
-    const id = createItem(world, { type: itemTypes[0], count: 1 }, here.copy());
+    const id = createItem(world, { type: itemTypes[0], count: 1 }, here);
 
     tick();
 

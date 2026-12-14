@@ -1,13 +1,13 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { defaultDataConfig, setDataConfig } from "../../../config/index.ts";
+import type { Pos } from "../../../geometry/pos.ts";
 import { getRecipe } from "../../../process/recipes.ts";
 import { World } from "../../index.ts";
 import { createSite } from "./site.ts";
 
-const here = Vector.create(10, 10);
+const here: Pos = [10, 10];
 const result = { type: "carpenter", facing: "down" } as const;
 
 afterEach(() => {
@@ -21,7 +21,7 @@ describe("createSite", () => {
       defaultDataConfig.processing.construction.get(result.type) ??
       raise(new Error("A carpenter can't be built"));
 
-    const id = createSite(world, here.copy(), result);
+    const id = createSite(world, here, result);
 
     expect(world.entities.get(id, "type")).toBe("site");
     expect(world.entities.get(id, "position")).toEqual(here);
@@ -52,6 +52,6 @@ describe("createSite", () => {
       },
     });
 
-    expect(() => createSite(new World(), here.copy(), result)).toThrow();
+    expect(() => createSite(new World(), here, result)).toThrow();
   });
 });

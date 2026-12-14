@@ -93,40 +93,40 @@ describe("TerrainStore", () => {
     it("indexes the tile within its region", () => {
       const store = storeWith([0, 0, marked]);
 
-      expect(store.tileAt(3, 5)).toBe(markerTile);
-      expect(store.tileAt(5, 3)).toBe(baseTile);
+      expect(store.tileAt([3, 5])).toBe(markerTile);
+      expect(store.tileAt([5, 3])).toBe(baseTile);
     });
 
     it("finds the region that contains the position", () => {
       const store = storeWith([1, 2, marked]);
 
       expect(
-        store.tileAt(
+        store.tileAt([
           defaultDataConfig.world.regionSideLength + 3,
-          2 * defaultDataConfig.world.regionSideLength + 5
-        )
+          2 * defaultDataConfig.world.regionSideLength + 5,
+        ])
       ).toBe(markerTile);
-      expect(store.optTileAt(3, 5)).toBeUndefined();
+      expect(store.optTileAt([3, 5])).toBeUndefined();
     });
 
     it("handles negative positions", () => {
       const store = storeWith([-1, -1, marked]);
 
       expect(
-        store.tileAt(
+        store.tileAt([
           3 - defaultDataConfig.world.regionSideLength,
-          5 - defaultDataConfig.world.regionSideLength
-        )
+          5 - defaultDataConfig.world.regionSideLength,
+        ])
       ).toBe(markerTile);
-      expect(store.optTileAt(-1, -1)).toBe(baseTile);
+      expect(store.optTileAt([-1, -1])).toBe(baseTile);
     });
 
     it("returns undefined from optTileAt when there is no region", () => {
-      expect(new TerrainStore().optTileAt(0, 0)).toBeUndefined();
+      expect(new TerrainStore().optTileAt([0, 0])).toBeUndefined();
     });
 
     it("throws from tileAt when there is no region", () => {
-      expect(() => new TerrainStore().tileAt(-2, 7)).toThrow(
+      expect(() => new TerrainStore().tileAt([-2, 7])).toThrow(
         "No region exists for position -2, 7"
       );
     });
@@ -135,23 +135,23 @@ describe("TerrainStore", () => {
   describe("addTile", () => {
     it("sets the tile at a world position", () => {
       const store = storeWith([0, 0, region()]);
-      store.addTile(3, 5, tileToId(markerTile));
+      store.addTile([3, 5], tileToId(markerTile));
 
-      expect(store.tileAt(3, 5)).toBe(markerTile);
-      expect(store.tileAt(5, 3)).toBe(baseTile);
+      expect(store.tileAt([3, 5])).toBe(markerTile);
+      expect(store.tileAt([5, 3])).toBe(baseTile);
     });
 
     it("finds the region containing a negative position", () => {
       const store = storeWith([-1, -1, region()]);
-      store.addTile(-1, -1, tileToId(markerTile));
+      store.addTile([-1, -1], tileToId(markerTile));
 
-      expect(store.tileAt(-1, -1)).toBe(markerTile);
-      expect(store.tileAt(-2, -1)).toBe(baseTile);
+      expect(store.tileAt([-1, -1])).toBe(markerTile);
+      expect(store.tileAt([-2, -1])).toBe(baseTile);
     });
 
     it("throws when there is no region for the position", () => {
       expect(() => {
-        new TerrainStore().addTile(-2, 7, tileToId(markerTile));
+        new TerrainStore().addTile([-2, 7], tileToId(markerTile));
       }).toThrow("No region exists for world pos -2,7");
     });
   });
@@ -197,7 +197,7 @@ describe("TerrainStore", () => {
 
     it("marks only the region a tile is in", () => {
       const store = cleanStoreWith([0, 0, region()], [-1, -1, region()]);
-      store.addTile(-1, -1, tileToId(markerTile));
+      store.addTile([-1, -1], tileToId(markerTile));
 
       expect(store.flushDirtyRegions()).toEqual([
         regionPosToId(unsafeRegionPos([-1, -1])),
@@ -206,16 +206,16 @@ describe("TerrainStore", () => {
 
     it("leaves a region clean when the tile is already that tile", () => {
       const store = cleanStoreWith([0, 0, region()]);
-      store.addTile(3, 5, tileToId(baseTile));
+      store.addTile([3, 5], tileToId(baseTile));
 
       expect(store.flushDirtyRegions()).toEqual([]);
     });
 
     it("marks a region dirty when a tile is changed back", () => {
       const store = cleanStoreWith([0, 0, region()]);
-      store.addTile(3, 5, tileToId(markerTile));
+      store.addTile([3, 5], tileToId(markerTile));
       store.flushDirtyRegions();
-      store.addTile(3, 5, tileToId(baseTile));
+      store.addTile([3, 5], tileToId(baseTile));
 
       expect(store.flushDirtyRegions()).toEqual([origin]);
     });
@@ -224,7 +224,7 @@ describe("TerrainStore", () => {
       const store = cleanStoreWith([0, 0, region()]);
 
       expect(() => {
-        store.addTile(-2, 7, tileToId(markerTile));
+        store.addTile([-2, 7], tileToId(markerTile));
       }).toThrow();
       expect(store.flushDirtyRegions()).toEqual([]);
     });
@@ -248,9 +248,9 @@ describe("TerrainStore", () => {
 
       store.optGet(origin);
       store.get(origin);
-      store.optTileAt(1, 1);
-      store.tileAt(1, 1);
-      store.optTileAt(-1, -1);
+      store.optTileAt([1, 1]);
+      store.tileAt([1, 1]);
+      store.optTileAt([-1, -1]);
       store.ids.toArray();
 
       expect(store.flushDirtyRegions()).toEqual([]);

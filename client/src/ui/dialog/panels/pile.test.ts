@@ -14,7 +14,6 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { State } from "../../../state.ts";
@@ -60,7 +59,7 @@ const text = (el: Element) => el.textContent.replaceAll(/\s+/g, " ").trim();
 /** A pile in the process, holding what is given, which the dialog shows. */
 const shown = (process: Process, held: Inventory["items"] = {}) => {
   const world = new World();
-  const id = createPile(world, Vector.zero(2));
+  const id = createPile(world, [0, 0]);
   world.entities.add(id, "process", process);
   world.entities.add(id, "inventory", { items: held });
   recipesTab.render(world, id, undefined, 0);
@@ -171,7 +170,7 @@ describe("recipesTab render", () => {
     const world = new World();
     const id = world.entities.spawn({
       type: "robot",
-      position: Vector.zero(2),
+      position: [0, 0],
       process: IDLE_PROCESS,
     });
 
@@ -257,7 +256,7 @@ describe("recipesTab on a site", () => {
   /** A site holding `inside` of what it needs, shown to a player with `own`. */
   const showSite = (inside: number, own: number) => {
     const world = new World();
-    const id = createSite(world, Vector.zero(2), {
+    const id = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "right",
     });
@@ -295,7 +294,7 @@ describe("recipesTab on a site", () => {
 
   it("asks for nothing while it is being built", () => {
     const world = new World();
-    const id = createSite(world, Vector.zero(2), {
+    const id = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "right",
     });
@@ -371,7 +370,7 @@ describe("recipesTab while being taken apart", () => {
 
   it("keeps the end button of a site hidden", () => {
     const world = new World();
-    const id = createSite(world, Vector.zero(2), {
+    const id = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "right",
     });
@@ -434,7 +433,7 @@ describe("recipesTab setup", () => {
   it("chooses nothing for a recipe no processor makes", () => {
     const send = setup();
     const world = new World();
-    const site = createSite(world, Vector.zero(2), {
+    const site = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "right",
     });

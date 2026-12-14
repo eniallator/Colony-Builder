@@ -2,6 +2,7 @@ import {
   getDataConfig,
   regionIdToPos,
   regionPosToId,
+  type Pos,
   type RegionId,
   type RegionPos,
   type World,
@@ -87,7 +88,7 @@ export const renderFogBackdrop: ClientSystem = ({ canvas, camera }) => {
   if (fog == null) return;
 
   const pxPerTile = 2 ** camera.zoom;
-  const [originX, originY] = screenOrigin(canvas, camera).toArray();
+  const [originX, originY] = screenOrigin(canvas, camera);
   const isTextured = usesTextures(pxPerTile);
   // Zoomed out too far for textures, the fog is a map of cloud a pixel a tile.
   const repeatPx = isTextured
@@ -180,9 +181,11 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
     );
   // Which veil a tile gets, thinnest first: the one for how near unloaded
   // ground is.
-  const veilAt = (x: number, y: number): number | undefined => {
+  const veilAt = (pos: Pos): number | undefined => {
     const index = kit.rings.findIndex(ring =>
-      ring.some(([dx, dy]) => world.terrain.optTileAt(x + dx, y + dy) == null)
+      ring.some(
+        offset => world.terrain.optTileAt(vector.add(pos, offset)) == null
+      )
     );
     return index < 0 ? undefined : reach - 1 - index;
   };
@@ -202,7 +205,7 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
           y - ry * side,
           (ry + 1) * side - 1 - y
         );
-        const veil = inset < reach ? veilAt(x, y) : undefined;
+        const veil = inset < reach ? veilAt([x, y]) : undefined;
         if (veil != null) paths[veil]?.rect(x, y, 1, 1);
       }
     }
@@ -227,7 +230,7 @@ export const renderFogEdge: ClientSystem = ({ canvas, ctx, camera, world }) => {
   syncEdges(world, state, kit);
 
   const pxPerTile = 2 ** camera.zoom;
-  const [originX, originY] = screenOrigin(canvas, camera).toArray();
+  const [originX, originY] = screenOrigin(canvas, camera);
   // The tiles on the canvas, which are the only ones drawn.
   const minX = Math.floor(-originX / pxPerTile);
   const minY = Math.floor(-originY / pxPerTile);

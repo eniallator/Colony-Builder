@@ -1,4 +1,3 @@
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { itemTypes } from "../item/types.ts";
@@ -21,7 +20,7 @@ import {
 
 const gatherTile: GatherTile = {
   type: "gatherTile",
-  target: Vector.create(1.5, 2.5),
+  target: [1.5, 2.5],
   endsAt: 0.5,
 };
 
@@ -34,7 +33,7 @@ const gatherStructure: GatherStructure = {
 
 const dropInventory: Task = {
   type: "dropInventory",
-  target: Vector.create(3, 4),
+  target: [3, 4],
 };
 
 const quickDrop: Task = {
@@ -51,7 +50,7 @@ const transferInventory: Task = {
 const placeItem: Task = {
   type: "placeItem",
   itemType: itemTypes[0],
-  target: Vector.create(5.5, 6),
+  target: [5.5, 6],
 };
 
 const roundTrip = (task: Task) => encTask.decode(encTask.encode(task));

@@ -1,4 +1,3 @@
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { itemTypes, type Item } from "../../../item/types.ts";
@@ -11,7 +10,7 @@ describe("createItem", () => {
 
   it("spawns a pickable, conveyable item holding the given item", () => {
     const world = new World();
-    const id = createItem(world, item, Vector.zero(2));
+    const id = createItem(world, item, [0, 0]);
 
     expect(world.entities.get(id, "type")).toBe("item");
     expect(world.entities.get(id, "canPickup")).toBe(true);
@@ -24,7 +23,7 @@ describe("createItem", () => {
 
   it("denies nobody picking it up unless somebody dropped it", () => {
     const world = new World();
-    const id = createItem(world, item, Vector.zero(2));
+    const id = createItem(world, item, [0, 0]);
 
     expect(world.entities.optGet(id, "pickupDenied")).toBeUndefined();
   });
@@ -32,15 +31,15 @@ describe("createItem", () => {
   it("denies whoever dropped it", () => {
     const world = new World();
     const droppedBy = world.entities.spawn();
-    const id = createItem(world, item, Vector.zero(2), droppedBy);
+    const id = createItem(world, item, [0, 0], droppedBy);
 
     expect(world.entities.get(id, "pickupDenied")).toBe(droppedBy);
   });
 
   it("spawns at the given position", () => {
     const world = new World();
-    const id = createItem(world, item, Vector.create(-1, 2));
+    const id = createItem(world, item, [-1, 2]);
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([-1, 2]);
+    expect(world.entities.get(id, "position")).toEqual([-1, 2]);
   });
 });

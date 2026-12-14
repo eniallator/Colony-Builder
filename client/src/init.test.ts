@@ -1,7 +1,6 @@
 import { defaultDataConfig, World } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 import {
   afterEach,
   beforeEach,
@@ -42,7 +41,7 @@ vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
 const NOW_MS = 1_000_000;
 
 const createState = (): State => ({
-  camera: { center: Vector.zero(2), zoom: 0 },
+  camera: { center: [0, 0], zoom: 0 },
   world: new World(),
   pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
   dialog: createStateful<Dialog | null>(null),
@@ -77,7 +76,7 @@ beforeEach(() => {
   document.head.innerHTML = "";
   document.body.innerHTML = `
     <main data-screen="loading">
-      <canvas></canvas>
+      <canvas id="canvas"></canvas>
       <button id="fullscreen-btn"></button>
     </main>`;
 

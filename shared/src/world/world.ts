@@ -1,6 +1,8 @@
 import { tuple } from "niall-utils/core";
+import { mapFilter } from "niall-utils/functional";
 
 import { getDataConfig } from "../config/index.ts";
+import type { Pos } from "../geometry/pos.ts";
 import {
   EntityStore,
   type ComponentName,
@@ -53,22 +55,19 @@ export class World {
 
   indexEntities() {
     this.entityRegions = Map.groupBy(this.entityStore.query("position"), id =>
-      regionPosToId(
-        worldToRegionPos(this.entityStore.get(id, "position").toArray())
-      )
+      regionPosToId(worldToRegionPos(this.entityStore.get(id, "position")))
     );
   }
 
   entitiesAround(
-    worldX: number,
-    worldY: number,
+    pos: Pos,
     regionSideLength: number,
     componentNames: Exclude<ComponentName, "position">[] = []
   ): EntityId[] {
-    const ids = regionsAround(
-      worldToRegionPos([worldX, worldY]),
-      regionSideLength
-    ).flatMap(id => this.entityRegions.get(id) ?? []);
+    const ids = mapFilter(
+      regionsAround(worldToRegionPos(pos), regionSideLength),
+      id => this.entityRegions.get(id)
+    ).flat();
 
     // Entities may not exist since the index was built, so re-querying
     return this.entityStore.queryWithIds(ids, "position", ...componentNames);
@@ -92,9 +91,9 @@ export class World {
     }
   }
 
-  loadWorld(x: number, y: number, generator: WorldGenerator): RegionId[] {
+  loadWorld(pos: Pos, generator: WorldGenerator): RegionId[] {
     const { loadedSideLength } = getDataConfig().world;
-    const ids = regionsAround(worldToRegionPos([x, y]), loadedSideLength);
+    const ids = regionsAround(worldToRegionPos(pos), loadedSideLength);
     for (const id of ids) {
       if (this.terrainStore.optGet(id) == null) {
         const { tiles, structures } = generator(id);
@@ -142,7 +141,7 @@ export class World {
   unloadEntitiesOutside(center: RegionPos, sideLength: number): EntityId[] {
     const unloaded = this.idsOutside(
       this.entityStore.ids,
-      id => worldToRegionPos(this.entityStore.get(id, "position").toArray()),
+      id => worldToRegionPos(this.entityStore.get(id, "position")),
       center,
       sideLength
     );

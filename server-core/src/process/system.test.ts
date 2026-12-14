@@ -17,10 +17,11 @@ import {
   type EntityId,
   type Facing,
   type ItemType,
+  type Pos,
 } from "@colony-builder/shared";
 import { findRecipeId, timeStep } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import type { ServerSystem } from "../system/types.ts";
@@ -39,7 +40,7 @@ const run = (world: World, system: ServerSystem = processSystem) => {
 
 const processing = (progress: number) => {
   const world = new World();
-  const pile = createPile(world, Vector.zero(2));
+  const pile = createPile(world, [0, 0]);
   const process: ActiveProcess = { type: "active", recipe, progress };
   world.entities.add(pile, "process", process);
   return { world, pile, process };
@@ -61,7 +62,7 @@ const building = () => {
   if (first == null) raise(new Error("The recipe takes nothing"));
 
   const world = new World();
-  const id = createSite(world, Vector.create(10, 10), {
+  const id = createSite(world, [10, 10], {
     type,
     facing: "right",
   });
@@ -83,7 +84,7 @@ const building = () => {
 /** Puts `count` of an item of `tpe` at `position`, as a belt would leave it. */
 const leaveItem = (
   world: World,
-  position: Vector<2>,
+  position: Pos,
   tpe: ItemType,
   count: number
 ): EntityId => createItem(world, { type: tpe, count }, position);
@@ -180,7 +181,7 @@ describe("portSystem", () => {
       type: ItemType = needed.type
     ) => {
       const world = new World();
-      const site = createSite(world, Vector.create(10, 10), {
+      const site = createSite(world, [10, 10], {
         type: "carpenter",
         facing,
       });
@@ -274,7 +275,7 @@ describe("processSystem", () => {
 
   it("leaves an idle process", () => {
     const world = new World();
-    const pile = createPile(world, Vector.zero(2));
+    const pile = createPile(world, [0, 0]);
 
     run(world);
 
@@ -284,7 +285,7 @@ describe("processSystem", () => {
 
   it("turns a finished site into what it was building", () => {
     const world = new World();
-    const site = createSite(world, Vector.zero(2), {
+    const site = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "up",
     });
@@ -326,7 +327,7 @@ describe("processSystem", () => {
     expect(dropped).toHaveLength(getRecipe(chosen).outputs.length);
     for (const item of dropped) {
       expect(
-        world.entities.get(item, "position").distTo(ports.output)
+        vector.distTo(world.entities.get(item, "position"), ports.output)
       ).toBeLessThanOrEqual(dropJitterRadius * Math.SQRT2);
     }
   });
@@ -346,7 +347,7 @@ describe("processSystem", () => {
 
   it("leaves a queued recipe", () => {
     const world = new World();
-    const pile = createPile(world, Vector.zero(2));
+    const pile = createPile(world, [0, 0]);
     world.entities.add(pile, "process", { type: "queued", recipe });
 
     run(world);
@@ -363,7 +364,7 @@ describe("processSystem", () => {
     /** A pile worked by `workers`, whose work ends at `endsAt`. */
     const paced = (workers: EntityId[], endsAt: number) => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
+      const pile = createPile(world, [0, 0]);
       const process: ActiveProcess = {
         type: "active",
         recipe,
@@ -376,7 +377,7 @@ describe("processSystem", () => {
 
     /** A player in reach of the pile, working it. */
     const workerOf = (world: World, processor: EntityId) => {
-      const worker = createPlayer(world, Vector.zero(2));
+      const worker = createPlayer(world, [0, 0]);
       addTasks(world.entities.get(worker, "taskList"), [
         { type: "workProcess", processor },
       ]);
@@ -435,7 +436,7 @@ describe("processSystem", () => {
       const busy = workerOf(world, pile);
       world.entities.get(busy, "taskList").tasks.clear();
       const far = workerOf(world, pile);
-      world.entities.add(far, "position", Vector.create(1000, 1000));
+      world.entities.add(far, "position", [1000, 1000]);
       world.entities.add(pile, "process", {
         type: "active",
         recipe,

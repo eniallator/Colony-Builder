@@ -5,10 +5,10 @@ import {
   tileToId,
   unsafeRegionPos,
   World,
+  type Pos,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { toElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientSystemContext } from "../../../system.ts";
@@ -103,33 +103,33 @@ describe("renderFogBackdrop", () => {
     backdrop.remove();
   });
 
-  const place = (shown: Atlas | null, zoom: number, centre: Vector<2>) =>
+  const place = (shown: Atlas | null, zoom: number, centre: Pos) =>
     render(renderFogBackdrop, shown, {
       canvas: canvasOf(100),
       camera: { center: centre, zoom },
     });
 
   it("leaves the fog be until the atlas has loaded", () => {
-    place(null, 1, Vector.zero(2));
+    place(null, 1, [0, 0]);
 
     expect(backdrop.style).toHaveLength(0);
   });
 
   it("leaves the fog be without a fog sprite", () => {
-    place(atlasOf({}), 1, Vector.zero(2));
+    place(atlasOf({}), 1, [0, 0]);
 
     expect(backdrop.style).toHaveLength(0);
   });
 
   it("sizes a tile of fog to a tile of ground", () => {
-    place(atlas, 3, Vector.zero(2));
+    place(atlas, 3, [0, 0]);
 
     expect(backdrop.style.getPropertyValue("--fog-px")).toBe("8px");
   });
 
   it("slides the fog by how far into a tile the world's origin is", () => {
     // At 8px a tile, the canvas's middle (50) is 6 tiles and 2px along.
-    place(atlas, 3, Vector.create(0, 0));
+    place(atlas, 3, [0, 0]);
 
     expect(backdrop.style.getPropertyValue("--fog-x")).toBe("2px");
     expect(backdrop.style.getPropertyValue("--fog-y")).toBe("2px");
@@ -137,13 +137,13 @@ describe("renderFogBackdrop", () => {
 
   it("slides by a whole tile or more the same as a part", () => {
     // A camera a tile and a half along puts the origin 12px back.
-    place(atlas, 3, Vector.create(1.5, 1.5));
+    place(atlas, 3, [1.5, 1.5]);
 
     expect(backdrop.style.getPropertyValue("--fog-x")).toBe("6px");
   });
 
   it("shows the texture where it can be told apart", () => {
-    place(atlas, 3, Vector.zero(2));
+    place(atlas, 3, [0, 0]);
 
     expect(backdrop.style.getPropertyValue("--fog-image")).toBe(
       "var(--fog-tile)"
@@ -152,7 +152,7 @@ describe("renderFogBackdrop", () => {
   });
 
   it("shows the map of cloud, over the flat colour, when zoomed out", () => {
-    place(atlas, 1, Vector.zero(2));
+    place(atlas, 1, [0, 0]);
 
     expect(backdrop.style.getPropertyValue("--fog-image")).toBe(
       "var(--fog-clouds)"
@@ -161,7 +161,7 @@ describe("renderFogBackdrop", () => {
   });
 
   it("sizes the map of cloud to a pixel a tile when zoomed out", () => {
-    place(atlas, 1, Vector.zero(2));
+    place(atlas, 1, [0, 0]);
 
     expect(backdrop.style.getPropertyValue("--fog-px")).toBe(
       `${2 * cloudTiles}px`
@@ -171,7 +171,7 @@ describe("renderFogBackdrop", () => {
   it("slides the map of cloud by how far into it the world's origin is", () => {
     // At 2px a tile, the canvas's middle (50) is 25 tiles along, well inside a
     // map of cloud.
-    place(atlas, 1, Vector.zero(2));
+    place(atlas, 1, [0, 0]);
 
     expect(backdrop.style.getPropertyValue("--fog-x")).toBe("50px");
     expect(backdrop.style.getPropertyValue("--fog-y")).toBe("50px");
@@ -200,7 +200,7 @@ describe("renderFogEdge", () => {
     render(renderFogEdge, shown, {
       canvas: canvasOf(size),
       world,
-      camera: { center: Vector.zero(2), zoom },
+      camera: { center: [0, 0], zoom },
       ...overrides,
     });
 
@@ -247,7 +247,7 @@ describe("renderFogEdge", () => {
 
     it("scales the tiles up from the world's origin, then puts that back", () => {
       const { context } = edgeOf(worldOf([0, 0]), atlas, {
-        camera: { center: Vector.zero(2), zoom: 1 },
+        camera: { center: [0, 0], zoom: 1 },
       });
 
       // The canvas's middle is the origin, with the camera on it.
@@ -269,7 +269,7 @@ describe("renderFogEdge", () => {
 
     it("lays textured veils, scaled from the art to a tile, at full alpha", () => {
       const { painted, alphas, context } = edgeOf(worldOf([0, 0]), atlas, {
-        camera: { center: Vector.create(1, 1), zoom: 3 },
+        camera: { center: [1, 1], zoom: 3 },
       });
 
       const pattern = painted[0]?.style;

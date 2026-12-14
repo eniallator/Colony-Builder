@@ -9,10 +9,10 @@ import {
   unsafeRegionPos,
   World,
   type ClientMessage,
+  type Pos,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import {
@@ -91,7 +91,7 @@ describe("previewSpritesOf", () => {
 
 describe("renderPickingHud", () => {
   // The world position in the middle of the canvas.
-  const worldPos = Vector.zero(2);
+  const worldPos: Pos = [0, 0];
 
   let alert: HTMLElement;
   let element: HTMLDialogElement;
@@ -134,7 +134,7 @@ describe("renderPickingHud", () => {
       world,
       playerId,
       ctx: fake.ctx,
-      camera: { center: Vector.zero(2), zoom: 4 },
+      camera: { center: [0, 0], zoom: 4 },
       dialog: createStateful<Dialog | null>(null),
       picking: createStateful<Picking | null>(picking),
       pointerDetails: createStateful<PointerDetails>({
@@ -308,7 +308,7 @@ describe("renderPickingHud", () => {
       vi.mocked(getAtlas).mockReturnValue(
         atlasOf({ [PILE_SPRITE]: spriteOf({ ground: TILE_SIZE }) })
       );
-      const picking = setup(pile, { camera: { center: Vector.zero(2), zoom } });
+      const picking = setup(pile, { camera: { center: [0, 0], zoom } });
       const { world } = picking.args;
       // Ground which can take it, under the pointer.
       const ground =
@@ -331,7 +331,7 @@ describe("renderPickingHud", () => {
       const { args, run, context } = holding(pileCost);
       args.pointerDetails.setValue({
         target: null,
-        worldPos: Vector.create(0.75, 0.25),
+        worldPos: [0.75, 0.25],
         clicked: false,
       });
 

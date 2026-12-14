@@ -1,4 +1,3 @@
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
@@ -19,14 +18,14 @@ describe("cleanTask", () => {
   });
 
   it("returns a task which has no end time as it is", () => {
-    const task: Task = { type: "dropInventory", target: Vector.create(1, 2) };
+    const task: Task = { type: "dropInventory", target: [1, 2] };
 
     expect(cleanTask(task)).toBe(task);
   });
 });
 
 describe("addTasks", () => {
-  const task: Task = { type: "dropInventory", target: Vector.create(1, 2) };
+  const task: Task = { type: "dropInventory", target: [1, 2] };
   const listFrom = (nextId: number): TaskList => ({
     tasks: new Map(),
     nextId: unsafeTaskId(nextId),

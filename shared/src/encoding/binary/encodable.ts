@@ -21,7 +21,6 @@ import {
   type Untag,
 } from "niall-utils/core";
 import { mapObject } from "niall-utils/data";
-import { Vector } from "vectyped/classes";
 
 import type { Encodable } from "../format.ts";
 import {
@@ -63,22 +62,22 @@ type Primitive = string | number | bigint | boolean | symbol | null | undefined;
 /** `T` as a single object type, which an intersection is not. */
 type Flat<T> = { [K in keyof T]: T[K] };
 
-type DeepWritable<T> =
-  T extends Vector<infer _N extends number>
+// Tagged primitives are `primitive & object`, so they must be kept whole
+// before the object branch maps them.
+type DeepWritable<T> = T extends Primitive
+  ? T
+  : T extends (...args: never[]) => unknown
     ? T
-    : // Tagged primitives are `primitive & object`, so they must be kept whole
-      // before the object branch maps them.
-      T extends Primitive
-      ? T
-      : T extends (...args: never[]) => unknown
-        ? T
-        : T extends Map<infer K, infer V>
-          ? Map<DeepWritable<K>, DeepWritable<V>>
-          : T extends Set<infer U>
-            ? Set<DeepWritable<U>>
-            : T extends object
-              ? { -readonly [K in keyof T]: DeepWritable<T[K]> }
-              : T;
+    : T extends Map<infer K, infer V>
+      ? Map<DeepWritable<K>, DeepWritable<V>>
+      : T extends Set<infer U>
+        ? Set<DeepWritable<U>>
+        : T extends readonly unknown[]
+          ? // A tuple stays readonly, as a position does, and an array stays as it is.
+            { [K in keyof T]: DeepWritable<T[K]> }
+          : T extends object
+            ? { -readonly [K in keyof T]: DeepWritable<T[K]> }
+            : T;
 
 export type EncodableWritableType<E extends BinaryEncodable> = DeepWritable<
   EncodableType<E>
@@ -204,7 +203,7 @@ type EncodedTuple<E extends readonly BinaryEncodable[]> = E extends readonly [
 ]
   ? Last extends IsOptional
     ? [...EncodedTuple<Head>, EncodableType<Last>?]
-    : { -readonly [K in keyof E]: EncodableType<E[K]> }
+    : { [K in keyof E]: EncodableType<E[K]> }
   : [];
 
 export const encTupleOf = <
@@ -222,14 +221,6 @@ export const encTupleOf = <
       >)
     ) as unknown as BinaryCodec<EncodedTuple<E>>
   );
-
-export const encVec2 = encTransform(
-  encTupleOf(encNumber("f64"), encNumber("f64")),
-  (value): value is Vector<2> =>
-    value instanceof Vector && value.isSize(2) && value.every(Number.isFinite),
-  ([x, y]) => Vector.create(x, y),
-  vec => vec.toArray()
-);
 
 export const encSetOf = <const T extends CodecValue>(
   inner: BinaryEncodable<T>,

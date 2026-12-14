@@ -9,6 +9,7 @@ import {
   TILE_BOUNDS,
 } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
+import { vector } from "vectyped/functional";
 
 import type { ServerSystem } from "../system/types.ts";
 import { pacedBy, workDurationOf } from "./pace.ts";
@@ -39,7 +40,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
             first?.type === "workProcess" &&
             first.processor === id &&
             position != null &&
-            position.sqrDistTo(at) <= radius ** 2
+            vector.sqrDistTo(position, at) <= radius ** 2
           );
         })
       );

@@ -1,13 +1,12 @@
-import { Vector } from "vectyped/classes";
-
 import { getDataConfig } from "../../../config/index.ts";
+import type { Pos } from "../../../geometry/pos.ts";
 import { unsafeTaskId, type Task } from "../../../task/types.ts";
 import type { World } from "../../index.ts";
 import type { EntityId } from "../types.ts";
 
 export const createRobot = (
   world: World,
-  position: Vector<2> = Vector.zero(2),
+  position: Pos = [0, 0],
   tasks: Task[] = []
 ): EntityId =>
   world.entities.spawn({

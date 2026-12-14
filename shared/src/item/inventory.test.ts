@@ -1,8 +1,9 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it, vi } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
+import type { Pos } from "../geometry/pos.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
 import { World } from "../world/world.ts";
 import {
@@ -203,7 +204,7 @@ describe("dropItem", () => {
     const { dropJitterRadius } = defaultDataConfig.items;
     vi.spyOn(Math, "random").mockReturnValue(random);
     const world = new World();
-    const position = Vector.create(3, 4);
+    const position: Pos = [3, 4];
     const droppedBy = unsafeEntityId(7);
 
     dropItem(itemOf(typeA, 1), position, world, droppedBy);
@@ -211,10 +212,10 @@ describe("dropItem", () => {
     const [dropped = droppedBy, ...others] = world.entities.query("canPickup");
     expect(others).toEqual([]);
     expect(world.entities.get(dropped, "position")).toEqual(
-      position.copy().add((random - 0.5) * 2 * dropJitterRadius)
+      vector.add(position, (random - 0.5) * 2 * dropJitterRadius)
     );
     expect(world.entities.get(dropped, "pickupDenied")).toBe(droppedBy);
-    expect(position).toEqual(Vector.create(3, 4));
+    expect(position).toEqual([3, 4]);
     vi.restoreAllMocks();
   });
 });
@@ -226,7 +227,7 @@ describe("dropInventory", () => {
 
     dropInventory(
       inventoryOf({ [typeA]: undefined, [typeB]: held }),
-      Vector.zero(2),
+      [0, 0],
       world,
       unsafeEntityId(1)
     );

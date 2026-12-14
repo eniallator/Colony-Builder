@@ -1,6 +1,5 @@
 import { World } from "@colony-builder/shared";
 import { toElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 import { vi, type Mock } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "#src/input/clickable";
@@ -121,7 +120,7 @@ export const createSystemArgs = (
     world: new World(),
     canvas,
     ctx: createFakeContext().ctx,
-    camera: { center: Vector.zero(2), zoom: 0 },
+    camera: { center: [0, 0], zoom: 0 },
     time: { now: 1, start: 0, lastFrame: 0.99, delta: 0.01 },
     mouse: new Mouse(canvas),
     keyboard: new Keyboard(),

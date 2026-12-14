@@ -10,7 +10,6 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -377,11 +376,7 @@ describe("inventoryTab render", () => {
   it("shows the entity's live inventory", () => {
     const world = new World();
     // A dropped item, so the inventory starts with only what is put in it here.
-    const id = createItem(
-      world,
-      { type: itemA, ...stackOf(bigCount) },
-      Vector.zero(2)
-    );
+    const id = createItem(world, { type: itemA, ...stackOf(bigCount) }, [0, 0]);
 
     inventoryTab.render(world, id, id, 0);
     world.entities.get(id, "inventory").items[itemA] = stackOf(smallCount);

@@ -31,6 +31,6 @@ export const placeItemTask: TaskRunner<PlaceItem> = ctx => {
 
   takeFromInventory(inventory, itemType, placeable.cost);
   // Unturned, things start at their top left and run right, so face that way.
-  place(world, placeable, target.copy(), task.facing ?? "right");
+  place(world, placeable, target, task.facing ?? "right");
   return { done: true };
 };

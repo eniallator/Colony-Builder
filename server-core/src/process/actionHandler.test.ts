@@ -12,7 +12,6 @@ import {
   type RecipeId,
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { handleProcessAction } from "./actionHandler.ts";
@@ -27,13 +26,13 @@ const act = (
 };
 
 const site = (world: World) =>
-  createSite(world, Vector.zero(2), { type: "carpenter", facing: "right" });
+  createSite(world, [0, 0], { type: "carpenter", facing: "right" });
 
 // A finished building has nothing under way, but its type says what it is.
 const building = (world: World) =>
   world.entities.spawn({
     type: "carpenter",
-    position: Vector.zero(2),
+    position: [0, 0],
     process: IDLE_PROCESS,
   });
 
@@ -55,7 +54,7 @@ describe("handleProcessAction", () => {
 
     it("queues the recipe on an idle pile", () => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
+      const pile = createPile(world, [0, 0]);
 
       choose(world, pile);
 
@@ -67,7 +66,7 @@ describe("handleProcessAction", () => {
 
     it("swaps the recipe already queued", () => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
+      const pile = createPile(world, [0, 0]);
       choose(world, pile);
       const other = [
         ...(defaultDataConfig.processing.processors.get("pile")?.recipes ?? []),
@@ -83,7 +82,7 @@ describe("handleProcessAction", () => {
 
     it("leaves work under way alone", () => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
+      const pile = createPile(world, [0, 0]);
       const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
       world.entities.add(pile, "process", active);
 
@@ -96,7 +95,7 @@ describe("handleProcessAction", () => {
       const world = new World();
       const processor = world.entities.spawn({
         type: "robot",
-        position: Vector.zero(2),
+        position: [0, 0],
         process: IDLE_PROCESS,
       });
 
@@ -107,7 +106,7 @@ describe("handleProcessAction", () => {
 
     it("does nothing for something which can't process", () => {
       const world = new World();
-      const id = world.entities.spawn({ position: Vector.zero(2) });
+      const id = world.entities.spawn({ position: [0, 0] });
 
       choose(world, id);
       choose(world, unsafeEntityId(99));
@@ -142,7 +141,7 @@ describe("handleProcessAction", () => {
 
     it("drops the materials of work under way, going idle", () => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
+      const pile = createPile(world, [0, 0]);
       world.entities.add(pile, "process", {
         type: "active",
         recipe,
@@ -165,7 +164,7 @@ describe("handleProcessAction", () => {
 
     it("clears a queued recipe, dropping nothing", () => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
+      const pile = createPile(world, [0, 0]);
       world.entities.add(pile, "process", { type: "queued", recipe });
 
       end(world, pile);
@@ -176,8 +175,8 @@ describe("handleProcessAction", () => {
 
     it("does nothing for an idle pile or something which can't process", () => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
-      const id = world.entities.spawn({ position: Vector.zero(2) });
+      const pile = createPile(world, [0, 0]);
+      const id = world.entities.spawn({ position: [0, 0] });
 
       end(world, pile);
       end(world, id);
@@ -253,7 +252,7 @@ describe("handleProcessAction", () => {
 
     it("leaves a pile alone", () => {
       const world = new World();
-      const pile = createPile(world, Vector.zero(2));
+      const pile = createPile(world, [0, 0]);
 
       act(world, pile, { type: "dismantle" });
 

@@ -18,7 +18,6 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Picking } from "../../../input/picking.ts";
@@ -34,7 +33,7 @@ const { items: itemLabels } = defaultDataConfig.localisation;
 
 const drop = (x: number): Task => ({
   type: "dropInventory",
-  target: Vector.create(x, 0),
+  target: [x, 0],
 });
 
 let element: HTMLDialogElement;
@@ -64,7 +63,7 @@ describe("describeTask", () => {
   };
   const gatherTile: Task = {
     type: "gatherTile",
-    target: Vector.create(3.5, 4.5),
+    target: [3.5, 4.5],
     endsAt: undefined,
   };
 
@@ -84,7 +83,7 @@ describe("describeTask", () => {
 
   it("names the entity to pick up and where it is", () => {
     const world = new World();
-    const id = createRobot(world, Vector.create(-1.5, 2));
+    const id = createRobot(world, [-1.5, 2]);
 
     expect(
       describeTask(world, { type: "gatherEntity", id, endsAt: undefined })
@@ -116,7 +115,7 @@ describe("describeTask", () => {
     "says what a transfer which is a %s moves",
     (direction, items, description) => {
       const world = new World();
-      const targetId = createRobot(world, Vector.create(-1.5, 2));
+      const targetId = createRobot(world, [-1.5, 2]);
 
       expect(
         describeTask(world, {
@@ -149,7 +148,7 @@ describe("describeTask", () => {
 
   it("names the structure to gather and where it is", () => {
     const world = new World();
-    world.structures.addStructureAt(30, 40, { type: "tree", data: undefined });
+    world.structures.addStructureAt([30, 40], { type: "tree" });
 
     expect(describeTask(world, gatherStructure)).toEqual([
       "Gather",
@@ -178,14 +177,14 @@ describe("describeTask", () => {
       describeTask(new World(), {
         type: "placeItem",
         itemType,
-        target: Vector.create(7.5, 0),
+        target: [7.5, 0],
       })
     ).toEqual(["Place", `${itemType.replaceAll("_", " ")} at 7, 0`]);
   });
 
   it("names the processor to work and where it is", () => {
     const world = new World();
-    const processor = createPile(world, Vector.create(7.5, 0));
+    const processor = createPile(world, [7.5, 0]);
 
     expect(describeTask(world, { type: "workProcess", processor })).toEqual([
       "Work",
@@ -214,7 +213,7 @@ describe("describeTask", () => {
 describe("tasksTab render", () => {
   const withRobot = (...tasks: Task[]) => {
     const world = new World();
-    const id = createRobot(world, Vector.zero(2), tasks);
+    const id = createRobot(world, [0, 0], tasks);
     return { world, id };
   };
   const descriptions = () =>
@@ -310,7 +309,7 @@ describe("tasksTab setup", () => {
   const setup = (shown: Dialog | null = { type: "robot", entityId }) => {
     const send = vi.fn<(message: ClientMessage) => void>();
     const world = new World();
-    const id = createRobot(world, Vector.zero(2), [drop(1), drop(2), drop(3)]);
+    const id = createRobot(world, [0, 0], [drop(1), drop(2), drop(3)]);
     tasksTab.render(world, id, undefined, 0);
     picking = createStateful<Picking | null>(null);
     const state: State = {

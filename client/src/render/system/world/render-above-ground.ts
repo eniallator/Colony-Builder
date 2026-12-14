@@ -3,10 +3,12 @@ import {
   getRecipe,
   progressOf,
   type EntityId,
+  type Pos,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import type { ClickableTarget } from "../../../input/clickable.ts";
 import type { ClientSystem } from "../../../system.ts";
@@ -68,7 +70,8 @@ export const renderAboveGround: ClientSystem = ({
   };
   ctx.imageSmoothingEnabled = pxPerTile < atlas.tileSize;
 
-  const footOf = (pos: Vector<2>) => pos.copy().multiply(pxPerTile).add(origin);
+  const footOf = (pos: Pos) =>
+    pipe(pos, vector.multiply(pxPerTile), vector.add(origin));
   /** One of the items an entity holds, if it holds any. */
   const heldBy = (id: EntityId) => {
     const items = world.entities.optGet(id, "inventory")?.items;
@@ -87,7 +90,7 @@ export const renderAboveGround: ClientSystem = ({
   const considerTarget = (
     target: ClickableTarget,
     name: string,
-    pos: Vector<2>,
+    pos: Pos,
     size: number
   ) => {
     if (!hasClicked) return;
@@ -102,7 +105,7 @@ export const renderAboveGround: ClientSystem = ({
 
   const viewSide = Math.max(canvas.width, canvas.height) / pxPerTile;
   for (const structure of world.structures.structuresAround(
-    ...camera.center.toArray(),
+    camera.center,
     // A region of margin each side, since structures stick out of their tile.
     viewSide + 2 * regionSideLength
   )) {
@@ -118,13 +121,12 @@ export const renderAboveGround: ClientSystem = ({
       continue;
     }
 
-    const { regionId, subTileId, type, worldPos } = structure;
-    const pos = Vector.create(...worldPos);
+    const { regionId, subTileId, type, worldPos: pos } = structure;
     // The tile it stands on picks which look it has, the same way for every
     // player and every frame.
-    const variantTile = pos.copy().floor().toArray();
+    const variantTile = vector.floor(pos);
     aboveGround.push({
-      depth: pos.y(),
+      depth: pos[1],
       paint: () => {
         paintWithShadow(painter, "shadow_small", type, footOf(pos), pxPerTile, {
           variantTile,
@@ -168,7 +170,7 @@ export const renderAboveGround: ClientSystem = ({
         );
 
         aboveGround.push({
-          depth: pos.y(),
+          depth: pos[1],
           paint: () => {
             paintWithShadow(
               painter,
@@ -190,15 +192,12 @@ export const renderAboveGround: ClientSystem = ({
         if (itemType != null) {
           const { width: itemTiles } = world.entities.get(id, "bounds");
           // Resting on a belt, it is held above the ground.
-          const belt = world.structures.structureAt(
-            ...pos.toArray(),
-            "conveyor"
-          );
+          const belt = world.structures.structureAt(pos, "conveyor");
           const raise =
             belt != null
               ? atlas.sprites.get(conveyorSpriteName(belt.data.facing))?.raise
               : undefined;
-          const raised = pos.copy().sub([0, (raise ?? 0) / atlas.tileSize]);
+          const raised = vector.sub(pos, [0, (raise ?? 0) / atlas.tileSize]);
           considerTarget(
             { domain: "entity", type: entityType, id },
             `item_${itemType}`,
@@ -206,7 +205,7 @@ export const renderAboveGround: ClientSystem = ({
             itemTiles * pxPerTile
           );
           aboveGround.push({
-            depth: pos.y(),
+            depth: pos[1],
             paint: () => {
               paintWithShadow(
                 painter,
@@ -241,7 +240,7 @@ export const renderAboveGround: ClientSystem = ({
         };
         // The depth is the tile's top edge, so everything standing on it is
         // drawn after it.
-        const depth = pos.y() - 0.5;
+        const depth = pos[1] - 0.5;
 
         considerTarget(target, name, foot, tiles * pxPerTile);
         aboveGround.push({
@@ -255,9 +254,10 @@ export const renderAboveGround: ClientSystem = ({
         const [output] = making ? getRecipe(process.recipe).outputs : [];
         if (making && output != null) {
           const made = `item_${output.type}`;
-          const raised = foot
-            .copy()
-            .sub([0, (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize]);
+          const raised = vector.sub(foot, [
+            0,
+            (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize,
+          ]);
           // It fills in as the work is done: not as materials are added.
           const share =
             process.type === "active" ? progressOf(process, serverNow) : 0;
@@ -307,7 +307,7 @@ export const renderAboveGround: ClientSystem = ({
         );
         aboveGround.push({
           // Its top edge, so everything standing on it is drawn after it.
-          depth: pos.y() - height / 2,
+          depth: pos[1] - height / 2,
           paint: () => {
             if (
               (result != null || process?.type === "dismantling") &&
@@ -334,7 +334,7 @@ export const renderAboveGround: ClientSystem = ({
 
   pointerDetails.setValue({
     target: clicked[1],
-    worldPos: mouse.pos.copy().sub(origin).divide(pxPerTile),
+    worldPos: pipe(mouse.pos, vector.sub(origin), vector.divide(pxPerTile)),
     clicked: hasClicked,
   });
 };

@@ -2,10 +2,11 @@ import { encDataConfig } from "../config/types.ts";
 import {
   encExact,
   encNonEmptyArray,
+  encNumber,
   encObjectOf,
   encSetOf,
+  encTupleOf,
   encUnionOf,
-  encVec2,
   type EncodableType,
 } from "../encoding/index.ts";
 import { encTime } from "../system/time.ts";
@@ -21,7 +22,7 @@ import {
 
 export const encMoveMessage = encObjectOf({
   type: encExact("move"),
-  position: encVec2,
+  position: encTupleOf(encNumber("f64"), encNumber("f64")),
 });
 export type MoveMessage = EncodableType<typeof encMoveMessage>;
 

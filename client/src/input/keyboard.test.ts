@@ -1,7 +1,11 @@
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it, vi } from "vitest";
 
-import { Keyboard, type KeyboardListeners } from "./keyboard.ts";
+import {
+  Keyboard,
+  type DirectionKeys,
+  type KeyboardListeners,
+} from "./keyboard.ts";
 
 const press = (element: HTMLElement, code: string, init?: KeyboardEventInit) =>
   element.dispatchEvent(new KeyboardEvent("keydown", { code, ...init }));
@@ -119,41 +123,41 @@ describe("Keyboard", () => {
   it("computes a direction from WASD and the arrow keys", () => {
     const { element, keyboard } = setup();
 
-    expect(keyboard.direction().toArray()).toEqual([0, 0]);
+    expect(keyboard.direction()).toEqual([0, 0]);
 
     press(element, "KeyD");
-    expect(keyboard.direction().toArray()).toEqual([1, 0]);
+    expect(keyboard.direction()).toEqual([1, 0]);
 
     press(element, "ArrowRight");
-    expect(keyboard.direction().toArray()).toEqual([1, 0]);
+    expect(keyboard.direction()).toEqual([1, 0]);
 
     press(element, "KeyW");
     const diagonal = keyboard.direction();
-    expect(diagonal.getMagnitude()).toBeCloseTo(1);
-    expect(diagonal.x()).toBeGreaterThan(0);
-    expect(diagonal.y()).toBeLessThan(0);
+    expect(vector.getMagnitude(diagonal)).toBeCloseTo(1);
+    expect(diagonal[0]).toBeGreaterThan(0);
+    expect(diagonal[1]).toBeLessThan(0);
 
     release(element, "ArrowRight");
     press(element, "KeyA");
-    expect(keyboard.direction().toArray()).toEqual([0, -1]);
+    expect(keyboard.direction()).toEqual([0, -1]);
   });
 
-  it("computes a direction from custom keys in any dimension", () => {
+  it("computes a direction from custom keys", () => {
     const { element, keyboard } = setup();
-    const keys = {
-      KeyJ: Vector.create(0, 0, 1),
-      KeyK: Vector.create(0, 0, -1),
-      KeyL: Vector.create(1, 0, 0),
+    const keys: DirectionKeys = {
+      KeyJ: [0, 1],
+      KeyK: [0, -1],
+      KeyL: [1, 0],
     };
 
-    expect(keyboard.direction(keys).toArray()).toEqual([0, 0, 0]);
+    expect(keyboard.direction(keys)).toEqual([0, 0]);
 
     press(element, "KeyJ");
     press(element, "KeyD");
-    expect(keyboard.direction(keys).toArray()).toEqual([0, 0, 1]);
+    expect(keyboard.direction(keys)).toEqual([0, 1]);
 
     press(element, "KeyL");
-    expect(keyboard.direction(keys).getMagnitude()).toBeCloseTo(1);
+    expect(vector.getMagnitude(keyboard.direction(keys))).toBeCloseTo(1);
   });
 
   it("tracks the modifier keys from the latest event", () => {

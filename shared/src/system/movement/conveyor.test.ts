@@ -1,8 +1,10 @@
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
 import { facingToVec, type Facing } from "../../geometry/facing.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import type { EntityId } from "../../world/entity/id.ts";
 import { World } from "../../world/index.ts";
 import { conveyorMovementSystem } from "./conveyor.ts";
@@ -13,15 +15,17 @@ const FULL_REGION = defaultDataConfig.world.regionSideLength ** 2;
 // A belt whose first tile is centred on `head`.
 const addBelt = (
   world: World,
-  head: [number, number],
+  head: Pos,
   facing: Facing,
   length = FULL_REGION
 ) => {
   const tiles = length / defaultDataConfig.world.subTileSideLength;
-  const [x, y] = Vector.create(...head)
-    .add(facingToVec[facing].copy().multiply((tiles - 1) / 2))
-    .toArray();
-  world.structures.addStructureAt(x, y, {
+  const centre = pipe(
+    facingToVec[facing],
+    vector.multiply((tiles - 1) / 2),
+    vector.add(head)
+  );
+  world.structures.addStructureAt(centre, {
     type: "conveyor",
     data: { facing, length },
   });
@@ -34,7 +38,7 @@ const worldWithBelt = (facing: Facing = "right") => {
   return world;
 };
 
-const spawnConveyable = (world: World, position = Vector.create(1.5, 1.5)) =>
+const spawnConveyable = (world: World, position: Pos = [1.5, 1.5]) =>
   world.entities.spawn({ position, conveyable: true });
 
 describe("conveyorMovementSystem", () => {
@@ -47,14 +51,14 @@ describe("conveyorMovementSystem", () => {
         down: [8.5, 0.5],
         up: [8.5, 15.5],
       };
-      const [dx, dy] = facingToVec[facing].toArray();
+      const [dx, dy] = facingToVec[facing];
       const world = new World();
       addBelt(world, starts[facing], facing);
-      const id = spawnConveyable(world, Vector.create(8.5, 8.5));
+      const id = spawnConveyable(world, [8.5, 8.5]);
 
       conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-      expect(world.entities.get(id, "position").toArray()).toEqual([
+      expect(world.entities.get(id, "position")).toEqual([
         8.5 + dx * 0.5 * defaultDataConfig.conveyor.speed,
         8.5 + dy * 0.5 * defaultDataConfig.conveyor.speed,
       ]);
@@ -63,11 +67,11 @@ describe("conveyorMovementSystem", () => {
 
   it("leaves an entity that is off the belt where it is", () => {
     const world = worldWithBelt();
-    const id = spawnConveyable(world, Vector.create(1.5, 5.5));
+    const id = spawnConveyable(world, [1.5, 5.5]);
 
     conveyorMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([1.5, 5.5]);
+    expect(world.entities.get(id, "position")).toEqual([1.5, 5.5]);
   });
 
   it("leaves an entity past the end of the belt where it is", () => {
@@ -78,11 +82,11 @@ describe("conveyorMovementSystem", () => {
       "right",
       4 * defaultDataConfig.world.regionSideLength
     );
-    const id = spawnConveyable(world, Vector.create(4.5, 1.5));
+    const id = spawnConveyable(world, [4.5, 1.5]);
 
     conveyorMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([4.5, 1.5]);
+    expect(world.entities.get(id, "position")).toEqual([4.5, 1.5]);
   });
 
   it("leaves an entity in an unloaded world where it is", () => {
@@ -91,17 +95,17 @@ describe("conveyorMovementSystem", () => {
 
     conveyorMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([1.5, 1.5]);
+    expect(world.entities.get(id, "position")).toEqual([1.5, 1.5]);
   });
 
   it("keeps an entity on the belt's own centre line, wherever that is", () => {
     const world = new World();
     addBelt(world, [0.5, 3.25], "right");
-    const id = spawnConveyable(world, Vector.create(1.5, 3.25));
+    const id = spawnConveyable(world, [1.5, 3.25]);
 
     conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([
+    expect(world.entities.get(id, "position")).toEqual([
       1.5 + 0.5 * defaultDataConfig.conveyor.speed,
       3.25,
     ]);
@@ -121,72 +125,66 @@ describe("conveyorMovementSystem", () => {
       "right",
       2 * defaultDataConfig.world.regionSideLength
     );
-    const id = spawnConveyable(world, Vector.create(15.5, 1.5));
+    const id = spawnConveyable(world, [15.5, 1.5]);
 
     conveyorMovementSystem({ world, time: timeStep(0.5) });
     conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-    expect(world.entities.get(id, "position").x()).toBe(
+    expect(world.entities.get(id, "position")[0]).toBe(
       15.5 + 2 * 0.5 * defaultDataConfig.conveyor.speed
     );
   });
 
   it("snaps an entity within the threshold onto the centre line at full speed", () => {
     const world = worldWithBelt();
-    const id = spawnConveyable(
-      world,
-      Vector.create(
-        1.5,
-        1.5 + defaultDataConfig.conveyor.centerSnapDistance * 0.9
-      )
-    );
+    const id = spawnConveyable(world, [
+      1.5,
+      1.5 + defaultDataConfig.conveyor.centerSnapDistance * 0.9,
+    ]);
 
     conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-    const [x, y] = world.entities.get(id, "position").toArray();
+    const [x, y] = world.entities.get(id, "position");
     expect(y).toBeCloseTo(1.5, 10);
     expect(x).toBeCloseTo(1.5 + 0.5 * defaultDataConfig.conveyor.speed, 10);
   });
 
   it("snaps from either side of the centre line", () => {
     const world = worldWithBelt();
-    const id = spawnConveyable(
-      world,
-      Vector.create(
-        1.5,
-        1.5 - defaultDataConfig.conveyor.centerSnapDistance * 0.9
-      )
-    );
+    const id = spawnConveyable(world, [
+      1.5,
+      1.5 - defaultDataConfig.conveyor.centerSnapDistance * 0.9,
+    ]);
 
     conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-    expect(world.entities.get(id, "position").y()).toBeCloseTo(1.5, 10);
+    expect(world.entities.get(id, "position")[1]).toBeCloseTo(1.5, 10);
   });
 
   it("eases an entity beyond the threshold towards the centre line without snapping", () => {
     const world = worldWithBelt();
     const startY = 1.5 + defaultDataConfig.conveyor.centerSnapDistance * 3;
-    const id = spawnConveyable(world, Vector.create(1.5, startY));
+    const id = spawnConveyable(world, [1.5, startY]);
 
     conveyorMovementSystem({ world, time: timeStep(0.05) });
 
-    const y = world.entities.get(id, "position").y();
+    const y = world.entities.get(id, "position")[1];
     expect(y).toBeLessThan(startY);
     expect(y).toBeGreaterThan(1.5);
   });
 
   it("brings an off-centre entity up to full belt speed", () => {
     const world = worldWithBelt();
-    const id = spawnConveyable(world, Vector.create(1.5, 1.5 + 0.4));
+    const id = spawnConveyable(world, [1.5, 1.5 + 0.4]);
     const dt = 0.05;
 
     // Run until it has had time to settle, then measure one more tick.
     for (let tick = 0; tick < 100; tick++)
       conveyorMovementSystem({ world, time: timeStep(dt) });
-    const before = world.entities.get(id, "position").x();
+    const before = world.entities.get(id, "position")[0];
     conveyorMovementSystem({ world, time: timeStep(dt) });
 
-    const speed = (world.entities.get(id, "position").x() - before) / dt;
+    const speed = (world.entities.get(id, "position")[0] - before) / dt;
     expect(speed).toBeCloseTo(defaultDataConfig.conveyor.speed, 10);
   });
 
@@ -205,18 +203,20 @@ describe("conveyorMovementSystem", () => {
       "down",
       3 * defaultDataConfig.world.regionSideLength
     );
-    const id = spawnConveyable(world, Vector.create(4.5, 2.5));
+    const id = spawnConveyable(world, [4.5, 2.5]);
     const dt = 0.05;
 
     const speeds: number[] = [];
     for (let tick = 0; tick < 20; tick++) {
-      const before = world.entities.get(id, "position").copy();
+      const before = world.entities.get(id, "position");
       conveyorMovementSystem({ world, time: timeStep(dt) });
-      speeds.push(world.entities.get(id, "position").distTo(before) / dt);
+      speeds.push(
+        vector.distTo(world.entities.get(id, "position"), before) / dt
+      );
     }
 
     // It did turn on to the second belt, and was never slower than a belt moves.
-    expect(world.entities.get(id, "position").y()).toBeGreaterThan(2.5);
+    expect(world.entities.get(id, "position")[1]).toBeGreaterThan(2.5);
     for (const speed of speeds) {
       expect(speed).toBeGreaterThanOrEqual(
         defaultDataConfig.conveyor.speed - 1e-9
@@ -233,10 +233,10 @@ describe("conveyorMovementSystem", () => {
       3 * defaultDataConfig.world.regionSideLength
     );
     // Half a tile off the belt's centre line, heading straight at it.
-    const start = Vector.create(5, 2.5);
-    const id = spawnConveyable(world, start.copy());
+    const start: Pos = [5, 2.5];
+    const id = spawnConveyable(world, start);
     // The centre of the circle, which meets the centre line side-on.
-    const centre = start.copy().add(Vector.create(0, 0.5));
+    const centre = vector.add(start, [0, 0.5]);
 
     let tracked = 0;
     for (let tick = 0; tick < 200; tick++) {
@@ -244,12 +244,12 @@ describe("conveyorMovementSystem", () => {
       const position = world.entities.get(id, "position");
       // Close enough to the line, it snaps on to it.
       if (
-        Math.abs(position.x() - 5.5) <=
+        Math.abs(position[0] - 5.5) <=
         defaultDataConfig.conveyor.centerSnapDistance
       )
         break;
 
-      expect(position.distTo(centre)).toBeCloseTo(0.5, 1);
+      expect(vector.distTo(position, centre)).toBeCloseTo(0.5, 1);
       tracked++;
     }
 
@@ -258,11 +258,11 @@ describe("conveyorMovementSystem", () => {
 
   it("ignores entities that are not conveyable", () => {
     const world = worldWithBelt();
-    const id = world.entities.spawn({ position: Vector.create(1.5, 1.5) });
+    const id = world.entities.spawn({ position: [1.5, 1.5] });
 
     conveyorMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([1.5, 1.5]);
+    expect(world.entities.get(id, "position")).toEqual([1.5, 1.5]);
   });
 });
 
@@ -274,12 +274,12 @@ describe("conveyorMovementSystem with one thing in front of another", () => {
 
   const spawnAt = (world: World, x: number, conveyable = true) =>
     world.entities.spawn({
-      position: Vector.create(x, 1.5),
+      position: [x, 1.5],
       bounds,
       ...(conveyable && { conveyable: true }),
     });
   const xOf = (world: World, id: EntityId) =>
-    world.entities.get(id, "position").x();
+    world.entities.get(id, "position")[0];
   const run = (world: World) => {
     conveyorMovementSystem({ world, time: timeStep(dt) });
   };

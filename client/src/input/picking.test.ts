@@ -13,9 +13,10 @@ import {
   unsafeRegionPos,
   World,
   worldPosToRegionIds,
+  type Pos,
 } from "@colony-builder/shared";
 import { raise, tuple } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import type { ClickableTarget, PointerDetails } from "./clickable.ts";
@@ -41,7 +42,7 @@ const pileItem =
   raise(new Error("Nothing places a pile"));
 const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
-const worldPos = Vector.create(5.5, 6.5);
+const worldPos: Pos = [5.5, 6.5];
 /** The tiles which can be gathered from, and what each is titled. */
 const deposits = [...defaultDataConfig.drops.tiles.keys()].map(tile =>
   tuple(tile, localisation.tiles[tile])
@@ -64,7 +65,7 @@ const worldOf = (tile: (typeof tiles)[number]) => {
 };
 const at = (
   target: ClickableTarget | null = null,
-  position: Vector<2> | null = worldPos
+  position: Pos | null = worldPos
 ): PointerDetails => ({ target, worldPos: position, clicked: true });
 const robot = (id = other): ClickableTarget => ({
   domain: "entity",
@@ -171,7 +172,7 @@ describe("pickedTask", () => {
   it("drops the inventory on the tile picked", () => {
     expect(picked({ type: "dropInventory" }, at())).toEqual({
       type: "dropInventory",
-      target: worldPos.copy().floor(),
+      target: vector.floor(worldPos),
     });
     expect(picked({ type: "dropInventory" }, at(null, null))).toBeNull();
   });

@@ -12,13 +12,14 @@ import {
   worldPosToRegionIds,
   type EntityId,
   type Inventory,
+  type Pos,
   type Process,
   type StructureData,
   type Task,
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../../../input/clickable.ts";
@@ -121,12 +122,12 @@ const structureAt = (
   y: number,
   data: StructureData = structure
 ) => {
-  world.structures.addStructureAt(x, y, data);
+  world.structures.addStructureAt([x, y], data);
   const [regionId, subTileId] = worldPosToRegionIds([x, y]);
   const worldPos =
     world.structures.optGetStructure(regionId, subTileId)?.worldPos ??
     raise(new Error("Structure was not added"));
-  return { regionId, subTileId, pos: Vector.create(...worldPos) };
+  return { regionId, subTileId, pos: worldPos };
 };
 
 const beltData = {
@@ -141,11 +142,11 @@ describe("renderAboveGround", () => {
   });
 
   describe("buildings", () => {
-    const here = Vector.create(10, 10);
+    const here: Pos = [10, 10];
 
     const withSite = () => {
       const world = new World();
-      const id = createSite(world, here.copy(), {
+      const id = createSite(world, here, {
         type: "carpenter",
         facing: "up",
       });
@@ -156,7 +157,7 @@ describe("renderAboveGround", () => {
       const world = new World();
       const id = world.entities.spawn({
         type: "carpenter",
-        position: here.copy(),
+        position: here,
         bounds: defaultDataConfig.entities.bounds.carpenter,
       });
       return { world, id };
@@ -251,7 +252,7 @@ describe("renderAboveGround", () => {
       const { world } = of();
 
       const { context } = run(world, here, {
-        camera: { center: here.copy(), zoom: 2 },
+        camera: { center: here, zoom: 2 },
       });
 
       const [, , width, height] = context.fillRect.mock.calls[0] ?? [];
@@ -262,7 +263,7 @@ describe("renderAboveGround", () => {
   /** Runs the system on `world`, with the camera centred on `centre`. */
   const run = (
     world: World,
-    centre: Vector<2>,
+    centre: Pos,
     {
       click,
       ...overrides
@@ -272,7 +273,7 @@ describe("renderAboveGround", () => {
     const args = createSystemArgs({
       world,
       ctx: fake.ctx,
-      camera: { center: centre.copy(), zoom: ZOOM },
+      camera: { center: centre, zoom: ZOOM },
       ...overrides,
     });
     if (click != null) {
@@ -284,14 +285,14 @@ describe("renderAboveGround", () => {
     return { ...fake, args };
   };
 
-  const here = Vector.create(5, 5);
+  const here: Pos = [5, 5];
   // The middle of the canvas: where whatever the camera is centred on stands.
   const [middleX, middleY] = [50, 25];
 
   it("draws nothing until the atlas has loaded", () => {
     vi.mocked(getAtlas).mockReturnValue(undefined);
     const world = new World();
-    createPlayer(world, here.copy());
+    createPlayer(world, here);
 
     const { context, painted, args } = run(world, here, { click: [50, 25] });
 
@@ -332,7 +333,7 @@ describe("renderAboveGround", () => {
       const { pos } = structureAt(world, 30, 40);
 
       const { context } = run(world, pos, {
-        camera: { center: pos.copy(), zoom: ZOOM - 1 },
+        camera: { center: pos, zoom: ZOOM - 1 },
       });
 
       expect(context.imageSmoothingEnabled).toBe(true);
@@ -351,7 +352,7 @@ describe("renderAboveGround", () => {
 
         const [, sprite] = drawn(context);
         expect(sprite?.frame).toBe(
-          variantIndex(Math.floor(pos.x()), Math.floor(pos.y()), FRAMES)
+          variantIndex(Math.floor(pos[0]), Math.floor(pos[1]), FRAMES)
         );
       }
     });
@@ -392,7 +393,7 @@ describe("renderAboveGround", () => {
         type: "conveyor",
         data: beltData,
       });
-      createRobot(world, pos.copy());
+      createRobot(world, pos);
 
       const { context } = run(world, pos);
 
@@ -407,7 +408,7 @@ describe("renderAboveGround", () => {
       "stands a new %s facing down",
       type => {
         const world = new World();
-        (type === "player" ? createPlayer : createRobot)(world, here.copy());
+        (type === "player" ? createPlayer : createRobot)(world, here);
 
         const { context } = run(world, here);
 
@@ -419,7 +420,7 @@ describe("renderAboveGround", () => {
 
     it.each(FACINGS)("draws a player facing %s", dir => {
       const world = new World();
-      const id = createPlayer(world, here.copy());
+      const id = createPlayer(world, here);
       world.entities.add(id, "facing", dir);
 
       const { context } = run(world, here);
@@ -429,10 +430,10 @@ describe("renderAboveGround", () => {
 
     it("animates a walking player, facing the way it says", () => {
       const world = new World();
-      const id = createPlayer(world, here.copy());
+      const id = createPlayer(world, here);
       world.entities.add(id, "facing", "left");
       // Where it is going doesn't turn it.
-      world.entities.add(id, "destination", here.copy().add([3, 0]));
+      world.entities.add(id, "destination", vector.add(here, [3, 0]));
 
       const { context } = run(world, here);
 
@@ -441,7 +442,7 @@ describe("renderAboveGround", () => {
 
     it("draws a player with no facing as facing down", () => {
       const world = new World();
-      const id = createPlayer(world, here.copy());
+      const id = createPlayer(world, here);
       world.entities.delete(id, "facing");
 
       const { context } = run(world, here);
@@ -450,11 +451,11 @@ describe("renderAboveGround", () => {
     });
 
     describe("gathering", () => {
-      const target = here.copy();
+      const target = here;
       const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
       const spriteOfTask = (task: Task | undefined) => {
         const world = new World();
-        const id = createRobot(world, here.copy(), task ? [task] : []);
+        const id = createRobot(world, here, task ? [task] : []);
 
         const { context } = run(world, here);
         return { name: drawn(context)[1], id };
@@ -463,7 +464,7 @@ describe("renderAboveGround", () => {
       it("swings its tool while gathering a tile", () => {
         const { name } = spriteOfTask({
           type: "gatherTile",
-          target: target.copy(),
+          target: target,
           endsAt: 1,
         });
 
@@ -483,7 +484,7 @@ describe("renderAboveGround", () => {
 
       it("works the process of a processor in reach, which is under way", () => {
         const world = new World();
-        const processor = createPile(world, here.copy());
+        const processor = createPile(world, here);
         const recipe = findRecipeId();
         world.entities.add(processor, "process", {
           type: "active",
@@ -491,7 +492,7 @@ describe("renderAboveGround", () => {
           progress: 0.5,
         });
         const at = world.entities.get(processor, "position");
-        createRobot(world, at.copy(), [{ type: "workProcess", processor }]);
+        createRobot(world, at, [{ type: "workProcess", processor }]);
 
         const { context } = run(world, at);
 
@@ -503,9 +504,9 @@ describe("renderAboveGround", () => {
 
       it("does not work a process which is not under way", () => {
         const world = new World();
-        const processor = createPile(world, here.copy());
+        const processor = createPile(world, here);
         const at = world.entities.get(processor, "position");
-        createRobot(world, at.copy(), [{ type: "workProcess", processor }]);
+        createRobot(world, at, [{ type: "workProcess", processor }]);
 
         const { context } = run(world, at);
 
@@ -517,7 +518,7 @@ describe("renderAboveGround", () => {
       it("does not swing before the gather has started", () => {
         const { name } = spriteOfTask({
           type: "gatherTile",
-          target: target.copy(),
+          target: target,
           endsAt: undefined,
         });
 
@@ -527,7 +528,7 @@ describe("renderAboveGround", () => {
       it("does not swing while doing anything else", () => {
         const { name } = spriteOfTask({
           type: "dropInventory",
-          target: target.copy(),
+          target: target,
         });
 
         expect(name).toEqual({ name: "robot_down", frame: 0 });
@@ -542,7 +543,7 @@ describe("renderAboveGround", () => {
 
       it("does not swing without a task list", () => {
         const world = new World();
-        const id = createRobot(world, here.copy());
+        const id = createRobot(world, here);
         world.entities.delete(id, "taskList");
 
         const { context } = run(world, here);
@@ -553,8 +554,8 @@ describe("renderAboveGround", () => {
 
     it("draws what is further up the screen first", () => {
       const world = new World();
-      createPlayer(world, here.copy().add([0, 2]));
-      createRobot(world, here.copy());
+      createPlayer(world, vector.add(here, [0, 2]));
+      createRobot(world, here);
 
       const { context } = run(world, here);
 
@@ -568,7 +569,7 @@ describe("renderAboveGround", () => {
 
     it("throws for an entity type it does not know", () => {
       const world = new World();
-      const id = createRobot(world, here.copy());
+      const id = createRobot(world, here);
       // @ts-expect-error the type is not one of the game's entity types
       world.entities.add(id, "type", "unknown");
 
@@ -582,7 +583,7 @@ describe("renderAboveGround", () => {
 
     it("draws what the item holds, small, on its own shadow", () => {
       const world = new World();
-      createItem(world, item, here.copy());
+      createItem(world, item, here);
 
       const { context } = run(world, here);
 
@@ -600,7 +601,7 @@ describe("renderAboveGround", () => {
       const heldType =
         itemTypes.find(tpe => tpe !== itemType) ??
         raise(new Error("There is only one item"));
-      const id = createItem(world, item, here.copy());
+      const id = createItem(world, item, here);
       world.entities.add(id, "inventory", {
         items: { [itemType]: undefined, [heldType]: { count: 1 } },
       });
@@ -612,7 +613,7 @@ describe("renderAboveGround", () => {
 
     it("draws nothing for an item that holds nothing", () => {
       const world = new World();
-      const id = createItem(world, item, here.copy());
+      const id = createItem(world, item, here);
       world.entities.add(id, "inventory", { items: {} });
 
       const { context } = run(world, here);
@@ -622,7 +623,7 @@ describe("renderAboveGround", () => {
 
     it("draws nothing for an item with no inventory", () => {
       const world = new World();
-      const id = createItem(world, item, here.copy());
+      const id = createItem(world, item, here);
       world.entities.delete(id, "inventory");
 
       const { context } = run(world, here);
@@ -634,7 +635,7 @@ describe("renderAboveGround", () => {
       const itemY = (belt: StructureData | undefined) => {
         const world = new World();
         const { pos } = structureAt(world, 30, 40, belt ?? structure);
-        createItem(world, item, pos.copy());
+        createItem(world, item, pos);
 
         const { context } = run(world, pos);
 
@@ -661,7 +662,7 @@ describe("renderAboveGround", () => {
 
   describe("piles", () => {
     // The middle of the tile, which the camera is centred on.
-    const middle = here.copy().add(0.5);
+    const middle = vector.add(here, 0.5);
     const tileOnScreen = [
       middleX - PX_PER_TILE / 2,
       middleY - PX_PER_TILE / 2,
@@ -671,7 +672,7 @@ describe("renderAboveGround", () => {
 
     const withPile = (held: boolean) => {
       const world = new World();
-      const id = createPile(world, middle.copy());
+      const id = createPile(world, middle);
       if (held) {
         world.entities.add(id, "inventory", {
           items: { [itemType]: { count: 1 } },
@@ -784,7 +785,7 @@ describe("renderAboveGround", () => {
         const { world } = making({ type: "active", recipe, progress: 0 });
 
         const { context } = run(world, middle, {
-          camera: { center: middle.copy(), zoom: 2 },
+          camera: { center: middle, zoom: 2 },
         });
 
         expect(context.drawImage).not.toHaveBeenCalled();
@@ -804,7 +805,7 @@ describe("renderAboveGround", () => {
     it("is drawn before whatever stands on its tile", () => {
       const { world } = withPile(false);
       // Near the top of the tile, higher up than the pile's own position.
-      createRobot(world, here.copy().add([0.5, 0.1]));
+      createRobot(world, vector.add(here, [0.5, 0.1]));
 
       const { context } = run(world, middle);
 
@@ -822,7 +823,7 @@ describe("renderAboveGround", () => {
       const side = 2 ** zoom / 2;
 
       const { context } = run(world, middle, {
-        camera: { center: middle.copy(), zoom },
+        camera: { center: middle, zoom },
       });
 
       expect(context.fillRect).toHaveBeenCalledExactlyOnceWith(
@@ -847,7 +848,7 @@ describe("renderAboveGround", () => {
   describe("clicking", () => {
     const clickAt = (
       world: World,
-      centre: Vector<2>,
+      centre: Pos,
       click: [x: number, y: number]
     ) => run(world, centre, { click }).args.pointerDetails.value;
 
@@ -877,7 +878,7 @@ describe("renderAboveGround", () => {
         regionId,
         subTileId,
       });
-      expect(details.worldPos?.toArray()).toEqual([pos.x(), pos.y() - 1]);
+      expect(details.worldPos).toEqual([pos[0], pos[1] - 1]);
     });
 
     it("targets nothing when the click is off every sprite, but still says where", () => {
@@ -887,9 +888,9 @@ describe("renderAboveGround", () => {
       const details = clickAt(world, pos, [1, 1]);
 
       expect(details.target).toBeNull();
-      expect(details.worldPos?.toArray()).toEqual([
-        pos.x() + (1 - middleX) / PX_PER_TILE,
-        pos.y() + (1 - middleY) / PX_PER_TILE,
+      expect(details.worldPos).toEqual([
+        pos[0] + (1 - middleX) / PX_PER_TILE,
+        pos[1] + (1 - middleY) / PX_PER_TILE,
       ]);
     });
 
@@ -923,7 +924,7 @@ describe("renderAboveGround", () => {
 
     it("targets the robot or player clicked", () => {
       const world = new World();
-      const id: EntityId = createRobot(world, here.copy());
+      const id: EntityId = createRobot(world, here);
 
       const details = clickAt(world, here, [middleX, middleY - 1]);
 
@@ -932,7 +933,7 @@ describe("renderAboveGround", () => {
 
     it("targets a dropped item clicked", () => {
       const world = new World();
-      const id = createItem(world, { type: itemType, count: 1 }, here.copy());
+      const id = createItem(world, { type: itemType, count: 1 }, here);
 
       const details = clickAt(world, here, [middleX, middleY - 1]);
 

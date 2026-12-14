@@ -1,5 +1,5 @@
-import type { EntityType } from "@colony-builder/shared";
-import type { Vector } from "vectyped/classes";
+import type { EntityType, Pos } from "@colony-builder/shared";
+import { vector } from "vectyped/functional";
 
 /** The sprite a pile draws as. It never shows what it holds. */
 export const PILE_SPRITE = "pile";
@@ -13,7 +13,7 @@ const FLAT_PILE_TILES = 0.5;
  */
 export const stanceOf = (
   type: EntityType,
-  centre: Vector<2>,
+  centre: Pos,
   height: number,
   textured: boolean
 ) => {
@@ -21,5 +21,5 @@ export const stanceOf = (
   // smaller one, leaving the ground in view round it.
   const tiles = type === "pile" && !textured ? FLAT_PILE_TILES : 1;
   // Centred on its tiles, so standing on its own bottom edge.
-  return { foot: centre.copy().add([0, (height * tiles) / 2]), tiles };
+  return { foot: vector.add(centre, [0, (height * tiles) / 2]), tiles };
 };

@@ -1,11 +1,12 @@
 import {
   getDataConfig,
+  type Pos,
   type Task,
   type TaskList,
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
-import type { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 /**
  * An animation a worker plays while it does a task. It names the worker's
@@ -26,7 +27,7 @@ export const currentTask = (
  */
 export const taskAnimation = (
   world: World,
-  position: Vector<2>,
+  position: Pos,
   task: Task | undefined
 ): TaskAnimation | undefined => {
   if (task == null) return undefined;
@@ -41,7 +42,9 @@ export const taskAnimation = (
       const { radius } = getDataConfig().tasks;
       const at = world.entities.optGet(task.processor, "position");
       const process = world.entities.optGet(task.processor, "process");
-      if (at == null || position.sqrDistTo(at) > radius ** 2) return undefined;
+      if (at == null || vector.sqrDistTo(position, at) > radius ** 2) {
+        return undefined;
+      }
       // Taking something apart is swung at like gathering.
       return process?.type === "active"
         ? "process"

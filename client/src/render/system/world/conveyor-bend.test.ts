@@ -6,8 +6,10 @@ import {
   TileIndex,
   type ConveyorData,
   type Facing,
+  type Pos,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { conveyorBend } from "./conveyor-bend.ts";
@@ -18,26 +20,29 @@ const belt = (facing: Facing, tiles: number): ConveyorData => ({
 });
 
 const perpendicularsOf = (facing: Facing) =>
-  FACINGS.filter(other => facingToVec[other].dot(facingToVec[facing]) === 0);
+  FACINGS.filter(
+    other => vector.dot(facingToVec[other], facingToVec[facing]) === 0
+  );
 
 describe("conveyorBend", () => {
-  const head = Vector.create(
+  const head: Pos = [
     defaultDataConfig.world.regionSideLength / 2 + 0.5,
-    defaultDataConfig.world.regionSideLength / 2 + 0.5
-  );
+    defaultDataConfig.world.regionSideLength / 2 + 0.5,
+  ];
   const tiles = 2;
 
   // The centre of a belt whose first tile is centred on `anchor`.
-  const centreOf = (facing: Facing, anchor: Vector<2>, length: number) =>
-    anchor
-      .copy()
-      .add(facingToVec[facing].copy().multiply((length - 1) / 2))
-      .toArray();
+  const centreOf = (facing: Facing, anchor: Pos, length: number) =>
+    pipe(
+      facingToVec[facing],
+      vector.multiply((length - 1) / 2),
+      vector.add(anchor)
+    );
 
-  const storeWith = (...belts: [Facing, Vector<2>, number][]) => {
+  const storeWith = (...belts: [Facing, Pos, number][]) => {
     const store = new StructureStore(new TileIndex());
     for (const [facing, anchor, length] of belts) {
-      store.addStructureAt(...centreOf(facing, anchor, length), {
+      store.addStructureAt(centreOf(facing, anchor, length), {
         type: "conveyor",
         data: belt(facing, length),
       });
@@ -54,9 +59,9 @@ describe("conveyorBend", () => {
   const feederInto = (
     facing: Facing,
     feeding: Facing
-  ): [Facing, Vector<2>, number] => [
+  ): [Facing, Pos, number] => [
     feeding,
-    head.copy().sub(facingToVec[feeding].copy().multiply(tiles)),
+    pipe(head, vector.sub(vector.multiply(facingToVec[feeding], tiles))),
     tiles,
   ];
 
@@ -126,7 +131,7 @@ describe("conveyorBend", () => {
     const [feeding, anchor, length] = feederInto(facing, side ?? facing);
     const store = storeWith(
       [facing, head, tiles],
-      [feeding, anchor.sub(facingToVec[feeding]), length]
+      [feeding, vector.sub(anchor, facingToVec[feeding]), length]
     );
 
     expect(conveyorBend(store, headOf(facing))).toBeNull();
@@ -136,12 +141,12 @@ describe("conveyorBend", () => {
     "ignores a belt behind it facing against it (%s)",
     facing => {
       const against = FACINGS.find(
-        other => facingToVec[other].dot(facingToVec[facing]) < 0
+        other => vector.dot(facingToVec[other], facingToVec[facing]) < 0
       );
       const store = storeWith(
         [facing, head, tiles],
         // One tile, in the tile directly behind the head.
-        [against ?? facing, head.copy().sub(facingToVec[facing]), 1]
+        [against ?? facing, vector.sub(head, facingToVec[facing]), 1]
       );
 
       expect(conveyorBend(store, headOf(facing))).toBeNull();

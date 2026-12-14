@@ -13,8 +13,8 @@ import {
   encOneOf,
   encOptional,
   encTagged,
+  encTupleOf,
   encUnionOf,
-  encVec2,
   type EncodableType,
   type EncodableWritableType,
 } from "../encoding/index.ts";
@@ -34,7 +34,7 @@ const encEndsAt = encOptional(
 
 export const encGatherTile = encObjectOf({
   type: encExact("gatherTile"),
-  target: encVec2,
+  target: encTupleOf(encNumber("f64"), encNumber("f64")),
   endsAt: encEndsAt,
 });
 export type GatherTile = EncodableWritableType<typeof encGatherTile>;
@@ -56,7 +56,7 @@ export type GatherStructure = EncodableWritableType<typeof encGatherStructure>;
 export const encDropInventory = encObjectOf({
   type: encExact("dropInventory"),
   /** Left out, it drops wherever the entity is. */
-  target: encOptional(encVec2),
+  target: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
   /** Up to the count of each. Everything, if left out. */
   items: encOptional(encArrayOf(encItem)),
 });
@@ -77,7 +77,7 @@ export type TransferInventory = EncodableWritableType<
 export const encPlaceItem = encObjectOf({
   type: encExact("placeItem"),
   itemType: encItemType,
-  target: encVec2,
+  target: encTupleOf(encNumber("f64"), encNumber("f64")),
   /** Which way what is placed turns: to the right, if left out. */
   facing: encOptional(encFacing),
 });

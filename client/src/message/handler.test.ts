@@ -14,7 +14,6 @@ import {
   type RegionTiles,
   type Tile,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../input/clickable.ts";
@@ -25,7 +24,7 @@ import { createStateful } from "../ui/types.ts";
 import { messageHandler } from "./handler.ts";
 
 const createState = (): State => ({
-  camera: { center: Vector.zero(2), zoom: 0 },
+  camera: { center: [0, 0], zoom: 0 },
   world: new World(),
   pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
   dialog: createStateful<Dialog | null>(null),
@@ -102,12 +101,8 @@ describe("messageHandler", () => {
 
   it("applies the entities from an entities message", () => {
     const server = new World();
-    const player = createPlayer(server, Vector.create(1, 2));
-    const item = createItem(
-      server,
-      { type: itemType, count: 1 },
-      Vector.create(3, 4)
-    );
+    const player = createPlayer(server, [1, 2]);
+    const item = createItem(server, { type: itemType, count: 1 }, [3, 4]);
     const state = createState();
 
     messageHandler(state, {
@@ -116,9 +111,7 @@ describe("messageHandler", () => {
       despawned: new Set(),
     });
 
-    expect(state.world.entities.get(player, "position").toArray()).toEqual([
-      1, 2,
-    ]);
+    expect(state.world.entities.get(player, "position")).toEqual([1, 2]);
     expect(state.world.entities.get(item, "position")).toEqual(
       server.entities.get(item, "position")
     );

@@ -1,7 +1,9 @@
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
 import { facingOf, facingToVec } from "../../geometry/facing.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import { conveyorHead } from "../../world/structure/helpers.ts";
 import type { System } from "../types.ts";
 
@@ -18,32 +20,50 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
   for (const id of world.entities.query("conveyable", "position")) {
     const position = world.entities.get(id, "position");
 
-    const belt = world.structures.structureAt(
-      position.x(),
-      position.y(),
-      "conveyor"
-    );
+    const belt = world.structures.structureAt(position, "conveyor");
     if (belt == null) continue;
 
     const { facing } = belt.data;
     const direction = facingToVec[facing];
-    const toCenter = conveyorHead(Vector.create(...belt.worldPos), belt.data)
-      .sub(position)
-      .map((n, i) => (direction.valueOf(i) === 0 ? n : 0));
-    const distFromCenter = Math.abs(toCenter.sum());
+    // Only what is across the belt, which is the way it pulls to the middle.
+    const across = pipe(
+      direction,
+      vector.abs,
+      vector.multiply(-1),
+      vector.add(1)
+    );
+    const toCenter = pipe(
+      conveyorHead(belt.worldPos, belt.data),
+      vector.sub(position),
+      vector.multiply(across)
+    );
+    const distFromCenter = Math.abs(vector.sum(toCenter));
 
-    let step: Vector<2>;
+    let step: Pos;
     if (distFromCenter <= centerSnapDistance) {
-      step = direction.copy().multiply(time.delta, speed).add(toCenter);
+      step = pipe(
+        direction,
+        vector.multiply(time.delta),
+        vector.multiply(speed),
+        vector.add(toCenter)
+      );
     } else {
       const turn = Math.min(1, distFromCenter / TURN_RADIUS);
-      step = direction
-        .copy()
-        .multiply(1 - turn)
-        .add(toCenter.getNorm().multiply(Math.sqrt(1 - (1 - turn) ** 2)))
-        .multiply(time.delta, speed);
+      step = pipe(
+        direction,
+        vector.multiply(1 - turn),
+        vector.add(
+          pipe(
+            toCenter,
+            vector.normalise,
+            vector.multiply(Math.sqrt(1 - (1 - turn) ** 2))
+          )
+        ),
+        vector.multiply(time.delta),
+        vector.multiply(speed)
+      );
     }
-    const next = position.copy().add(step);
+    const next = vector.add(position, step);
 
     const blocked = world.lookup.overlapping(next, nearby).some(occupant => {
       if (
@@ -58,9 +78,9 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
       // In front is the way the belt runs. Of two in the same spot, the older
       // one counts as in front.
       const heading =
-        facingOf(other.copy().sub(position)) ??
+        facingOf(vector.sub(other, position)) ??
         (occupant.id < id ? facing : undefined);
-      return heading === facing && other.sqrDistTo(next) < spacing ** 2;
+      return heading === facing && vector.sqrDistTo(other, next) < spacing ** 2;
     });
     if (!blocked) world.entities.add(id, "position", next);
   }

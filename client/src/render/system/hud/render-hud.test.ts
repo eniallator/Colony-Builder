@@ -14,11 +14,12 @@ import {
   worldPosToRegionIds,
   type ClientMessage,
   type EntityId,
+  type Pos,
   type StructureData,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import {
   afterEach,
   beforeAll,
@@ -91,7 +92,7 @@ const atlas: Atlas = {
 describe("footPosOf", () => {
   it("is an entity's position", () => {
     const world = new World();
-    const position = Vector.create(3, 4);
+    const position: Pos = [3, 4];
     const id = createPlayer(world, position);
 
     expect(
@@ -131,9 +132,9 @@ describe("renderHUD", () => {
   const sizeSpies: { mockRestore: () => void }[] = [];
 
   let world: World;
-  let camera: { center: Vector<2>; zoom: number };
+  let camera: { center: Pos; zoom: number };
   let target: StructureTarget;
-  let targetPos: Vector<2>;
+  let targetPos: Pos;
 
   beforeAll(() => {
     // jsdom has no Popover API.
@@ -150,7 +151,7 @@ describe("renderHUD", () => {
     vi.mocked(getAtlas).mockReset();
 
     world = new World();
-    world.structures.addStructureAt(30, 40, structure);
+    world.structures.addStructureAt([30, 40], structure);
     const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
     target = {
       domain: "structure",
@@ -158,13 +159,12 @@ describe("renderHUD", () => {
       regionId,
       subTileId,
     };
-    targetPos = Vector.create(
-      ...(world.structures.optGetStructure(regionId, subTileId)?.worldPos ??
-        raise(new Error("Structure was not added")))
-    );
+    targetPos =
+      world.structures.optGetStructure(regionId, subTileId)?.worldPos ??
+      raise(new Error("Structure was not added"));
 
     // Centred on the structure, so it is in the middle of the canvas.
-    camera = { center: targetPos.copy(), zoom: 0 };
+    camera = { center: targetPos, zoom: 0 };
     pointerDetails.setValue(INITIAL_POINTER_DETAILS);
     picking.setValue(null);
     document.body.append(
@@ -218,15 +218,12 @@ describe("renderHUD", () => {
   const buttons = () => [...popover().querySelectorAll("button")];
 
   /** A frame in which `clicked` was clicked. */
-  const click = (
-    clicked: ClickableTarget | null,
-    worldPos = Vector.zero(2)
-  ) => {
+  const click = (clicked: ClickableTarget | null, worldPos: Pos = [0, 0]) => {
     pointerDetails.setValue({ target: clicked, worldPos, clicked: true });
     run();
   };
   /** A frame without a click, with the mouse over `worldPos`. */
-  const nextFrame = (worldPos = Vector.zero(2)) => {
+  const nextFrame = (worldPos: Pos = [0, 0]) => {
     pointerDetails.setValue({ target: null, worldPos, clicked: false });
     run();
   };
@@ -276,7 +273,7 @@ describe("renderHUD", () => {
     let id: EntityId;
 
     beforeEach(() => {
-      id = createRobot(world, targetPos.copy());
+      id = createRobot(world, targetPos);
       click({ domain: "entity", type: "robot", id });
     });
 
@@ -325,7 +322,7 @@ describe("renderHUD", () => {
     let id: EntityId;
 
     beforeEach(() => {
-      id = createPile(world, targetPos.copy());
+      id = createPile(world, targetPos);
       click({ domain: "entity", type: "pile", id });
     });
 
@@ -380,7 +377,7 @@ describe("renderHUD", () => {
     const labels = () => buttons().map(button => button.textContent);
 
     const spawnSite = () =>
-      createSite(world, targetPos.copy(), {
+      createSite(world, targetPos, {
         type: "carpenter",
         facing: "right",
       });
@@ -492,7 +489,7 @@ describe("renderHUD", () => {
     it("offers only the details of a carpenter", () => {
       const id = world.entities.spawn({
         type: "carpenter",
-        position: targetPos.copy(),
+        position: targetPos,
       });
 
       click({ domain: "entity", type: "carpenter", id });
@@ -505,7 +502,7 @@ describe("renderHUD", () => {
     let picked: Picking;
 
     beforeEach(() => {
-      const id = createRobot(world, targetPos.copy());
+      const id = createRobot(world, targetPos);
       picked = { type: "gather", entityId: id };
     });
 
@@ -565,7 +562,7 @@ describe("renderHUD", () => {
   });
 
   describe("a click on terrain", () => {
-    const orePos = Vector.create(5, 5);
+    const orePos: Pos = [5, 5];
 
     beforeEach(() => {
       world.terrain.add(
@@ -575,8 +572,8 @@ describe("renderHUD", () => {
           () => tileToId(groundTile)
         )
       );
-      world.terrain.addTile(5, 5, tileToId("iron_deposit"));
-      camera.center = orePos.copy();
+      world.terrain.addTile(orePos, tileToId("iron_deposit"));
+      camera.center = orePos;
     });
 
     const clickOre = () => {
@@ -586,7 +583,7 @@ describe("renderHUD", () => {
     it.each(deposits)(
       "offers to gather from %s, titled by its name",
       (deposit, title) => {
-        world.terrain.addTile(5, 5, tileToId(deposit));
+        world.terrain.addTile(orePos, tileToId(deposit));
 
         clickOre();
 
@@ -638,7 +635,7 @@ describe("renderHUD", () => {
       clickOre();
       const { left, top } = popover().style;
 
-      nextFrame(orePos.copy().add([3, 3]));
+      nextFrame(vector.add(orePos, [3, 3]));
 
       expect(popovers()).toHaveLength(1);
       expect(popover().style.left).toBe(left);
@@ -648,14 +645,14 @@ describe("renderHUD", () => {
     it("closes once the ground can no longer be mined", () => {
       clickOre();
 
-      world.terrain.addTile(5, 5, tileToId(groundTile));
+      world.terrain.addTile(orePos, tileToId(groundTile));
       nextFrame();
 
       expect(popovers()).toHaveLength(0);
     });
 
     it("offers nothing on ground that cannot be mined", () => {
-      world.terrain.addTile(5, 5, tileToId(groundTile));
+      world.terrain.addTile(orePos, tileToId(groundTile));
 
       clickOre();
 
@@ -700,7 +697,7 @@ describe("renderHUD", () => {
       it("flips above the structure near the bottom of the canvas", () => {
         stubPopoverSize(40, 10);
         // Moves the structure down to y = 45, where 10px more does not fit.
-        camera.center = targetPos.copy().sub([0, 20]);
+        camera.center = vector.sub(targetPos, [0, 20]);
 
         click(target);
 
@@ -709,7 +706,7 @@ describe("renderHUD", () => {
 
       it("stays inside the canvas at the right edge", () => {
         stubPopoverSize(40, 10);
-        camera.center = targetPos.copy().sub([45, 0]);
+        camera.center = vector.sub(targetPos, [45, 0]);
 
         click(target);
 
@@ -718,7 +715,7 @@ describe("renderHUD", () => {
 
       it("stays inside the canvas at the left edge", () => {
         stubPopoverSize(40, 10);
-        camera.center = targetPos.copy().add([45, 0]);
+        camera.center = vector.add(targetPos, [45, 0]);
 
         click(target);
 
@@ -737,7 +734,7 @@ describe("renderHUD", () => {
         vi.mocked(getAtlas).mockReturnValue(atlas);
         stubPopoverSize(40, 10);
         // Base at y = 60, below the 50px canvas; top at y = 45, on it.
-        camera.center = targetPos.copy().sub([0, 35 / 8]);
+        camera.center = vector.sub(targetPos, [0, 35 / 8]);
 
         click(target);
 
@@ -749,7 +746,7 @@ describe("renderHUD", () => {
       it("is dismissed once none of it is on the canvas", () => {
         vi.mocked(getAtlas).mockReturnValue(atlas);
         // Base at y = 80, top at y = 65.
-        camera.center = targetPos.copy().sub([0, 55 / 8]);
+        camera.center = vector.sub(targetPos, [0, 55 / 8]);
 
         click(target);
 
@@ -757,7 +754,7 @@ describe("renderHUD", () => {
       });
 
       it("goes by its base until the atlas has loaded", () => {
-        camera.center = targetPos.copy().sub([0, 35 / 8]);
+        camera.center = vector.sub(targetPos, [0, 35 / 8]);
 
         click(target);
 
@@ -792,7 +789,7 @@ describe("renderHUD", () => {
     it("follows the structure as it moves on screen", () => {
       click(target);
 
-      camera.center = targetPos.copy().sub([5, 0]);
+      camera.center = vector.sub(targetPos, [5, 0]);
       nextFrame();
 
       expect(popover().style.left).toBe(`${CANVAS_SIZE[0] / 2 + 5}px`);
@@ -803,12 +800,12 @@ describe("renderHUD", () => {
     it("dismisses for good when the structure moves off the screen", () => {
       click(target);
 
-      camera.center = targetPos.copy().add([1000, 0]);
+      camera.center = vector.add(targetPos, [1000, 0]);
       nextFrame();
 
       expect(popovers()).toHaveLength(0);
 
-      camera.center = targetPos.copy();
+      camera.center = targetPos;
       nextFrame();
 
       expect(popovers()).toHaveLength(0);

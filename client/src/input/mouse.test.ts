@@ -27,10 +27,10 @@ describe("Mouse", () => {
 
     expect(onMove).toHaveBeenCalledOnce();
     expect(mouse.down).toBe(false);
-    expect(mouse.pos.x()).toBe(25);
-    expect(mouse.pos.y()).toBe(50);
-    expect(mouse.relativePos.x()).toBe(0.25);
-    expect(mouse.relativePos.y()).toBe(0.25);
+    expect(mouse.pos[0]).toBe(25);
+    expect(mouse.pos[1]).toBe(50);
+    expect(mouse.relativePos[0]).toBe(0.25);
+    expect(mouse.relativePos[1]).toBe(0.25);
   });
 
   it("follows the pointer over the rest of the page, without moving on it", () => {
@@ -45,8 +45,8 @@ describe("Mouse", () => {
     );
     overlay.remove();
 
-    expect(mouse.pos.toArray()).toEqual([25, 50]);
-    expect(mouse.relativePos.toArray()).toEqual([0.25, 0.25]);
+    expect(mouse.pos).toEqual([25, 50]);
+    expect(mouse.relativePos).toEqual([0.25, 0.25]);
     expect(onMove).not.toHaveBeenCalled();
   });
 
@@ -75,8 +75,8 @@ describe("Mouse", () => {
     );
 
     expect(onMove).toHaveBeenCalledOnce();
-    expect(mouse.pos.x()).toBe(10);
-    expect(mouse.pos.y()).toBe(20);
+    expect(mouse.pos[0]).toBe(10);
+    expect(mouse.pos[1]).toBe(20);
   });
 
   it("calls onUp and marks down false on mouse up", () => {
@@ -127,8 +127,8 @@ describe("Mouse", () => {
     element.ontouchmove?.(touchMove);
 
     expect(onMove).toHaveBeenCalledOnce();
-    expect(mouse.pos.x()).toBe(30);
-    expect(mouse.pos.y()).toBe(40);
+    expect(mouse.pos[0]).toBe(30);
+    expect(mouse.pos[1]).toBe(40);
   });
 
   it("calls onUp and marks down false on touchend", () => {
@@ -229,7 +229,7 @@ describe("Mouse", () => {
     element.ontouchmove?.(createTouchEvent("touchmove", 30, 40));
     element.ontouchend?.(new TouchEvent("touchend"));
 
-    expect(mouse.pos.toArray()).toEqual([30, 40]);
-    expect(mouse.relativePos.toArray()).toEqual([0.3, 0.2]);
+    expect(mouse.pos).toEqual([30, 40]);
+    expect(mouse.relativePos).toEqual([0.3, 0.2]);
   });
 });

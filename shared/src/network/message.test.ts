@@ -1,4 +1,3 @@
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
@@ -39,9 +38,9 @@ const [heldItem] = itemTypes;
 
 const player = entityComponents({
   type: "player",
-  position: Vector.create(1.5, -2.25),
+  position: [1.5, -2.25],
   facing: "left",
-  destination: Vector.create(4, 8),
+  destination: [4, 8],
   speed: 3,
   inventory: { items: { [heldItem]: { count: 5 } } },
 });
@@ -81,7 +80,7 @@ const terrain: WorldSnapshot = new Map([
 ]);
 
 describe("encClientMessage", () => {
-  const move: ClientMessage = { type: "move", position: Vector.create(10, 20) };
+  const move: ClientMessage = { type: "move", position: [10, 20] };
   const unload: ClientMessage = {
     type: "unload",
     ids: [
@@ -137,7 +136,7 @@ describe("encClientMessage", () => {
     {
       type: "add",
       tasks: [
-        { type: "dropInventory", target: Vector.create(1, 2) },
+        { type: "dropInventory", target: [1, 2] },
         { type: "gatherEntity", id: unsafeEntityId(4), endsAt: undefined },
       ],
     },

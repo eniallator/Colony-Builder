@@ -8,7 +8,6 @@ import {
 } from "@colony-builder/shared";
 import { clamp } from "niall-utils/math";
 import { addListener } from "niall-utils/ui";
-import { Vector } from "vectyped/classes";
 
 import { INITIAL_POINTER_DETAILS, type Picking } from "./input/index.ts";
 import { messageHandler } from "./message/handler.ts";
@@ -42,7 +41,7 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
 
   const state: State = {
     // Zoomed to the config's initial zoom once the server has sent it.
-    camera: { center: Vector.zero(2), zoom: 0 },
+    camera: { center: [0, 0], zoom: 0 },
     world: new World({ trackChanges: false }),
     dialog: createStateful<Dialog | null>(null),
     picking: createStateful<Picking | null>(null),
@@ -102,7 +101,7 @@ export const frame = (
 
   if (playerPos != null) {
     const [firstReg, ...otherRegs] = world.unloadOutside(
-      worldToRegionPos(playerPos.toArray()),
+      worldToRegionPos(playerPos),
       unloadedSideLength
     );
     if (firstReg != null) {
@@ -110,7 +109,7 @@ export const frame = (
     }
 
     const [firstEnt, ...otherEnts] = world.unloadEntitiesOutside(
-      worldToRegionPos(playerPos.toArray()),
+      worldToRegionPos(playerPos),
       unloadedSideLength
     );
     if (firstEnt != null) {

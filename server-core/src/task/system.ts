@@ -41,7 +41,7 @@ export const isValidTask = (
   const { drops } = getDataConfig();
   switch (task.type) {
     case "gatherTile": {
-      const tile = world.terrain.optTileAt(task.target.x(), task.target.y());
+      const tile = world.terrain.optTileAt(task.target);
       return tile != null && drops.tiles.has(tile);
     }
 

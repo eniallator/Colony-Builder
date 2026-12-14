@@ -21,12 +21,12 @@ export const streamToPlayers = (
 
     // The regions are only gone through again once the camera is in another.
     // For now the camera is wherever the player is.
-    const [cameraRegion] = worldPosToRegionIds(position.toArray());
+    const [cameraRegion] = worldPosToRegionIds(position);
     const moved = player.cameraRegion !== cameraRegion;
     player.cameraRegion = cameraRegion;
     const around = moved
-      ? world.loadWorld(position.x(), position.y(), worldGenerator)
-      : regionsAround(worldToRegionPos(position.toArray()), loadedSideLength);
+      ? world.loadWorld(position, worldGenerator)
+      : regionsAround(worldToRegionPos(position), loadedSideLength);
     // Whatever reaches into those regions from outside is sent as well.
     const reaching = around.flatMap(region => world.lookup.reaching(region));
 
@@ -57,7 +57,7 @@ export const streamToPlayers = (
     const upToDate = player.loadedEntities.difference(dirtyEntities);
 
     const unsentEntities = new Set([
-      ...world.entitiesAround(position.x(), position.y(), loadedSideLength),
+      ...world.entitiesAround(position, loadedSideLength),
       ...reaching.flatMap(occupant =>
         occupant.domain === "entity" ? [occupant.id] : []
       ),

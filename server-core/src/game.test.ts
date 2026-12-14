@@ -21,7 +21,6 @@ import {
 } from "@colony-builder/shared";
 import { raise, type NonEmptyArray } from "niall-utils/core";
 import { mapFilter, mapFind } from "niall-utils/functional";
-import { Vector } from "vectyped/classes";
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import {
@@ -83,7 +82,7 @@ const requestDestination = (client: Client, position: [number, number]) => {
   client.session.receive(
     encClientMessage.encode({
       type: "move",
-      position: Vector.create(...position),
+      position: position,
     })
   );
 };
@@ -279,7 +278,7 @@ describe("snapshots", () => {
     tick(game);
 
     const position = latestEntities(watcher).get(playerIdOf(mover))?.position;
-    expect(position?.x()).toBeGreaterThan(0);
+    expect(position?.[0]).toBeGreaterThan(0);
   });
 
   it("resends the entities the client says it unloaded", () => {
@@ -746,7 +745,7 @@ describe("changed regions", () => {
 describe("client messages", () => {
   const playerX = (client: Client) => {
     const player = latestEntities(client).get(playerIdOf(client));
-    return player?.position.x() ?? raise(new Error("Player not in snapshot"));
+    return player?.position[0] ?? raise(new Error("Player not in snapshot"));
   };
 
   it("moves the player towards the requested destination", () => {

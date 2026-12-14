@@ -5,32 +5,36 @@ import {
   facingToVec,
   type ConveyorData,
   type Facing,
+  type Pos,
   type StructureStore,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import type { ConveyorBend } from "../../sprites/structure-sprites.ts";
 
 interface PlacedConveyor {
-  worldPos: [x: number, y: number];
+  worldPos: Pos;
   data: ConveyorData;
 }
 
 // Whether a belt facing `facing` covers `tile` and ends at its far side.
 const endsOn = (
   structures: StructureStore,
-  tile: Vector<2>,
+  tile: Pos,
   facing: Facing
 ): boolean => {
-  const belt = structures.structureAt(...tile.toArray(), "conveyor");
+  const belt = structures.structureAt(tile, "conveyor");
   if (belt?.data.facing !== facing) return false;
 
   const along = facingToVec[facing];
-  const tail = conveyorHead(Vector.create(...belt.worldPos), belt.data).add(
-    along.copy().multiply(conveyorLengthToTiles(belt.data.length) - 0.5)
+  const tail = pipe(
+    along,
+    vector.multiply(conveyorLengthToTiles(belt.data.length) - 0.5),
+    vector.add(conveyorHead(belt.worldPos, belt.data))
   );
-  const farSide = tile.copy().add(along.copy().multiply(0.5));
-  return Math.abs(tail.sub(farSide).dot(along)) < 0.5;
+  const farSide = pipe(along, vector.multiply(0.5), vector.add(tile));
+  return Math.abs(pipe(tail, vector.sub(farSide), vector.dot(along))) < 0.5;
 };
 
 /**
@@ -42,19 +46,22 @@ export const conveyorBend = (
   structures: StructureStore,
   belt: PlacedConveyor
 ): ConveyorBend | null => {
-  const head = conveyorHead(Vector.create(...belt.worldPos), belt.data);
+  const head = conveyorHead(belt.worldPos, belt.data);
   const ahead = facingToVec[belt.data.facing];
   // Whether a belt facing `facing` ends in the tile behind the head, feeding it.
   const feeds = (facing: Facing) =>
-    endsOn(structures, head.copy().sub(facingToVec[facing]), facing);
+    endsOn(structures, vector.sub(head, facingToVec[facing]), facing);
   if (feeds(belt.data.facing)) return null;
 
   const feeder = FACINGS.find(
-    facing => facingToVec[facing].dot(ahead) === 0 && feeds(facing)
+    facing => vector.dot(facingToVec[facing], ahead) === 0 && feeds(facing)
   );
   if (feeder == null) return null;
 
   // A belt coming in from the left turns what it carries anticlockwise.
-  const left = Vector.create(ahead.y(), -ahead.x());
-  return facingToVec[feeder].dot(left) < 0 ? "anticlockwise" : "clockwise";
+  const [aheadX, aheadY] = ahead;
+  const left: Pos = [aheadY, -aheadX];
+  return vector.dot(facingToVec[feeder], left) < 0
+    ? "anticlockwise"
+    : "clockwise";
 };

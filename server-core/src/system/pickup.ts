@@ -1,6 +1,11 @@
-import { getDataConfig, moveItems, portsAt } from "@colony-builder/shared";
+import {
+  getDataConfig,
+  moveItems,
+  portsAt,
+  type Pos,
+} from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
-import type { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 import type { ServerSystem } from "./types.ts";
 
@@ -15,7 +20,10 @@ export const pickupSystem: ServerSystem = ({ world }) => {
     );
     const position = world.entities.get(id, "position");
     // A dropper who has gone altogether counts as having left.
-    if (dropper == null || dropper.sqrDistTo(position) > pickupSqrRadius) {
+    if (
+      dropper == null ||
+      vector.sqrDistTo(dropper, position) > pickupSqrRadius
+    ) {
       world.entities.delete(id, "pickupDenied");
     }
   }
@@ -30,16 +38,16 @@ export const pickupSystem: ServerSystem = ({ world }) => {
       return {
         id,
         spot: position,
-        reaches: (at: Vector<2>) =>
-          position.sqrDistTo(at) <= pickupSqrRadius &&
-          world.structures.structureAt(at.x(), at.y(), "conveyor") == null &&
+        reaches: (at: Pos) =>
+          vector.sqrDistTo(position, at) <= pickupSqrRadius &&
+          world.structures.structureAt(at, "conveyor") == null &&
           portsAt(world, at).length === 0,
       };
     });
 
   for (const { id, spot, reaches } of players) {
     const inventory = world.entities.get(id, "inventory");
-    const nearbyPickups = world.entitiesAround(spot.x(), spot.y(), 3, [
+    const nearbyPickups = world.entitiesAround(spot, 3, [
       "canPickup",
       "inventory",
     ]);

@@ -1,4 +1,3 @@
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../../config/index.ts";
@@ -11,7 +10,7 @@ describe("createPlayer", () => {
     const id = createPlayer(world);
 
     expect(world.entities.get(id, "type")).toBe("player");
-    expect(world.entities.get(id, "position").toArray()).toEqual([0, 0]);
+    expect(world.entities.get(id, "position")).toEqual([0, 0]);
     expect(world.entities.get(id, "speed")).toBe(
       defaultDataConfig.player.speed
     );
@@ -20,8 +19,8 @@ describe("createPlayer", () => {
 
   it("spawns at the given position", () => {
     const world = new World();
-    const id = createPlayer(world, Vector.create(4, 5));
+    const id = createPlayer(world, [4, 5]);
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([4, 5]);
+    expect(world.entities.get(id, "position")).toEqual([4, 5]);
   });
 });

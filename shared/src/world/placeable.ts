@@ -1,5 +1,6 @@
 import { checkExhausted } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import {
   getDataConfig,
@@ -13,6 +14,7 @@ import {
   type Bounds,
 } from "../geometry/bounds/index.ts";
 import type { Facing } from "../geometry/facing.ts";
+import type { Pos } from "../geometry/pos.ts";
 import type { ItemType } from "../item/types.ts";
 import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
@@ -35,7 +37,7 @@ export const placedName = ({ domain, type }: PlacedKind): string => {
     : localisation.structures[type];
 };
 
-type Creator = (world: World, position: Vector<2>, facing: Facing) => unknown;
+type Creator = (world: World, position: Pos, facing: Facing) => unknown;
 
 /** What puts each kind of thing into the world. */
 const creators: {
@@ -87,19 +89,23 @@ const passable = new Set<EntityType>(["player", "robot", "item"]);
  */
 export const placedAt = (
   kind: PlacedKind,
-  point: Vector<2>
-): { position: Vector<2>; bounds: Bounds } => {
+  point: Pos
+): { position: Pos; bounds: Bounds } => {
   const bounds =
     kind.domain === "entity"
       ? getDataConfig().entities.bounds[kind.type]
       : TILE_BOUNDS;
   if (kind.domain === "entity" && passable.has(kind.type)) {
-    return { position: point.copy(), bounds };
+    return { position: point, bounds };
   }
 
-  const half = Vector.create(bounds.width, bounds.height).divide(2);
-  const corner = posToCornerPos(point, bounds).add(0.5).floor();
-  return { position: corner.add(half), bounds };
+  const half = vector.divide([bounds.width, bounds.height], 2);
+  const corner = pipe(
+    posToCornerPos(point, bounds),
+    vector.add(0.5),
+    vector.floor
+  );
+  return { position: vector.add(corner, half), bounds };
 };
 
 /**
@@ -110,7 +116,7 @@ export const placedAt = (
 export const placeableAt = (
   world: World,
   itemType: ItemType,
-  position: Vector<2>
+  position: Pos
 ): Placeable | null => {
   const placeable = getDataConfig().placing.placeables.get(itemType);
   if (placeable == null || creatorOf(placeable) == null) return null;
@@ -124,7 +130,7 @@ export const placeableAt = (
         passable.has(world.entities.get(occupant.id, "type"))
     );
   const allowed = tilesCovered(centre, bounds).every(spot => {
-    const tile = world.terrain.optTileAt(...spot);
+    const tile = world.terrain.optTileAt(spot);
     return placeable.rules.every(
       rule => tile != null && ruleAllows(rule, tile)
     );
@@ -136,7 +142,7 @@ export const placeableAt = (
 export const place = (
   world: World,
   placeable: Placeable,
-  position: Vector<2>,
+  position: Pos,
   facing: Facing
 ): void => {
   creatorOf(placeable)?.(world, placedAt(placeable, position).position, facing);

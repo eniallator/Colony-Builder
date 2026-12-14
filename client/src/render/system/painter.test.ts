@@ -3,8 +3,10 @@ import {
   facingToVec,
   type ConveyorData,
   type Facing,
+  type Pos,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import type { AtlasSprite } from "../atlas.ts";
@@ -58,27 +60,22 @@ describe("spriteRect", () => {
     const sprite = spriteOf({ ground: 12, rows: 2 });
     const size = 2 * TILE_SIZE;
 
-    const { topLeft, dimensions } = spriteRect(
-      painter,
-      sprite,
-      Vector.create(50, 40),
-      size
-    );
+    const { topLeft, dimensions } = spriteRect(painter, sprite, [50, 40], size);
 
     // Half its width left of the foot, and its ground line scaled up to size.
-    expect(topLeft.toArray()).toEqual([50 - size / 2, 40 - 12 * 2]);
-    expect(dimensions.toArray()).toEqual([size, size * 2]);
+    expect(topLeft).toEqual([50 - size / 2, 40 - 12 * 2]);
+    expect(dimensions).toEqual([size, size * 2]);
   });
 
   it("rounds the corner to a whole pixel", () => {
     const { topLeft } = spriteRect(
       painter,
       spriteOf(),
-      Vector.create(50.4, 40.6),
+      [50.4, 40.6],
       TILE_SIZE
     );
 
-    expect(topLeft.toArray()).toEqual([42, 25]);
+    expect(topLeft).toEqual([42, 25]);
   });
 
   it("is a flat square sitting on the foot when not textured", () => {
@@ -86,34 +83,24 @@ describe("spriteRect", () => {
     const sprite = spriteOf({ ground: 12, rows: 2 });
     const size = 8;
 
-    const { topLeft, dimensions } = spriteRect(
-      flat,
-      sprite,
-      Vector.create(50, 40),
-      size
-    );
+    const { topLeft, dimensions } = spriteRect(flat, sprite, [50, 40], size);
 
-    expect(topLeft.toArray()).toEqual([50 - size / 2, 40 - size]);
-    expect(dimensions.toArray()).toEqual([size, size]);
+    expect(topLeft).toEqual([50 - size / 2, 40 - size]);
+    expect(dimensions).toEqual([size, size]);
   });
 
   it("is never smaller than a pixel when not textured", () => {
     const flat = { atlas: painter.atlas, textured: false };
 
-    const { dimensions } = spriteRect(
-      flat,
-      spriteOf(),
-      Vector.create(50, 40),
-      0.3
-    );
+    const { dimensions } = spriteRect(flat, spriteOf(), [50, 40], 0.3);
 
-    expect(dimensions.toArray()).toEqual([1, 1]);
+    expect(dimensions).toEqual([1, 1]);
   });
 });
 
 describe("paintFilling", () => {
   const name = "item";
-  const foot = Vector.create(50, 40);
+  const foot: Pos = [50, 40];
 
   /** Paints, and says what each draw covered and the alpha it was drawn at. */
   const paint = (share: number, options: { textured?: boolean } = {}) => {
@@ -152,8 +139,8 @@ describe("paintFilling", () => {
       sy: 0,
       sw: TILE_SIZE,
       sh: TILE_SIZE,
-      dx: foot.x() - TILE_SIZE / 2,
-      dy: foot.y() - TILE_SIZE,
+      dx: foot[0] - TILE_SIZE / 2,
+      dy: foot[1] - TILE_SIZE,
       dw: TILE_SIZE,
       dh: TILE_SIZE,
       alpha: GHOST_ALPHA,
@@ -172,8 +159,8 @@ describe("paintFilling", () => {
     // Each chunk is drawn where it comes from.
     for (const { sx, sy, sw, sh, dx, dy, dw, dh } of chunks) {
       expect([dx, dy, dw, dh]).toEqual([
-        foot.x() - TILE_SIZE / 2 + sx,
-        foot.y() - TILE_SIZE + sy,
+        foot[0] - TILE_SIZE / 2 + sx,
+        foot[1] - TILE_SIZE + sy,
         sw,
         sh,
       ]);
@@ -245,12 +232,12 @@ describe("paintFilling", () => {
 describe("sqrDistToSpriteMiddle", () => {
   const name = "sprite";
   const { painter } = painterFor({ [name]: spriteOf() });
-  const foot = Vector.create(50, 40);
+  const foot: Pos = [50, 40];
   // A tile-sized sprite on its ground line spans x 42..58 and y 24..40.
-  const middle = Vector.create(50, 32);
+  const middle: Pos = [50, 32];
 
   it("is the squared distance from a point on the sprite to its middle", () => {
-    const point = middle.copy().add([3, 4]);
+    const point = vector.add(middle, [3, 4]);
 
     expect(sqrDistToSpriteMiddle(painter, name, foot, TILE_SIZE, point)).toBe(
       25
@@ -258,20 +245,20 @@ describe("sqrDistToSpriteMiddle", () => {
   });
 
   it("is zero at the middle", () => {
-    expect(
-      sqrDistToSpriteMiddle(painter, name, foot, TILE_SIZE, middle.copy())
-    ).toBe(0);
+    expect(sqrDistToSpriteMiddle(painter, name, foot, TILE_SIZE, middle)).toBe(
+      0
+    );
   });
 
   it("is null for a point off the sprite", () => {
     expect(
-      sqrDistToSpriteMiddle(painter, name, foot, TILE_SIZE, Vector.create(0, 0))
+      sqrDistToSpriteMiddle(painter, name, foot, TILE_SIZE, [0, 0])
     ).toBeNull();
   });
 
   it("is null for a sprite that is not in the atlas", () => {
     expect(
-      sqrDistToSpriteMiddle(painter, "missing", foot, TILE_SIZE, middle.copy())
+      sqrDistToSpriteMiddle(painter, "missing", foot, TILE_SIZE, middle)
     ).toBeNull();
   });
 });
@@ -279,7 +266,7 @@ describe("sqrDistToSpriteMiddle", () => {
 describe("paintWithShadow", () => {
   const shadow = "shadow_small";
   const name = "sprite";
-  const foot = Vector.create(50, 40);
+  const foot: Pos = [50, 40];
 
   it("draws the shadow, then the sprite, each on its ground line", () => {
     const { painter, context } = painterFor({
@@ -409,16 +396,16 @@ describe("paintConveyor", () => {
     [straight]: straightSprite,
     [conveyorSpriteName(facing, bend)]: spriteOf({ colour: bendColour }),
   };
-  const belt = (
-    tiles: number
-  ): { worldPos: [number, number]; data: ConveyorData } => ({
+  const belt = (tiles: number): { worldPos: Pos; data: ConveyorData } => ({
     // Its centre, so its first tile is centred on (10, 5).
-    worldPos: Vector.create(10, 5)
-      .add(facingToVec[facing].copy().multiply((tiles - 1) / 2))
-      .toArray(),
+    worldPos: pipe(
+      facingToVec[facing],
+      vector.multiply((tiles - 1) / 2),
+      vector.add([10, 5])
+    ),
     data: { facing, length: tiles * defaultDataConfig.world.regionSideLength },
   });
-  const origin = Vector.zero(2);
+  const origin: Pos = [0, 0];
   const pxPerTile = 4;
 
   it("paints its head, then the rest of it straight", () => {

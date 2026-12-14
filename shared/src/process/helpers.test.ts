@@ -1,5 +1,4 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { findRecipeId } from "../../testing/recipe.ts";
@@ -31,7 +30,7 @@ const { type: itemType, count } =
 // A pile holding `held` of the recipe's first material.
 const pileHolding = (held: number) => {
   const world = new World();
-  const pile = createPile(world, Vector.zero(2));
+  const pile = createPile(world, [0, 0]);
   world.entities.add(pile, "inventory", {
     items: held > 0 ? { [itemType]: { count: held } } : {},
   });
@@ -118,7 +117,7 @@ describe("holdsMaterials", () => {
 describe("isBuilding", () => {
   const spawnOf = (type: EntityType) => {
     const world = new World();
-    const id = world.entities.spawn({ type, position: Vector.zero(2) });
+    const id = world.entities.spawn({ type, position: [0, 0] });
     return { world, id };
   };
   const buildable =
@@ -157,7 +156,7 @@ describe("isDismantlable", () => {
     const world = new World();
     const id = world.entities.spawn({
       type: buildable,
-      position: Vector.zero(2),
+      position: [0, 0],
       process: IDLE_PROCESS,
     });
     return { world, id };
@@ -165,7 +164,7 @@ describe("isDismantlable", () => {
 
   it("is true of a site", () => {
     const world = new World();
-    const site = createSite(world, Vector.zero(2), {
+    const site = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "right",
     });
@@ -216,7 +215,7 @@ describe("canWork", () => {
 
   it("lets a robot work what isn't a pile", () => {
     const world = new World();
-    const site = createSite(world, Vector.zero(2), {
+    const site = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "right",
     });
@@ -227,7 +226,7 @@ describe("canWork", () => {
 
 describe("isWorkable", () => {
   const siteIn = (world: World) => {
-    const site = createSite(world, Vector.zero(2), {
+    const site = createSite(world, [0, 0], {
       type: "carpenter",
       facing: "right",
     });

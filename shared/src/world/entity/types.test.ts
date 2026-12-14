@@ -1,4 +1,3 @@
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { itemTypes } from "../../item/types.ts";
@@ -18,29 +17,23 @@ const [heldItem] = itemTypes;
 
 const player = entityComponents({
   type: "player",
-  position: Vector.create(1.5, -2.25),
+  position: [1.5, -2.25],
   facing: "left",
-  destination: Vector.create(4, 8),
+  destination: [4, 8],
   speed: 3,
   inventory: { items: { [heldItem]: { count: 5 } } },
 });
 
 const robot = entityComponents({
   type: "robot",
-  position: Vector.create(2, 3),
+  position: [2, 3],
   facing: "up",
   speed: 2,
   inventory: { items: {} },
   taskList: {
     tasks: new Map([
-      [
-        unsafeTaskId(0),
-        { type: "gatherTile", target: Vector.create(3, 4), endsAt: 0.5 },
-      ],
-      [
-        unsafeTaskId(1),
-        { type: "dropInventory", target: Vector.create(-1, 2) },
-      ],
+      [unsafeTaskId(0), { type: "gatherTile", target: [3, 4], endsAt: 0.5 }],
+      [unsafeTaskId(1), { type: "dropInventory", target: [-1, 2] }],
     ]),
     nextId: unsafeTaskId(2),
     mode: "loop",
@@ -108,7 +101,7 @@ describe("encComponents", () => {
   it("rejects non-finite numbers when decoding", () => {
     const nan = encComponents.encode({
       ...item,
-      position: Vector.create(Number.NaN, 0),
+      position: [Number.NaN, 0],
     });
     const infinite = encComponents.encode({ ...item, speed: Infinity });
 

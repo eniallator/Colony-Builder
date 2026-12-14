@@ -9,7 +9,6 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { mapFilter, mapFind } from "niall-utils/functional";
-import { Vector } from "vectyped/classes";
 import {
   afterEach,
   beforeEach,
@@ -77,7 +76,7 @@ const playerX = (served: Served) => {
       message?.type === "entities" ? message.snapshot : null
     ).at(-1) ?? raise(new Error("No snapshot was posted"));
 
-  return snapshot.get(id)?.position.x() ?? raise(new Error("No player"));
+  return snapshot.get(id)?.position[0] ?? raise(new Error("No player"));
 };
 
 beforeEach(() => {
@@ -107,7 +106,7 @@ describe("serveGame", () => {
     const served = serve();
     // Something to move, so that each tick has a change to send.
     served.receive(
-      encClientMessage.encode({ type: "move", position: Vector.create(100, 0) })
+      encClientMessage.encode({ type: "move", position: [100, 0] })
     );
     const before = messageTypes(served).length;
 
@@ -122,7 +121,7 @@ describe("serveGame", () => {
     const served = serve();
 
     served.receive(
-      encClientMessage.encode({ type: "move", position: Vector.create(100, 0) })
+      encClientMessage.encode({ type: "move", position: [100, 0] })
     );
     vi.advanceTimersByTime(TICK_MS);
 

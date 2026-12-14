@@ -1,5 +1,4 @@
 import { typedFromEntries } from "niall-utils/data";
-import { Vector } from "vectyped/classes";
 
 import { TILE_BOUNDS } from "#src/geometry/bounds/helpers";
 import {
@@ -22,7 +21,7 @@ export const entityComponents = (
   overrides?: Partial<Components>
 ): Components => ({
   type: allEntityTypes[0],
-  position: Vector.zero(2),
+  position: [0, 0],
   bounds: TILE_BOUNDS,
   ...noOptionals,
   ...overrides,

@@ -5,9 +5,11 @@ import {
   getDataConfig,
   posToCornerPos,
   type ConveyorData,
+  type Pos,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import type { Atlas, AtlasSprite } from "../atlas.ts";
 import { patternFor, variantIndex } from "../sprites/sprite.ts";
@@ -41,27 +43,25 @@ export interface PaintOptions {
 export const spriteRect = (
   { atlas, textured }: Pick<Painter, "atlas" | "textured">,
   sprite: AtlasSprite,
-  foot: Vector<2>,
+  foot: Pos,
   size: number
-): { topLeft: Vector<2>; dimensions: Vector<2> } => {
+): { topLeft: Pos; dimensions: Pos } => {
   const width = size * (sprite.cols ?? 1);
   if (!textured) {
     const side = Math.max(1, Math.round(width));
     return {
-      topLeft: foot
-        .copy()
-        .sub([side / 2, side])
-        .round(),
-      dimensions: Vector.create(side, side),
+      topLeft: pipe(foot, vector.sub([side / 2, side]), vector.round()),
+      dimensions: [side, side],
     };
   }
 
   return {
-    topLeft: foot
-      .copy()
-      .sub([width / 2, (sprite.ground * size) / atlas.tileSize])
-      .round(),
-    dimensions: Vector.create(width, size * (sprite.rows ?? 1)),
+    topLeft: pipe(
+      foot,
+      vector.sub([width / 2, (sprite.ground * size) / atlas.tileSize]),
+      vector.round()
+    ),
+    dimensions: [width, size * (sprite.rows ?? 1)],
   };
 };
 
@@ -76,7 +76,7 @@ export const spriteRect = (
 export const paintSprite = (
   painter: Painter,
   name: string,
-  foot: Vector<2>,
+  foot: Pos,
   size: number,
   { animate = false, variantTile = [0, 0] }: PaintOptions = {}
 ) => {
@@ -87,7 +87,7 @@ export const paintSprite = (
   const { topLeft, dimensions } = spriteRect(painter, sprite, foot, size);
   if (!textured) {
     ctx.fillStyle = sprite.colour;
-    ctx.fillRect(...topLeft.toArray(), ...dimensions.toArray());
+    ctx.fillRect(...topLeft, ...dimensions);
     return;
   }
 
@@ -102,13 +102,11 @@ export const paintSprite = (
   const { tileSize, sheet } = atlas;
   ctx.drawImage(
     sheet,
-    ...Vector.create(...cell)
-      .multiply(tileSize)
-      .toArray(),
+    ...vector.multiply(cell, tileSize),
     tileSize * (sprite.cols ?? 1),
     tileSize * (sprite.rows ?? 1),
-    ...topLeft.toArray(),
-    ...dimensions.toArray()
+    ...topLeft,
+    ...dimensions
   );
 };
 
@@ -149,7 +147,7 @@ const chunksFromBottomCentre = (width: number, height: number) => {
 export const paintFilling = (
   painter: Painter,
   name: string,
-  foot: Vector<2>,
+  foot: Pos,
   size: number,
   share: number
 ) => {
@@ -160,19 +158,20 @@ export const paintFilling = (
 
   const { tileSize, sheet } = atlas;
   const { topLeft, dimensions } = spriteRect(painter, sprite, foot, size);
-  const source = Vector.create(...cell).multiply(tileSize);
+  const [sourceX, sourceY] = vector.multiply(cell, tileSize);
+  const [left, top] = topLeft;
   const artWidth = tileSize * (sprite.cols ?? 1);
   const artHeight = tileSize * (sprite.rows ?? 1);
-  const scale = dimensions.x() / artWidth;
+  const scale = dimensions[0] / artWidth;
   const drawArea = (x: number, y: number, width: number, height: number) => {
     ctx.drawImage(
       sheet,
-      source.x() + x,
-      source.y() + y,
+      sourceX + x,
+      sourceY + y,
       width,
       height,
-      topLeft.x() + x * scale,
-      topLeft.y() + y * scale,
+      left + x * scale,
+      top + y * scale,
       width * scale,
       height * scale
     );
@@ -196,16 +195,21 @@ export const paintFilling = (
 export const sqrDistToSpriteMiddle = (
   painter: Painter,
   name: string,
-  foot: Vector<2>,
+  foot: Pos,
   size: number,
-  point: Vector<2>
+  point: Pos
 ): number | null => {
   const sprite = painter.atlas.sprites.get(name);
   if (sprite == null) return null;
 
   const { topLeft, dimensions } = spriteRect(painter, sprite, foot, size);
-  return point.inBounds(dimensions, topLeft)
-    ? point.sqrDistTo(dimensions.copy().divide(2).add(topLeft))
+  return vector.inBounds(point, dimensions, topLeft)
+    ? pipe(
+        dimensions,
+        vector.divide(2),
+        vector.add(topLeft),
+        vector.sqrDistTo(point)
+      )
     : null;
 };
 
@@ -218,19 +222,19 @@ export const sqrDistToSpriteMiddle = (
  */
 export const paintConveyor = (
   painter: Painter,
-  { worldPos, data }: { worldPos: [x: number, y: number]; data: ConveyorData },
+  { worldPos, data }: { worldPos: Pos; data: ConveyorData },
   bend: ConveyorBend | null,
-  origin: Vector<2>,
+  origin: Pos,
   pxPerTile: number
 ) => {
   const { ctx, atlas, textured, now } = painter;
   const { speed } = getDataConfig().conveyor;
-  const anchor = conveyorHead(Vector.create(...worldPos), data);
+  const anchor = conveyorHead(worldPos, data);
   const tiles = conveyorLengthToTiles(data.length);
-  const screenOf = (world: Vector<2>) =>
-    world.copy().multiply(pxPerTile).add(origin).round();
+  const screenOf = (world: Pos) =>
+    pipe(world, vector.multiply(pxPerTile), vector.add(origin), vector.round());
 
-  const firstTileCorner = screenOf(anchor.copy().sub(0.5));
+  const firstTileCorner = screenOf(vector.sub(anchor, 0.5));
   const scale = pxPerTile / atlas.tileSize;
 
   const spans = tuple(
@@ -246,7 +250,7 @@ export const paintConveyor = (
       if (frame == null) continue;
 
       const pattern = patternFor(ctx, frame);
-      const [e, f] = firstTileCorner.toArray();
+      const [e, f] = firstTileCorner;
       pattern.setTransform({ a: scale, d: scale, e, f });
       ctx.fillStyle = pattern;
     } else {
@@ -257,9 +261,9 @@ export const paintConveyor = (
     const corner = posToCornerPos(position, bounds);
     const topLeft = screenOf(corner);
     const bottomRight = screenOf(
-      corner.copy().add([bounds.width, bounds.height])
+      vector.add(corner, [bounds.width, bounds.height])
     );
-    ctx.fillRect(...topLeft.toArray(), ...bottomRight.sub(topLeft).toArray());
+    ctx.fillRect(...topLeft, ...vector.sub(bottomRight, topLeft));
   }
 };
 
@@ -273,7 +277,7 @@ export const paintWithShadow = (
   painter: Painter,
   shadowName: "shadow" | "shadow_small",
   name: string,
-  foot: Vector<2>,
+  foot: Pos,
   size: number,
   options?: PaintOptions
 ) => {

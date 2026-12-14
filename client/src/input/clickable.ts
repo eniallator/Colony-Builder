@@ -1,9 +1,9 @@
 import type {
   EntityType,
   Occupant,
+  Pos,
   StructureType,
 } from "@colony-builder/shared";
-import type { Vector } from "vectyped/classes";
 
 export type ClickableTarget =
   | (Extract<Occupant, { domain: "entity" }> & { type: EntityType })
@@ -11,7 +11,7 @@ export type ClickableTarget =
 
 export interface PointerDetails {
   target: ClickableTarget | null;
-  worldPos: Vector<2> | null;
+  worldPos: Pos | null;
   clicked: boolean;
 }
 

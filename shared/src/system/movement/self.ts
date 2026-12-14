@@ -1,3 +1,6 @@
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
+
 import type { System } from "../types.ts";
 
 export const selfMovementSystem: System = ({ world: { entities }, time }) => {
@@ -7,13 +10,17 @@ export const selfMovementSystem: System = ({ world: { entities }, time }) => {
     const pos = entities.get(id, "position");
 
     const targetMag = speed * time.delta;
-    const diff = des.copy().sub(pos);
+    const diff = vector.sub(des, pos);
 
-    if (diff.getSquaredMagnitude() > targetMag ** 2) {
-      const nextPos = pos.copy().add(diff.setMagnitude(targetMag));
+    if (vector.getSquaredMagnitude(diff) > targetMag ** 2) {
+      const nextPos = pipe(
+        diff,
+        vector.setMagnitude(targetMag),
+        vector.add(pos)
+      );
       entities.add(id, "position", nextPos);
     } else {
-      entities.add(id, "position", des.copy());
+      entities.add(id, "position", des);
       entities.delete(id, "destination");
     }
   }

@@ -4,9 +4,11 @@ import {
   type Drop,
   type Inventory,
   type Item,
+  type Pos,
   type World,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import type { EntityParams } from "./types.ts";
 
@@ -23,31 +25,31 @@ export const rollDrop = ({ type, count }: Drop): Item => ({
         ),
 });
 
-export const centreOf = (tile: Vector<2>): Vector<2> =>
-  Vector.fill(2, 0.5).add(tile);
+export const centreOf = (tile: Pos): Pos => vector.add(tile, 0.5);
 
 export const isInRange = (
   entity: EntityParams,
-  point: Vector<2>,
+  point: Pos,
   radius: number = getDataConfig().tasks.radius
-): boolean => entity.position.sqrDistTo(point) <= radius ** 2;
+): boolean => vector.sqrDistTo(entity.position, point) <= radius ** 2;
 
 export const destinationFor = (
   entity: EntityParams,
-  point: Vector<2>,
+  point: Pos,
   radius: number = getDataConfig().tasks.radius
-): Vector<2> =>
-  point
-    .copy()
-    .lerp(
-      (radius - DESTINATION_EPSILON) / entity.position.distTo(point),
+): Pos =>
+  pipe(
+    point,
+    vector.lerp(
+      (radius - DESTINATION_EPSILON) / vector.distTo(entity.position, point),
       entity.position
-    );
+    )
+  );
 
 export const approach = (
   world: World,
   entity: EntityParams,
-  point: Vector<2>,
+  point: Pos,
   radius?: number
 ): boolean => {
   if (isInRange(entity, point, radius)) return true;
@@ -90,7 +92,7 @@ export const tickTimer = (
  */
 export const collect = (
   { id, inventory }: EntityParams,
-  position: Vector<2>,
+  position: Pos,
   world: World,
   fill: (into: Inventory) => void
 ): void => {

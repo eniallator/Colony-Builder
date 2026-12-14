@@ -1,8 +1,14 @@
-import { getDataConfig, type Biome, type Tile } from "@colony-builder/shared";
+import {
+  getDataConfig,
+  type Biome,
+  type Pos,
+  type Tile,
+} from "@colony-builder/shared";
 import alea from "alea";
-import { tuple } from "niall-utils/core";
+import { raise, tuple } from "niall-utils/core";
 import { memoize, typedToEntries } from "niall-utils/data";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import { fbm, seededNoise } from "./noise.ts";
 
@@ -26,7 +32,7 @@ const BLOCK_SIZE = 15;
 const MAX_CACHED = 4096;
 
 interface Site {
-  centre: Vector<2>;
+  centre: Pos;
   biome: Biome;
 }
 
@@ -41,15 +47,20 @@ const OFFSETS = [-2, -1, 0, 1, 2];
 const NEIGHBOURS = OFFSETS.flatMap(dy => OFFSETS.map(dx => tuple(dx, dy)));
 
 const nearestBiome = (moisture: number, fertility: number): Biome => {
-  const climate = Vector.create(moisture, fertility);
+  const climate: Pos = [moisture, fertility];
   const biomeCentres = typedToEntries(
     getDataConfig().generation.biomes.definitions
   );
-  return biomeCentres.reduce((best, entry) =>
-    climate.sqrDistTo(entry[1].centre) < climate.sqrDistTo(best[1].centre)
-      ? entry
-      : best
-  )[0];
+  const nearest = biomeCentres.reduce<{
+    item: (typeof biomeCentres)[number];
+    climateSqrDist: number;
+  } | null>((best, item) => {
+    const climateSqrDist = vector.sqrDistTo(climate, item[1].centre);
+    return best == null || climateSqrDist < best.climateSqrDist
+      ? { item, climateSqrDist }
+      : best;
+  }, null);
+  return nearest?.item[0] ?? raise(new Error("There are no biomes"));
 };
 
 export const createBiomeAt = (
@@ -74,7 +85,7 @@ export const createBiomeAt = (
         (cy + random()) * cellSize
       );
       return {
-        centre: Vector.create(...centre),
+        centre,
         biome: nearestBiome(
           fbm(moisture, ...centre, climateNoise),
           fbm(fertility, ...centre, climateNoise)
@@ -88,14 +99,15 @@ export const createBiomeAt = (
   const blockAt = memoize(
     (bx: number, by: number): Block => {
       // The bounds of everywhere the warp can move the block's tiles to.
-      const low = Vector.create(bx, by).multiply(BLOCK_SIZE).sub(warpStrength);
-      const high = low.copy().add(BLOCK_SIZE + 2 * warpStrength);
-      const corners = [
-        low,
-        high,
-        Vector.create(low.x(), high.y()),
-        Vector.create(high.x(), low.y()),
-      ];
+      const low = pipe(
+        [bx, by],
+        vector.multiply(BLOCK_SIZE),
+        vector.sub(warpStrength)
+      );
+      const high = vector.add(low, BLOCK_SIZE + 2 * warpStrength);
+      const [lowX, lowY] = low;
+      const [highX, highY] = high;
+      const corners: Pos[] = [low, high, [lowX, highY], [highX, lowY]];
 
       const cx = Math.floor((bx * BLOCK_SIZE) / cellSize);
       const cy = Math.floor((by * BLOCK_SIZE) / cellSize);
@@ -104,12 +116,12 @@ export const createBiomeAt = (
       // whose closest approach to them is further is never the nearest.
       const reach = Math.min(
         ...around.map(({ centre }) =>
-          Math.max(...corners.map(corner => centre.sqrDistTo(corner)))
+          Math.max(...corners.map(corner => vector.sqrDistTo(centre, corner)))
         )
       );
       const sites = around.filter(
         ({ centre }) =>
-          centre.sqrDistTo(centre.copy().clamp(low, high)) <= reach
+          vector.sqrDistTo(centre, vector.clamp(centre, low, high)) <= reach
       );
 
       const shared = sites[0]?.biome;
@@ -132,14 +144,14 @@ export const createBiomeAt = (
     // Well inside a biome, so there is no need to warp or search.
     if (block.biome != null) return block.biome;
 
-    const point = Vector.create(
+    const point: Pos = [
       x + fbm(warpX, x, y, warp) * warpStrength,
-      y + fbm(warpY, x, y, warp) * warpStrength
-    );
+      y + fbm(warpY, x, y, warp) * warpStrength,
+    ];
 
     // Each distance is worked out once, as this runs for many tiles.
     return block.sites
-      .map(({ centre, biome }) => tuple(point.sqrDistTo(centre), biome))
+      .map(({ centre, biome }) => tuple(vector.sqrDistTo(point, centre), biome))
       .reduce((best, site) => (site[0] < best[0] ? site : best))[1];
   };
 };

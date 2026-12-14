@@ -1,8 +1,9 @@
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { FACINGS } from "../geometry/facing.ts";
+import type { Pos } from "../geometry/pos.ts";
 import { createSite } from "../world/entity/create/site.ts";
 import { World } from "../world/index.ts";
 import { portsAt, portsOf, portsOfEntity } from "./ports.ts";
@@ -13,7 +14,7 @@ describe("portsOfEntity and portsAt", () => {
     const world = new World();
     const id = world.entities.spawn({
       type: "carpenter",
-      position: centre.copy(),
+      position: centre,
       bounds: defaultDataConfig.entities.bounds.carpenter,
       facing,
       process: IDLE_PROCESS,
@@ -31,7 +32,7 @@ describe("portsOfEntity and portsAt", () => {
 
   it("gives a site the ports of what it will be", () => {
     const world = new World();
-    const site = createSite(world, centre.copy(), {
+    const site = createSite(world, centre, {
       type: "carpenter",
       facing: "up",
     });
@@ -66,10 +67,10 @@ describe("portsOfEntity and portsAt", () => {
         facing
       );
 
-      expect(portsAt(world, ports.input.copy().add(0.2))).toEqual([
+      expect(portsAt(world, vector.add(ports.input, 0.2))).toEqual([
         { id, port: "input" },
       ]);
-      expect(portsAt(world, ports.output.copy().sub(0.2))).toEqual([
+      expect(portsAt(world, vector.sub(ports.output, 0.2))).toEqual([
         { id, port: "output" },
       ]);
     }
@@ -78,8 +79,8 @@ describe("portsOfEntity and portsAt", () => {
   it("finds nothing away from the ports", () => {
     const { world } = building("right");
     // Neither a belt nor an entity with no ports has any, beside the point.
-    const beside = centre.copy().add(1.5);
-    world.structures.addStructureAt(...beside.toArray(), {
+    const beside = vector.add(centre, 1.5);
+    world.structures.addStructureAt(beside, {
       type: "conveyor",
       data: {
         facing: "right",
@@ -88,46 +89,48 @@ describe("portsOfEntity and portsAt", () => {
     });
     world.entities.spawn({
       type: "item",
-      position: beside.copy(),
+      position: beside,
       bounds: defaultDataConfig.entities.bounds.item,
     });
     world.indexEntities();
 
-    expect(portsAt(world, centre.copy().add([0.5, 0.5]))).toEqual([]);
-    expect(portsAt(world, centre.copy().add(20))).toEqual([]);
+    expect(portsAt(world, vector.add(centre, [0.5, 0.5]))).toEqual([]);
+    expect(portsAt(world, vector.add(centre, 20))).toEqual([]);
   });
 });
 
 const bounds = { width: 2, height: 2 };
-const centre = Vector.create(10, 10);
+const centre: Pos = [10, 10];
 
 describe("portsOf", () => {
   it("puts the ports in the top row, in on the left and out on the right, facing right", () => {
     const { input, output } = portsOf(centre, bounds, "right");
 
-    expect(input.toArray()).toEqual([9.5, 9.5]);
-    expect(output.toArray()).toEqual([11.5, 9.5]);
+    expect(input).toEqual([9.5, 9.5]);
+    expect(output).toEqual([11.5, 9.5]);
   });
 
   it("puts the output port's tile outside the building, in the way it faces", () => {
     for (const facing of FACINGS) {
       const { output } = portsOf(centre, bounds, facing);
-      const outside = output.copy().sub(centre);
-      expect(Math.max(...outside.toArray().map(Math.abs))).toBe(1.5);
+      const outside = vector.sub(output, centre);
+      expect(Math.max(...outside.map(Math.abs))).toBe(1.5);
     }
   });
 
   it("turns the ports with the building", () => {
     const { input, output } = portsOf(centre, bounds, "down");
 
-    expect(input.toArray()).toEqual([10.5, 9.5]);
-    expect(output.toArray()).toEqual([10.5, 11.5]);
+    expect(input).toEqual([10.5, 9.5]);
+    expect(output).toEqual([10.5, 11.5]);
   });
 
   it("keeps the ports on a different tile each", () => {
     for (const facing of FACINGS) {
       const { input, output } = portsOf(centre, bounds, facing);
-      expect(input.copy().floor().equals(output.copy().floor())).toBe(false);
+      expect(vector.equals(vector.floor(input), vector.floor(output))).toBe(
+        false
+      );
     }
   });
 });

@@ -1,15 +1,15 @@
 import type {
   EntityId,
   Inventory,
+  Pos,
   Task,
   Time,
   World,
 } from "@colony-builder/shared";
-import type { Vector } from "vectyped/classes";
 
 export interface EntityParams {
   id: EntityId;
-  position: Vector<2>;
+  position: Pos;
   inventory: Inventory | undefined;
 }
 

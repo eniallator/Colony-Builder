@@ -1,5 +1,4 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { itemTypes, type Inventory } from "../../item/types.ts";
@@ -25,7 +24,7 @@ const speed = 1;
 const component = (overrides: Partial<Components> = {}): Components =>
   entityComponents({
     type: typeA,
-    position: Vector.create(1, 2),
+    position: [1, 2],
     ...overrides,
   });
 
@@ -68,7 +67,7 @@ describe("EntityStore", () => {
     it("removes one component and reports whether it existed", () => {
       const store = new EntityStore(new TileIndex());
       store.add(a, "speed", 1);
-      store.add(a, "position", Vector.zero(2));
+      store.add(a, "position", [0, 0]);
 
       expect(store.delete(a, "speed")).toBe(true);
       expect(store.delete(a, "speed")).toBe(false);
@@ -81,9 +80,9 @@ describe("EntityStore", () => {
     it("returns entities that have every requested component", () => {
       const store = new EntityStore(new TileIndex());
       store.add(a, "speed", 1);
-      store.add(a, "position", Vector.zero(2));
+      store.add(a, "position", [0, 0]);
       store.add(b, "speed", 1);
-      store.add(c, "position", Vector.zero(2));
+      store.add(c, "position", [0, 0]);
 
       expect(store.query("speed")).toEqual([a, b]);
       expect(store.query("speed", "position")).toEqual([a]);
@@ -97,9 +96,9 @@ describe("EntityStore", () => {
   describe("ids", () => {
     it("iterates the entities that have a position", () => {
       const store = new EntityStore(new TileIndex());
-      store.add(a, "position", Vector.zero(2));
+      store.add(a, "position", [0, 0]);
       store.add(b, "speed", 1);
-      store.add(c, "position", Vector.zero(2));
+      store.add(c, "position", [0, 0]);
 
       expect([...store.ids]).toEqual([a, c]);
     });
@@ -126,10 +125,10 @@ describe("EntityStore", () => {
     it("adds the given components", () => {
       const store = new EntityStore(new TileIndex());
 
-      const id = store.spawn({ speed: 3, position: Vector.create(1, 2) });
+      const id = store.spawn({ speed: 3, position: [1, 2] });
 
       expect(store.get(id, "speed")).toBe(3);
-      expect(store.get(id, "position").toArray()).toEqual([1, 2]);
+      expect(store.get(id, "position")).toEqual([1, 2]);
     });
 
     it("skips components that are undefined", () => {
@@ -152,8 +151,8 @@ describe("EntityStore", () => {
   describe("despawn", () => {
     it("removes every component of the entity only", () => {
       const store = new EntityStore(new TileIndex());
-      const gone = store.spawn({ speed: 1, position: Vector.zero(2) });
-      const kept = store.spawn({ speed: 1, position: Vector.zero(2) });
+      const gone = store.spawn({ speed: 1, position: [0, 0] });
+      const kept = store.spawn({ speed: 1, position: [0, 0] });
 
       store.despawn(gone);
 
@@ -292,7 +291,7 @@ describe("EntityStore", () => {
           [
             a,
             component({
-              destination: Vector.create(7, 8),
+              destination: [7, 8],
               speed,
             }),
           ],
@@ -300,7 +299,7 @@ describe("EntityStore", () => {
             b,
             component({
               type: typeB,
-              position: Vector.create(3, 4),
+              position: [3, 4],
               conveyable: true,
             }),
           ]
@@ -308,12 +307,12 @@ describe("EntityStore", () => {
       );
 
       expect(store.get(a, "type")).toBe(typeA);
-      expect(store.get(a, "position").toArray()).toEqual([1, 2]);
-      expect(store.get(a, "destination").toArray()).toEqual([7, 8]);
+      expect(store.get(a, "position")).toEqual([1, 2]);
+      expect(store.get(a, "destination")).toEqual([7, 8]);
       expect(store.get(a, "speed")).toBe(speed);
       expect(store.optGet(a, "conveyable")).toBeUndefined();
       expect(store.get(b, "type")).toBe(typeB);
-      expect(store.get(b, "position").toArray()).toEqual([3, 4]);
+      expect(store.get(b, "position")).toEqual([3, 4]);
       expect(store.get(b, "conveyable")).toBe(true);
       expect(store.optGet(b, "speed")).toBeUndefined();
     });
@@ -322,11 +321,9 @@ describe("EntityStore", () => {
       const store = new EntityStore(new TileIndex());
       store.applySnapshot(snapshotOf([a, component()]));
 
-      store.applySnapshot(
-        snapshotOf([a, component({ position: Vector.create(9, 9) })])
-      );
+      store.applySnapshot(snapshotOf([a, component({ position: [9, 9] })]));
 
-      expect(store.get(a, "position").toArray()).toEqual([9, 9]);
+      expect(store.get(a, "position")).toEqual([9, 9]);
     });
 
     // A snapshot only holds the entities that changed, so it never removes any.
@@ -338,7 +335,7 @@ describe("EntityStore", () => {
           [
             b,
             component({
-              destination: Vector.create(7, 8),
+              destination: [7, 8],
               speed,
               conveyable: true,
             }),
@@ -350,7 +347,7 @@ describe("EntityStore", () => {
 
       expect(store.query("position")).toEqual([a, b]);
       expect(store.get(b, "type")).toBe(typeA);
-      expect(store.get(b, "destination").toArray()).toEqual([7, 8]);
+      expect(store.get(b, "destination")).toEqual([7, 8]);
       expect(store.get(b, "speed")).toBe(speed);
       expect(store.get(b, "conveyable")).toBe(true);
     });
@@ -371,7 +368,7 @@ describe("EntityStore", () => {
             [
               a,
               component({
-                destination: Vector.create(7, 8),
+                destination: [7, 8],
                 speed,
               }),
             ],
@@ -394,11 +391,11 @@ describe("EntityStore", () => {
         const store = populated();
 
         store.applySnapshot(
-          snapshotOf([a, component({ destination: Vector.create(7, 8) })])
+          snapshotOf([a, component({ destination: [7, 8] })])
         );
 
         expect(store.query("speed")).toEqual([]);
-        expect(store.get(a, "destination").toArray()).toEqual([7, 8]);
+        expect(store.get(a, "destination")).toEqual([7, 8]);
       });
 
       it("clears a conveyable the snapshot no longer has", () => {

@@ -5,10 +5,10 @@ import {
   tileToId,
   unsafeRegionPos,
   World,
+  type Pos,
   type Tile,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientSystemContext } from "../../../system.ts";
@@ -39,18 +39,18 @@ const worldOf = (...changes: [x: number, y: number, tile: Tile][]) => {
     )
   );
   for (const [x, y, tile] of changes) {
-    world.terrain.addTile(x, y, tileToId(tile));
+    world.terrain.addTile([x, y], tileToId(tile));
   }
   return world;
 };
 
 // The camera is on the middle of the region, so at the zooms below the canvas
 // shows all of it (2px per tile) or a part of it (8px per tile).
-const regionCentre = Vector.create(
+const regionCentre: Pos = [
   defaultDataConfig.world.regionSideLength / 2,
-  defaultDataConfig.world.regionSideLength / 2
-);
-const camera = (zoom: number) => ({ center: regionCentre.copy(), zoom });
+  defaultDataConfig.world.regionSideLength / 2,
+];
+const camera = (zoom: number) => ({ center: regionCentre, zoom });
 
 const rectsOf = (shape: unknown) =>
   shape instanceof FakePath ? shape.rects : raise(new Error("Not a path"));

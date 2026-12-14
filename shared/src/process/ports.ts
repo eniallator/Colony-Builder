@@ -1,17 +1,19 @@
 import { typedKeys } from "niall-utils/data";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import type { Bounds } from "../geometry/bounds/types.ts";
 import { facingToVec, turnsOf, type Facing } from "../geometry/facing.ts";
+import type { Pos } from "../geometry/pos.ts";
 import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 
 /** Where a building's belts meet it, as the centres of the tiles they use. */
 export interface Ports {
   /** The tile items are taken in from. */
-  input: Vector<2>;
+  input: Pos;
   /** The tile just outside the building, which items are put down on. */
-  output: Vector<2>;
+  output: Pos;
 }
 
 /**
@@ -19,22 +21,24 @@ export interface Ports {
  * the top row, in on the left and out on the right, and they turn with it.
  */
 export const portsOf = (
-  position: Vector<2>,
+  position: Pos,
   { width, height }: Bounds,
   facing: Facing
 ): Ports => {
   // A clockwise quarter turn about the centre takes (x, y) to (-y, x).
-  const turn = (offset: Vector<2>) => {
+  const turn = (offset: Pos): Pos => {
     let turned = offset;
     for (let i = 0; i < turnsOf(facing); i++) {
-      turned = Vector.create(-turned.y(), turned.x());
+      const [x, y] = turned;
+      turned = [-y, x];
     }
-    return turned.add(position);
+    return vector.add(turned, position);
   };
 
   return {
-    input: turn(Vector.create(0.5 - width / 2, 0.5 - height / 2)),
-    output: turn(Vector.create(width / 2 - 0.5, 0.5 - height / 2)).add(
+    input: turn([0.5 - width / 2, 0.5 - height / 2]),
+    output: vector.add(
+      turn([width / 2 - 0.5, 0.5 - height / 2]),
       facingToVec[facing]
     ),
   };
@@ -60,9 +64,9 @@ export const portsOfEntity = (
 /** Every port whose tile `point` is on, and the processor it belongs to. */
 export const portsAt = (
   world: World,
-  point: Vector<2>
+  point: Pos
 ): { id: EntityId; port: keyof Ports }[] => {
-  const tile = point.copy().floor();
+  const tile = vector.floor(point);
   // Wide enough to reach a processor standing beside a port outside it.
   return world.lookup
     .overlapping(point, { width: 3, height: 3 })
@@ -72,7 +76,9 @@ export const portsAt = (
       return ports == null
         ? []
         : typedKeys(ports)
-            .filter(port => ports[port].copy().floor().equals(tile))
+            .filter(port =>
+              pipe(ports[port], vector.floor, vector.equals(tile))
+            )
             .map(port => ({ id: occupant.id, port }));
     });
 };

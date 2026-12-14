@@ -1,8 +1,9 @@
 import { typedKeys } from "niall-utils/data";
-import { mapFilter } from "niall-utils/functional";
-import { Vector } from "vectyped/classes";
+import { mapFilter, pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../config/index.ts";
+import type { Pos } from "../geometry/pos.ts";
 import { createItem, type EntityId, type World } from "../world/index.ts";
 import type { Inventory, Item, ItemType } from "./types.ts";
 
@@ -30,15 +31,17 @@ export const takeFromInventory = (
 
 export const dropItem = (
   item: Item,
-  position: Vector<2>,
+  position: Pos,
   world: World,
   droppedBy: EntityId
 ): void => {
   const { dropJitterRadius } = getDataConfig().items;
-  const dropPos = Vector.create(Math.random(), Math.random())
-    .sub(0.5)
-    .multiply(2 * dropJitterRadius)
-    .add(position);
+  const dropPos = pipe(
+    [Math.random(), Math.random()],
+    vector.sub(0.5),
+    vector.multiply(2 * dropJitterRadius),
+    vector.add(position)
+  );
   createItem(world, item, dropPos, droppedBy);
 };
 
@@ -81,7 +84,7 @@ export const moveItems = (
 
 export const dropInventory = (
   inventory: Inventory,
-  position: Vector<2>,
+  position: Pos,
   world: World,
   droppedBy: EntityId,
   items?: Item[]

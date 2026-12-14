@@ -11,6 +11,7 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
+import { vector } from "vectyped/functional";
 
 import type { PointerDetails } from "./clickable.ts";
 
@@ -32,7 +33,7 @@ export const gatherableAt = (
   const { drops, localisation } = getDataConfig();
   if (target == null) {
     if (worldPos == null) return null;
-    const tile = world.terrain.optTileAt(...worldPos.toArray());
+    const tile = world.terrain.optTileAt(worldPos);
     return tile != null && drops.tiles.has(tile)
       ? {
           title: localisation.tiles[tile],
@@ -84,7 +85,7 @@ export const pickedTask = (
     case "dropInventory":
       // This task's target is a tile.
       return worldPos != null
-        ? { type: "dropInventory", target: worldPos.copy().floor() }
+        ? { type: "dropInventory", target: vector.floor(worldPos) }
         : null;
 
     case "placeItem": {

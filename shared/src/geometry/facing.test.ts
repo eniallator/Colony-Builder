@@ -1,5 +1,6 @@
 import { raise } from "niall-utils/core";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,18 +14,19 @@ import {
 } from "./facing.ts";
 
 const perpendicularTo = (facing: Facing) =>
-  FACINGS.find(other => facingToVec[other].dot(facingToVec[facing]) === 0) ??
-  raise(new Error("No perpendicular facing"));
+  FACINGS.find(
+    other => vector.dot(facingToVec[other], facingToVec[facing]) === 0
+  ) ?? raise(new Error("No perpendicular facing"));
 
 describe("facingToVec", () => {
   it.each(FACINGS)("is a unit vector along an axis for %s", facing => {
-    const [x, y] = facingToVec[facing].toArray();
+    const [x, y] = facingToVec[facing];
 
     expect(Math.abs(x) + Math.abs(y)).toBe(1);
   });
 
   it("is different for every facing", () => {
-    const keys = FACINGS.map(facing => facingToVec[facing].toArray().join());
+    const keys = FACINGS.map(facing => facingToVec[facing].join());
 
     expect(new Set(keys).size).toBe(FACINGS.length);
   });
@@ -33,27 +35,27 @@ describe("facingToVec", () => {
 describe("facingOf", () => {
   it.each(FACINGS)("recovers %s whatever the vector's length", facing => {
     for (const length of [0.001, 0.4, 1, 250]) {
-      expect(facingOf(facingToVec[facing].copy().multiply(length))).toBe(
+      expect(facingOf(vector.multiply(facingToVec[facing], length))).toBe(
         facing
       );
     }
   });
 
   it.each(FACINGS)("recovers %s from a vector leaning off its axis", facing => {
-    const lean = facingToVec[perpendicularTo(facing)].copy().multiply(0.5);
+    const lean = vector.multiply(facingToVec[perpendicularTo(facing)], 0.5);
 
-    expect(facingOf(facingToVec[facing].copy().add(lean))).toBe(facing);
+    expect(facingOf(vector.add(facingToVec[facing], lean))).toBe(facing);
   });
 
   it("is undefined for a zero vector", () => {
-    expect(facingOf(Vector.zero(2))).toBeUndefined();
+    expect(facingOf([0, 0])).toBeUndefined();
   });
 
   describe("at 45 degrees", () => {
     // Every diagonal: a facing paired with a facing perpendicular to it.
     const DIAGONALS = FACINGS.flatMap(first =>
       FACINGS.filter(
-        second => facingToVec[first].dot(facingToVec[second]) === 0
+        second => vector.dot(facingToVec[first], facingToVec[second]) === 0
       ).map((second): [Facing, Facing] => [first, second])
     );
     // Whole and fractional lengths, where rounding lands differently.
@@ -61,7 +63,11 @@ describe("facingOf", () => {
       length => [length, length * 0.37]
     );
     const diagonal = (first: Facing, second: Facing, length = 1) =>
-      facingToVec[first].copy().add(facingToVec[second]).multiply(length);
+      pipe(
+        facingToVec[first],
+        vector.add(facingToVec[second]),
+        vector.multiply(length)
+      );
 
     it.each(DIAGONALS)(
       "gives an exact diagonal between %s and %s to the earlier facing",
@@ -84,16 +90,18 @@ describe("facingOf", () => {
         const lean = 1.001;
 
         const wrong = LENGTHS.filter(length => {
-          const towardsFirst = facingToVec[first]
-            .copy()
-            .multiply(lean)
-            .add(facingToVec[second])
-            .multiply(length);
-          const towardsSecond = facingToVec[second]
-            .copy()
-            .multiply(lean)
-            .add(facingToVec[first])
-            .multiply(length);
+          const towardsFirst = pipe(
+            facingToVec[first],
+            vector.multiply(lean),
+            vector.add(facingToVec[second]),
+            vector.multiply(length)
+          );
+          const towardsSecond = pipe(
+            facingToVec[second],
+            vector.multiply(lean),
+            vector.add(facingToVec[first]),
+            vector.multiply(length)
+          );
 
           return (
             facingOf(towardsFirst) !== first ||

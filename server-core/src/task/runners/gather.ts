@@ -8,7 +8,8 @@ import {
   type GatherStructure,
   type GatherTile,
 } from "@colony-builder/shared";
-import { Vector } from "vectyped/classes";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import {
   approach,
@@ -24,11 +25,11 @@ import type { TaskRunner } from "../types.ts";
 export const gatherTileTask: TaskRunner<GatherTile> = ctx => {
   const { entity, task, world, time } = ctx;
   // The target is wherever the tile was clicked.
-  const centre = centreOf(task.target.copy().floor());
+  const centre = pipe(task.target, vector.floor, centreOf);
   const inRange = approach(world, entity, centre);
 
   const result = tickTimer(task, inRange, time.now);
-  const targetTile = world.terrain.optTileAt(task.target.x(), task.target.y());
+  const targetTile = world.terrain.optTileAt(task.target);
   const drop =
     targetTile != null ? getDataConfig().drops.tiles.get(targetTile) : null;
 
@@ -48,7 +49,7 @@ export const gatherStructureTask: TaskRunner<GatherStructure> = ctx => {
   );
   if (structure == null) return { done: true };
 
-  const position = Vector.create(...structure.worldPos);
+  const position = structure.worldPos;
   const inRange = approach(world, entity, position);
 
   const result = tickTimer(task, inRange, time.now);
@@ -75,7 +76,8 @@ export const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
   const inRange = isInRange(entity, targetPos);
   if (
     !inRange &&
-    (srcDest == null || srcDest.sqrDistTo(targetPos) > tasks.radius ** 2)
+    (srcDest == null ||
+      vector.sqrDistTo(srcDest, targetPos) > tasks.radius ** 2)
   ) {
     world.entities.add(
       entity.id,

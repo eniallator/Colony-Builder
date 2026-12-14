@@ -1,4 +1,3 @@
-import { Vector } from "vectyped/classes";
 import { describe, expect, it } from "vitest";
 
 import { World } from "../../world/index.ts";
@@ -12,8 +11,8 @@ const spawnMover = (
   speed: number
 ) =>
   world.entities.spawn({
-    position: Vector.create(...position),
-    destination: Vector.create(...destination),
+    position: position,
+    destination: destination,
     speed,
   });
 
@@ -24,7 +23,7 @@ describe("selfMovementSystem", () => {
 
     selfMovementSystem({ world, time: timeStep(1.5) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([3, 0]);
+    expect(world.entities.get(id, "position")).toEqual([3, 0]);
     expect(world.entities.optGet(id, "destination")).toBeDefined();
   });
 
@@ -34,7 +33,7 @@ describe("selfMovementSystem", () => {
 
     selfMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([3, 4]);
+    expect(world.entities.get(id, "position")).toEqual([3, 4]);
   });
 
   it("snaps to the destination and clears it when within reach", () => {
@@ -43,7 +42,7 @@ describe("selfMovementSystem", () => {
 
     selfMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([1, 0]);
+    expect(world.entities.get(id, "position")).toEqual([1, 0]);
     expect(world.entities.optGet(id, "destination")).toBeUndefined();
   });
 
@@ -53,7 +52,7 @@ describe("selfMovementSystem", () => {
 
     selfMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([2, 0]);
+    expect(world.entities.get(id, "position")).toEqual([2, 0]);
     expect(world.entities.optGet(id, "destination")).toBeUndefined();
   });
 
@@ -64,25 +63,23 @@ describe("selfMovementSystem", () => {
     selfMovementSystem({ world, time: timeStep(10) });
     selfMovementSystem({ world, time: timeStep(10) });
 
-    expect(world.entities.get(id, "position").toArray()).toEqual([10, 0]);
+    expect(world.entities.get(id, "position")).toEqual([10, 0]);
   });
 
   it("ignores entities without a destination or speed", () => {
     const world = new World();
     const noDestination = world.entities.spawn({
-      position: Vector.create(1, 1),
+      position: [1, 1],
       speed: 5,
     });
     const noSpeed = world.entities.spawn({
-      position: Vector.create(1, 1),
-      destination: Vector.create(9, 9),
+      position: [1, 1],
+      destination: [9, 9],
     });
 
     selfMovementSystem({ world, time: timeStep(1) });
 
-    expect(world.entities.get(noDestination, "position").toArray()).toEqual([
-      1, 1,
-    ]);
-    expect(world.entities.get(noSpeed, "position").toArray()).toEqual([1, 1]);
+    expect(world.entities.get(noDestination, "position")).toEqual([1, 1]);
+    expect(world.entities.get(noSpeed, "position")).toEqual([1, 1]);
   });
 });

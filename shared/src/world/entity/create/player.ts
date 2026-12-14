@@ -1,14 +1,10 @@
-import { Vector } from "vectyped/classes";
-
 import { getDataConfig } from "../../../config/index.ts";
+import type { Pos } from "../../../geometry/pos.ts";
 import { unsafeTaskId } from "../../../task/types.ts";
 import type { World } from "../../index.ts";
 import type { EntityId } from "../types.ts";
 
-export const createPlayer = (
-  world: World,
-  position: Vector<2> = Vector.zero(2)
-): EntityId =>
+export const createPlayer = (world: World, position: Pos = [0, 0]): EntityId =>
   world.entities.spawn({
     type: "player",
     position,

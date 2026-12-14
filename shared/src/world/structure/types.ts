@@ -16,6 +16,7 @@ import {
 } from "../../encoding/index.ts";
 import type { Bounds } from "../../geometry/bounds/index.ts";
 import { encFacing } from "../../geometry/facing.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import { encRegionId } from "../space/region.ts";
 import { encSubTileId } from "../space/sub-tile.ts";
 
@@ -89,6 +90,6 @@ export type RegionStructures = EncodableType<typeof encRegionStructures>;
 
 export type Structure = StructureData & {
   /** Its centre. */
-  worldPos: [x: number, y: number];
+  worldPos: Pos;
   bounds: Bounds;
 };
