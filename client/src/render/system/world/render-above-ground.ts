@@ -12,7 +12,7 @@ import { vector } from "vectyped/functional";
 import type { ClickableTarget } from "../../../input/clickable.ts";
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
-import { screenOrigin } from "../../camera.ts";
+import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
@@ -59,7 +59,7 @@ export const renderAboveGround: ClientSystem = ({
   // Work is timed by the server's clock.
   const serverNow = time.now + serverOffset;
   const { regionSideLength } = getDataConfig().world;
-  const pxPerTile = 2 ** camera.zoom;
+  const pxPerTile = pxPerTileOf(camera);
   const origin = screenOrigin(canvas, camera);
   const painter: Painter = {
     ctx,

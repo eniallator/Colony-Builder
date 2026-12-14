@@ -45,6 +45,7 @@
   "scripts": {
     "build": "pnpm --filter @colony-builder/client build",
     "watch": "pnpm -r --parallel run watch",
+    "start": "pnpm -r --parallel run start",
     "client": "pnpm --filter @colony-builder/client run",
     "server-core": "pnpm --filter @colony-builder/server-core run",
     "server-node": "pnpm --filter @colony-builder/server-node run",

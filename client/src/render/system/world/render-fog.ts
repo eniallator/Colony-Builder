@@ -18,7 +18,7 @@ import { vector } from "vectyped/functional";
 import type { ClientSystem } from "../../../system.ts";
 import { artPxOf } from "../../../ui/ui-textures.ts";
 import { getAtlas, type Atlas, type AtlasSprite } from "../../atlas.ts";
-import { screenOrigin } from "../../camera.ts";
+import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { patternFor, usesTextures } from "../../sprites/sprite.ts";
 
 const FOG = "fog";
@@ -87,7 +87,7 @@ export const renderFogBackdrop: ClientSystem = ({ canvas, camera }) => {
   const fog = atlas?.sprites.get(FOG);
   if (fog == null) return;
 
-  const pxPerTile = 2 ** camera.zoom;
+  const pxPerTile = pxPerTileOf(camera);
   const [originX, originY] = screenOrigin(canvas, camera);
   const isTextured = usesTextures(pxPerTile);
   // Zoomed out too far for textures, the fog is a map of cloud a pixel a tile.
@@ -224,7 +224,7 @@ export const renderFogEdge: ClientSystem = ({ canvas, ctx, camera, world }) => {
 
   syncEdges(world, state, kit);
 
-  const pxPerTile = 2 ** camera.zoom;
+  const pxPerTile = pxPerTileOf(camera);
   const origin = screenOrigin(canvas, camera);
   // The tiles on the canvas, which are the only ones drawn.
   const first = pipe(origin, vector.divide(-pxPerTile), vector.floor);

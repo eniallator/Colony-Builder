@@ -118,7 +118,7 @@ describe("messageHandler", () => {
       expect(loadedOf(state, other)).toEqual([origin, east]);
     });
 
-    it("throws for a player that is not connected", () => {
+    it("ignores a player that is not connected", () => {
       const world = new World();
       const player = createPlayer(world);
 
@@ -127,7 +127,7 @@ describe("messageHandler", () => {
           type: "unload",
           ids: [origin],
         });
-      }).toThrow(`Player ${player} not found`);
+      }).not.toThrow();
     });
   });
 
@@ -195,7 +195,7 @@ describe("messageHandler", () => {
       expect(loadedEntitiesOf(state, other)).toEqual([first, second]);
     });
 
-    it("throws for a player that is not connected", () => {
+    it("ignores a player that is not connected", () => {
       const world = new World();
       const player = createPlayer(world);
 
@@ -204,7 +204,7 @@ describe("messageHandler", () => {
           type: "unloadEntities",
           ids: [first],
         });
-      }).toThrow(`Player ${player} not found`);
+      }).not.toThrow();
     });
   });
 

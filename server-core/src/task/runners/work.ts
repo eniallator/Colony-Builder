@@ -10,9 +10,12 @@ import {
   type WorkProcess,
 } from "@colony-builder/shared";
 
-import { handleProcessAction } from "../../process/actionHandler.ts";
-import { finishDismantling } from "../../process/dismantle.ts";
-import { pacedBy, workDurationOf } from "../../process/pace.ts";
+import {
+  finishDismantling,
+  handleProcessAction,
+  pacedBy,
+  workDurationOf,
+} from "../../process/index.ts";
 import { approach } from "../helpers.ts";
 import type { TaskRunner } from "../types.ts";
 

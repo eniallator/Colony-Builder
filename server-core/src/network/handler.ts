@@ -1,5 +1,5 @@
 import type { ClientMessage, EntityId } from "@colony-builder/shared";
-import { checkExhausted, raise } from "niall-utils/core";
+import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";
 import { handleTaskAction } from "../task/index.ts";
@@ -12,9 +12,9 @@ export const messageHandler = (
   switch (message.type) {
     case "unload":
     case "unloadEntities": {
-      const playerState =
-        state.players.get(playerId) ??
-        raise(new Error(`Player ${playerId} not found`));
+      // A player who has gone has nothing to unload.
+      const playerState = state.players.get(playerId);
+      if (playerState == null) break;
       const ids = new Set<bigint | number>(message.ids);
 
       if (message.type === "unload") {

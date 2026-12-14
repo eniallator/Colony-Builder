@@ -43,6 +43,8 @@ interface Block {
   biome: Biome | undefined;
 }
 
+// The cells searched for a block's nearest site. They only reach it while the
+// cell size is well above the block size and the warp.
 const OFFSETS = [-2, -1, 0, 1, 2];
 const NEIGHBOURS = OFFSETS.flatMap(dy => OFFSETS.map(dx => tuple(dx, dy)));
 

@@ -5,6 +5,7 @@ import {
   SOCKET_PORT,
   type Time,
 } from "@colony-builder/shared";
+import { attempt } from "niall-utils/core";
 import { WebSocketServer } from "ws";
 
 /** The most bytes a client may send in one message. */
@@ -39,8 +40,18 @@ server.on("connection", socket => {
   });
 
   socket.on("message", data => {
-    session.receive(
-      Array.isArray(data) ? Buffer.concat(data) : new Uint8Array(data)
+    // One client's bad message must not end the server.
+    attempt(
+      () => {
+        session.receive(
+          Array.isArray(data) ? Buffer.concat(data) : new Uint8Array(data)
+        );
+      },
+      error => {
+        console.error(error);
+        // 1011 is "internal error".
+        socket.close(1011, "Could not handle message");
+      }
     );
   });
 

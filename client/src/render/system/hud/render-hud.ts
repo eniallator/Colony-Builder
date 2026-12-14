@@ -26,7 +26,7 @@ import { openDialog, type Dialog } from "../../../ui/dialog/dialog.ts";
 import type { Stateful } from "../../../ui/types.ts";
 import { paintUiTextures } from "../../../ui/ui-textures.ts";
 import { getAtlas } from "../../atlas.ts";
-import { toCanvasCoords, type Camera } from "../../camera.ts";
+import { pxPerTileOf, toCanvasCoords, type Camera } from "../../camera.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import { spriteRect } from "../painter.ts";
 import { hidePickingHud, renderPickingHud } from "./picking-hud.ts";
@@ -125,7 +125,7 @@ const isOnScreen = (
     return vector.inBounds(foot, [canvas.width, canvas.height], 0);
   }
 
-  const pxPerTile = 2 ** camera.zoom;
+  const pxPerTile = pxPerTileOf(camera);
   const { topLeft, dimensions } = spriteRect(
     { atlas, textured: usesTextures(pxPerTile) },
     sprite,

@@ -17,22 +17,15 @@
     "vectyped": "^2.0.1"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.7",
-    "@babel/preset-env": "^8.1.5",
-    "@babel/preset-typescript": "^8.1.5",
-    "babel-loader": "^10.1.1",
-    "browser-sync": "^3.0.4",
-    "browser-sync-webpack-plugin": "^2.4.0",
     "jsdom": "^31.2.0",
-    "terser-webpack-plugin": "^5.6.1",
-    "webpack": "^5.113.0",
-    "webpack-cli": "^7.3.3"
+    "vite": "^8.4.2"
   },
   "scripts": {
-    "build": "webpack --mode production",
+    "build": "vite build",
     "findissues": "pnpm typecheck && pnpm lint",
-    "lint": "oxlint -c ../.oxlintrc.json src worker testing",
-    "typecheck": "tsc -p tsconfig.src.json && tsc -p tsconfig.worker.json",
-    "watch": "webpack --watch"
+    "lint": "oxlint -c ../.oxlintrc.json src worker testing vite.config.ts",
+    "start": "vite preview",
+    "typecheck": "tsc -p tsconfig.config.json && tsc -p tsconfig.src.json && tsc -p tsconfig.worker.json",
+    "watch": "vite build --watch --mode development"
   }
 }

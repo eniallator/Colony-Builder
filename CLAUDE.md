@@ -4,7 +4,7 @@ Colony builder. TypeScript, webpack, pnpm.
 
 ## Commands
 
-`pnpm findissues` (typecheck + oxlint + prettier check), `pnpm test` (vitest), `pnpm build`, `pnpm watch`, `pnpm lib-docs` (see below), `pnpm atlas` / `pnpm atlas:check` (textures, see below). Don't start the watcher or dev server; ask the user to run it.
+`pnpm findissues` (typecheck + oxlint + prettier check), `pnpm test` (vitest), `pnpm build`, `pnpm watch`, `pnpm start`, `pnpm lib-docs` (see below), `pnpm atlas` / `pnpm atlas:check` (textures, see below). Don't start the watcher, `pnpm start` or any server; ask the user to run it.
 
 ## Code style
 
@@ -86,5 +86,5 @@ Lightweight profiling of methods and functions. Use it when asked about performa
 - Tests: vitest with jsdom. Put `*.test.ts` next to the code.
 - Tests hardcode a specific value (a tile, structure type, item id, constant, number) only when that value is what the test is about. Otherwise use the least-coupled value that makes the test work, e.g. an exported constant instead of its number, so changing game content doesn't break unrelated tests. Prefer dummy data and structures built for the test over real game content.
 - Where a test needs a value with some property, select it by that property, never by its position, so that any match is valid.
-- Build: webpack + babel (`@babel/preset-typescript`), terser for minification, browser-sync for `pnpm watch`.
+- Build: vite (`client/vite.config.ts`) builds `client/src` to `client/public/bundle.js` and the game worker to `game-worker.js`, beside the static `index.html`. The target comes from `browserslist` in the root `package.json`. `pnpm watch` rebuilds on change; `pnpm start` runs `vite preview` over `client/public` and the game server, and `pnpm start --host` opens the page to the network.
 - Node >= 25.4 (TypeScript 7, native type stripping for `node src/...ts`).

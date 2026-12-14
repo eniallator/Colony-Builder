@@ -25,11 +25,7 @@ addListener(getElement("#fullscreen-btn"), "click", () => {
 
 const ctx =
   canvas.getContext("2d") ??
-  raise(
-    new Error(
-      `Could not get a 2D rendering context for element ${JSON.stringify(canvas)}`
-    )
-  );
+  raise(new Error(`Could not get a 2D rendering context for #${canvas.id}`));
 
 const now = Date.now() / 1000;
 const appCtx: AppContext = {

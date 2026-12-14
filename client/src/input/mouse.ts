@@ -48,7 +48,10 @@ export class Mouse {
       if (evtPos != null) this._pos = [evtPos.clientX, evtPos.clientY];
 
       const { width, height } = element.getBoundingClientRect();
-      this._relativePos = pipe(this._pos, vector.divide([width, height]));
+      // A hidden element has no size to be relative to.
+      if (width > 0 && height > 0) {
+        this._relativePos = pipe(this._pos, vector.divide([width, height]));
+      }
     };
     const onChange = (cb: MouseCallback) => (evt: MouseEvent | TouchEvent) => {
       track(evt);

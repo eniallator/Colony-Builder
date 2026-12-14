@@ -93,25 +93,23 @@ export const gatherEntityTask: TaskRunner<GatherEntity> = ctx => {
     targetType != null ? getDataConfig().drops.entities.get(targetType) : null;
 
   if (result.done) {
-    if (drop != null) {
-      collect(entity, targetPos, world, into => {
-        addItemToInventory(into, rollDrop(drop));
-        // Whatever it was holding comes with it.
-        const held = world.entities.optGet(task.id, "inventory");
-        if (held != null) {
-          moveItems(held, into);
-          // What there is no room for is left on the ground.
-          dropInventory(held, targetPos, world, entity.id);
+    collect(entity, targetPos, world, into => {
+      if (drop != null) addItemToInventory(into, rollDrop(drop));
+      // Whatever it was holding comes with it.
+      const held = world.entities.optGet(task.id, "inventory");
+      if (held != null) {
+        moveItems(held, into);
+        // What there is no room for is left on the ground.
+        dropInventory(held, targetPos, world, entity.id);
+      }
+      // So does the work under way on it.
+      const process = world.entities.optGet(task.id, "process");
+      if (process?.type === "active") {
+        for (const item of getRecipe(process.recipe).inputs) {
+          addItemToInventory(into, item);
         }
-        // So does the work under way on it.
-        const process = world.entities.optGet(task.id, "process");
-        if (process?.type === "active") {
-          for (const item of getRecipe(process.recipe).inputs) {
-            addItemToInventory(into, item);
-          }
-        }
-      });
-    }
+      }
+    });
     world.entities.despawn(task.id);
   }
   return result;

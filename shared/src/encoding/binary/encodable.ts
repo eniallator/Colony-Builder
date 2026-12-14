@@ -235,7 +235,7 @@ export const encSetOf = <const T extends CodecValue>(
 export const encFixedArrayOf = <const T extends CodecValue>(
   inner: BinaryEncodable<T>,
   fixedLength: number
-) => {
+): BinaryEncodable<T[]> => {
   const isItems = isArrayOf(inner.guard);
 
   return binaryEncodable(

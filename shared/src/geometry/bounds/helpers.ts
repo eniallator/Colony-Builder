@@ -5,7 +5,7 @@ import { vector } from "vectyped/functional";
 import type { Pos } from "../pos.ts";
 import type { Bounds } from "./types.ts";
 
-export const TILE_BOUNDS: Bounds = { width: 1, height: 1 };
+export const TILE_BOUNDS: Readonly<Bounds> = { width: 1, height: 1 };
 
 /** The top left corner of `bounds` centred on `position`. */
 export const posToCornerPos = (position: Pos, { width, height }: Bounds): Pos =>

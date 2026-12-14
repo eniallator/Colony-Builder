@@ -19,7 +19,7 @@ import type { ClientSystemContext } from "../../../system.ts";
 import { openDialog } from "../../../ui/dialog/dialog.ts";
 import { setText } from "../../../ui/widgets/rows.ts";
 import { getAtlas } from "../../atlas.ts";
-import { screenOrigin } from "../../camera.ts";
+import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import { paintSprite, paintWithShadow, type Painter } from "../painter.ts";
@@ -103,6 +103,7 @@ export const renderPickingHud = (
       ...picked,
       facing: turnedFacing(picked.facing ?? "right"),
     });
+    return;
   }
 
   const alert = getElement("#alert");
@@ -134,7 +135,7 @@ export const renderPickingHud = (
     return;
   }
 
-  const pxPerTile = 2 ** camera.zoom;
+  const pxPerTile = pxPerTileOf(camera);
   const footOf = (pos: Pos) =>
     pipe(
       pos,

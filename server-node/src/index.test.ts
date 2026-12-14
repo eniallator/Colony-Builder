@@ -234,4 +234,21 @@ describe("client messages", () => {
 
     expect(playerX(socket)).toBeGreaterThan(0);
   });
+
+  it("closes the socket of a message it cannot handle, and carries on", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const server = await load();
+    const bad = connect(server);
+    const good = connect(server);
+
+    // Not a buffer of any kind, so reading it throws.
+    bad.emit("message", Symbol("unreadable"));
+    tick();
+
+    expect(log).toHaveBeenCalledOnce();
+    expect(bad.close).toHaveBeenCalledOnce();
+    expect(good.close).not.toHaveBeenCalled();
+    expect(latestEntities(good).size).toBeGreaterThan(0);
+    log.mockRestore();
+  });
 });

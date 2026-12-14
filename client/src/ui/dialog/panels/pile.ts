@@ -62,14 +62,14 @@ const renderRecipes = (
       ? world.entities.optGet(playerId, "inventory")?.items
       : undefined) ?? {};
   const type = world.entities.get(id, "type");
-  const { localisation } = getDataConfig();
+  const { localisation, processing } = getDataConfig();
   // A site has the one thing to make: itself.
   const result = world.entities.optGet(id, "result");
   const built = result != null ? localisation.entities[result.type] : undefined;
   const offered =
     result != null && working.type !== "idle"
       ? [working.recipe]
-      : [...(getDataConfig().processing.processors.get(type)?.recipes ?? [])];
+      : [...(processing.processors.get(type)?.recipes ?? [])];
   const isReady = ({ inputs }: Recipe) =>
     inputs.every(
       ({ type, count }) =>

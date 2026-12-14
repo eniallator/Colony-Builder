@@ -7,7 +7,7 @@ import { vector } from "vectyped/functional";
 
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
-import { screenOrigin } from "../../camera.ts";
+import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import {
   patternFor,
   runsOf,
@@ -28,7 +28,7 @@ export const renderTiles: ClientSystem = ({
   const atlas = getAtlas();
   if (atlas == null) return;
 
-  const pxPerTile = 2 ** camera.zoom;
+  const pxPerTile = pxPerTileOf(camera);
   const textured = usesTextures(pxPerTile);
   const scale = pxPerTile / atlas.tileSize;
   const origin = screenOrigin(canvas, camera);

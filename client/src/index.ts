@@ -100,8 +100,9 @@ export const frame = (
     playerId != null ? world.entities.optGet(playerId, "position") : undefined;
 
   if (playerPos != null) {
+    const regionPos = worldToRegionPos(playerPos);
     const [firstReg, ...otherRegs] = world.unloadOutside(
-      worldToRegionPos(playerPos),
+      regionPos,
       unloadedSideLength
     );
     if (firstReg != null) {
@@ -109,7 +110,7 @@ export const frame = (
     }
 
     const [firstEnt, ...otherEnts] = world.unloadEntitiesOutside(
-      worldToRegionPos(playerPos),
+      regionPos,
       unloadedSideLength
     );
     if (firstEnt != null) {

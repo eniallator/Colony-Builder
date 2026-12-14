@@ -53,13 +53,12 @@ export const regionsAround = (
   sideLength: number
 ): RegionId[] =>
   Array.from({ length: sideLength ** 2 }, (_, i) =>
-    regionPosToId(
-      pipe(
-        center,
-        vector.sub(sideLength / 2),
-        vector.add(idxToPos(i, sideLength)),
-        vector.floor
-      )
+    pipe(
+      center,
+      vector.sub(sideLength / 2),
+      vector.add(idxToPos(i, sideLength)),
+      vector.floor,
+      regionPosToId
     )
   );
 
