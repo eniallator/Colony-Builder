@@ -1,8 +1,5 @@
 import {
   addTasks,
-  createPile,
-  createPlayer,
-  createRobot,
   TASK_MODES,
   unsafeTaskId,
   World,
@@ -11,32 +8,46 @@ import {
   type Task,
   type TaskAction,
 } from "@colony-builder/shared";
+import { taskListOf } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleTaskAction } from "./actionHandler.ts";
+import { isValidTask } from "./system.ts";
+
+// Which tasks can be carried out is not under test here.
+vi.mock("./system.ts", () => ({ isValidTask: vi.fn() }));
 
 const drop = (x: number): Task => ({
   type: "dropInventory",
   target: [x, 0],
 });
-const gatherEntity = (id: EntityId, endsAt?: number): Task => ({
-  type: "gatherEntity",
-  id,
-  endsAt,
-});
-// Nothing is there to gather in an empty world.
-const impossible: Task = {
+// A task which keeps the time its work ends, to be lost on starting over.
+const timed = (endsAt?: number): Task => ({
   type: "gatherTile",
   target: [3, 4],
-  endsAt: undefined,
-};
+  endsAt,
+});
+// A task which can't be carried out.
+const impossible: Task = { type: "dropInventory", target: [99, 99] };
+
+beforeEach(() => {
+  vi.mocked(isValidTask)
+    .mockReset()
+    .mockImplementation((_world, _id, task) => task !== impossible);
+});
 
 // A player and a robot, with a way for the player to act on task lists.
 const setup = () => {
   const world = new World();
-  const player = createPlayer(world);
-  const robot = createRobot(world);
+  const player = world.entities.spawn({
+    type: "player",
+    taskList: taskListOf([], "once"),
+  });
+  const robot = world.entities.spawn({
+    type: "robot",
+    taskList: taskListOf(),
+  });
 
   const listOf = (id: EntityId) => world.entities.get(id, "taskList");
   const tasksOf = (id: EntityId) => [...listOf(id).tasks.values()];
@@ -59,18 +70,7 @@ const setup = () => {
     return destination;
   };
 
-  return {
-    world,
-    player,
-    robot,
-    tasksOf,
-    idsOf,
-    idAt,
-    listOf,
-    act,
-    add,
-    busy,
-  };
+  return { world, player, robot, tasksOf, idsOf, idAt, listOf, act, add, busy };
 };
 
 describe("handleTaskAction", () => {
@@ -113,6 +113,15 @@ describe("handleTaskAction", () => {
       expect(world.entities.flushDirtyEntities()).toEqual([robot]);
     });
 
+    it("asks whether each task can be carried out by the entity", () => {
+      const { world, robot, add } = setup();
+
+      add(robot, drop(1), drop(2));
+
+      expect(isValidTask).toHaveBeenCalledWith(world, robot, drop(1));
+      expect(isValidTask).toHaveBeenCalledWith(world, robot, drop(2));
+    });
+
     it("leaves out the tasks which cannot be carried out", () => {
       const { player, add, tasksOf } = setup();
 
@@ -131,49 +140,12 @@ describe("handleTaskAction", () => {
       expect(world.entities.get(player, "destination")).toBe(destination);
     });
 
-    it("queues gathering a robot", () => {
-      const { player, robot, add, tasksOf } = setup();
-
-      add(player, gatherEntity(robot));
-
-      expect(tasksOf(player)).toEqual([gatherEntity(robot)]);
-    });
-
-    it("does not let a player or a robot gather a player", () => {
-      const { world, player, robot, add, tasksOf } = setup();
-
-      add(player, gatherEntity(createPlayer(world)));
-      add(robot, gatherEntity(player));
-
-      expect(tasksOf(player)).toEqual([]);
-      expect(tasksOf(robot)).toEqual([]);
-    });
-
-    it("does not let a robot gather itself", () => {
-      const { robot, add, tasksOf } = setup();
-
-      add(robot, gatherEntity(robot));
-
-      expect(tasksOf(robot)).toEqual([]);
-    });
-
-    it("lets a player or a robot pick a pile up", () => {
-      const { world, player, robot, add, tasksOf } = setup();
-      const pile = createPile(world, [3, 4]);
-
-      add(player, gatherEntity(pile));
-      add(robot, gatherEntity(pile));
-
-      expect(tasksOf(player)).toEqual([gatherEntity(pile)]);
-      expect(tasksOf(robot)).toEqual([gatherEntity(pile)]);
-    });
-
     it("does not take the requested progress on trust", () => {
-      const { player, robot, add, tasksOf } = setup();
+      const { player, add, tasksOf } = setup();
 
-      add(player, gatherEntity(robot, 0));
+      add(player, timed(0));
 
-      expect(tasksOf(player)).toEqual([gatherEntity(robot)]);
+      expect(tasksOf(player)).toEqual([timed()]);
     });
 
     it("stops the player walking to the task it replaces", () => {
@@ -204,62 +176,25 @@ describe("handleTaskAction", () => {
     });
 
     it("starts over a task which another is put in front of", () => {
-      const { world, player, robot, act, busy, tasksOf } = setup();
-      busy(robot, gatherEntity(player, 5));
+      const { world, robot, act, busy, tasksOf } = setup();
+      busy(robot, timed(5));
 
       act(robot, { type: "add", tasks: [drop(1)], index: 0 });
 
-      expect(tasksOf(robot)).toEqual([drop(1), gatherEntity(player)]);
+      expect(tasksOf(robot)).toEqual([drop(1), timed()]);
       expect(world.entities.optGet(robot, "destination")).toBeUndefined();
     });
 
     it("leaves a task be for a drop on the spot put in front of it", () => {
-      const { world, player, robot, act, busy, tasksOf } = setup();
-      const destination = busy(player, gatherEntity(robot, 5));
+      const { world, player, act, busy, tasksOf } = setup();
+      const destination = busy(player, timed(5));
       const onTheSpot: Task = { type: "dropInventory" };
 
       act(player, { type: "add", tasks: [onTheSpot], index: 0 });
 
-      expect(tasksOf(player)).toEqual([onTheSpot, gatherEntity(robot, 5)]);
+      expect(tasksOf(player)).toEqual([onTheSpot, timed(5)]);
       expect(world.entities.get(player, "destination")).toBe(destination);
     });
-
-    const transfer = (
-      targetId: EntityId,
-      direction: "give" | "take"
-    ): Task => ({ type: "transferInventory", targetId, direction });
-
-    it("lets a player or a robot give to a player", () => {
-      const { world, player, robot, add, tasksOf } = setup();
-      const other = createPlayer(world);
-
-      add(player, transfer(other, "give"));
-      add(robot, transfer(player, "give"));
-
-      expect(tasksOf(player)).toEqual([transfer(other, "give")]);
-      expect(tasksOf(robot)).toEqual([transfer(player, "give")]);
-    });
-
-    it("takes nothing from a player", () => {
-      const { world, player, robot, add, tasksOf } = setup();
-
-      add(player, transfer(createPlayer(world), "take"));
-      add(robot, transfer(player, "take"));
-
-      expect(tasksOf(player)).toEqual([]);
-      expect(tasksOf(robot)).toEqual([]);
-    });
-
-    it.each(["give", "take"] as const)(
-      "does not let a robot %s to or from itself",
-      direction => {
-        const { robot, add, tasksOf } = setup();
-
-        add(robot, transfer(robot, direction));
-
-        expect(tasksOf(robot)).toEqual([]);
-      }
-    );
   });
 
   describe("remove", () => {
@@ -294,12 +229,12 @@ describe("handleTaskAction", () => {
     });
 
     it("keeps the first task going while others are removed", () => {
-      const { world, player, robot, act, busy, tasksOf, idAt } = setup();
-      const destination = busy(robot, gatherEntity(player, 5), drop(1));
+      const { world, robot, act, busy, tasksOf, idAt } = setup();
+      const destination = busy(robot, timed(5), drop(1));
 
       act(robot, { type: "remove", ids: [idAt(robot, 1)] });
 
-      expect(tasksOf(robot)).toEqual([gatherEntity(player, 5)]);
+      expect(tasksOf(robot)).toEqual([timed(5)]);
       expect(world.entities.get(robot, "destination")).toBe(destination);
     });
   });
@@ -313,22 +248,21 @@ describe("handleTaskAction", () => {
 
       act(robot, { type: "reorder", taskId, index });
 
-      return context;
+      return { ...context, taskId };
     };
 
     it("moves the task to the index, keeping its id", () => {
-      const { robot, tasksOf, listOf } = moveLast(1);
+      const { robot, tasksOf, listOf, taskId } = moveLast(1);
 
       expect(tasksOf(robot)).toEqual([drop(1), drop(3), drop(2)]);
-      expect(listOf(robot).tasks.get(unsafeTaskId(2))).toEqual(drop(3));
+      expect(listOf(robot).tasks.get(taskId)).toEqual(drop(3));
     });
 
     it("moves a task to the end given an index past it", () => {
-      const { robot, act, busy, tasksOf, idsOf } = setup();
+      const { robot, act, busy, tasksOf, idAt } = setup();
       busy(robot, drop(1), drop(2));
-      const [taskId = unsafeTaskId(0)] = idsOf(robot);
 
-      act(robot, { type: "reorder", taskId, index: 99 });
+      act(robot, { type: "reorder", taskId: idAt(robot, 0), index: 99 });
 
       expect(tasksOf(robot)).toEqual([drop(2), drop(1)]);
     });
@@ -343,13 +277,12 @@ describe("handleTaskAction", () => {
     });
 
     it("loses the progress and destination of a task moved from first", () => {
-      const { world, player, robot, act, busy, tasksOf, idsOf } = setup();
-      busy(robot, gatherEntity(player, 5), drop(1));
-      const [taskId = unsafeTaskId(0)] = idsOf(robot);
+      const { world, robot, act, busy, tasksOf, idAt } = setup();
+      busy(robot, timed(5), drop(1));
 
-      act(robot, { type: "reorder", taskId, index: 1 });
+      act(robot, { type: "reorder", taskId: idAt(robot, 0), index: 1 });
 
-      expect(tasksOf(robot)).toEqual([drop(1), gatherEntity(player)]);
+      expect(tasksOf(robot)).toEqual([drop(1), timed()]);
       expect(world.entities.optGet(robot, "destination")).toBeUndefined();
     });
   });
@@ -368,31 +301,31 @@ describe("handleTaskAction", () => {
     it("sets it on the player's own list", () => {
       const { player, act, listOf } = setup();
 
-      act(player, { type: "setMode", mode: "once" });
+      act(player, { type: "setMode", mode: "loop" });
 
-      expect(listOf(player).mode).toBe("once");
+      expect(listOf(player).mode).toBe("loop");
     });
 
     it.each(["once", "loop"] as const)(
       "keeps the tasks, and the first one going, on %s",
       mode => {
-        const { world, player, robot, act, busy, tasksOf } = setup();
-        const destination = busy(robot, gatherEntity(player, 5), drop(1));
+        const { world, robot, act, busy, tasksOf } = setup();
+        const destination = busy(robot, timed(5), drop(1));
 
         act(robot, { type: "setMode", mode });
 
-        expect(tasksOf(robot)).toEqual([gatherEntity(player, 5), drop(1)]);
+        expect(tasksOf(robot)).toEqual([timed(5), drop(1)]);
         expect(world.entities.get(robot, "destination")).toBe(destination);
       }
     );
 
     it("loses the progress and destination of the first task on rest", () => {
-      const { world, player, robot, act, busy, tasksOf } = setup();
-      busy(robot, gatherEntity(player, 5), drop(1));
+      const { world, robot, act, busy, tasksOf } = setup();
+      busy(robot, timed(5), drop(1));
 
       act(robot, { type: "setMode", mode: "rest" });
 
-      expect(tasksOf(robot)).toEqual([gatherEntity(player), drop(1)]);
+      expect(tasksOf(robot)).toEqual([timed(), drop(1)]);
       expect(world.entities.optGet(robot, "destination")).toBeUndefined();
     });
 
@@ -416,7 +349,10 @@ describe("handleTaskAction", () => {
     "does not let %s touch another player's tasks",
     (_name, action) => {
       const { world, act, busy, listOf } = setup();
-      const other = createPlayer(world);
+      const other = world.entities.spawn({
+        type: "player",
+        taskList: taskListOf([], "once"),
+      });
       busy(other, drop(0), drop(1));
       const { mode } = listOf(other);
       const tasks = [...listOf(other).tasks];

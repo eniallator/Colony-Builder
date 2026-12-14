@@ -56,9 +56,7 @@ export class StructureStore {
   add(id: RegionId, structures: RegionStructures, addToDirty: boolean = true) {
     this.regions.set(id, structures);
     this.tileIndex.deleteRegion(id);
-    for (const [subTileId, data] of structures) {
-      this.index(id, subTileId, data);
-    }
+    for (const [subTileId, data] of structures) this.index(id, subTileId, data);
     if (addToDirty) this.dirtyRegions.mark(id);
   }
 

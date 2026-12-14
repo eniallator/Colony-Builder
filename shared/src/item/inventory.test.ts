@@ -1,10 +1,11 @@
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
+import { createItem } from "../world/index.ts";
 import { World } from "../world/world.ts";
 import {
   addItemToInventory,
@@ -15,6 +16,12 @@ import {
   takeItems,
 } from "./inventory.ts";
 import { itemTypes, type Inventory, type Item } from "./types.ts";
+
+// What an item on the ground is made of is not under test here.
+vi.mock(import("../world/index.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  createItem: vi.fn(),
+}));
 
 const [typeA] = itemTypes;
 const typeB =
@@ -199,28 +206,87 @@ describe("moveItems", () => {
 });
 
 describe("dropItem", () => {
-  it("scatters the item from the position, denying whoever dropped it", () => {
+  beforeEach(() => {
+    vi.mocked(createItem).mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("puts the item scattered from the position, denying whoever dropped it", () => {
     const random = 0.75;
     const { dropJitterRadius } = defaultDataConfig.items;
     vi.spyOn(Math, "random").mockReturnValue(random);
     const world = new World();
     const position: Pos = [3, 4];
     const droppedBy = unsafeEntityId(7);
+    const item = itemOf(typeA, 1);
 
-    dropItem(itemOf(typeA, 1), position, world, droppedBy);
+    dropItem(item, position, world, droppedBy);
 
-    const [dropped = droppedBy, ...others] = world.entities.query("canPickup");
-    expect(others).toEqual([]);
-    expect(world.entities.get(dropped, "position")).toEqual(
-      vector.add(position, (random - 0.5) * 2 * dropJitterRadius)
+    expect(createItem).toHaveBeenCalledExactlyOnceWith(
+      world,
+      item,
+      vector.add(position, (random - 0.5) * 2 * dropJitterRadius),
+      droppedBy
     );
-    expect(world.entities.get(dropped, "pickupDenied")).toBe(droppedBy);
     expect(position).toEqual([3, 4]);
-    vi.restoreAllMocks();
   });
 });
 
 describe("dropInventory", () => {
+  beforeEach(() => {
+    vi.mocked(createItem).mockReset();
+  });
+
+  it("drops each item of the inventory, taking it out", () => {
+    const world = new World();
+    const droppedBy = unsafeEntityId(1);
+    const inventory = inventoryOf({
+      [typeA]: { count: 1 },
+      [typeB]: { count: 2 },
+    });
+
+    dropInventory(inventory, [0, 0], world, droppedBy);
+
+    expect(createItem).toHaveBeenCalledTimes(2);
+    expect(createItem).toHaveBeenCalledWith(
+      world,
+      itemOf(typeA, 1),
+      expect.anything(),
+      droppedBy
+    );
+    expect(createItem).toHaveBeenCalledWith(
+      world,
+      itemOf(typeB, 2),
+      expect.anything(),
+      droppedBy
+    );
+    expect(takeItems(inventory)).toEqual([]);
+  });
+
+  it("drops only the items it is given", () => {
+    const world = new World();
+    const inventory = inventoryOf({
+      [typeA]: { count: 1 },
+      [typeB]: { count: 2 },
+    });
+
+    dropInventory(inventory, [0, 0], world, unsafeEntityId(1), [
+      itemOf(typeB, 1),
+    ]);
+
+    expect(createItem).toHaveBeenCalledExactlyOnceWith(
+      world,
+      itemOf(typeB, 1),
+      expect.anything(),
+      unsafeEntityId(1)
+    );
+    expect(inventory.items[typeB]).toEqual({ count: 1 });
+    expect(inventory.items[typeA]).toEqual({ count: 1 });
+  });
+
   it("drops nothing for an emptied slot", () => {
     const world = new World();
     const held = { count: 1 };
@@ -232,9 +298,11 @@ describe("dropInventory", () => {
       unsafeEntityId(1)
     );
 
-    const dropped = world.entities
-      .query("inventory")
-      .map(id => world.entities.get(id, "inventory"));
-    expect(dropped).toStrictEqual([inventoryOf({ [typeB]: held })]);
+    expect(createItem).toHaveBeenCalledExactlyOnceWith(
+      world,
+      itemOf(typeB, held.count),
+      expect.anything(),
+      unsafeEntityId(1)
+    );
   });
 });

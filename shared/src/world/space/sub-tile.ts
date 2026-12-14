@@ -1,4 +1,4 @@
-import { raise, unsafeTag, type Tagged } from "niall-utils/core";
+import { unsafeTag, type Tagged } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
@@ -21,7 +21,7 @@ export const encSubTileId = encWithConfig(({ world }) => {
   const extent = world.regionSideLength * world.subTileSideLength;
   const maxId = extent ** 2 - 1;
   if (maxId > U32_MAX) {
-    raise(new RangeError(`${extent} steps per region side is too many`));
+    throw new RangeError(`${extent} steps per region side is too many`);
   }
   return encTagged<SubTileId>(encNumber("uChoose", maxId));
 });

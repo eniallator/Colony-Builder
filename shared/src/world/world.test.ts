@@ -15,21 +15,16 @@ import {
   type RegionTiles,
   type Tile,
 } from "./terrain/index.ts";
-import type { WorldGenerator } from "./types.ts";
 import { World } from "./world.ts";
+import { flatGenerator } from "#test/world";
 
+// What the flat generator makes every region of.
 const [generatedTile, otherTile] = tiles;
 
 const flatTiles = (tile: Tile): RegionTiles =>
   Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
     tileToId(tile)
   );
-
-/** Generates flat regions of one tile with no structures. */
-const flatGenerator: WorldGenerator = () => ({
-  tiles: flatTiles(generatedTile),
-  structures: new Map(),
-});
 
 describe("World", () => {
   it("exposes an entity, terrain and structure store", () => {

@@ -1,6 +1,4 @@
 import {
-  createPile,
-  createRobot,
   defaultDataConfig,
   itemTypes,
   regionPosToId,
@@ -16,6 +14,7 @@ import {
   type Task,
   type TaskMode,
 } from "@colony-builder/shared";
+import { taskListOf } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,7 +82,7 @@ describe("describeTask", () => {
 
   it("names the entity to pick up and where it is", () => {
     const world = new World();
-    const id = createRobot(world, [-1.5, 2]);
+    const id = world.entities.spawn({ type: "robot", position: [-1.5, 2] });
 
     expect(
       describeTask(world, { type: "gatherEntity", id, endsAt: undefined })
@@ -115,7 +114,10 @@ describe("describeTask", () => {
     "says what a transfer which is a %s moves",
     (direction, items, description) => {
       const world = new World();
-      const targetId = createRobot(world, [-1.5, 2]);
+      const targetId = world.entities.spawn({
+        type: "robot",
+        position: [-1.5, 2],
+      });
 
       expect(
         describeTask(world, {
@@ -184,7 +186,10 @@ describe("describeTask", () => {
 
   it("names the processor to work and where it is", () => {
     const world = new World();
-    const processor = createPile(world, [7.5, 0]);
+    const processor = world.entities.spawn({
+      type: "pile",
+      position: [7.5, 0],
+    });
 
     expect(describeTask(world, { type: "workProcess", processor })).toEqual([
       "Work",
@@ -213,7 +218,11 @@ describe("describeTask", () => {
 describe("tasksTab render", () => {
   const withRobot = (...tasks: Task[]) => {
     const world = new World();
-    const id = createRobot(world, [0, 0], tasks);
+    const id = world.entities.spawn({
+      type: "robot",
+      position: [0, 0],
+      taskList: taskListOf(tasks),
+    });
     return { world, id };
   };
   const descriptions = () =>
@@ -309,7 +318,11 @@ describe("tasksTab setup", () => {
   const setup = (shown: Dialog | null = { type: "robot", entityId }) => {
     const send = vi.fn<(message: ClientMessage) => void>();
     const world = new World();
-    const id = createRobot(world, [0, 0], [drop(1), drop(2), drop(3)]);
+    const id = world.entities.spawn({
+      type: "robot",
+      position: [0, 0],
+      taskList: taskListOf([drop(1), drop(2), drop(3)]),
+    });
     tasksTab.render(world, id, undefined, 0);
     picking = createStateful<Picking | null>(null);
     const state: State = {

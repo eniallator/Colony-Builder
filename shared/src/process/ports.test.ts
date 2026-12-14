@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { defaultDataConfig } from "../config/index.ts";
 import { FACINGS } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
-import { createSite } from "../world/entity/create/site.ts";
 import { World } from "../world/index.ts";
 import { portsAt, portsOf, portsOfEntity } from "./ports.ts";
 import { IDLE_PROCESS } from "./types.ts";
@@ -32,9 +31,12 @@ describe("portsOfEntity and portsAt", () => {
 
   it("gives a site the ports of what it will be", () => {
     const world = new World();
-    const site = createSite(world, centre, {
-      type: "carpenter",
-      facing: "up",
+    const site = world.entities.spawn({
+      type: "site",
+      position: centre,
+      bounds: defaultDataConfig.entities.bounds.carpenter,
+      process: IDLE_PROCESS,
+      result: { type: "carpenter", facing: "up" },
     });
 
     expect(portsOfEntity(world, site)).toEqual(

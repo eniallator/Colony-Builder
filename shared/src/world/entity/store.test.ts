@@ -84,12 +84,12 @@ describe("EntityStore", () => {
       store.add(b, "speed", 1);
       store.add(c, "position", [0, 0]);
 
-      expect(store.query("speed")).toEqual([a, b]);
-      expect(store.query("speed", "position")).toEqual([a]);
+      expect([...store.query("speed")]).toEqual([a, b]);
+      expect([...store.query("speed", "position")]).toEqual([a]);
     });
 
     it("returns an empty list when nothing matches", () => {
-      expect(new EntityStore(new TileIndex()).query("speed")).toEqual([]);
+      expect([...new EntityStore(new TileIndex()).query("speed")]).toEqual([]);
     });
   });
 
@@ -158,7 +158,7 @@ describe("EntityStore", () => {
 
       expect(store.optGet(gone, "speed")).toBeUndefined();
       expect(store.optGet(gone, "position")).toBeUndefined();
-      expect(store.query("speed")).toEqual([kept]);
+      expect([...store.query("speed")]).toEqual([kept]);
     });
   });
 
@@ -345,7 +345,7 @@ describe("EntityStore", () => {
 
       store.applySnapshot(snapshotOf([a, component()]));
 
-      expect(store.query("position")).toEqual([a, b]);
+      expect([...store.query("position")]).toEqual([a, b]);
       expect(store.get(b, "type")).toBe(typeA);
       expect(store.get(b, "destination")).toEqual([7, 8]);
       expect(store.get(b, "speed")).toBe(speed);
@@ -383,7 +383,7 @@ describe("EntityStore", () => {
 
         store.applySnapshot(snapshotOf([a, component({ speed })]));
 
-        expect(store.query("destination")).toEqual([]);
+        expect([...store.query("destination")]).toEqual([]);
         expect(store.get(a, "speed")).toBe(speed);
       });
 
@@ -394,7 +394,7 @@ describe("EntityStore", () => {
           snapshotOf([a, component({ destination: [7, 8] })])
         );
 
-        expect(store.query("speed")).toEqual([]);
+        expect([...store.query("speed")]).toEqual([]);
         expect(store.get(a, "destination")).toEqual([7, 8]);
       });
 
@@ -403,7 +403,7 @@ describe("EntityStore", () => {
 
         store.applySnapshot(snapshotOf([b, component({ type: typeB })]));
 
-        expect(store.query("conveyable")).toEqual([]);
+        expect([...store.query("conveyable")]).toEqual([]);
       });
 
       it("stores and then clears an inventory", () => {
@@ -416,7 +416,7 @@ describe("EntityStore", () => {
         expect(store.get(b, "inventory")).toEqual(inventory);
 
         store.applySnapshot(snapshotOf([b, component({ type: typeB })]));
-        expect(store.query("inventory")).toEqual([]);
+        expect([...store.query("inventory")]).toEqual([]);
       });
 
       it("clears components omitted from a decoded snapshot", () => {
@@ -427,8 +427,8 @@ describe("EntityStore", () => {
 
         store.applySnapshot(decoded ?? raise(new Error("Did not decode")));
 
-        expect(store.query("destination")).toEqual([]);
-        expect(store.query("speed")).toEqual([]);
+        expect([...store.query("destination")]).toEqual([]);
+        expect([...store.query("speed")]).toEqual([]);
       });
     });
   });

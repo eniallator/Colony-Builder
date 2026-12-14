@@ -1,9 +1,6 @@
 import {
-  createItem,
-  createPlayer,
   defaultDataConfig,
   getDataConfig,
-  itemTypes,
   regionPosToId,
   tiles,
   tileToId,
@@ -43,7 +40,6 @@ const loaded = (regionTiles: RegionTiles) => ({
 });
 
 const [firstTile, secondTile] = tiles;
-const [itemType] = itemTypes;
 
 describe("messageHandler", () => {
   it("stores the player id from an init message", () => {
@@ -101,40 +97,38 @@ describe("messageHandler", () => {
 
   it("applies the entities from an entities message", () => {
     const server = new World();
-    const player = createPlayer(server, [1, 2]);
-    const item = createItem(server, { type: itemType, count: 1 }, [3, 4]);
+    const first = server.entities.spawn({ position: [1, 2] });
+    const second = server.entities.spawn({ position: [3, 4] });
     const state = createState();
 
     messageHandler(state, {
       type: "entities",
-      snapshot: server.entities.takeSnapshot([player, item]),
+      snapshot: server.entities.takeSnapshot([first, second]),
       despawned: new Set(),
     });
 
-    expect(state.world.entities.get(player, "position")).toEqual([1, 2]);
-    expect(state.world.entities.get(item, "position")).toEqual(
-      server.entities.get(item, "position")
-    );
+    expect(state.world.entities.get(first, "position")).toEqual([1, 2]);
+    expect(state.world.entities.get(second, "position")).toEqual([3, 4]);
     expect(state.playerId).toBeUndefined();
   });
 
   it("removes the entities an entities message despawns", () => {
     const server = new World();
-    const player = createPlayer(server);
+    const entity = server.entities.spawn({ position: [0, 0] });
     const state = createState();
     messageHandler(state, {
       type: "entities",
-      snapshot: server.entities.takeSnapshot([player]),
+      snapshot: server.entities.takeSnapshot([entity]),
       despawned: new Set(),
     });
 
     messageHandler(state, {
       type: "entities",
       snapshot: new Map(),
-      despawned: new Set([player]),
+      despawned: new Set([entity]),
     });
 
-    expect(state.world.entities.query("position")).toEqual([]);
+    expect([...state.world.entities.query("position")]).toEqual([]);
   });
 
   it("ignores a despawned entity it does not have", () => {
@@ -146,7 +140,7 @@ describe("messageHandler", () => {
       despawned: new Set([unsafeEntityId(5)]),
     });
 
-    expect(state.world.entities.query("position")).toEqual([]);
+    expect([...state.world.entities.query("position")]).toEqual([]);
   });
 
   it("applies the regions from a terrain message", () => {

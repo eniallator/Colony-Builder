@@ -1,5 +1,4 @@
 import {
-  createItem,
   defaultDataConfig,
   itemTypes,
   placedName,
@@ -10,7 +9,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import {
   getAtlas,
@@ -19,7 +18,7 @@ import {
 } from "../../../render/atlas.ts";
 import type { State } from "../../../state.ts";
 import { createStateful } from "../../types.ts";
-import { openDialog, type Dialog } from "../dialog.ts";
+import type { Dialog } from "../dialog.ts";
 import {
   inventoryDialog,
   inventoryTab,
@@ -375,8 +374,10 @@ describe("inventoryTab render", () => {
 
   it("shows the entity's live inventory", () => {
     const world = new World();
-    // A dropped item, so the inventory starts with only what is put in it here.
-    const id = createItem(world, { type: itemA, ...stackOf(bigCount) }, [0, 0]);
+    const id = world.entities.spawn({
+      position: [0, 0],
+      inventory: { items: { [itemA]: stackOf(bigCount) } },
+    });
 
     inventoryTab.render(world, id, id, 0);
     world.entities.get(id, "inventory").items[itemA] = stackOf(smallCount);
@@ -560,6 +561,7 @@ describe("moving items between two inventories", () => {
 describe("inventory dialog setup", () => {
   let element: HTMLDialogElement;
   let state: State;
+  let open: Mock<(dialog: Dialog) => void>;
 
   beforeEach(() => {
     state = createSystemArgs();
@@ -567,33 +569,27 @@ describe("inventory dialog setup", () => {
       toElement('<button id="inventory-btn"></button>')
     );
     element = addTestDialog();
+    open = vi.fn<(dialog: Dialog) => void>();
     inventoryTab.setup?.(state);
-    inventoryDialog.setup?.(state, next => {
-      openDialog(state.dialog, next);
-    });
+    inventoryDialog.setup?.(state, open);
   });
 
-  it("opens the player's inventory with a cleared search", () => {
+  it("opens the player's inventory", () => {
     const playerId = unsafeEntityId(1);
     state.playerId = playerId;
-    const search = getElement<HTMLInputElement>(".search", element);
-    search.value = "stale";
 
     getElement("#inventory-btn").click();
 
-    expect(search.value).toBe("");
-    expect(state.dialog.value).toEqual({
+    expect(open).toHaveBeenCalledExactlyOnceWith({
       type: "inventory",
       entityId: playerId,
     });
-    expect(element.open).toBe(true);
   });
 
   it("does nothing before the player is known", () => {
     getElement("#inventory-btn").click();
 
-    expect(state.dialog.value).toBeNull();
-    expect(element.open).toBe(false);
+    expect(open).not.toHaveBeenCalled();
   });
 
   /** A row of the open dialog's list, holding `id`. */

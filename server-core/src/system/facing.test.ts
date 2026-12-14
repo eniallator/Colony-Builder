@@ -1,20 +1,25 @@
-import {
-  createItem,
-  createRobot,
-  FACINGS,
-  facingToVec,
-  itemTypes,
-  World,
-  type Pos,
-} from "@colony-builder/shared";
+import { facingOf, World, type Pos } from "@colony-builder/shared";
+import { timeStep } from "@colony-builder/shared/testing";
 import { vector } from "vectyped/functional";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { State } from "../state.ts";
 import { facingSystem } from "./facing.ts";
 
+// Which way a move faces is not under test here.
+vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+  ...(await importOriginal()),
+  facingOf: vi.fn(),
+}));
+
 describe("facingSystem", () => {
   const here: Pos = [5, 5];
+  const facings = ["left", "up"] as const;
+  const [turned, initial] = facings;
+
+  beforeEach(() => {
+    vi.mocked(facingOf).mockReset().mockReturnValue(turned);
+  });
 
   /** A world, with a way to run a tick of the system on it. */
   const setup = () => {
@@ -23,7 +28,7 @@ describe("facingSystem", () => {
     const tick = () => {
       facingSystem({
         world,
-        time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
+        time: timeStep(0),
         players: new Map(),
         lastPositions,
       });
@@ -32,10 +37,13 @@ describe("facingSystem", () => {
     return { world, lastPositions, tick };
   };
 
-  /** A robot which has been seen standing at `here`. */
+  /** An entity which has been seen standing at `here`. */
   const seen = () => {
     const context = setup();
-    const id = createRobot(context.world, here);
+    const id = context.world.entities.spawn({
+      position: here,
+      facing: initial,
+    });
     context.tick();
     const moveBy = (delta: Pos) => {
       const position = context.world.entities.get(id, "position");
@@ -46,58 +54,70 @@ describe("facingSystem", () => {
     return { ...context, id, moveBy, facing };
   };
 
-  it.each(FACINGS)("faces %s after moving that way", dir => {
+  it("turns an entity to face the way its move gives", () => {
     const { moveBy, facing } = seen();
 
-    moveBy(facingToVec[dir]);
+    moveBy([1, 0]);
 
-    expect(facing()).toBe(dir);
+    expect(facingOf).toHaveBeenCalledWith([1, 0]);
+    expect(facing()).toBe(turned);
   });
 
   it("measures each move from where the entity was last", () => {
+    const { moveBy } = seen();
+    moveBy([3, 0]);
+
+    moveBy([-1, 0]);
+
+    expect(facingOf).toHaveBeenLastCalledWith([-1, 0]);
+  });
+
+  it("keeps the facing of an entity when its move gives none", () => {
+    vi.mocked(facingOf).mockReturnValue(undefined);
     const { moveBy, facing } = seen();
-    moveBy(vector.multiply(facingToVec.right, 3));
 
-    // Still to the right of where it started.
-    moveBy(facingToVec.left);
+    moveBy([1, 0]);
 
-    expect(facing()).toBe("left");
+    expect(facing()).toBe(initial);
   });
 
   it("keeps the facing of an entity which changed without moving", () => {
-    const { world, id, moveBy, facing, tick } = seen();
-    moveBy(facingToVec.left);
+    vi.mocked(facingOf).mockReturnValue(undefined);
+    const { world, id, facing, tick } = seen();
 
     world.entities.add(id, "inventory", { items: {} });
     tick();
 
-    expect(facing()).toBe("left");
+    expect(facingOf).toHaveBeenLastCalledWith([0, 0]);
+    expect(facing()).toBe(initial);
   });
 
   it("does not turn an entity which isn't dirty", () => {
     const { world, id, facing, tick } = seen();
+    vi.mocked(facingOf).mockClear();
     // Moved, then marked as unchanged.
-    const position = world.entities.get(id, "position");
-    world.entities.add(id, "position", vector.add(position, facingToVec.left));
+    world.entities.add(id, "position", vector.add(here, [1, 0]));
     world.entities.flushDirtyEntities();
 
     expect(tick()).toEqual([]);
-    expect(facing()).toBe("down");
+    expect(facingOf).not.toHaveBeenCalled();
+    expect(facing()).toBe(initial);
   });
 
   it("leaves an entity it has not seen before as it is", () => {
     const { world, lastPositions, tick } = setup();
-    const id = createRobot(world, here);
+    const id = world.entities.spawn({ position: here, facing: initial });
 
     tick();
 
-    expect(world.entities.get(id, "facing")).toBe("down");
+    expect(world.entities.get(id, "facing")).toBe(initial);
     expect(lastPositions.get(id)).toEqual(here);
+    expect(facingOf).not.toHaveBeenCalled();
   });
 
   it("remembers nothing of an entity which doesn't face any way", () => {
     const { world, lastPositions, tick } = setup();
-    const id = createItem(world, { type: itemTypes[0], count: 1 }, here);
+    const id = world.entities.spawn({ position: here });
 
     tick();
 

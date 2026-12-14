@@ -1,6 +1,6 @@
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   defaultDataConfig,
@@ -11,13 +11,18 @@ import {
 import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { itemTypes } from "../item/types.ts";
-import { createItem } from "./entity/create/item.ts";
 import { createPile } from "./entity/create/pile.ts";
+import { createRobot } from "./entity/create/robot.ts";
+import { createSite } from "./entity/create/site.ts";
 import { place, placeableAt, placedAt, placedName } from "./placeable.ts";
 import { worldPosToRegionIds } from "./space/region.ts";
 import { structureTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
 import { World } from "./world.ts";
+
+vi.mock("./entity/create/pile.ts", () => ({ createPile: vi.fn() }));
+vi.mock("./entity/create/robot.ts", () => ({ createRobot: vi.fn() }));
+vi.mock("./entity/create/site.ts", () => ({ createSite: vi.fn() }));
 
 const [itemType] = itemTypes;
 const otherType =
@@ -176,7 +181,11 @@ describe("placeableAt", () => {
   it("gives nothing where a pile already is, but does beside it", () => {
     placingOnly(placing());
     const world = worldOf();
-    createPile(world, centre);
+    world.entities.spawn({
+      type: "pile",
+      position: centre,
+      bounds: defaultDataConfig.entities.bounds.pile,
+    });
 
     expect(placeableAt(world, itemType, centre)).toBeNull();
     expect(
@@ -187,7 +196,11 @@ describe("placeableAt", () => {
   it("gives what it places where something else lies", () => {
     placingOnly(placing());
     const world = worldOf();
-    createItem(world, { type: otherType, count: 1 }, centre);
+    world.entities.spawn({
+      type: "item",
+      position: centre,
+      bounds: defaultDataConfig.entities.bounds.item,
+    });
 
     expect(placeableAt(world, itemType, spot)).not.toBeNull();
   });
@@ -252,48 +265,63 @@ describe("placedAt", () => {
 });
 
 describe("place", () => {
-  it("puts what the placeable places at the position", () => {
-    const placeable = placing();
+  // What each creator makes is not under test here, only which one is used.
+  beforeEach(() => {
+    vi.mocked(createRobot).mockReset();
+    vi.mocked(createPile).mockReset();
+    vi.mocked(createSite).mockReset();
+  });
+
+  it("puts a robot where it is placed", () => {
     const world = new World();
 
-    place(world, placeable, centre, "right");
+    place(world, placing(), spot, "right");
 
-    const [id] = world.entities.query("type", "position");
-    expect(id != null && world.entities.get(id, "type")).toBe(placeable.type);
-    expect(id != null && world.entities.get(id, "position")).toEqual(centre);
+    expect(createRobot).toHaveBeenCalledExactlyOnceWith(world, spot);
+  });
+
+  it("puts a pile lined up with the tile pointed at, turned the way it was placed", () => {
+    const world = new World();
+
+    place(
+      world,
+      { domain: "entity", type: "pile", cost: 1, rules: [] },
+      spot,
+      "up"
+    );
+
+    expect(createPile).toHaveBeenCalledExactlyOnceWith(world, centre, "up");
   });
 
   it("starts a building as its site, turned the way it was placed", () => {
     const world = new World();
-
-    place(
-      world,
-      { domain: "entity", type: "carpenter", cost: 1, rules: [] },
-      [10.2, 9.8],
-      "up"
-    );
-
-    const [id] = world.entities.query("type", "position");
-    expect(id != null && world.entities.get(id, "type")).toBe("site");
-    // Where the corner its tiles share is.
-    expect(id != null && world.entities.get(id, "position")).toEqual([10, 10]);
-    expect(id != null && world.entities.get(id, "result")).toEqual({
+    const building: Placeable = {
+      domain: "entity",
       type: "carpenter",
-      facing: "up",
-    });
+      cost: 1,
+      rules: [],
+    };
+
+    place(world, building, spot, "up");
+
+    expect(createSite).toHaveBeenCalledExactlyOnceWith(
+      world,
+      placedAt(building, spot).position,
+      { type: "carpenter", facing: "up" }
+    );
   });
 
   it("puts nothing where nothing can put it", () => {
-    const world = new World();
-
     place(
-      world,
+      new World(),
       { domain: "structure", type: structureTypes[0], cost: 1, rules: [] },
       centre,
       "right"
     );
 
-    expect(world.entities.query("type")).toEqual([]);
+    expect(createRobot).not.toHaveBeenCalled();
+    expect(createPile).not.toHaveBeenCalled();
+    expect(createSite).not.toHaveBeenCalled();
   });
 });
 

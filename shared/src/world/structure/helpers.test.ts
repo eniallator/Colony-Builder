@@ -1,3 +1,4 @@
+import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
@@ -39,6 +40,15 @@ const covers = (
 
 describe("structureBoundsOf", () => {
   const tiles = 3;
+
+  it.each(typedKeys(defaultDataConfig.structures.bounds))(
+    "is the size the config gives a %s",
+    type => {
+      expect(structureBoundsOf(type, undefined)).toEqual(
+        defaultDataConfig.structures.bounds[type]
+      );
+    }
+  );
 
   it.each(FACINGS)("is as long as a belt along it (%s)", facing => {
     const { width, height } = structureBoundsOf(

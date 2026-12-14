@@ -4,13 +4,7 @@ import { describe, expect, it } from "vitest";
 import { findRecipeId } from "../../testing/recipe.ts";
 import { defaultDataConfig } from "../config/index.ts";
 import { unsafeEntityId, type EntityType } from "../world/entity/types.ts";
-import {
-  createPile,
-  createPlayer,
-  createRobot,
-  createSite,
-  World,
-} from "../world/index.ts";
+import { World } from "../world/index.ts";
 import {
   canWork,
   holdsMaterials,
@@ -30,12 +24,30 @@ const { type: itemType, count } =
 // A pile holding `held` of the recipe's first material.
 const pileHolding = (held: number) => {
   const world = new World();
-  const pile = createPile(world, [0, 0]);
-  world.entities.add(pile, "inventory", {
-    items: held > 0 ? { [itemType]: { count: held } } : {},
+  const pile = world.entities.spawn({
+    type: "pile",
+    position: [0, 0],
+    process: IDLE_PROCESS,
+    inventory: {
+      items: held > 0 ? { [itemType]: { count: held } } : {},
+    },
   });
   return { world, pile };
 };
+
+const builtType =
+  [...defaultDataConfig.processing.construction.keys()].find(
+    (type): type is Exclude<EntityType, "site"> => type !== "site"
+  ) ?? raise(new Error("Nothing can be built"));
+
+/** A site waiting on the recipe's materials, to become a building. */
+const siteIn = (world: World) =>
+  world.entities.spawn({
+    type: "site",
+    position: [0, 0],
+    process: { type: "queued", recipe: recipeId },
+    result: { type: builtType, facing: "right" },
+  });
 
 describe("progressOf", () => {
   const worked = (
@@ -164,10 +176,7 @@ describe("isDismantlable", () => {
 
   it("is true of a site", () => {
     const world = new World();
-    const site = createSite(world, [0, 0], {
-      type: "carpenter",
-      facing: "right",
-    });
+    const site = siteIn(world);
 
     expect(isDismantlable(world, site)).toBe(true);
   });
@@ -206,8 +215,8 @@ describe("isDismantlable", () => {
 describe("canWork", () => {
   it("lets a player work a pile, which a robot can't", () => {
     const { world, pile } = pileHolding(0);
-    const player = createPlayer(world);
-    const robot = createRobot(world);
+    const player = world.entities.spawn({ type: "player", position: [0, 0] });
+    const robot = world.entities.spawn({ type: "robot", position: [0, 0] });
 
     expect(canWork(world, player, pile)).toBe(true);
     expect(canWork(world, robot, pile)).toBe(false);
@@ -215,29 +224,14 @@ describe("canWork", () => {
 
   it("lets a robot work what isn't a pile", () => {
     const world = new World();
-    const site = createSite(world, [0, 0], {
-      type: "carpenter",
-      facing: "right",
-    });
+    const site = siteIn(world);
+    const robot = world.entities.spawn({ type: "robot", position: [0, 0] });
 
-    expect(canWork(world, createRobot(world), site)).toBe(true);
+    expect(canWork(world, robot, site)).toBe(true);
   });
 });
 
 describe("isWorkable", () => {
-  const siteIn = (world: World) => {
-    const site = createSite(world, [0, 0], {
-      type: "carpenter",
-      facing: "right",
-    });
-    const process = world.entities.get(site, "process");
-    const recipe =
-      process.type === "queued"
-        ? process.recipe
-        : raise(new Error("A site has nothing to make"));
-    return { site, recipe };
-  };
-
   it("works a processor which isn't a site, whatever it holds", () => {
     const { world, pile } = pileHolding(0);
 
@@ -250,13 +244,13 @@ describe("isWorkable", () => {
 
   it("works a site once it holds what it is built from", () => {
     const world = new World();
-    const { site, recipe } = siteIn(world);
+    const site = siteIn(world);
 
     expect(isWorkable(world, site)).toBe(false);
 
     world.entities.add(site, "inventory", {
       items: Object.fromEntries(
-        getRecipe(recipe).inputs.map(input => [
+        getRecipe(recipeId).inputs.map(input => [
           input.type,
           { count: input.count },
         ])
@@ -268,7 +262,7 @@ describe("isWorkable", () => {
 
   it("works a site being taken apart, whatever it holds", () => {
     const world = new World();
-    const { site } = siteIn(world);
+    const site = siteIn(world);
     world.entities.add(site, "process", {
       type: "dismantling",
       progress: 0,
@@ -280,10 +274,10 @@ describe("isWorkable", () => {
 
   it("works a site being built, its materials used", () => {
     const world = new World();
-    const { site, recipe } = siteIn(world);
+    const site = siteIn(world);
     world.entities.add(site, "process", {
       type: "active",
-      recipe,
+      recipe: recipeId,
       progress: 0.5,
     });
 

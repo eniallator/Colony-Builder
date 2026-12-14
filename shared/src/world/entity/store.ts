@@ -72,8 +72,10 @@ export class EntityStore {
     return ids.filter(id => names.every(name => this.stores[name].has(id)));
   }
 
-  query(...[first, ...rest]: ReadonlyNonEmptyArray<ComponentName>): EntityId[] {
-    return [...this.queryWithIds(this.stores[first].keys(), ...rest)];
+  query(
+    ...[first, ...rest]: ReadonlyNonEmptyArray<ComponentName>
+  ): MapIterator<EntityId> {
+    return this.queryWithIds(this.stores[first].keys(), ...rest);
   }
 
   spawn(components: Partial<Components> = {}): EntityId {

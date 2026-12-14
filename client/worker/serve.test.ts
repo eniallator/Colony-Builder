@@ -1,14 +1,9 @@
-import type * as ServerCore from "@colony-builder/server-core";
 import {
   defaultDataConfig,
-  encClientMessage,
-  encServerMessage,
-  tiles,
-  tileToId,
-  type WorldGenerator,
+  setDataConfig,
+  type Time,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { mapFilter, mapFind } from "niall-utils/functional";
 import {
   afterEach,
   beforeEach,
@@ -21,21 +16,23 @@ import {
 
 import { serveGame, type WorkerScope } from "./serve.ts";
 
-// The real world generator is slow, and these tests are about the wiring.
-vi.mock("@colony-builder/server-core", async importOriginal => {
-  const original = await importOriginal<typeof ServerCore>();
-  const flatGenerator: WorldGenerator = () => ({
-    tiles: Array.from(
-      { length: defaultDataConfig.world.regionSideLength ** 2 },
-      () => tileToId(tiles[0])
-    ),
-    structures: new Map(),
-  });
-
-  return { ...original, createGame: () => original.createGame(flatGenerator) };
+// What the game does is not under test here, only how it is served.
+const { game, session } = vi.hoisted(() => {
+  const session = { receive: vi.fn(), disconnect: vi.fn() };
+  return {
+    session,
+    game: {
+      connect: vi.fn(
+        (_send: (bytes: Uint8Array<ArrayBuffer>) => void) => session
+      ),
+      tick: vi.fn((_time: Time) => undefined),
+    },
+  };
 });
+vi.mock("@colony-builder/server-core", () => ({ createGame: () => game }));
 
-const TICK_MS = 1000 / defaultDataConfig.time.tps;
+const { maxDelta, tps } = defaultDataConfig.time;
+const TICK_MS = 1000 / tps;
 
 interface Served {
   postMessage: Mock<WorkerScope["postMessage"]>;
@@ -59,28 +56,12 @@ const serve = (): Served => {
   };
 };
 
-const received = ({ postMessage }: Served) =>
-  postMessage.mock.calls.map(([bytes]) => encServerMessage.decode(bytes));
-
-const messageTypes = (served: Served) =>
-  received(served).map(message => message?.type);
-
-const playerX = (served: Served) => {
-  const messages = received(served);
-  const id =
-    mapFind(messages, message =>
-      message?.type === "init" ? message.id : null
-    ) ?? raise(new Error("No init message was posted"));
-  const snapshot =
-    mapFilter(messages, message =>
-      message?.type === "entities" ? message.snapshot : null
-    ).at(-1) ?? raise(new Error("No snapshot was posted"));
-
-  return snapshot.get(id)?.position[0] ?? raise(new Error("No player"));
-};
-
 beforeEach(() => {
   vi.useFakeTimers();
+  setDataConfig(defaultDataConfig);
+  game.connect.mockClear();
+  game.tick.mockClear();
+  session.receive.mockClear();
 });
 
 afterEach(() => {
@@ -88,54 +69,69 @@ afterEach(() => {
 });
 
 describe("serveGame", () => {
-  it("tells the page its player id, and what is around it, straight away", () => {
-    expect(messageTypes(serve())).toEqual(["init", "load", "entities"]);
+  it("connects the page to the game, once", () => {
+    serve();
+
+    expect(game.connect).toHaveBeenCalledOnce();
   });
 
-  it("hands each message's buffer over instead of copying it", () => {
+  it("hands each message the game sends over to the page, instead of copying it", () => {
     const { postMessage } = serve();
+    const [send] = game.connect.mock.calls[0] ?? [];
+    const bytes = new Uint8Array(new ArrayBuffer(4));
 
-    const [bytes, transfer] =
-      postMessage.mock.calls[0] ?? raise(new Error("Nothing was posted"));
+    send?.(bytes);
 
-    expect(transfer).toHaveLength(1);
-    expect(transfer[0]).toBe(bytes.buffer);
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(bytes, [bytes.buffer]);
   });
 
-  it("ticks the game on a timer", () => {
+  it("passes bytes the page sends to the game", () => {
     const served = serve();
-    // Something to move, so that each tick has a change to send.
-    served.receive(
-      encClientMessage.encode({ type: "move", position: [100, 0] })
-    );
-    const before = messageTypes(served).length;
+    const bytes = Uint8Array.of(1, 2, 3);
 
-    vi.advanceTimersByTime(TICK_MS - 1);
-    expect(messageTypes(served)).toHaveLength(before);
+    served.receive(bytes);
 
-    vi.advanceTimersByTime(1);
-    expect(messageTypes(served)).toHaveLength(before + 1);
-  });
-
-  it("moves the player when the page sends bytes", () => {
-    const served = serve();
-
-    served.receive(
-      encClientMessage.encode({ type: "move", position: [100, 0] })
-    );
-    vi.advanceTimersByTime(TICK_MS);
-
-    expect(playerX(served)).toBeCloseTo(
-      defaultDataConfig.player.speed / defaultDataConfig.time.tps
-    );
+    expect(session.receive).toHaveBeenCalledExactlyOnceWith(bytes);
   });
 
   it("ignores messages that are not bytes", () => {
     const served = serve();
 
     served.receive("hello");
+
+    expect(session.receive).not.toHaveBeenCalled();
+  });
+
+  it("ticks the game at once, and then on a timer", () => {
+    serve();
+    expect(game.tick).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(TICK_MS - 1);
+    expect(game.tick).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1);
+    expect(game.tick).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(TICK_MS);
+    expect(game.tick).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives each tick the one clock, kept up to date", () => {
+    serve();
     vi.advanceTimersByTime(TICK_MS);
 
-    expect(playerX(served)).toBe(0);
+    const [first, second] = game.tick.mock.calls.map(([time]) => time);
+    expect(second).toBe(first);
+    expect(second?.now).toBeGreaterThan(0);
+  });
+
+  it("caps a long gap between ticks at the longest step", () => {
+    serve();
+    vi.setSystemTime(Date.now() + 10 * maxDelta * 1000);
+
+    vi.advanceTimersByTime(TICK_MS);
+
+    const [, time] = game.tick.mock.calls.map(([tickTime]) => tickTime);
+    expect(time?.delta).toBeLessThanOrEqual(maxDelta);
   });
 });

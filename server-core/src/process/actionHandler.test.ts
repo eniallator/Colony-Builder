@@ -1,20 +1,53 @@
 import {
-  createPile,
-  createSite,
-  defaultDataConfig,
+  allEntityTypes,
+  dropItem,
+  getDataConfig,
   getRecipe,
   IDLE_PROCESS,
+  isDismantlable,
   unsafeEntityId,
   World,
   type ActiveProcess,
   type EntityId,
+  type EntityType,
+  type Pos,
   type ProcessAction,
   type RecipeId,
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
-import { describe, expect, it } from "vitest";
+import { raise } from "niall-utils/core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleProcessAction } from "./actionHandler.ts";
+
+// What dropping and dismantling allow is not under test here.
+vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+  ...(await importOriginal()),
+  dropItem: vi.fn(),
+  isDismantlable: vi.fn(),
+}));
+
+const { processing } = getDataConfig();
+const position: Pos = [5, 5];
+
+// A type which processes, and a recipe it makes besides another.
+const [processorType, { recipes }] =
+  [...processing.processors][0] ?? raise(new Error("Nothing processes"));
+const [recipe = raise(new Error("No recipe")), other] = recipes;
+const otherRecipe = other ?? raise(new Error("Only one recipe"));
+const noProcessorType =
+  allEntityTypes.find(type => !processing.processors.has(type)) ??
+  raise(new Error("Every type processes"));
+const unmadeRecipe = findRecipeId(id => !recipes.has(id));
+const builtType =
+  [...processing.construction.keys()].find(
+    (type): type is Exclude<EntityType, "site"> => type !== "site"
+  ) ?? raise(new Error("Nothing can be built"));
+
+beforeEach(() => {
+  vi.mocked(dropItem).mockReset();
+  vi.mocked(isDismantlable).mockReset().mockReturnValue(true);
+});
 
 const act = (
   world: World,
@@ -25,216 +58,179 @@ const act = (
   handleProcessAction(world, processor, action, now);
 };
 
-const site = (world: World) =>
-  createSite(world, [0, 0], { type: "carpenter", facing: "right" });
+/** A processor with nothing under way, or doing `process`. */
+const spawnProcessor = (
+  world: World,
+  process: ActiveProcess | typeof IDLE_PROCESS = IDLE_PROCESS
+) => world.entities.spawn({ type: processorType, position, process });
 
-// A finished building has nothing under way, but its type says what it is.
-const building = (world: World) =>
+/** A site, which has the one thing to do. */
+const spawnSite = (world: World) =>
   world.entities.spawn({
-    type: "carpenter",
-    position: [0, 0],
+    type: "site",
+    position,
     process: IDLE_PROCESS,
+    result: { type: builtType, facing: "right" },
   });
+
+const processOf = (world: World, id: EntityId) =>
+  world.entities.get(id, "process");
 
 describe("handleProcessAction", () => {
   describe("choose", () => {
-    const recipe = findRecipeId(
-      id =>
-        defaultDataConfig.processing.processors.get("pile")?.recipes.has(id) ===
-        true
-    );
-
-    const choose = (
-      world: World,
-      processor: EntityId,
-      id: RecipeId = recipe
-    ) => {
-      act(world, processor, { type: "choose", recipe: id });
+    const choose = (world: World, id: EntityId, chosen: RecipeId = recipe) => {
+      act(world, id, { type: "choose", recipe: chosen });
     };
 
-    it("queues the recipe on an idle pile", () => {
+    it("queues the recipe on an idle processor", () => {
       const world = new World();
-      const pile = createPile(world, [0, 0]);
+      const id = spawnProcessor(world);
 
-      choose(world, pile);
+      choose(world, id);
 
-      expect(world.entities.get(pile, "process")).toEqual({
-        type: "queued",
-        recipe,
-      });
+      expect(processOf(world, id)).toEqual({ type: "queued", recipe });
     });
 
     it("swaps the recipe already queued", () => {
       const world = new World();
-      const pile = createPile(world, [0, 0]);
-      choose(world, pile);
-      const other = [
-        ...(defaultDataConfig.processing.processors.get("pile")?.recipes ?? []),
-      ].find(id => id !== recipe);
+      const id = spawnProcessor(world);
+      choose(world, id);
 
-      choose(world, pile, other);
+      choose(world, id, otherRecipe);
 
-      expect(world.entities.get(pile, "process")).toEqual({
+      expect(processOf(world, id)).toEqual({
         type: "queued",
-        recipe: other,
+        recipe: otherRecipe,
       });
     });
 
     it("leaves work under way alone", () => {
       const world = new World();
-      const pile = createPile(world, [0, 0]);
       const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
-      world.entities.add(pile, "process", active);
+      const id = spawnProcessor(world, active);
 
-      choose(world, pile);
+      choose(world, id, otherRecipe);
 
-      expect(world.entities.get(pile, "process")).toEqual(active);
+      expect(processOf(world, id)).toEqual(active);
     });
 
     it("leaves a processor which can't make the recipe alone", () => {
       const world = new World();
-      const processor = world.entities.spawn({
-        type: "robot",
-        position: [0, 0],
-        process: IDLE_PROCESS,
-      });
+      const id = spawnProcessor(world);
 
-      choose(world, processor);
+      choose(world, id, unmadeRecipe);
 
-      expect(world.entities.get(processor, "process")).toBe(IDLE_PROCESS);
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
     });
 
     it("does nothing for something which can't process", () => {
       const world = new World();
-      const id = world.entities.spawn({ position: [0, 0] });
+      const id = world.entities.spawn({ type: noProcessorType, position });
+      const typeless = world.entities.spawn({ position });
 
       choose(world, id);
+      choose(world, typeless);
       choose(world, unsafeEntityId(99));
 
       expect(world.entities.optGet(id, "process")).toBeUndefined();
+      expect(world.entities.optGet(typeless, "process")).toBeUndefined();
     });
 
-    it("doesn't choose a recipe for a building being taken apart", () => {
+    it("doesn't choose a recipe for one being taken apart", () => {
       const world = new World();
-      const id = building(world);
+      const id = spawnProcessor(world);
       act(world, id, { type: "dismantle" });
-      const started = world.entities.get(id, "process");
-      const carpenterRecipe = findRecipeId(
-        recipeId =>
-          defaultDataConfig.processing.processors
-            .get("carpenter")
-            ?.recipes.has(recipeId) === true
-      );
+      const started = processOf(world, id);
 
-      choose(world, id, carpenterRecipe);
+      choose(world, id);
 
-      expect(world.entities.get(id, "process")).toBe(started);
+      expect(processOf(world, id)).toBe(started);
     });
   });
 
   describe("end", () => {
-    const recipe = findRecipeId();
-
-    const end = (world: World, processor: EntityId) => {
-      act(world, processor, { type: "end" });
+    const end = (world: World, id: EntityId) => {
+      act(world, id, { type: "end" });
     };
+    const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
 
     it("drops the materials of work under way, going idle", () => {
       const world = new World();
-      const pile = createPile(world, [0, 0]);
-      world.entities.add(pile, "process", {
-        type: "active",
-        recipe,
-        progress: 0.5,
-      });
+      const id = spawnProcessor(world, active);
 
-      end(world, pile);
+      end(world, id);
 
-      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
-      expect(
-        world.entities
-          .query("canPickup")
-          .map(id => world.entities.get(id, "inventory"))
-      ).toEqual(
-        getRecipe(recipe).inputs.map(({ type: tpe, count }) => ({
-          items: { [tpe]: { count } },
-        }))
-      );
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
+      const { inputs } = getRecipe(recipe);
+      expect(dropItem).toHaveBeenCalledTimes(inputs.length);
+      for (const item of inputs) {
+        expect(dropItem).toHaveBeenCalledWith(item, position, world, id);
+      }
     });
 
     it("clears a queued recipe, dropping nothing", () => {
       const world = new World();
-      const pile = createPile(world, [0, 0]);
-      world.entities.add(pile, "process", { type: "queued", recipe });
+      const id = spawnProcessor(world);
+      world.entities.add(id, "process", { type: "queued", recipe });
 
-      end(world, pile);
+      end(world, id);
 
-      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
-      expect(world.entities.query("canPickup")).toEqual([]);
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
+      expect(dropItem).not.toHaveBeenCalled();
     });
 
-    it("does nothing for an idle pile or something which can't process", () => {
+    it("does nothing for an idle processor or something which can't process", () => {
       const world = new World();
-      const pile = createPile(world, [0, 0]);
-      const id = world.entities.spawn({ position: [0, 0] });
+      const id = spawnProcessor(world);
+      const typeless = world.entities.spawn({ position });
 
-      end(world, pile);
       end(world, id);
+      end(world, typeless);
       end(world, unsafeEntityId(99));
 
-      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
-      expect(world.entities.optGet(id, "process")).toBeUndefined();
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
+      expect(world.entities.optGet(typeless, "process")).toBeUndefined();
+      expect(dropItem).not.toHaveBeenCalled();
     });
 
     it("leaves a site waiting, as it only has the one thing to do", () => {
       const world = new World();
-      const id = site(world);
-      const before = world.entities.get(id, "process");
+      const id = spawnSite(world);
+      world.entities.add(id, "process", active);
 
       end(world, id);
 
-      expect(world.entities.get(id, "process")).toBe(before);
+      expect(processOf(world, id)).toBe(active);
     });
 
-    it("puts back what a dismantled site was doing, keeping the work it had done", () => {
+    it("puts back what a dismantle was called off from", () => {
       const world = new World();
-      const id = site(world);
-      const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
-      world.entities.add(id, "process", active);
+      const id = spawnProcessor(world, active);
       act(world, id, { type: "dismantle" });
 
       end(world, id);
 
-      expect(world.entities.get(id, "process")).toEqual(active);
+      expect(processOf(world, id)).toEqual(active);
     });
   });
 
   describe("dismantle", () => {
-    it.each([
-      ["site", site],
-      ["building", building],
-    ])(
-      "puts a %s to being taken apart, remembering what it was doing",
-      (_name, create) => {
-        const world = new World();
-        const id = create(world);
-        const before = world.entities.get(id, "process");
+    it("puts an idle processor to being taken apart, remembering it was idle", () => {
+      const world = new World();
+      const id = spawnProcessor(world);
 
-        act(world, id, { type: "dismantle" });
+      act(world, id, { type: "dismantle" });
 
-        expect(world.entities.get(id, "process")).toEqual({
-          type: "dismantling",
-          progress: 0,
-          previous: before,
-        });
-      }
-    );
+      expect(processOf(world, id)).toEqual({
+        type: "dismantling",
+        progress: 0,
+        previous: IDLE_PROCESS,
+      });
+    });
 
     it("puts work under way on hold where it has got to", () => {
       const world = new World();
-      const id = building(world);
-      const recipe = findRecipeId();
-      world.entities.add(id, "process", {
+      const id = spawnProcessor(world, {
         type: "active",
         recipe,
         progress: 0,
@@ -243,37 +239,38 @@ describe("handleProcessAction", () => {
 
       act(world, id, { type: "dismantle" }, 15);
 
-      expect(world.entities.get(id, "process")).toEqual({
+      expect(processOf(world, id)).toEqual({
         type: "dismantling",
         progress: 0,
         previous: { type: "active", recipe, progress: 0.5 },
       });
     });
 
-    it("leaves a pile alone", () => {
+    it("leaves what can't be dismantled alone", () => {
+      vi.mocked(isDismantlable).mockReturnValue(false);
       const world = new World();
-      const pile = createPile(world, [0, 0]);
+      const id = spawnProcessor(world);
 
-      act(world, pile, { type: "dismantle" });
+      act(world, id, { type: "dismantle" });
 
-      expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
     });
 
     it("doesn't start again over one being taken apart", () => {
       const world = new World();
-      const id = building(world);
+      const id = spawnProcessor(world);
       act(world, id, { type: "dismantle" });
-      const started = world.entities.get(id, "process");
+      const started = processOf(world, id);
 
       act(world, id, { type: "dismantle" });
 
-      expect(world.entities.get(id, "process")).toBe(started);
+      expect(processOf(world, id)).toBe(started);
     });
   });
 
   it("throws for an action it doesn't know", () => {
     const world = new World();
-    const id = building(world);
+    const id = spawnProcessor(world);
 
     expect(() => {
       // as-never-needed: it has to be outside the actions there are.

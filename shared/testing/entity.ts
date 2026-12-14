@@ -1,17 +1,25 @@
 import { typedFromEntries } from "niall-utils/data";
 
 import { TILE_BOUNDS } from "#src/geometry/bounds/helpers";
+import type { Inventory } from "#src/item/types";
 import {
   allEntityTypes,
   optionalComponentNames,
   type Components,
   type OptionalComponentName,
 } from "#src/world/entity/types";
+import type { World } from "#src/world/world";
 
 // Built from the list of optional components, so a new one needs no change here.
 const noOptionals = typedFromEntries<Pick<Components, OptionalComponentName>>(
   optionalComponentNames.map(name => [name, undefined])
 );
+
+/** What each item lying on the ground holds. */
+export const droppedItems = (world: World): Inventory[] =>
+  [...world.entities.query("canPickup")].map(id =>
+    world.entities.get(id, "inventory")
+  );
 
 /**
  * A full set of an entity's components: the first entity type at the origin,

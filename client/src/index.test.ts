@@ -127,7 +127,7 @@ describe("init", () => {
   it("starts with an empty world and a centred camera", () => {
     const state = init(createAppContext());
 
-    expect(state.world.entities.query("position")).toEqual([]);
+    expect([...state.world.entities.query("position")]).toEqual([]);
     expect([...state.world.terrain.ids]).toEqual([]);
     expect(state.camera.center).toEqual([0, 0]);
     expect(state.playerId).toBeUndefined();
@@ -257,7 +257,7 @@ describe("init", () => {
       lastSocket().dispatchEvent(message(Uint8Array.of(9, 9, 9).buffer));
 
       expect(state.playerId).toBeUndefined();
-      expect(state.world.entities.query("position")).toEqual([]);
+      expect([...state.world.entities.query("position")]).toEqual([]);
       expect([...state.world.terrain.ids]).toEqual([]);
     });
   });

@@ -1,25 +1,47 @@
 import { EventEmitter } from "node:events";
-import type * as ServerCore from "@colony-builder/server-core";
 import {
   defaultDataConfig,
-  encClientMessage,
-  encServerMessage,
   SOCKET_PORT,
-  tiles,
-  tileToId,
-  type WorldGenerator,
+  type Time,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { mapFilter, mapFind } from "niall-utils/functional";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vitest";
 
 interface FakeServer extends EventEmitter {
   options: { port?: number; maxPayload?: number; perMessageDeflate?: object };
 }
 
-const { servers } = vi.hoisted((): { servers: FakeServer[] } => ({
-  servers: [],
-}));
+interface FakeSession {
+  send: (bytes: Uint8Array<ArrayBuffer>) => void;
+  receive: Mock<(bytes: Uint8Array) => void>;
+  disconnect: Mock<() => void>;
+}
+
+const { servers, game, sessions } = vi.hoisted(() => {
+  const servers: FakeServer[] = [];
+  const sessions: FakeSession[] = [];
+  const game = {
+    // Each connection gets a session of its own, which the tests can look at.
+    connect: vi.fn((send: FakeSession["send"]) => {
+      const session = {
+        receive: vi.fn<(bytes: Uint8Array) => void>(),
+        disconnect: vi.fn<() => void>(),
+      };
+      sessions.push({ send, ...session });
+      return session;
+    }),
+    tick: vi.fn((_time: Time) => undefined),
+  };
+  return { servers, game, sessions };
+});
 
 vi.mock("ws", async () => {
   const { EventEmitter } = await import("node:events");
@@ -37,19 +59,8 @@ vi.mock("ws", async () => {
   return { WebSocketServer };
 });
 
-// The real world generator is slow, and these tests are about the wiring.
-vi.mock("@colony-builder/server-core", async importOriginal => {
-  const original = await importOriginal<typeof ServerCore>();
-  const flatGenerator: WorldGenerator = () => ({
-    tiles: Array.from(
-      { length: defaultDataConfig.world.regionSideLength ** 2 },
-      () => tileToId(tiles[0])
-    ),
-    structures: new Map(),
-  });
-
-  return { ...original, createGame: () => original.createGame(flatGenerator) };
-});
+// What the game does is not under test here, only how it is served.
+vi.mock("@colony-builder/server-core", () => ({ createGame: () => game }));
 
 class FakeSocket extends EventEmitter {
   readonly OPEN = 1;
@@ -58,7 +69,8 @@ class FakeSocket extends EventEmitter {
   readonly close = vi.fn<(code: number, reason: string) => void>();
 }
 
-const TICK_MS = 1000 / defaultDataConfig.time.tps;
+const { maxDelta, tps } = defaultDataConfig.time;
+const TICK_MS = 1000 / tps;
 
 const load = async () => {
   // A fresh copy of the module is loaded, which has no config yet.
@@ -68,41 +80,18 @@ const load = async () => {
   return servers.at(-1) ?? raise(new Error("No server was created"));
 };
 
+/** A socket connected to the server, and the session the game gave it. */
 const connect = (server: FakeServer) => {
   const socket = new FakeSocket();
   server.emit("connection", socket);
-  return socket;
-};
-
-const moveBytes = (position: [number, number]) =>
-  encClientMessage.encode({
-    type: "move",
-    position: position,
-  });
-
-const received = (socket: FakeSocket) =>
-  socket.send.mock.calls.map(([data]) => encServerMessage.decode(data));
-
-const playerIdOf = (socket: FakeSocket) =>
-  mapFind(received(socket), message =>
-    message?.type === "init" ? message.id : null
-  ) ?? raise(new Error("No init message was sent"));
-
-const latestEntities = (socket: FakeSocket) =>
-  mapFilter(received(socket), message =>
-    message?.type === "entities" ? message.snapshot : null
-  ).at(-1) ?? raise(new Error("No snapshot was sent"));
-
-const playerX = (socket: FakeSocket) =>
-  latestEntities(socket).get(playerIdOf(socket))?.position[0] ??
-  raise(new Error("Player not in snapshot"));
-
-const tick = () => {
-  vi.advanceTimersByTime(TICK_MS);
+  return { socket, session: sessions.at(-1) };
 };
 
 beforeEach(() => {
   servers.length = 0;
+  sessions.length = 0;
+  game.connect.mockClear();
+  game.tick.mockClear();
   vi.resetModules();
   vi.useFakeTimers();
 });
@@ -132,7 +121,7 @@ describe("server", () => {
 
   it("survives an error on a socket", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const socket = connect(await load());
+    const { socket } = connect(await load());
     const error = new Error("Max payload size exceeded");
 
     socket.emit("error", error);
@@ -143,96 +132,93 @@ describe("server", () => {
 });
 
 describe("connections", () => {
+  it("connects each socket to the game, to send what the game sends", async () => {
+    const server = await load();
+    const { socket, session } = connect(server);
+    const bytes = new Uint8Array(new ArrayBuffer(2));
+
+    session?.send(bytes);
+
+    expect(game.connect).toHaveBeenCalledOnce();
+    expect(socket.send).toHaveBeenCalledExactlyOnceWith(bytes);
+  });
+
+  it("skips sockets that are not open", async () => {
+    const { socket, session } = connect(await load());
+    socket.readyState = 3;
+
+    session?.send(new Uint8Array(new ArrayBuffer(2)));
+
+    expect(socket.send).not.toHaveBeenCalled();
+  });
+
   it("removes a player when their socket closes", async () => {
     const server = await load();
     const leaver = connect(server);
     const stayer = connect(server);
-    const leaverId = playerIdOf(leaver);
 
-    leaver.emit("close");
-    tick();
+    leaver.socket.emit("close");
 
-    expect(latestEntities(stayer).has(leaverId)).toBe(false);
-    expect(leaver.send).toHaveBeenCalledOnce();
+    expect(leaver.session?.disconnect).toHaveBeenCalledOnce();
+    expect(stayer.session?.disconnect).not.toHaveBeenCalled();
   });
 
   it("turns away connections beyond a limit, until someone leaves", async () => {
     const server = await load();
-    const sockets = Array.from({ length: 1000 }, () => connect(server));
-    const first = sockets[0] ?? raise(new Error("No socket"));
-    const last = sockets.at(-1) ?? raise(new Error("No socket"));
+    const connections = Array.from({ length: 1000 }, () => connect(server));
+    const first = connections[0] ?? raise(new Error("No socket"));
+    const last = connections.at(-1) ?? raise(new Error("No socket"));
 
-    expect(first.close).not.toHaveBeenCalled();
-    expect(last.close).toHaveBeenCalledOnce();
-    expect(last.send).not.toHaveBeenCalled();
+    expect(first.socket.close).not.toHaveBeenCalled();
+    expect(last.socket.close).toHaveBeenCalledOnce();
+    expect(game.connect.mock.calls.length).toBeLessThan(connections.length);
 
-    first.emit("close");
+    first.socket.emit("close");
     const next = connect(server);
 
-    expect(next.close).not.toHaveBeenCalled();
-  });
-
-  it("skips sockets that are not open", async () => {
-    const socket = connect(await load());
-    socket.readyState = 3;
-
-    tick();
-
-    expect(socket.send).toHaveBeenCalledOnce();
+    expect(next.socket.close).not.toHaveBeenCalled();
   });
 });
 
 describe("ticking", () => {
-  it("steps the game every tick", async () => {
-    const socket = connect(await load());
+  it("steps the game at once, and then every tick", async () => {
+    await load();
+    expect(game.tick).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(TICK_MS - 1);
-    expect(received(socket)).toHaveLength(1);
+    expect(game.tick).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(1);
-    expect(received(socket).map(message => message?.type)).toEqual([
-      "init",
-      "load",
-      "entities",
-    ]);
+    expect(game.tick).toHaveBeenCalledTimes(2);
   });
 
-  it("caps a long gap between ticks at MAX_DT of movement", async () => {
-    const socket = connect(await load());
-    socket.emit("message", moveBytes([1000, 0]));
+  it("caps a long gap between ticks at the longest step", async () => {
+    await load();
+    vi.setSystemTime(Date.now() + 10 * maxDelta * 1000);
 
-    vi.setSystemTime(Date.now() + 10 * defaultDataConfig.time.maxDelta * 1000);
-    tick();
+    vi.advanceTimersByTime(TICK_MS);
 
-    expect(playerX(socket)).toBeCloseTo(
-      defaultDataConfig.time.maxDelta * defaultDataConfig.player.speed
-    );
+    const [, time] = game.tick.mock.calls.map(([tickTime]) => tickTime);
+    expect(time?.delta).toBeLessThanOrEqual(maxDelta);
   });
 });
 
 describe("client messages", () => {
   it("passes a message to the game", async () => {
-    const socket = connect(await load());
+    const { socket, session } = connect(await load());
+    const bytes = Uint8Array.of(1, 2, 3);
 
-    socket.emit("message", moveBytes([100, 0]));
-    tick();
+    socket.emit("message", bytes);
 
-    expect(playerX(socket)).toBeCloseTo(
-      defaultDataConfig.player.speed / defaultDataConfig.time.tps
-    );
+    expect([...(session?.receive.mock.calls[0]?.[0] ?? [])]).toEqual([1, 2, 3]);
   });
 
   it("accepts a message split across buffers", async () => {
-    const socket = connect(await load());
-    const bytes = moveBytes([100, 0]);
+    const { socket, session } = connect(await load());
 
-    socket.emit("message", [
-      Buffer.from(bytes.subarray(0, 3)),
-      Buffer.from(bytes.subarray(3)),
-    ]);
-    tick();
+    socket.emit("message", [Buffer.of(1, 2), Buffer.of(3)]);
 
-    expect(playerX(socket)).toBeGreaterThan(0);
+    expect([...(session?.receive.mock.calls[0]?.[0] ?? [])]).toEqual([1, 2, 3]);
   });
 
   it("closes the socket of a message it cannot handle, and carries on", async () => {
@@ -242,13 +228,13 @@ describe("client messages", () => {
     const good = connect(server);
 
     // Not a buffer of any kind, so reading it throws.
-    bad.emit("message", Symbol("unreadable"));
-    tick();
+    bad.socket.emit("message", Symbol("unreadable"));
+    good.socket.emit("message", Uint8Array.of(1));
 
     expect(log).toHaveBeenCalledOnce();
-    expect(bad.close).toHaveBeenCalledOnce();
-    expect(good.close).not.toHaveBeenCalled();
-    expect(latestEntities(good).size).toBeGreaterThan(0);
+    expect(bad.socket.close).toHaveBeenCalledOnce();
+    expect(good.socket.close).not.toHaveBeenCalled();
+    expect(good.session?.receive).toHaveBeenCalledOnce();
     log.mockRestore();
   });
 });

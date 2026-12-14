@@ -2,22 +2,57 @@ import { unsafeEntityId } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { State } from "../../state.ts";
 import { createStateful } from "../types.ts";
 import {
   openDialog,
   setupDialog,
   type Dialog,
   type DialogConfig,
+  type DialogTab,
 } from "./dialog.ts";
 import { dialogs } from "./dialogs.ts";
-import { inventoryTab } from "./panels/inventory.ts";
 import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
+// What the real dialogs hold is not under test here, only how they are shown.
+const fake = vi.hoisted(() => {
+  const tab = (id: string) => ({
+    id,
+    label: id,
+    html: `<input class="search" /><p>${id}</p>`,
+    render: vi.fn(),
+    setup: vi.fn(),
+  });
+  const shared = tab("shared");
+  return {
+    // The first dialog's tabs, then the second's, which also has `shared`.
+    first: {
+      tabs: [shared, tab("only-first")],
+      setup: vi.fn((_state: State, _open: (dialog: Dialog) => void) => {
+        return undefined;
+      }),
+    },
+    second: { tabs: [tab("only-second"), shared, tab("also-second")] },
+    third: { tabs: [shared] },
+  };
+});
+vi.mock("./dialogs.ts", () => ({
+  dialogs: {
+    inventory: fake.first,
+    robot: fake.second,
+    process: fake.third,
+  },
+}));
+
 const entityId = unsafeEntityId(1);
-const shown: Dialog = { type: "robot", entityId };
 const configs = Object.entries<DialogConfig>(dialogs);
 const tabIds = ({ tabs }: DialogConfig) => tabs.map(({ id }) => id);
+// The dialog which has the most tabs, to switch between.
+const [shownType, shownConfig] = configs.reduce((most, entry) =>
+  tabIds(entry[1]).length > tabIds(most[1]).length ? entry : most
+);
+const shown: Dialog = { type: shownType as Dialog["type"], entityId };
 
 let element: HTMLDialogElement;
 
@@ -26,6 +61,7 @@ beforeEach(() => {
     toElement('<button id="inventory-btn"></button>')
   );
   element = addTestDialog();
+  vi.clearAllMocks();
 });
 
 /** The tabs of the elements matching `selector` which `include` accepts. */
@@ -42,15 +78,18 @@ const selected = () =>
 const visible = () => tabsWhere("section", section => !section.hidden);
 const tabButton = (tab: string) =>
   getElement(`[role="tab"][data-tab="${tab}"]`, element);
+const everyTab = (): DialogTab[] => [
+  ...new Map(
+    configs.flatMap(([, { tabs }]) => tabs).map(tab => [tab.id, tab])
+  ).values(),
+];
 
 describe("buildDialog", () => {
-  const everyTab = [
-    ...new Set(configs.flatMap(([, config]) => tabIds(config))),
-  ];
-
   it("makes a button and a section for each tab, once, however many dialogs have it", () => {
-    expect(tabsWhere('[role="tab"]', () => true)).toEqual(everyTab);
-    expect(tabsWhere("section", () => true)).toEqual(everyTab);
+    const ids = everyTab().map(({ id }) => id);
+
+    expect(tabsWhere('[role="tab"]', () => true)).toEqual(ids);
+    expect(tabsWhere("section", () => true)).toEqual(ids);
   });
 
   it("puts the sections before the actions", () => {
@@ -63,14 +102,16 @@ describe("buildDialog", () => {
   });
 
   it("fills each section with the tab's markup", () => {
-    for (const [, { tabs }] of configs) {
-      for (const { id, html } of tabs) {
-        const section = getElement(`section[data-tab="${id}"]`, element);
+    for (const { id, html } of everyTab()) {
+      const section = getElement(`section[data-tab="${id}"]`, element);
 
-        expect(section.innerHTML.replaceAll(/\s+/g, "")).toBe(
-          toElement(`<div>${html}</div>`).innerHTML.replaceAll(/\s+/g, "")
-        );
-      }
+      expect(section.innerHTML).toBe(toElement(`<div>${html}</div>`).innerHTML);
+    }
+  });
+
+  it("labels each button with the tab's label", () => {
+    for (const { id, label } of everyTab()) {
+      expect(tabButton(id).textContent).toBe(label);
     }
   });
 });
@@ -99,12 +140,20 @@ describe("openDialog", () => {
     }
   );
 
+  it("puts the buttons in the order the dialog gives its tabs", () => {
+    openDialog(createStateful<Dialog | null>(null), shown);
+
+    expect(tabsWhere('[role="tab"]', button => !button.hidden)).toEqual(
+      tabIds(shownConfig)
+    );
+  });
+
   it("goes back to the first tab when opened again", () => {
     const state = createSystemArgs();
     setupDialog(state);
     openDialog(state.dialog, shown);
-    const [first, second] = tabIds(dialogs[shown.type]);
-    tabButton(second ?? "").click();
+    const [first, second = ""] = tabIds(shownConfig);
+    tabButton(second).click();
 
     openDialog(state.dialog, shown);
 
@@ -160,7 +209,7 @@ describe("setupDialog", () => {
   it("switches to the tab whose button is clicked", () => {
     const { dialog } = setup();
     openDialog(dialog, shown);
-    const [, second = ""] = tabIds(dialogs[shown.type]);
+    const [, second = ""] = tabIds(shownConfig);
 
     tabButton(second).click();
 
@@ -170,21 +219,30 @@ describe("setupDialog", () => {
   });
 
   it("sets up each tab once, however many dialogs have it", () => {
-    const setupTab = vi.spyOn(inventoryTab, "setup");
-
     const state = setup();
 
-    expect(setupTab).toHaveBeenCalledExactlyOnceWith(state);
+    for (const { setup: setupTab } of everyTab()) {
+      expect(setupTab).toHaveBeenCalledExactlyOnceWith(state);
+    }
   });
 
-  it("sets up each dialog", () => {
-    const setupDialogConfig = vi.spyOn(dialogs.inventory, "setup");
-
+  it("sets up each dialog which needs it, giving it a way to open one", () => {
     const state = setup();
 
-    expect(setupDialogConfig).toHaveBeenCalledExactlyOnceWith(
+    expect(fake.first.setup).toHaveBeenCalledExactlyOnceWith(
       state,
       expect.any(Function)
     );
+  });
+
+  it("opens the dialog it is given to open", () => {
+    const state = setup();
+    const open = fake.first.setup.mock.calls[0]?.[1];
+    state.dialog.setValue(null);
+
+    open?.(shown);
+
+    expect(state.dialog.value).toBe(shown);
+    expect(element.open).toBe(true);
   });
 });

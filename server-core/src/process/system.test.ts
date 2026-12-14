@@ -1,130 +1,383 @@
 import {
-  addTasks,
-  createItem,
-  createPile,
-  createPlayer,
-  createSite,
-  FACINGS,
+  dropItem,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
   itemTypes,
-  portsOf,
   portsOfEntity,
+  structureTypes,
+  TILE_BOUNDS,
   unsafeEntityId,
   World,
   type ActiveProcess,
   type EntityId,
-  type Facing,
+  type EntityType,
+  type Inventory,
   type ItemType,
   type Pos,
+  type StructureType,
+  type TaskList,
 } from "@colony-builder/shared";
-import { findRecipeId, timeStep } from "@colony-builder/shared/testing";
+import {
+  findRecipeId,
+  taskListOf,
+  timeStep,
+} from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ServerSystem } from "../system/types.ts";
+import { pacedBy, workDurationOf } from "./pace.ts";
 import { portSystem, processSystem } from "./system.ts";
 
+// Where things are dropped and put is not under test here, nor the pace.
+vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+  ...(await importOriginal()),
+  dropItem: vi.fn(),
+  portsOfEntity: vi.fn(),
+}));
+vi.mock("./pace.ts", () => ({ pacedBy: vi.fn(), workDurationOf: vi.fn() }));
+
+const { conveyor, processing, tasks } = getDataConfig();
 const recipe = findRecipeId();
+const duration = 10;
+const position: Pos = [5, 5];
+const portIn: Pos = [10, 10];
+const portOut: Pos = [12, 10];
+const builtType =
+  [...processing.construction.keys()].find(
+    (type): type is Exclude<EntityType, "site"> => type !== "site"
+  ) ?? raise(new Error("Nothing can be built"));
+
+const time = timeStep(1);
+
+beforeEach(() => {
+  vi.mocked(dropItem).mockReset();
+  vi.mocked(portsOfEntity).mockReset().mockReturnValue(undefined);
+  vi.mocked(workDurationOf).mockReset().mockReturnValue(duration);
+  vi.mocked(pacedBy)
+    .mockReset()
+    .mockImplementation((process, workers, length, now) => ({
+      ...process,
+      pace: { at: now, endsAt: now + length, workers },
+    }));
+});
 
 const run = (world: World, system: ServerSystem = processSystem) => {
-  system({
-    world,
-    time: timeStep(1),
-    players: new Map(),
-    lastPositions: new Map(),
-  });
+  system({ world, time, players: new Map(), lastPositions: new Map() });
 };
 
-const processing = (progress: number) => {
-  const world = new World();
-  const pile = createPile(world, [0, 0]);
-  const process: ActiveProcess = { type: "active", recipe, progress };
-  world.entities.add(pile, "process", process);
-  return { world, pile, process };
-};
+const processOf = (world: World, id: EntityId) =>
+  world.entities.get(id, "process");
 
-/**
- * A finished building facing right, with a recipe chosen which has inputs. It
- * gives the first of those inputs, and where its ports are.
- */
-const building = () => {
-  const { construction, processors } = getDataConfig().processing;
-  const type = "carpenter";
-  const site = construction.get(type) ?? raise(new Error("Not buildable"));
-  const chosen =
-    [...(processors.get(type)?.recipes ?? [])].find(
-      id => getRecipe(id).inputs.length > 0
-    ) ?? raise(new Error("The building makes nothing"));
-  const [first] = getRecipe(chosen).inputs;
-  if (first == null) raise(new Error("The recipe takes nothing"));
+describe("processSystem", () => {
+  const spawnProcessing = (world: World, process: ActiveProcess) =>
+    world.entities.spawn({ position, process });
 
-  const world = new World();
-  const id = createSite(world, [10, 10], {
-    type,
-    facing: "right",
+  const finished: ActiveProcess = { type: "active", recipe, progress: 1 };
+
+  it("queues the recipe again once it's made, dropping its outputs where it stands", () => {
+    const world = new World();
+    const id = spawnProcessing(world, finished);
+
+    run(world);
+
+    expect(processOf(world, id)).toEqual({ type: "queued", recipe });
+    const { outputs } = getRecipe(recipe);
+    expect(dropItem).toHaveBeenCalledTimes(outputs.length);
+    for (const item of outputs) {
+      expect(dropItem).toHaveBeenCalledWith(item, position, world, id);
+    }
   });
-  world.entities.add(id, "process", {
-    type: "active",
-    recipe: site.recipe,
-    progress: 1,
-  });
-  run(world);
-  world.entities.add(id, "process", { type: "queued", recipe: chosen });
-  const ports = portsOf(
-    world.entities.get(id, "position"),
-    world.entities.get(id, "bounds"),
-    world.entities.get(id, "facing")
-  );
-  return { world, id, chosen, first, ports };
-};
 
-/** Puts `count` of an item of `tpe` at `position`, as a belt would leave it. */
-const leaveItem = (
-  world: World,
-  position: Pos,
-  tpe: ItemType,
-  count: number
-): EntityId => createItem(world, { type: tpe, count }, position);
+  it("drops the outputs of a building at its output port", () => {
+    const world = new World();
+    const id = spawnProcessing(world, finished);
+    vi.mocked(portsOfEntity).mockReturnValue({
+      input: portIn,
+      output: portOut,
+    });
+
+    run(world);
+
+    for (const call of vi.mocked(dropItem).mock.calls) {
+      expect(call[1]).toBe(portOut);
+    }
+    expect(dropItem).toHaveBeenCalled();
+    expect(processOf(world, id)).toEqual({ type: "queued", recipe });
+  });
+
+  it("leaves a process which isn't finished", () => {
+    const world = new World();
+    const process: ActiveProcess = { ...finished, progress: 0.5 };
+    const id = spawnProcessing(world, process);
+
+    run(world);
+
+    expect(processOf(world, id)).toEqual(process);
+    expect(dropItem).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["idle", IDLE_PROCESS],
+    ["queued", { type: "queued", recipe }],
+  ] as const)("leaves a process which is %s", (_name, process) => {
+    const world = new World();
+    const id = world.entities.spawn({ position, process });
+
+    run(world);
+
+    expect(processOf(world, id)).toBe(process);
+    expect(dropItem).not.toHaveBeenCalled();
+  });
+
+  it("finishes no recipe while being taken apart", () => {
+    const world = new World();
+    const id = world.entities.spawn({
+      position,
+      process: { type: "dismantling", progress: 0, previous: finished },
+    });
+
+    run(world);
+
+    expect(dropItem).not.toHaveBeenCalled();
+    expect(processOf(world, id).type).toBe("dismantling");
+  });
+
+  it("turns a finished site into what it was building, with nothing to make yet", () => {
+    const world = new World();
+    const [kept] = itemTypes;
+    const id = world.entities.spawn({
+      type: "site",
+      position,
+      process: finished,
+      result: { type: builtType, facing: "up" },
+      inventory: { items: { [kept]: { count: 1 } }, types: [] },
+    });
+
+    run(world);
+
+    expect(world.entities.get(id, "type")).toBe(builtType);
+    expect(world.entities.get(id, "facing")).toBe("up");
+    expect(world.entities.optGet(id, "result")).toBeUndefined();
+    expect(processOf(world, id)).toBe(IDLE_PROCESS);
+    // What it held stays with it, free of the site's limits.
+    expect(world.entities.get(id, "inventory")).toEqual({
+      items: { [kept]: { count: 1 } },
+    });
+    expect(dropItem).not.toHaveBeenCalled();
+  });
+
+  describe("pace", () => {
+    const paced = (workers: EntityId[], endsAt: number) => {
+      const world = new World();
+      const process: ActiveProcess = {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: { at: time.now - 1, endsAt, workers: new Set(workers) },
+      };
+      const id = spawnProcessing(world, process);
+      return { world, id, process };
+    };
+
+    /** An entity at `at` which has `list`, working nothing else. */
+    const workerAt = (world: World, at: Pos, list: TaskList) =>
+      world.entities.spawn({ position: at, taskList: list });
+
+    const working = (id: EntityId, mode?: TaskList["mode"]) =>
+      taskListOf([{ type: "workProcess", processor: id }], mode);
+
+    it("finishes work once the clock reaches the end of it", () => {
+      const { world, id } = paced([], time.now);
+
+      run(world);
+
+      expect(processOf(world, id)).toEqual({ type: "queued", recipe });
+    });
+
+    it("leaves work whose end is yet to come", () => {
+      const { world, id, process } = paced([], time.now + 1);
+
+      run(world);
+
+      expect(processOf(world, id)).toBe(process);
+    });
+
+    it("keeps a worker who is still at it", () => {
+      const { world, id } = paced([], time.now + 10);
+      const worker = workerAt(world, position, working(id));
+      world.entities.add(id, "process", {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: {
+          at: time.now - 1,
+          endsAt: time.now + 10,
+          workers: new Set([worker]),
+        },
+      });
+      const before = processOf(world, id);
+
+      run(world);
+
+      expect(pacedBy).not.toHaveBeenCalled();
+      expect(processOf(world, id)).toBe(before);
+    });
+
+    it("lets go of a worker who has gone", () => {
+      const { world, id, process } = paced([unsafeEntityId(99)], time.now + 10);
+
+      run(world);
+
+      expect(pacedBy).toHaveBeenCalledExactlyOnceWith(
+        process,
+        new Set(),
+        duration,
+        time.now
+      );
+      expect(processOf(world, id)).toEqual(
+        vi.mocked(pacedBy).mock.results[0]?.value
+      );
+    });
+
+    it.each([
+      ["has no tasks", (_id: EntityId) => taskListOf()],
+      ["is at rest", (id: EntityId) => working(id, "rest")],
+      [
+        "is on to another task",
+        (_id: EntityId) => taskListOf([{ type: "dropInventory" }]),
+      ],
+    ])("lets go of a worker who %s", (_name, listFor) => {
+      const { world, id } = paced([], time.now + 10);
+      const worker = workerAt(world, position, listFor(id));
+      const stay = workerAt(world, position, working(id));
+      world.entities.add(id, "process", {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: {
+          at: time.now - 1,
+          endsAt: time.now + 10,
+          workers: new Set([worker, stay]),
+        },
+      });
+
+      run(world);
+
+      expect(vi.mocked(pacedBy).mock.calls[0]?.[1]).toEqual(new Set([stay]));
+    });
+
+    it("lets go of a worker who is out of reach", () => {
+      const { world, id } = paced([], time.now + 10);
+      const far = workerAt(
+        world,
+        vector.add(position, [tasks.radius * 2, 0]),
+        working(id)
+      );
+      world.entities.add(id, "process", {
+        type: "active",
+        recipe,
+        progress: 0,
+        pace: {
+          at: time.now - 1,
+          endsAt: time.now + 10,
+          workers: new Set([far]),
+        },
+      });
+
+      run(world);
+
+      expect(vi.mocked(pacedBy).mock.calls[0]?.[1]).toEqual(new Set());
+    });
+
+    it("leaves the workers alone for work with no duration", () => {
+      vi.mocked(workDurationOf).mockReturnValue(undefined);
+      const { world } = paced([unsafeEntityId(99)], time.now + 10);
+
+      run(world);
+
+      expect(pacedBy).not.toHaveBeenCalled();
+    });
+  });
+});
 
 describe("portSystem", () => {
+  const { portRuns } = conveyor;
+  const recipeInputs = getRecipe(recipe).inputs;
+  const [needed = raise(new Error("The recipe takes nothing"))] = recipeInputs;
+
+  /** A building with the recipe queued, and ports in and out of it. */
+  const building = (held: Inventory = { items: {} }) => {
+    const world = new World();
+    vi.mocked(portsOfEntity).mockReturnValue({
+      input: portIn,
+      output: portOut,
+    });
+    const id = world.entities.spawn({
+      process: { type: "queued", recipe },
+      inventory: held,
+    });
+    return { world, id };
+  };
+
+  /** Puts `count` of the item at `at`, as a belt would leave it. */
+  const leaveAt = (world: World, at: Pos, type: ItemType, count: number) =>
+    world.entities.spawn({
+      position: at,
+      bounds: TILE_BOUNDS,
+      conveyable: true,
+      inventory: { items: { [type]: { count } } },
+    });
+
+  const countIn = (world: World, id: EntityId) =>
+    world.entities.optGet(id, "inventory")?.items[needed.type]?.count;
+
   it("takes a recipe's input at the port in, up to the runs it takes in advance", () => {
-    const { world, id, first, ports } = building();
-    const { type: tpe, count } = first;
-    const { portRuns } = getDataConfig().conveyor;
-    const brought = leaveItem(world, ports.input, tpe, count * (portRuns + 2));
+    const { world, id } = building();
+    const brought = leaveAt(
+      world,
+      portIn,
+      needed.type,
+      needed.count * (portRuns + 2)
+    );
 
     run(world, portSystem);
 
-    expect(world.entities.get(id, "inventory").items[tpe]?.count).toBe(
-      count * portRuns
-    );
+    expect(countIn(world, id)).toBe(needed.count * portRuns);
     // What doesn't fit waits at the port.
-    expect(world.entities.get(brought, "inventory").items[tpe]?.count).toBe(
-      count * 2
-    );
+    expect(countIn(world, brought)).toBe(needed.count * 2);
+  });
+
+  it("takes only what it lacks of those runs", () => {
+    const { world, id } = building({
+      items: { [needed.type]: { count: needed.count * portRuns - 1 } },
+    });
+    leaveAt(world, portIn, needed.type, needed.count);
+
+    run(world, portSystem);
+
+    expect(countIn(world, id)).toBe(needed.count * portRuns);
   });
 
   it("takes in all of what fits, leaving nothing behind", () => {
-    const { world, id, first, ports } = building();
-    const { type: tpe, count } = first;
-    const brought = leaveItem(world, ports.input, tpe, count);
+    const { world, id } = building();
+    const brought = leaveAt(world, portIn, needed.type, needed.count);
 
     run(world, portSystem);
 
-    expect(world.entities.get(id, "inventory").items[tpe]?.count).toBe(count);
+    expect(countIn(world, id)).toBe(needed.count);
     expect(world.entities.optGet(brought, "inventory")).toBeUndefined();
   });
 
   it("leaves what the recipe doesn't take at the port", () => {
-    const { world, id, chosen, ports } = building();
-    const needed = new Set(getRecipe(chosen).inputs.map(({ type }) => type));
+    const { world, id } = building();
+    const wanted = new Set(recipeInputs.map(({ type }) => type));
     const other =
-      itemTypes.find(tpe => !needed.has(tpe)) ??
+      itemTypes.find(type => !wanted.has(type)) ??
       raise(new Error("Every item is needed"));
-    const brought = leaveItem(world, ports.input, other, 1);
+    const brought = leaveAt(world, portIn, other, 1);
 
     run(world, portSystem);
 
@@ -135,342 +388,60 @@ describe("portSystem", () => {
   });
 
   it("leaves items which aren't at the port in", () => {
-    const { world, id, first, ports } = building();
-    leaveItem(world, ports.output, first.type, first.count);
+    const { world, id } = building();
+    leaveAt(world, portOut, needed.type, needed.count);
 
     run(world, portSystem);
 
     expect(world.entities.get(id, "inventory").items).toEqual({});
   });
 
-  it("takes nothing in while being taken apart", () => {
-    const { world, id, chosen, first, ports } = building();
-    world.entities.add(id, "process", {
-      type: "dismantling",
-      progress: 0,
-      previous: { type: "queued", recipe: chosen },
-    });
-    leaveItem(world, ports.input, first.type, first.count);
+  it("leaves what isn't carried by a belt", () => {
+    const { world, id } = building();
+    const resting = leaveAt(world, portIn, needed.type, needed.count);
+    world.entities.delete(resting, "conveyable");
 
     run(world, portSystem);
 
     expect(world.entities.get(id, "inventory").items).toEqual({});
   });
 
-  it("takes nothing in while no recipe is chosen", () => {
-    const { world, id, first, ports } = building();
-    world.entities.add(id, "process", IDLE_PROCESS);
-    leaveItem(world, ports.input, first.type, first.count);
+  it("leaves a structure at the port", () => {
+    const { world, id } = building();
+    const type =
+      structureTypes.find(
+        (tpe): tpe is Exclude<StructureType, "conveyor"> => tpe !== "conveyor"
+      ) ?? raise(new Error("Only conveyors are structures"));
+    world.structures.addStructureAt(portIn, { type });
 
     run(world, portSystem);
 
     expect(world.entities.get(id, "inventory").items).toEqual({});
   });
 
-  describe("for a site", () => {
-    const { recipe: buildRecipe } =
-      getDataConfig().processing.construction.get("carpenter") ??
-      raise(new Error("A carpenter can't be built"));
-    const [needed = raise(new Error("Building takes nothing"))] =
-      getRecipe(buildRecipe).inputs;
+  it.each([
+    ["idle", IDLE_PROCESS],
+    [
+      "dismantling",
+      { type: "dismantling", progress: 0, previous: { type: "idle" } },
+    ],
+  ] as const)("takes nothing in while %s", (_name, process) => {
+    const { world, id } = building();
+    world.entities.add(id, "process", process);
+    leaveAt(world, portIn, needed.type, needed.count);
 
-    /** A site facing `facing`, with `count` of an item at its input port. */
-    const fed = (
-      facing: Facing,
-      count: number = needed.count,
-      type: ItemType = needed.type
-    ) => {
-      const world = new World();
-      const site = createSite(world, [10, 10], {
-        type: "carpenter",
-        facing,
-      });
-      const { input } =
-        portsOfEntity(world, site) ?? raise(new Error("No port"));
-      const item = leaveItem(world, input, type, count);
-      const held = (id: EntityId) =>
-        world.entities.optGet(id, "inventory")?.items[type]?.count ?? 0;
-      return { world, site, item, held };
-    };
+    run(world, portSystem);
 
-    it.each(FACINGS)("takes what is at its port, facing %s", facing => {
-      const { world, site, item, held } = fed(facing);
-
-      run(world, portSystem);
-
-      expect(held(site)).toBe(needed.count);
-      expect(world.entities.optGet(item, "inventory")).toBeUndefined();
-    });
-
-    it("takes only what it lacks, leaving the rest at the port", () => {
-      const { world, site, item, held } = fed("right", needed.count + 2);
-
-      run(world, portSystem);
-
-      expect(held(site)).toBe(needed.count);
-      expect(held(item)).toBe(2);
-    });
-
-    it("leaves what it isn't built from at the port", () => {
-      const other =
-        itemTypes.find(tpe =>
-          getRecipe(buildRecipe).inputs.every(input => input.type !== tpe)
-        ) ?? raise(new Error("Building takes everything"));
-      const { world, site, item, held } = fed("right", 1, other);
-
-      run(world, portSystem);
-
-      expect(held(site)).toBe(0);
-      expect(held(item)).toBe(1);
-    });
-
-    it("takes nothing once it is being built", () => {
-      const { world, site, held } = fed("right");
-      world.entities.add(site, "process", {
-        type: "active",
-        recipe: buildRecipe,
-        progress: 0,
-      });
-      world.entities.add(site, "inventory", { items: {}, types: [] });
-
-      run(world, portSystem);
-
-      expect(held(site)).toBe(0);
-    });
-  });
-});
-
-describe("processSystem", () => {
-  it("queues the recipe again once it's made, putting its outputs in the world", () => {
-    const { world, pile } = processing(1);
-
-    run(world);
-
-    expect(world.entities.get(pile, "process")).toEqual({
-      type: "queued",
-      recipe,
-    });
-    const dropped = world.entities
-      .query("canPickup")
-      .map(id => world.entities.get(id, "inventory"));
-    const { outputs } = getRecipe(recipe);
-    expect(dropped).toHaveLength(outputs.length);
-    expect(dropped).toEqual(
-      expect.arrayContaining(
-        outputs.map(({ type: tpe, count }) => ({
-          items: { [tpe]: { count } },
-        }))
-      )
-    );
+    expect(world.entities.get(id, "inventory").items).toEqual({});
   });
 
-  it("leaves a process which isn't finished", () => {
-    const { world, pile, process } = processing(0.5);
+  it("takes nothing in with no ports", () => {
+    const { world, id } = building();
+    vi.mocked(portsOfEntity).mockReturnValue(undefined);
+    leaveAt(world, portIn, needed.type, needed.count);
 
-    run(world);
+    run(world, portSystem);
 
-    expect(world.entities.get(pile, "process")).toEqual(process);
-    expect(world.entities.query("canPickup")).toEqual([]);
-  });
-
-  it("leaves an idle process", () => {
-    const world = new World();
-    const pile = createPile(world, [0, 0]);
-
-    run(world);
-
-    expect(world.entities.get(pile, "process")).toBe(IDLE_PROCESS);
-    expect(world.entities.query("canPickup")).toEqual([]);
-  });
-
-  it("turns a finished site into what it was building", () => {
-    const world = new World();
-    const site = createSite(world, [0, 0], {
-      type: "carpenter",
-      facing: "up",
-    });
-    world.entities.add(site, "process", {
-      type: "active",
-      recipe,
-      progress: 1,
-    });
-    world.entities.add(site, "inventory", {
-      items: { [itemTypes[0]]: { count: 1 } },
-      types: [],
-    });
-
-    run(world);
-
-    expect(world.entities.get(site, "type")).toBe("carpenter");
-    expect(world.entities.get(site, "facing")).toBe("up");
-    expect(world.entities.optGet(site, "result")).toBeUndefined();
-    expect(world.entities.get(site, "process")).toBe(IDLE_PROCESS);
-    // What it held but didn't use stays with it, free of the site's limits.
-    expect(world.entities.get(site, "inventory")).toEqual({
-      items: { [itemTypes[0]]: { count: 1 } },
-    });
-    expect(world.entities.query("canPickup")).toEqual([]);
-  });
-
-  it("puts a building's outputs just outside its output port", () => {
-    const { world, id, chosen, ports } = building();
-    world.entities.add(id, "process", {
-      type: "active",
-      recipe: chosen,
-      progress: 1,
-    });
-
-    run(world);
-
-    const { dropJitterRadius } = getDataConfig().items;
-    const dropped = world.entities.query("canPickup");
-    expect(dropped).toHaveLength(getRecipe(chosen).outputs.length);
-    for (const item of dropped) {
-      expect(
-        vector.distTo(world.entities.get(item, "position"), ports.output)
-      ).toBeLessThanOrEqual(dropJitterRadius * Math.SQRT2);
-    }
-  });
-
-  it("finishes no recipe while being taken apart", () => {
-    const { world, id, chosen } = building();
-    world.entities.add(id, "process", {
-      type: "dismantling",
-      progress: 0,
-      previous: { type: "active", recipe: chosen, progress: 1 },
-    });
-
-    run(world);
-
-    expect(world.entities.query("canPickup")).toEqual([]);
-  });
-
-  it("leaves a queued recipe", () => {
-    const world = new World();
-    const pile = createPile(world, [0, 0]);
-    world.entities.add(pile, "process", { type: "queued", recipe });
-
-    run(world);
-
-    expect(world.entities.get(pile, "process")).toEqual({
-      type: "queued",
-      recipe,
-    });
-  });
-
-  describe("pace", () => {
-    const now = timeStep(1).now;
-
-    /** A pile worked by `workers`, whose work ends at `endsAt`. */
-    const paced = (workers: EntityId[], endsAt: number) => {
-      const world = new World();
-      const pile = createPile(world, [0, 0]);
-      const process: ActiveProcess = {
-        type: "active",
-        recipe,
-        progress: 0,
-        pace: { at: now - 1, endsAt, workers: new Set(workers) },
-      };
-      world.entities.add(pile, "process", process);
-      return { world, pile, process };
-    };
-
-    /** A player in reach of the pile, working it. */
-    const workerOf = (world: World, processor: EntityId) => {
-      const worker = createPlayer(world, [0, 0]);
-      addTasks(world.entities.get(worker, "taskList"), [
-        { type: "workProcess", processor },
-      ]);
-      return worker;
-    };
-
-    it("finishes work once the clock reaches the end of it", () => {
-      const { world, pile } = paced([], now);
-
-      run(world);
-
-      expect(world.entities.get(pile, "process")).toEqual({
-        type: "queued",
-        recipe,
-      });
-    });
-
-    it("leaves work whose end is yet to come", () => {
-      const { world, pile, process } = paced([], now + 1);
-
-      run(world);
-
-      expect(world.entities.get(pile, "process")).toBe(process);
-    });
-
-    it("keeps a worker who is still at it", () => {
-      const { world, pile, process } = paced([], now + 10);
-      const worker = workerOf(world, pile);
-      world.entities.add(pile, "process", {
-        ...process,
-        pace: { at: now - 1, endsAt: now + 10, workers: new Set([worker]) },
-      });
-      const before = world.entities.get(pile, "process");
-
-      run(world);
-
-      expect(world.entities.get(pile, "process")).toBe(before);
-    });
-
-    it("lets go of a worker who has gone, leaving the work where it has got to", () => {
-      const { world, pile } = paced([unsafeEntityId(99)], now + 1);
-
-      run(world);
-
-      // One of the two seconds the work takes is gone.
-      expect(world.entities.get(pile, "process")).toEqual({
-        type: "active",
-        recipe,
-        progress: 0.5,
-        pace: undefined,
-      });
-    });
-
-    it("lets go of a worker who has other tasks, and one out of reach", () => {
-      const { world, pile } = paced([], now + 10);
-      const busy = workerOf(world, pile);
-      world.entities.get(busy, "taskList").tasks.clear();
-      const far = workerOf(world, pile);
-      world.entities.add(far, "position", [1000, 1000]);
-      world.entities.add(pile, "process", {
-        type: "active",
-        recipe,
-        progress: 0,
-        pace: { at: now - 1, endsAt: now + 10, workers: new Set([busy, far]) },
-      });
-
-      run(world);
-
-      expect(world.entities.get(pile, "process")).toMatchObject({
-        pace: undefined,
-      });
-    });
-
-    it("speeds the work up for those who are left", () => {
-      const { world, pile } = paced([], now + 10);
-      const worker = workerOf(world, pile);
-      world.entities.add(pile, "process", {
-        type: "active",
-        recipe,
-        progress: 0,
-        pace: {
-          at: now - 1,
-          endsAt: now + 10,
-          workers: new Set([worker, unsafeEntityId(99)]),
-        },
-      });
-
-      run(world);
-
-      const process = world.entities.get(pile, "process");
-      expect(process.type === "active" && process.pace?.workers).toEqual(
-        new Set([worker])
-      );
-    });
+    expect(world.entities.get(id, "inventory").items).toEqual({});
   });
 });
