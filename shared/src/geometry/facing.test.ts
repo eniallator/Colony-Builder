@@ -20,9 +20,7 @@ const perpendicularTo = (facing: Facing) =>
 
 describe("facingToVec", () => {
   it.each(FACINGS)("is a unit vector along an axis for %s", facing => {
-    const [x, y] = facingToVec[facing];
-
-    expect(Math.abs(x) + Math.abs(y)).toBe(1);
+    expect(vector.sum(vector.abs(facingToVec[facing]))).toBe(1);
   });
 
   it("is different for every facing", () => {

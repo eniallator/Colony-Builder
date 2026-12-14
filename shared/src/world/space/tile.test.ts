@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
+import type { Pos } from "../../geometry/pos.ts";
 import { tileKeyToPos, tilePosToKey, unsafeTilePos } from "./tile.ts";
 
 describe("tilePosToKey / tileKeyToPos", () => {
@@ -9,13 +10,17 @@ describe("tilePosToKey / tileKeyToPos", () => {
   const min = -(2 ** 31) * side;
   const max = 2 ** 31 * side - 1;
 
-  it.each([
-    [0, 0],
-    [-3, 7],
-    [min, max],
-    [max, min],
-  ])("round-trips the tile at %s, %s", (x, y) => {
-    expect(tileKeyToPos(tilePosToKey(unsafeTilePos([x, y])))).toEqual([x, y]);
+  it("round-trips tiles", () => {
+    const positions: Pos[] = [
+      [0, 0],
+      [-3, 7],
+      [min, max],
+      [max, min],
+    ];
+
+    for (const pos of positions) {
+      expect(tileKeyToPos(tilePosToKey(unsafeTilePos(pos)))).toEqual(pos);
+    }
   });
 
   it("tells apart tiles which share their low 32 bits", () => {

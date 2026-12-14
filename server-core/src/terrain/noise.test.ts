@@ -1,6 +1,10 @@
+import type { Pos } from "@colony-builder/shared";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { fbm, seededNoise, type FbmOptions } from "./noise.ts";
+
+const POS: Pos = [10, 20];
 
 const OPTIONS: FbmOptions = {
   scale: 0.05,
@@ -47,8 +51,8 @@ describe("fbm", () => {
     const noise = seededNoise("seed", "single");
     const options = { ...OPTIONS, octaves: 1 };
 
-    expect(fbm(noise, [10, 20], options)).toBe(
-      noise(10 * options.scale, 20 * options.scale, 0)
+    expect(fbm(noise, POS, options)).toBe(
+      noise(...vector.multiply(POS, options.scale), 0)
     );
   });
 
@@ -62,9 +66,10 @@ describe("fbm", () => {
     };
 
     const expected =
-      (noise(10 * 0.1, 20 * 0.1, 0) + noise(10 * 0.3, 20 * 0.3, 1) * 0.25) /
+      (noise(...vector.multiply(POS, 0.1), 0) +
+        noise(...vector.multiply(POS, 0.3), 1) * 0.25) /
       1.25;
 
-    expect(fbm(noise, [10, 20], options)).toBeCloseTo(expected, 12);
+    expect(fbm(noise, POS, options)).toBeCloseTo(expected, 12);
   });
 });

@@ -1,5 +1,6 @@
 import {
   getDataConfig,
+  idxToPos,
   regionIdToPos,
   regionToWorldPos,
   relativePosToSubTilePos,
@@ -14,6 +15,7 @@ import {
   type WorldGenerator,
 } from "@colony-builder/shared";
 import alea from "alea";
+import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { biomeTile, createBiomeAt } from "./biome.ts";
@@ -26,11 +28,6 @@ interface TerrainCell {
   biome: Biome;
 }
 
-const idxToDelta = (idx: number): Pos => {
-  const { regionSideLength } = getDataConfig().world;
-  return [idx % regionSideLength, Math.floor(idx / regionSideLength)];
-};
-
 /** Generates a region's tiles, each with the biome it belongs to. */
 const generateTerrain = (
   id: RegionId,
@@ -39,7 +36,7 @@ const generateTerrain = (
   const { regionSideLength } = getDataConfig().world;
   const origin = regionToWorldPos(regionIdToPos(id));
   return Array.from({ length: regionSideLength ** 2 }, (_, idx) =>
-    terrainAt(vector.add(origin, idxToDelta(idx)))
+    terrainAt(vector.add(origin, idxToPos(idx, regionSideLength)))
   );
 };
 
@@ -49,32 +46,33 @@ const generateStructures = (
   id: RegionId,
   terrain: TerrainCell[]
 ): RegionStructures => {
-  const [regionX, regionY] = regionIdToPos(id);
-  const random = alea(`${seed}:structures:${regionX},${regionY}`);
+  const random = alea(`${seed}:structures:${regionIdToPos(id).join()}`);
   const structures: RegionStructures = new Map();
   const { structures: grown, growsOn } = getDataConfig().generation.biomes;
+  const { regionSideLength } = getDataConfig().world;
 
   terrain.forEach(({ tile, biome }, idx) => {
     // Always draw, so one tile changing never shifts the others' structures.
-    const [roll, offsetX, offsetY] = [random(), random(), random()];
+    const roll = random();
+    const offset: Pos = [random(), random()];
     const growth = grown.get(biome);
     if (growth == null || roll >= growth.chance) return;
     // Only on tiles it can grow on, so never on water, stone or ore.
     if (growsOn.get(growth.structure.type)?.has(tile) !== true) return;
 
-    const [dx, dy] = idxToDelta(idx);
     const { width, height } = structureBoundsOf(
       growth.structure.type,
       growth.structure.data
     );
     // Its centre is picked so that all of it stays on the tile.
+    const centre = pipe(
+      offset,
+      vector.multiply([Math.max(0, 1 - width), Math.max(0, 1 - height)]),
+      vector.add([width / 2, height / 2]),
+      vector.add(idxToPos(idx, regionSideLength))
+    );
     structures.set(
-      subTilePosToId(
-        relativePosToSubTilePos([
-          dx + width / 2 + offsetX * Math.max(0, 1 - width),
-          dy + height / 2 + offsetY * Math.max(0, 1 - height),
-        ])
-      ),
+      subTilePosToId(relativePosToSubTilePos(centre)),
       growth.structure
     );
   });

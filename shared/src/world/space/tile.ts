@@ -18,5 +18,5 @@ export const tileKeyToPos = (key: TileKey): TilePos =>
   unsafeTilePos(unpackPos(key, tileBits()));
 
 /** A key for the tile at whole world coordinates. */
-export const tilePosToKey = ([x, y]: TilePos): TileKey =>
-  packPos(x, y, tileBits()) as TileKey;
+export const tilePosToKey = (pos: TilePos): TileKey =>
+  packPos(pos, tileBits()) as TileKey;

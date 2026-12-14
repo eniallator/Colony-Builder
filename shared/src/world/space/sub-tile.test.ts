@@ -30,7 +30,7 @@ describe("subTilePosToId / subTileIdToPos", () => {
 
   it("counts the steps of a region row by row", () => {
     expect(subTilePosToId(unsafeSubTilePos([0, 0]))).toBe(0);
-    expect(subTilePosToId(unsafeSubTilePos([1, 2]))).toBe(extent + 2);
+    expect(subTilePosToId(unsafeSubTilePos([1, 2]))).toBe(2 * extent + 1);
     expect(subTilePosToId(unsafeSubTilePos([extent - 1, extent - 1]))).toBe(
       extent ** 2 - 1
     );
@@ -48,7 +48,7 @@ describe("subTilePosToId / subTileIdToPos", () => {
   it("takes its row length from the region's side and the steps in a tile", () => {
     setDataConfig(withWorld({ regionSideLength: 3, subTileSideLength: 5 }));
 
-    expect(subTilePosToId(unsafeSubTilePos([1, 2]))).toBe(15 + 2);
+    expect(subTilePosToId(unsafeSubTilePos([1, 2]))).toBe(2 * 15 + 1);
     expect(subTileIdToPos(subTilePosToId(unsafeSubTilePos([14, 13])))).toEqual([
       14, 13,
     ]);

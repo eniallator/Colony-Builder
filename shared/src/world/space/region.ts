@@ -4,7 +4,7 @@ import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
 import { encNumber, encTransform, encTupleOf } from "../../encoding/index.ts";
-import type { Pos } from "../../geometry/index.ts";
+import { idxToPos, type Pos } from "../../geometry/index.ts";
 import { I32_BITS, packPos, unpackPos } from "./pack.ts";
 import {
   relativePosToSubTilePos,
@@ -26,8 +26,8 @@ const U64_LIMIT = 1n << 64n;
 export const regionIdToPos = (id: RegionId): RegionPos =>
   unsafeRegionPos(unpackPos(id, I32_BITS));
 
-export const regionPosToId = ([x, y]: RegionPos): RegionId =>
-  packPos(x, y, I32_BITS) as RegionId;
+export const regionPosToId = (pos: RegionPos): RegionId =>
+  packPos(pos, I32_BITS) as RegionId;
 
 export const encRegionId = encTransform(
   encTupleOf(encNumber("i32"), encNumber("i32")),
@@ -57,7 +57,7 @@ export const regionsAround = (
       pipe(
         center,
         vector.sub(sideLength / 2),
-        vector.add([Math.floor(i / sideLength), i % sideLength]),
+        vector.add(idxToPos(i, sideLength)),
         vector.floor
       )
     )

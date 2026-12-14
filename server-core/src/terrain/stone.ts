@@ -1,4 +1,9 @@
-import { getDataConfig, type Pos, type Tile } from "@colony-builder/shared";
+import {
+  getDataConfig,
+  idxToPos,
+  type Pos,
+  type Tile,
+} from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { clamp } from "niall-utils/math";
@@ -51,12 +56,15 @@ export const createStoneAt = (
   const oreKind = seededNoise(seed, "stone-ore-kind");
   const oreKindAt = (pos: Pos) => fbm(oreKind, pos, oreKindShape);
 
-  const samples = Array.from({ length: oreSampleSide ** 2 }, (_, i) => {
-    const cell: Pos = [i % oreSampleSide, Math.floor(i / oreSampleSide)];
-    return oreKindAt(
-      pipe(cell, vector.sub(oreSampleSide / 2), vector.multiply(oreSampleStep))
-    );
-  }).sort((a, b) => a - b);
+  const samples = Array.from({ length: oreSampleSide ** 2 }, (_, i) =>
+    oreKindAt(
+      pipe(
+        idxToPos(i, oreSampleSide),
+        vector.sub(oreSampleSide / 2),
+        vector.multiply(oreSampleStep)
+      )
+    )
+  ).sort((a, b) => a - b);
 
   const bucket = (i: number) =>
     Math.floor((i * stoneOres.length) / samples.length);

@@ -1,4 +1,7 @@
+import { idxToPos } from "@colony-builder/shared";
 import { memoize } from "niall-utils/data";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { createStoneAt, stoneOres, type StoneTile } from "./stone.ts";
@@ -10,7 +13,7 @@ const scan = memoize(
   (seed: string) => {
     const stoneAt = createStoneAt(seed);
     return Array.from({ length: SIDE * SIDE }, (_, i) =>
-      stoneAt([(i % SIDE) - SIDE / 2, Math.floor(i / SIDE) - SIDE / 2])
+      stoneAt(pipe(idxToPos(i, SIDE), vector.sub(SIDE / 2)))
     );
   },
   seed => seed

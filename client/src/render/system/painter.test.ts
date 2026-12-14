@@ -184,10 +184,10 @@ describe("paintFilling", () => {
   it("grows outwards from the bottom centre", () => {
     const [, first, ...rest] = paint(1).draws;
     const dist = ({ sx, sy }: { sx: number; sy: number }) =>
-      Math.hypot(
-        sx + CHUNK_PX / 2 - TILE_SIZE / 2,
-        sy + CHUNK_PX / 2 - TILE_SIZE
-      );
+      vector.distTo(vector.add([sx, sy], CHUNK_PX / 2), [
+        TILE_SIZE / 2,
+        TILE_SIZE,
+      ]);
 
     expect(first && first.sy + CHUNK_PX).toBe(TILE_SIZE);
     expect(

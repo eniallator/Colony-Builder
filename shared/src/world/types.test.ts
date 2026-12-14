@@ -22,10 +22,7 @@ describe("encWorldSnapshot", () => {
         {
           tiles: regionTiles,
           structures: new Map([
-            [
-              subTilePosToId(unsafeSubTilePos([1, 2])),
-              { type: "tree", data: undefined },
-            ],
+            [subTilePosToId(unsafeSubTilePos([1, 2])), { type: "tree" }],
           ]),
         },
       ],

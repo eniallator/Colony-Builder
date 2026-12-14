@@ -1,5 +1,6 @@
 import { tuple } from "niall-utils/core";
 import { mapFilter } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
@@ -108,17 +109,15 @@ export class World {
   private idsOutside<Id>(
     ids: MapIterator<Id>,
     regionPosOf: (id: Id) => RegionPos,
-    [x, y]: RegionPos,
+    center: RegionPos,
     sideLength: number
   ): Id[] {
-    const half = sideLength / 2;
+    const origin = vector.sub(center, sideLength / 2);
     return ids
-      .filter(id => {
-        const [rx, ry] = regionPosOf(id);
-        return (
-          rx < x - half || rx >= x + half || ry < y - half || ry >= y + half
-        );
-      })
+      .filter(
+        id =>
+          !vector.inBounds(regionPosOf(id), [sideLength, sideLength], origin)
+      )
       .toArray();
   }
 

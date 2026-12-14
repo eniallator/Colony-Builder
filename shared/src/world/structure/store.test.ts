@@ -1,3 +1,5 @@
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
@@ -13,8 +15,8 @@ import { TileIndex } from "../space/tile-index.ts";
 import { StructureStore } from "./store.ts";
 import type { RegionStructures, StructureData } from "./types.ts";
 
-const structure: StructureData = { type: "tree", data: undefined };
-const otherStructure: StructureData = { type: "cactus", data: undefined };
+const structure: StructureData = { type: "tree" };
+const otherStructure: StructureData = { type: "cactus" };
 
 const [facing] = FACINGS;
 const belt = (tiles: number): StructureData => ({
@@ -26,21 +28,18 @@ const origin = regionPosToId(unsafeRegionPos([0, 0]));
 const other = regionPosToId(unsafeRegionPos([-1, 2]));
 
 const regionWith = (
-  ...entries: [x: number, y: number, data: StructureData][]
+  ...entries: [pos: Pos, data: StructureData][]
 ): RegionStructures =>
   new Map(
-    entries.map(([x, y, data]) => [
-      subTilePosToId(unsafeSubTilePos([x, y])),
-      data,
-    ])
+    entries.map(([pos, data]) => [subTilePosToId(unsafeSubTilePos(pos)), data])
   );
 
 describe("StructureStore", () => {
   describe("add / optGet / get", () => {
     it("stores and returns the structures of a region by id", () => {
       const store = new StructureStore(new TileIndex());
-      const first = regionWith([1, 2, structure]);
-      const second = regionWith([3, 4, otherStructure]);
+      const first = regionWith([[1, 2], structure]);
+      const second = regionWith([[3, 4], otherStructure]);
       store.add(origin, first);
       store.add(other, second);
 
@@ -50,8 +49,8 @@ describe("StructureStore", () => {
 
     it("overwrites the structures at an id", () => {
       const store = new StructureStore(new TileIndex());
-      const replacement = regionWith([5, 6, otherStructure]);
-      store.add(origin, regionWith([1, 2, structure]));
+      const replacement = regionWith([[5, 6], otherStructure]);
+      store.add(origin, regionWith([[1, 2], structure]));
       store.add(origin, replacement);
 
       expect(store.get(origin)).toBe(replacement);
@@ -93,7 +92,7 @@ describe("StructureStore", () => {
 
     it("adds to a region that already has structures", () => {
       const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([0, 0, structure]));
+      store.add(origin, regionWith([[0, 0], structure]));
       store.addStructure(
         origin,
         subTilePosToId(unsafeSubTilePos([1, 1])),
@@ -121,20 +120,20 @@ describe("StructureStore", () => {
   describe("optGetStructure", () => {
     it("returns the structure with its world position", () => {
       const store = new StructureStore(new TileIndex());
-      const [x, y]: Pos = [defaultDataConfig.world.regionSideLength + 2.5, 4];
-      store.addStructureAt([x, y], structure);
+      const pos: Pos = [defaultDataConfig.world.regionSideLength + 2.5, 4];
+      store.addStructureAt(pos, structure);
 
-      const [region, sub] = worldPosToRegionIds([x, y]);
+      const [region, sub] = worldPosToRegionIds(pos);
       expect(store.optGetStructure(region, sub)).toEqual({
         ...structure,
-        worldPos: [x, y],
+        worldPos: pos,
         bounds: defaultDataConfig.structures.bounds.tree,
       });
     });
 
     it("returns undefined when there is no structure there", () => {
       const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([1, 1, structure]));
+      store.add(origin, regionWith([[1, 1], structure]));
 
       expect(
         store.optGetStructure(origin, subTilePosToId(unsafeSubTilePos([2, 2])))
@@ -193,21 +192,22 @@ describe("StructureStore", () => {
         2 * defaultDataConfig.world.regionSideLength
       );
 
-      expect(found.map(({ worldPos }) => worldPos[0])).not.toContain(far[0]);
+      expect(found.map(({ worldPos }) => worldPos)).not.toContainEqual(far);
     });
 
     it("reaches as far in every direction when the window is centred on a region", () => {
       const reach = 2;
       const centred = new StructureStore(new TileIndex());
       const offsets = [-reach, reach].flatMap(dx =>
-        [-reach, reach].map(dy => [dx, dy] as const)
+        [-reach, reach].map((dy): Pos => [dx, dy])
       );
-      for (const [dx, dy] of offsets) {
+      for (const offset of offsets) {
         centred.addStructureAt(
-          [
-            (dx + 0.5) * defaultDataConfig.world.regionSideLength,
-            (dy + 0.5) * defaultDataConfig.world.regionSideLength,
-          ],
+          pipe(
+            offset,
+            vector.add(0.5),
+            vector.multiply(defaultDataConfig.world.regionSideLength)
+          ),
           structure
         );
       }
@@ -349,7 +349,7 @@ describe("StructureStore", () => {
   describe("delete / deleteStructure", () => {
     it("removes a region and reports whether it existed", () => {
       const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([1, 2, structure]));
+      store.add(origin, regionWith([[1, 2], structure]));
 
       expect(store.delete(origin)).toBe(true);
       expect(store.delete(origin)).toBe(false);
@@ -358,7 +358,10 @@ describe("StructureStore", () => {
 
     it("removes one structure and reports whether it existed", () => {
       const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([1, 2, structure], [3, 4, otherStructure]));
+      store.add(
+        origin,
+        regionWith([[1, 2], structure], [[3, 4], otherStructure])
+      );
 
       expect(
         store.deleteStructure(origin, subTilePosToId(unsafeSubTilePos([1, 2])))
@@ -393,21 +396,21 @@ describe("StructureStore", () => {
 
     it("marks a region dirty when it is added", () => {
       const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([1, 2, structure]));
+      store.add(origin, regionWith([[1, 2], structure]));
 
       expect(store.flushDirtyRegions()).toEqual([origin]);
     });
 
     it("marks a region dirty when it replaces an existing one", () => {
-      const store = cleanStoreWith([origin, regionWith([1, 2, structure])]);
-      store.add(origin, regionWith([3, 4, otherStructure]));
+      const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
+      store.add(origin, regionWith([[3, 4], otherStructure]));
 
       expect(store.flushDirtyRegions()).toEqual([origin]);
     });
 
     it("leaves a region clean when it is added as not dirty", () => {
       const store = new StructureStore(new TileIndex());
-      const structures = regionWith([1, 2, structure]);
+      const structures = regionWith([[1, 2], structure]);
       store.add(origin, structures, false);
 
       expect(store.flushDirtyRegions()).toEqual([]);
@@ -416,8 +419,8 @@ describe("StructureStore", () => {
 
     it("keeps a region dirty that is added as not dirty over a dirty one", () => {
       const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([1, 2, structure]));
-      store.add(origin, regionWith([3, 4, otherStructure]), false);
+      store.add(origin, regionWith([[1, 2], structure]));
+      store.add(origin, regionWith([[3, 4], otherStructure]), false);
 
       expect(store.flushDirtyRegions()).toEqual([origin]);
     });
@@ -448,8 +451,8 @@ describe("StructureStore", () => {
 
     it("marks a region dirty when one of its structures is deleted", () => {
       const store = cleanStoreWith(
-        [origin, regionWith([1, 2, structure])],
-        [other, regionWith([1, 2, structure])]
+        [origin, regionWith([[1, 2], structure])],
+        [other, regionWith([[1, 2], structure])]
       );
       store.deleteStructure(origin, sub);
 
@@ -457,21 +460,21 @@ describe("StructureStore", () => {
     });
 
     it("marks a region dirty when it is deleted", () => {
-      const store = cleanStoreWith([origin, regionWith([1, 2, structure])]);
+      const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
       store.delete(origin);
 
       expect(store.flushDirtyRegions()).toEqual([origin]);
     });
 
     it("marks nothing dirty when deleting a region that does not exist", () => {
-      const store = cleanStoreWith([origin, regionWith([1, 2, structure])]);
+      const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
 
       expect(store.delete(other)).toBe(false);
       expect(store.flushDirtyRegions()).toEqual([]);
     });
 
     it("marks nothing dirty when deleting a structure that is not there", () => {
-      const store = cleanStoreWith([origin, regionWith([1, 2, structure])]);
+      const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
 
       expect(
         store.deleteStructure(origin, subTilePosToId(unsafeSubTilePos([9, 9])))
@@ -481,7 +484,7 @@ describe("StructureStore", () => {
     });
 
     it("does not mark anything dirty when reading", () => {
-      const store = cleanStoreWith([origin, regionWith([1, 2, structure])]);
+      const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
 
       store.optGet(origin);
       store.get(origin);

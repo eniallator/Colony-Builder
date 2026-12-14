@@ -1,7 +1,7 @@
 import {
   getDataConfig,
+  regionPosToId,
   regionsAround,
-  worldPosToRegionIds,
   worldToRegionPos,
   type EntityId,
   type WorldGenerator,
@@ -21,7 +21,7 @@ export const streamToPlayers = (
 
     // The regions are only gone through again once the camera is in another.
     // For now the camera is wherever the player is.
-    const [cameraRegion] = worldPosToRegionIds(position);
+    const cameraRegion = regionPosToId(worldToRegionPos(position));
     const moved = player.cameraRegion !== cameraRegion;
     player.cameraRegion = cameraRegion;
     const around = moved

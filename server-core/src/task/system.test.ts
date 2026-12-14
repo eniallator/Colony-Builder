@@ -673,15 +673,16 @@ describe("taskSystem", () => {
 
   describe("gatherTile", () => {
     // Points across the tile `target` is on.
-    it.each([
+    const clickedPoints: Pos[] = [
       [5, 5],
       [5.5, 5.5],
       [5.9, 5.1],
-    ])(
-      "sends the entity to within reach of the tile's middle, clicked at %s, %s",
-      (x, y) => {
+    ];
+
+    it("sends the entity to within reach of the tile's middle, wherever it was clicked", () => {
+      for (const clicked of clickedPoints) {
         const world = worldWithTile("iron_deposit");
-        const task: GatherTile = { ...gather(), target: [x, y] };
+        const task: GatherTile = { ...gather(), target: clicked };
         const id = createRobot(world, [0, 0], [task]);
 
         taskSystem({ world, dt: 1 });
@@ -695,9 +696,9 @@ describe("taskSystem", () => {
           defaultDataConfig.tasks.radius
         );
         // The task still says where was clicked.
-        expect(task.target).toEqual([x, y]);
+        expect(task.target).toEqual(clicked);
       }
-    );
+    });
 
     it("starts gathering once it arrives at the destination it was sent to", () => {
       const world = worldWithTile("iron_deposit");
@@ -1061,22 +1062,22 @@ describe("taskSystem", () => {
       };
     };
 
-    it.each<[number, number]>([
-      [30, 40],
-      [30.5, 40.5],
-      [30.9375, 40.0625],
-    ])(
-      "sends the entity to within reach of a structure standing at %s, %s",
-      (x, y) => {
+    it("sends the entity to within reach of a structure, wherever it stands", () => {
+      const standingAt: Pos[] = [
+        [30, 40],
+        [30.5, 40.5],
+        [30.9375, 40.0625],
+      ];
+
+      for (const stands of standingAt) {
         const world = new World();
-        const { task } = structureOf(world, "tree", [x, y]);
+        const { task } = structureOf(world, "tree", stands);
         const start: Pos = [0, 0];
         const id = createRobot(world, start, [task()]);
 
         taskSystem({ world, dt: 1 });
 
         // As far as it need go: just in reach, on the straight line there.
-        const stands: Pos = [x, y];
         const destination = world.entities.get(id, "destination");
         expect(vector.distTo(destination, stands)).toBeCloseTo(
           defaultDataConfig.tasks.radius,
@@ -1089,7 +1090,7 @@ describe("taskSystem", () => {
           vector.distTo(stands, start)
         );
       }
-    );
+    });
 
     it("does not set a new destination while one is pending", () => {
       const world = new World();

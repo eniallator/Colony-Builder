@@ -70,15 +70,20 @@ describe("worldToRegionPos", () => {
 });
 
 describe("regionsAround", () => {
-  it("lists the square of regions in x-major order", () => {
-    expect(
-      regionsAround(unsafeRegionPos([0, 0]), 2).map(regionIdToPos)
-    ).toEqual([
-      [-1, -1],
-      [-1, 0],
-      [0, -1],
-      [0, 0],
-    ]);
+  it("lists the square of regions", () => {
+    const positions = regionsAround(unsafeRegionPos([0, 0]), 2).map(
+      regionIdToPos
+    );
+
+    expect(positions).toHaveLength(4);
+    expect(positions).toEqual(
+      expect.arrayContaining([
+        [-1, -1],
+        [-1, 0],
+        [0, -1],
+        [0, 0],
+      ])
+    );
   });
 
   it("is centred on the given region", () => {

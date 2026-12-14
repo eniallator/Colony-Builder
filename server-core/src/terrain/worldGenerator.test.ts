@@ -1,6 +1,7 @@
 import {
   biomes,
   defaultDataConfig,
+  idxToPos,
   regionPosToId,
   regionToWorldPos,
   tileToId,
@@ -9,6 +10,7 @@ import {
   type TileId,
 } from "@colony-builder/shared";
 import { memoize } from "niall-utils/data";
+import { vector } from "vectyped/functional";
 import { describe, expect, it, vi } from "vitest";
 
 import { biomeTile, createBiomeAt } from "./biome.ts";
@@ -28,9 +30,8 @@ const sampledRegions = Array.from(
   { length: (2 * REGION_EXTENT) / REGION_STEP },
   (_, i) => i * REGION_STEP - REGION_EXTENT
 ).flatMap(x =>
-  Array.from(
-    { length: (2 * REGION_EXTENT) / REGION_STEP },
-    (_, i): [number, number] => [x, i * REGION_STEP - REGION_EXTENT]
+  Array.from({ length: (2 * REGION_EXTENT) / REGION_STEP }, (_, i) =>
+    unsafeRegionPos([x, i * REGION_STEP - REGION_EXTENT])
   )
 );
 
@@ -43,19 +44,17 @@ const sampleTiles = memoize(
     const generate = createWorldGenerator(seed);
     const biomeAt = createBiomeAt(seed);
 
-    return sampledRegions.flatMap(([regionX, regionY]) => {
-      const { tiles } = generate(
-        regionPosToId(unsafeRegionPos([regionX, regionY]))
-      );
-      const [originX, originY] = regionToWorldPos(
-        unsafeRegionPos([regionX, regionY])
-      );
+    return sampledRegions.flatMap(region => {
+      const { tiles } = generate(regionPosToId(region));
+      const origin = regionToWorldPos(region);
       return tiles.map((tile, idx) => ({
         tile,
-        biome: biomeAt([
-          originX + (idx % defaultDataConfig.world.regionSideLength),
-          originY + Math.floor(idx / defaultDataConfig.world.regionSideLength),
-        ]),
+        biome: biomeAt(
+          vector.add(
+            origin,
+            idxToPos(idx, defaultDataConfig.world.regionSideLength)
+          )
+        ),
       }));
     });
   },

@@ -27,8 +27,7 @@ export const fbm = (
   for (let i = 0; i < octaves; i++) {
     const frequency = scale * lacunarity ** i;
     const amplitude = persistence ** i;
-    const [x, y] = vector.multiply(pos, frequency);
-    sum += noise3D(x, y, i) * amplitude;
+    sum += noise3D(...vector.multiply(pos, frequency), i) * amplitude;
     totalAmplitude += amplitude;
   }
   return sum / totalAmplitude;

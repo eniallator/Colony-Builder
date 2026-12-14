@@ -19,6 +19,7 @@ import {
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
+import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,8 +43,8 @@ import {
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const structure: StructureData = { type: "tree", data: undefined };
-const otherStructure: StructureData = { type: "cactus", data: undefined };
+const structure: StructureData = { type: "tree" };
+const otherStructure: StructureData = { type: "cactus" };
 const [itemType] = itemTypes;
 const [facing] = FACINGS;
 
@@ -118,12 +119,11 @@ const drawnNames = (context: FakeContext["context"]) =>
 
 const structureAt = (
   world: World,
-  x: number,
-  y: number,
+  at: Pos,
   data: StructureData = structure
 ) => {
-  world.structures.addStructureAt([x, y], data);
-  const [regionId, subTileId] = worldPosToRegionIds([x, y]);
+  world.structures.addStructureAt(at, data);
+  const [regionId, subTileId] = worldPosToRegionIds(at);
   const worldPos =
     world.structures.optGetStructure(regionId, subTileId)?.worldPos ??
     raise(new Error("Structure was not added"));
@@ -264,10 +264,7 @@ describe("renderAboveGround", () => {
   const run = (
     world: World,
     centre: Pos,
-    {
-      click,
-      ...overrides
-    }: Partial<ClientSystemContext> & { click?: [number, number] } = {}
+    { click, ...overrides }: Partial<ClientSystemContext> & { click?: Pos } = {}
   ) => {
     const fake = createFakeContext();
     const args = createSystemArgs({
@@ -304,7 +301,7 @@ describe("renderAboveGround", () => {
   describe("structures", () => {
     it("stands a structure on its shadow, with its ground line on its position", () => {
       const world = new World();
-      const { pos } = structureAt(world, 30, 40);
+      const { pos } = structureAt(world, [30, 40]);
 
       const { context } = run(world, pos);
 
@@ -321,7 +318,7 @@ describe("renderAboveGround", () => {
 
     it("does not smooth art drawn at its own size", () => {
       const world = new World();
-      const { pos } = structureAt(world, 30, 40);
+      const { pos } = structureAt(world, [30, 40]);
 
       const { context } = run(world, pos);
 
@@ -330,7 +327,7 @@ describe("renderAboveGround", () => {
 
     it("smooths art that is shrunk", () => {
       const world = new World();
-      const { pos } = structureAt(world, 30, 40);
+      const { pos } = structureAt(world, [30, 40]);
 
       const { context } = run(world, pos, {
         camera: { center: pos, zoom: ZOOM - 1 },
@@ -340,13 +337,15 @@ describe("renderAboveGround", () => {
     });
 
     it("gives each structure the look its tile picks", () => {
-      for (const [x, y] of [
+      const standingAt: Pos[] = [
         [30, 40],
         [7, 9],
         [100, 3],
-      ]) {
+      ];
+
+      for (const at of standingAt) {
         const world = new World();
-        const { pos } = structureAt(world, x ?? 0, y ?? 0);
+        const { pos } = structureAt(world, at);
 
         const { context } = run(world, pos);
 
@@ -357,7 +356,7 @@ describe("renderAboveGround", () => {
 
     it("lays a belt flat, with no shadow", () => {
       const world = new World();
-      const { pos } = structureAt(world, 30, 40, {
+      const { pos } = structureAt(world, [30, 40], {
         type: "conveyor",
         data: beltData,
       });
@@ -372,8 +371,8 @@ describe("renderAboveGround", () => {
     it("draws what is further up the screen first", () => {
       const world = new World();
       // Added front first, so only the sorting can put the back one first.
-      const front = structureAt(world, 30, 41, otherStructure);
-      structureAt(world, 30, 40);
+      const front = structureAt(world, [30, 41], otherStructure);
+      structureAt(world, [30, 40]);
 
       const { context } = run(world, front.pos);
 
@@ -387,7 +386,7 @@ describe("renderAboveGround", () => {
 
     it("draws a belt before what stands on it", () => {
       const world = new World();
-      const { pos } = structureAt(world, 30, 40, {
+      const { pos } = structureAt(world, [30, 40], {
         type: "conveyor",
         data: beltData,
       });
@@ -632,7 +631,7 @@ describe("renderAboveGround", () => {
     describe("on a belt", () => {
       const itemY = (belt: StructureData | undefined) => {
         const world = new World();
-        const { pos } = structureAt(world, 30, 40, belt ?? structure);
+        const { pos } = structureAt(world, [30, 40], belt ?? structure);
         createItem(world, item, pos);
 
         const { context } = run(world, pos);
@@ -844,15 +843,12 @@ describe("renderAboveGround", () => {
   });
 
   describe("clicking", () => {
-    const clickAt = (
-      world: World,
-      centre: Pos,
-      click: [x: number, y: number]
-    ) => run(world, centre, { click }).args.pointerDetails.value;
+    const clickAt = (world: World, centre: Pos, click: Pos) =>
+      run(world, centre, { click }).args.pointerDetails.value;
 
     it("says there was no click, and targets nothing, when the button was not pressed", () => {
       const world = new World();
-      const { pos } = structureAt(world, 30, 40);
+      const { pos } = structureAt(world, [30, 40]);
 
       const { args } = run(world, pos);
 
@@ -864,7 +860,7 @@ describe("renderAboveGround", () => {
 
     it("targets the structure clicked, and says where in the world", () => {
       const world = new World();
-      const { pos, regionId, subTileId } = structureAt(world, 30, 40);
+      const { pos, regionId, subTileId } = structureAt(world, [30, 40]);
 
       // The middle of the sprite, a tile above the ground line.
       const details = clickAt(world, pos, [middleX, middleY - PX_PER_TILE]);
@@ -876,26 +872,32 @@ describe("renderAboveGround", () => {
         regionId,
         subTileId,
       });
-      expect(details.worldPos).toEqual([pos[0], pos[1] - 1]);
+      expect(details.worldPos).toEqual(vector.sub(pos, [0, 1]));
     });
 
     it("targets nothing when the click is off every sprite, but still says where", () => {
       const world = new World();
-      const { pos } = structureAt(world, 30, 40);
+      const { pos } = structureAt(world, [30, 40]);
 
-      const details = clickAt(world, pos, [1, 1]);
+      const click: Pos = [1, 1];
+
+      const details = clickAt(world, pos, click);
 
       expect(details.target).toBeNull();
-      expect(details.worldPos).toEqual([
-        pos[0] + (1 - middleX) / PX_PER_TILE,
-        pos[1] + (1 - middleY) / PX_PER_TILE,
-      ]);
+      expect(details.worldPos).toEqual(
+        pipe(
+          click,
+          vector.sub([middleX, middleY]),
+          vector.divide(PX_PER_TILE),
+          vector.add(pos)
+        )
+      );
     });
 
     it("targets the sprite whose middle is nearest where overlapping sprites are clicked", () => {
       const world = new World();
-      const back = structureAt(world, 30, 40);
-      const front = structureAt(world, 30, 41, otherStructure);
+      const back = structureAt(world, [30, 40]);
+      const front = structureAt(world, [30, 41], otherStructure);
       // The back one's middle is a tile higher than the front one's, and the
       // sprites overlap between the two.
       const backMiddle = middleY - PX_PER_TILE;

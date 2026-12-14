@@ -1,5 +1,6 @@
 import {
   getDataConfig,
+  idxToPos,
   regionIdToPos,
   regionPosToId,
   type Pos,
@@ -9,7 +10,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { typedRange } from "niall-utils/data";
-import { mapFilter } from "niall-utils/functional";
+import { mapFilter, pipe } from "niall-utils/functional";
 import { positiveMod } from "niall-utils/math";
 import { getElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
@@ -111,8 +112,7 @@ export const renderFogBackdrop: ClientSystem = ({ canvas, camera }) => {
 /** The fog over the ground beside what isn't loaded, for each such region. */
 interface EdgeFog {
   /** The region's tile at its top left, and how many tiles along its side. */
-  left: number;
-  top: number;
+  corner: Pos;
   side: number;
   /** One path of tiles, in tile units, for each veil: the thinnest first. */
   paths: Path2D[];
@@ -161,23 +161,20 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
     { length: 2 * regionReach + 1 },
     (_, i) => i - regionReach
   );
+  const nearby = steps.flatMap(dx => steps.map((dy): Pos => [dx, dy]));
   const affected = new Map<RegionId, RegionPos>();
   for (const id of changed) {
     const pos = regionIdToPos(id);
-    for (const dx of steps) {
-      for (const dy of steps) {
-        const near = vector.add(pos, [dx, dy]);
-        affected.set(regionPosToId(near), near);
-      }
+    for (const offset of nearby) {
+      const near = vector.add(pos, offset);
+      affected.set(regionPosToId(near), near);
     }
   }
 
   const isNearUnloaded = (pos: RegionPos) =>
-    steps.some(dx =>
-      steps.some(
-        dy =>
-          world.terrain.optGet(regionPosToId(vector.add(pos, [dx, dy]))) == null
-      )
+    nearby.some(
+      offset =>
+        world.terrain.optGet(regionPosToId(vector.add(pos, offset))) == null
     );
   // Which veil a tile gets, thinnest first: the one for how near unloaded
   // ground is.
@@ -194,22 +191,20 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
     state.edges.delete(id);
     if (!loaded.has(id) || !isNearUnloaded(pos)) continue;
 
-    const [rx, ry] = pos;
+    const corner: Pos = vector.multiply(pos, side);
     const paths = kit.veils.map(() => new Path2D());
-    for (let y = ry * side; y < (ry + 1) * side; y++) {
-      for (let x = rx * side; x < (rx + 1) * side; x++) {
-        // Further in than the veils reach, no neighbouring region is near.
-        const inset = Math.min(
-          x - rx * side,
-          (rx + 1) * side - 1 - x,
-          y - ry * side,
-          (ry + 1) * side - 1 - y
-        );
-        const veil = inset < reach ? veilAt([x, y]) : undefined;
-        if (veil != null) paths[veil]?.rect(x, y, 1, 1);
-      }
+    for (let i = 0; i < side ** 2; i++) {
+      const inRegion = idxToPos(i, side);
+      // Further in than the veils reach, no neighbouring region is near.
+      const inset = Math.min(
+        ...inRegion,
+        ...pipe(inRegion, vector.multiply(-1), vector.add(side - 1))
+      );
+      const tile = vector.add(corner, inRegion);
+      const veil = inset < reach ? veilAt(tile) : undefined;
+      if (veil != null) paths[veil]?.rect(...tile, 1, 1);
     }
-    state.edges.set(id, { left: rx * side, top: ry * side, side, paths });
+    state.edges.set(id, { corner, side, paths });
   }
 };
 
@@ -230,15 +225,23 @@ export const renderFogEdge: ClientSystem = ({ canvas, ctx, camera, world }) => {
   syncEdges(world, state, kit);
 
   const pxPerTile = 2 ** camera.zoom;
-  const [originX, originY] = screenOrigin(canvas, camera);
+  const origin = screenOrigin(canvas, camera);
   // The tiles on the canvas, which are the only ones drawn.
-  const minX = Math.floor(-originX / pxPerTile);
-  const minY = Math.floor(-originY / pxPerTile);
-  const maxX = Math.floor((canvas.width - originX) / pxPerTile);
-  const maxY = Math.floor((canvas.height - originY) / pxPerTile);
-  const inView = [...state.edges.values()].filter(
-    ({ left, top, side }) =>
-      left <= maxX && left + side > minX && top <= maxY && top + side > minY
+  const first = pipe(origin, vector.divide(-pxPerTile), vector.floor);
+  const last = pipe(
+    [canvas.width, canvas.height],
+    vector.sub(origin),
+    vector.divide(pxPerTile),
+    vector.floor
+  );
+  // A region is in view if any of its tiles is, so its corner is within a side
+  // of the first tile on view, up to the last.
+  const inView = [...state.edges.values()].filter(({ corner, side }) =>
+    vector.inBounds(
+      corner,
+      vector.add(vector.sub(last, first), side),
+      vector.sub(first, side - 1)
+    )
   );
   if (inView.length === 0) return;
 
@@ -250,7 +253,7 @@ export const renderFogEdge: ClientSystem = ({ canvas, ctx, camera, world }) => {
 
   const isTextured = usesTextures(pxPerTile);
   ctx.save();
-  ctx.translate(originX, originY);
+  ctx.translate(...origin);
   ctx.scale(pxPerTile, pxPerTile);
   ctx.imageSmoothingEnabled = pxPerTile < atlas.tileSize;
   kit.veils.forEach((veil, index) => {

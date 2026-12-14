@@ -1,6 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { isPos } from "./pos.ts";
+import { idxToPos, isPos, posToIdx, type Pos } from "./pos.ts";
+
+describe("idxToPos and posToIdx", () => {
+  const width = 3;
+
+  it("count along each row before moving to the next", () => {
+    expect(idxToPos(0, width)).toEqual([0, 0]);
+    expect(idxToPos(width - 1, width)).toEqual([width - 1, 0]);
+    expect(idxToPos(width, width)).toEqual([0, 1]);
+    expect(posToIdx([1, 2], width)).toBe(2 * width + 1);
+  });
+
+  it("can be called with the data last", () => {
+    expect(idxToPos(width)(width + 1)).toEqual([1, 1]);
+    expect(posToIdx(width)([1, 1])).toBe(width + 1);
+  });
+
+  it("are inverses", () => {
+    const positions: Pos[] = [
+      [0, 0],
+      [width - 1, 0],
+      [1, 4],
+    ];
+    for (const pos of positions) {
+      expect(idxToPos(posToIdx(pos, width), width)).toEqual(pos);
+    }
+  });
+});
 
 describe("isPos", () => {
   it("accepts a pair of numbers", () => {

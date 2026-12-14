@@ -503,9 +503,7 @@ describe("changed regions", () => {
   /** Flat terrain with the same few trees in every region. */
   const treeGenerator: WorldGenerator = id => ({
     ...flatGenerator(id),
-    structures: new Map(
-      treeSubs.map(sub => [sub, { type: "tree", data: undefined }])
-    ),
+    structures: new Map(treeSubs.map(sub => [sub, { type: "tree" }])),
   });
 
   const createTreeGame = () => createGame(treeGenerator, config);

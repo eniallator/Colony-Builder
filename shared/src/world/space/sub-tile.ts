@@ -4,7 +4,7 @@ import { vector } from "vectyped/functional";
 
 import { encWithConfig, getDataConfig } from "../../config/index.ts";
 import { encNumber, encTagged } from "../../encoding/index.ts";
-import type { Pos } from "../../geometry/index.ts";
+import { idxToPos, posToIdx, type Pos } from "../../geometry/index.ts";
 
 const U32_MAX = 2 ** 32 - 1;
 
@@ -29,12 +29,12 @@ export const encSubTileId = encWithConfig(({ world }) => {
 export const subTileIdToPos = (id: SubTileId): SubTilePos => {
   const { regionSideLength, subTileSideLength } = getDataConfig().world;
   const extent = regionSideLength * subTileSideLength;
-  return unsafeSubTilePos([Math.floor(id / extent), id % extent]);
+  return unsafeSubTilePos(idxToPos(id, extent));
 };
 
-export const subTilePosToId = ([x, y]: SubTilePos): SubTileId => {
+export const subTilePosToId = (pos: SubTilePos): SubTileId => {
   const { regionSideLength, subTileSideLength } = getDataConfig().world;
-  return (x * regionSideLength * subTileSideLength + y) as SubTileId;
+  return posToIdx(pos, regionSideLength * subTileSideLength) as SubTileId;
 };
 
 export const subTilePosToRelativePos = (pos: SubTilePos): Pos =>

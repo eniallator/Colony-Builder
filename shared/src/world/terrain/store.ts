@@ -3,7 +3,7 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
-import type { Pos } from "../../geometry/pos.ts";
+import { posToIdx, type Pos } from "../../geometry/pos.ts";
 import { DirtyTracker } from "../../lib/dirty.ts";
 import {
   regionIdToPos,
@@ -15,8 +15,12 @@ import { idToTile, type RegionTiles, type Tile, type TileId } from "./types.ts";
 
 const flatRegionIdx = (pos: Pos): number => {
   const { regionSideLength } = getDataConfig().world;
-  const [x, y] = pipe(pos, vector.floor, vector.positiveMod(regionSideLength));
-  return y * regionSideLength + x;
+  return pipe(
+    pos,
+    vector.floor,
+    vector.positiveMod(regionSideLength),
+    posToIdx(regionSideLength)
+  );
 };
 
 export class TerrainStore {

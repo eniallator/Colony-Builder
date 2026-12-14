@@ -30,6 +30,10 @@ export const boundsOverlap = (
   otherPosition: Pos,
   other: Bounds
 ): boolean => {
-  const [dx, dy] = vector.abs(vector.sub(position, otherPosition));
-  return 2 * dx < width + other.width && 2 * dy < height + other.height;
+  const reach = vector.divide([width + other.width, height + other.height], 2);
+  return vector.inBounds(
+    vector.abs(vector.sub(position, otherPosition)),
+    reach,
+    0
+  );
 };

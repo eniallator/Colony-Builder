@@ -13,7 +13,7 @@ import {
 } from "deep-guards";
 import { attemptAsync, raise, tuple } from "niall-utils/core";
 import { typedToEntries } from "niall-utils/data";
-import { Vector } from "vectyped/classes";
+import { vector } from "vectyped/functional";
 
 const SPRITE_MODES = tuple("variants", "frames");
 const isSpriteMode = isOneOf(...SPRITE_MODES);
@@ -88,10 +88,10 @@ export const loadAtlas = async (): Promise<Atlas> => {
     typedToEntries(sprites).map(
       async ([name, { cells, ...rest }]): Promise<[string, AtlasSprite]> => {
         const frames = await Promise.all(
-          cells.map(([x, y]) =>
+          cells.map(cell =>
             createImageBitmap(
               sheet,
-              ...Vector.create(x, y).multiply(tileSize).toArray(),
+              ...vector.multiply(cell, tileSize),
               tileSize * (rest.cols ?? 1),
               tileSize * (rest.rows ?? 1)
             )

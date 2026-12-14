@@ -9,6 +9,8 @@ import {
   type Tile,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
+import { pipe } from "niall-utils/functional";
+import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientSystemContext } from "../../../system.ts";
@@ -30,7 +32,7 @@ const [tileA, tileB] = tiles;
 const [colourA, colourB] = ["#aa0000", "#0000bb"];
 
 /** A region of `tileA`, with the given tiles changed. */
-const worldOf = (...changes: [x: number, y: number, tile: Tile][]) => {
+const worldOf = (...changes: [pos: Pos, tile: Tile][]) => {
   const world = new World();
   world.terrain.add(
     regionPosToId(unsafeRegionPos([0, 0])),
@@ -38,8 +40,8 @@ const worldOf = (...changes: [x: number, y: number, tile: Tile][]) => {
       tileToId(tileA)
     )
   );
-  for (const [x, y, tile] of changes) {
-    world.terrain.addTile([x, y], tileToId(tile));
+  for (const [pos, tile] of changes) {
+    world.terrain.addTile(pos, tileToId(tile));
   }
   return world;
 };
@@ -126,7 +128,7 @@ describe("renderTiles", () => {
     it("splits a row where the tile changes, with one fill per look", () => {
       const { painted } = render(atlas, {
         camera: camera(zoom),
-        world: worldOf([4, 0, tileB]),
+        world: worldOf([[4, 0], tileB]),
       });
 
       expect(painted.map(({ style }) => style)).toEqual([colourA, colourB]);
@@ -138,7 +140,7 @@ describe("renderTiles", () => {
     it("skips tiles whose sprite is not in the atlas", () => {
       const { painted } = render(
         atlasOf({ [tileA]: spriteOf({ colour: colourA }) }),
-        { camera: camera(zoom), world: worldOf([4, 0, tileB]) }
+        { camera: camera(zoom), world: worldOf([[4, 0], tileB]) }
       );
 
       expect(painted.map(({ style }) => style)).toEqual([colourA]);
@@ -198,20 +200,15 @@ describe("renderTiles", () => {
       );
 
       // The texture of the tile's variant is the one painted over the tile.
-      const [x, y] = [4, 6];
-      const expected = bitmaps[variantIndex([x, y], bitmaps.length)];
+      const tile: Pos = [4, 6];
+      const expected = bitmaps[variantIndex(tile, bitmaps.length)];
       const made = context.createPattern.mock.calls.findIndex(
         ([bitmap]) => bitmap === expected
       );
-      const tileX = origin[0] + x * 8;
-      const tileY = origin[1] + y * 8;
+      const onScreen = pipe(tile, vector.multiply(8), vector.add(origin));
       const covering = painted.find(({ shape }) =>
-        rectsOf(shape).some(
-          ([left, top, width, height]) =>
-            left <= tileX &&
-            tileX < left + width &&
-            top <= tileY &&
-            tileY < top + height
+        rectsOf(shape).some(([left, top, width, height]) =>
+          vector.inBounds(onScreen, [width, height], [left, top])
         )
       );
       expect(covering?.style).toBe(

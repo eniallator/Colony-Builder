@@ -1,3 +1,5 @@
+import type { Pos } from "@colony-builder/shared";
+import { vector } from "vectyped/functional";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isAtlasJson, loadAtlas } from "./atlas.ts";
@@ -32,7 +34,7 @@ const validJson = {
       raise: 3,
     },
   },
-};
+} as const;
 
 describe("isAtlasJson", () => {
   it("accepts a valid atlas", () => {
@@ -174,9 +176,8 @@ describe("loadAtlas", () => {
       .filter(([source]) => source === sheet)
       .map(([, ...rest]) => rest);
     expect(crops).toEqual(
-      [...variants.cells, ...timed.cells, ...moving.cells].map(([col, row]) => [
-        (col ?? 0) * tileSize,
-        (row ?? 0) * tileSize,
+      [...variants.cells, ...timed.cells, ...moving.cells].map(cell => [
+        ...vector.multiply(cell, tileSize),
         tileSize,
         tileSize,
       ])
@@ -184,13 +185,14 @@ describe("loadAtlas", () => {
   });
 
   it("cuts a tall sprite's cells as tall as its rows", async () => {
-    const [col, row, rows] = [4, 2, 2];
+    const cell: Pos = [4, 2];
+    const rows = 2;
     const tall = {
       ...validJson,
       sprites: {
         tall: {
           mode: "frames",
-          cells: [[col, row]],
+          cells: [cell],
           colour: "#33703a",
           ground: 32,
           rows,
@@ -207,7 +209,9 @@ describe("loadAtlas", () => {
       createImageBitmap.mock.calls
         .filter(([source]) => source === sheet)
         .map(([, ...rest]) => rest)
-    ).toEqual([[col * tileSize, row * tileSize, tileSize, rows * tileSize]]);
+    ).toEqual([
+      [...vector.multiply(cell, tileSize), tileSize, rows * tileSize],
+    ]);
   });
 
   it("rejects when a file fails to load", async () => {

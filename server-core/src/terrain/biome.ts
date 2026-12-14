@@ -76,11 +76,12 @@ export const createBiomeAt = (seed: string): ((pos: Pos) => Biome) => {
   const fertility = seededNoise(seed, "fertility");
 
   const siteAt = memoize(
-    (cx: number, cy: number): Site => {
-      const random = alea(`${seed}:cell:${cx},${cy}`);
-      const centre = tuple(
-        (cx + random()) * cellSize,
-        (cy + random()) * cellSize
+    (cell: Pos): Site => {
+      const random = alea(`${seed}:cell:${cell.join()}`);
+      const centre = pipe(
+        cell,
+        vector.add([random(), random()]),
+        vector.multiply(cellSize)
       );
       return {
         centre,
@@ -90,26 +91,22 @@ export const createBiomeAt = (seed: string): ((pos: Pos) => Biome) => {
         ),
       };
     },
-    (cx, cy) => `${cx},${cy}`,
+    cell => cell.join(),
     MAX_CACHED
   );
 
   const blockAt = memoize(
-    (bx: number, by: number): Block => {
+    (block: Pos): Block => {
+      const blockCorner = vector.multiply(block, BLOCK_SIZE);
       // The bounds of everywhere the warp can move the block's tiles to.
-      const low = pipe(
-        [bx, by],
-        vector.multiply(BLOCK_SIZE),
-        vector.sub(warpStrength)
-      );
+      const low = vector.sub(blockCorner, warpStrength);
       const high = vector.add(low, BLOCK_SIZE + 2 * warpStrength);
       const [lowX, lowY] = low;
       const [highX, highY] = high;
       const corners: Pos[] = [low, high, [lowX, highY], [highX, lowY]];
 
-      const cx = Math.floor((bx * BLOCK_SIZE) / cellSize);
-      const cy = Math.floor((by * BLOCK_SIZE) / cellSize);
-      const around = NEIGHBOURS.map(([dx, dy]) => siteAt(cx + dx, cy + dy));
+      const cell = pipe(blockCorner, vector.divide(cellSize), vector.floor);
+      const around = NEIGHBOURS.map(offset => siteAt(vector.add(cell, offset)));
       // Every point in the bounds has some site at least this near, so one
       // whose closest approach to them is further is never the nearest.
       const reach = Math.min(
@@ -130,13 +127,12 @@ export const createBiomeAt = (seed: string): ((pos: Pos) => Biome) => {
           : undefined,
       };
     },
-    (bx, by) => `${bx},${by}`,
+    block => block.join(),
     MAX_CACHED
   );
 
   return pos => {
-    const [blockX, blockY] = pipe(pos, vector.divide(BLOCK_SIZE), vector.floor);
-    const block = blockAt(blockX, blockY);
+    const block = blockAt(pipe(pos, vector.divide(BLOCK_SIZE), vector.floor));
     // Well inside a biome, so there is no need to warp or search.
     if (block.biome != null) return block.biome;
 

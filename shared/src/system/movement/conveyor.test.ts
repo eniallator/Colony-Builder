@@ -45,23 +45,26 @@ describe("conveyorMovementSystem", () => {
   it.each<Facing>(["up", "down", "left", "right"])(
     "carries an entity %s along a belt facing that way",
     facing => {
-      const starts: Record<Facing, [number, number]> = {
+      const starts: Record<Facing, Pos> = {
         right: [0.5, 8.5],
         left: [15.5, 8.5],
         down: [8.5, 0.5],
         up: [8.5, 15.5],
       };
-      const [dx, dy] = facingToVec[facing];
+      const start: Pos = [8.5, 8.5];
       const world = new World();
       addBelt(world, starts[facing], facing);
-      const id = spawnConveyable(world, [8.5, 8.5]);
+      const id = spawnConveyable(world, start);
 
       conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-      expect(world.entities.get(id, "position")).toEqual([
-        8.5 + dx * 0.5 * defaultDataConfig.conveyor.speed,
-        8.5 + dy * 0.5 * defaultDataConfig.conveyor.speed,
-      ]);
+      expect(world.entities.get(id, "position")).toEqual(
+        pipe(
+          facingToVec[facing],
+          vector.multiply(0.5 * defaultDataConfig.conveyor.speed),
+          vector.add(start)
+        )
+      );
     }
   );
 
@@ -130,9 +133,10 @@ describe("conveyorMovementSystem", () => {
     conveyorMovementSystem({ world, time: timeStep(0.5) });
     conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-    expect(world.entities.get(id, "position")[0]).toBe(
-      15.5 + 2 * 0.5 * defaultDataConfig.conveyor.speed
-    );
+    expect(world.entities.get(id, "position")).toEqual([
+      15.5 + 2 * 0.5 * defaultDataConfig.conveyor.speed,
+      1.5,
+    ]);
   });
 
   it("snaps an entity within the threshold onto the centre line at full speed", () => {
@@ -144,9 +148,10 @@ describe("conveyorMovementSystem", () => {
 
     conveyorMovementSystem({ world, time: timeStep(0.5) });
 
-    const [x, y] = world.entities.get(id, "position");
-    expect(y).toBeCloseTo(1.5, 10);
-    expect(x).toBeCloseTo(1.5 + 0.5 * defaultDataConfig.conveyor.speed, 10);
+    const snapped: Pos = [1.5 + 0.5 * defaultDataConfig.conveyor.speed, 1.5];
+    expect(
+      vector.distTo(world.entities.get(id, "position"), snapped)
+    ).toBeCloseTo(0, 10);
   });
 
   it("snaps from either side of the centre line", () => {
@@ -181,10 +186,11 @@ describe("conveyorMovementSystem", () => {
     // Run until it has had time to settle, then measure one more tick.
     for (let tick = 0; tick < 100; tick++)
       conveyorMovementSystem({ world, time: timeStep(dt) });
-    const before = world.entities.get(id, "position")[0];
+    const before = world.entities.get(id, "position");
     conveyorMovementSystem({ world, time: timeStep(dt) });
 
-    const speed = (world.entities.get(id, "position")[0] - before) / dt;
+    const speed =
+      vector.distTo(world.entities.get(id, "position"), before) / dt;
     expect(speed).toBeCloseTo(defaultDataConfig.conveyor.speed, 10);
   });
 

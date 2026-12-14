@@ -1,5 +1,7 @@
 import type { Pos } from "@colony-builder/shared";
+import { pipe } from "niall-utils/functional";
 import { toElement } from "niall-utils/ui";
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -45,26 +47,26 @@ describe("toCanvasCoords", () => {
 });
 
 describe("screenOrigin", () => {
-  const [width, height] = CANVAS_SIZE;
+  const middle = vector.divide(CANVAS_SIZE, 2);
   const { canvas: systemCanvas } = createSystemArgs();
 
   it("is the middle of the canvas when the camera is centred on the origin", () => {
     const centred: Camera = { center: [0, 0], zoom: 0 };
 
-    expect(screenOrigin(systemCanvas, centred)).toEqual([
-      width / 2,
-      height / 2,
-    ]);
+    expect(screenOrigin(systemCanvas, centred)).toEqual(middle);
   });
 
   it("moves away from the camera by the zoom, to a whole pixel", () => {
     const zoom = 2;
     const center: Pos = [1.1, -0.3];
 
-    expect(screenOrigin(systemCanvas, { center, zoom })).toEqual([
-      Math.round(width / 2 - center[0] * 2 ** zoom),
-      Math.round(height / 2 - center[1] * 2 ** zoom),
-    ]);
+    expect(screenOrigin(systemCanvas, { center, zoom })).toEqual(
+      pipe(
+        middle,
+        vector.sub(vector.multiply(center, 2 ** zoom)),
+        vector.round()
+      )
+    );
   });
 });
 

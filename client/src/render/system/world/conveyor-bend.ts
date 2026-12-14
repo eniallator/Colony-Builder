@@ -3,6 +3,7 @@ import {
   conveyorLengthToTiles,
   FACINGS,
   facingToVec,
+  turnedFacing,
   type ConveyorData,
   type Facing,
   type Pos,
@@ -59,8 +60,7 @@ export const conveyorBend = (
   if (feeder == null) return null;
 
   // A belt coming in from the left turns what it carries anticlockwise.
-  const [aheadX, aheadY] = ahead;
-  const left: Pos = [aheadY, -aheadX];
+  const left = facingToVec[turnedFacing(belt.data.facing, -1)];
   return vector.dot(facingToVec[feeder], left) < 0
     ? "anticlockwise"
     : "clockwise";

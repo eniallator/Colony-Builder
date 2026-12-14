@@ -126,15 +126,19 @@ describe("placeableAt", () => {
     expect(placeableAt(new World(), itemType, spot)).toBe(placeable);
   });
 
-  it.each([
-    [20.5, 6],
-    [21, 6.75],
-  ])("gives nothing where a structure stands at %s, %s", (x, y) => {
+  it("gives nothing where a structure stands over it", () => {
+    const standingOver: Pos[] = [
+      [20.5, 6],
+      [21, 6.75],
+    ];
     placingOnly(placing());
-    const world = worldOf();
-    world.structures.addStructureAt([x, y], { type: "tree", data: undefined });
 
-    expect(placeableAt(world, itemType, spot)).toBeNull();
+    for (const pos of standingOver) {
+      const world = worldOf();
+      world.structures.addStructureAt(pos, { type: "tree" });
+
+      expect(placeableAt(world, itemType, spot)).toBeNull();
+    }
   });
 
   it("gives what it places beside a structure", () => {
@@ -146,7 +150,6 @@ describe("placeableAt", () => {
       (entities.bounds.robot.width + structures.bounds.tree.width) / 2;
     world.structures.addStructureAt(vector.add(spot, [apart, 0]), {
       type: "tree",
-      data: undefined,
     });
 
     expect(placeableAt(world, itemType, spot)).not.toBeNull();

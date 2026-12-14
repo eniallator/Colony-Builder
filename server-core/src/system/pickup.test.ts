@@ -38,6 +38,11 @@ describe("pickupSystem", () => {
     itemTypes.find(tpe => newPlayerInventory.items[tpe] == null) ??
     raise(new Error("New players hold every item"));
   const here: Pos = [5, 5];
+  // Just out of reach of `here`.
+  const away: Pos = [
+    Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
+    0,
+  ];
   const itemOf = (count: number): Item => ({ type: itemType, count });
   const contentsOf = (count: number): { count: number } => ({ count });
 
@@ -75,14 +80,7 @@ describe("pickupSystem", () => {
     const startingInventory = structuredClone(
       world.entities.get(player, "inventory")
     );
-    const item = createItem(
-      world,
-      itemOf(1),
-      vector.add(here, [
-        Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
-        0,
-      ])
-    );
+    const item = createItem(world, itemOf(1), vector.add(here, away));
 
     runPickup(world);
 
@@ -91,11 +89,6 @@ describe("pickupSystem", () => {
   });
 
   describe("of a dropped item", () => {
-    const away: Pos = [
-      Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
-      0,
-    ];
-
     /** A player standing on an item they dropped. */
     const dropper = () => {
       const world = new World();
@@ -216,14 +209,7 @@ describe("pickupSystem", () => {
   it("leaves the player clean when nothing is in reach", () => {
     const world = new World();
     createPlayer(world, here);
-    createItem(
-      world,
-      itemOf(1),
-      vector.add(here, [
-        Math.sqrt(defaultDataConfig.items.pickupSqrRadius) + 0.5,
-        0,
-      ])
-    );
+    createItem(world, itemOf(1), vector.add(here, away));
     world.entities.flushDirtyEntities();
 
     runPickup(world);

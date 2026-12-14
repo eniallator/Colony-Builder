@@ -9,7 +9,6 @@ import {
 import { checkExhausted } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
-import { clamp } from "niall-utils/math";
 import { addListener, toElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
 
@@ -149,24 +148,19 @@ const POPOVER_GAP_PX = 8;
  * `foot`: centred below it, or above it when there is no room below, and never
  * outside the canvas.
  */
-const popoverPosOf = (
-  [footX, footY]: Pos,
-  [width, height]: Pos,
-  canvas: HTMLCanvasElement
-): Pos => {
-  const below = footY + POPOVER_GAP_PX;
-  const fitsBelow = below + height <= canvas.height;
-  return pipe(
-    [
-      clamp(footX - width / 2, 0, Math.max(0, canvas.width - width)),
-      clamp(
-        fitsBelow ? below : footY - POPOVER_GAP_PX - height,
-        0,
-        Math.max(0, canvas.height - height)
-      ),
-    ],
-    vector.round()
+const popoverPosOf = (foot: Pos, size: Pos, canvas: HTMLCanvasElement): Pos => {
+  const [width, height] = size;
+  const below = vector.add(foot, [-width / 2, POPOVER_GAP_PX]);
+  const fitsBelow = below[1] + height <= canvas.height;
+  const topLeft = fitsBelow
+    ? below
+    : vector.sub(foot, [width / 2, POPOVER_GAP_PX + height]);
+  const room = pipe(
+    [canvas.width, canvas.height],
+    vector.sub(size),
+    vector.max(0)
   );
+  return pipe(topLeft, vector.clamp(0, room), vector.round());
 };
 
 const entityRunFor = (

@@ -1,24 +1,19 @@
+import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
+import { idxToPos, type Pos } from "../../geometry/pos.ts";
 import { regionPosToId, unsafeRegionPos } from "../space/region.ts";
 import { tiles, tileToId, type RegionTiles, type Tile } from "./index.ts";
 import { TerrainStore } from "./store.ts";
 
 const [baseTile, altTile, markerTile] = tiles;
 
-const region = (
-  tileAt: (x: number, y: number) => Tile = () => baseTile
-): RegionTiles =>
+const region = (tileAt: (pos: Pos) => Tile = () => baseTile): RegionTiles =>
   Array.from(
     { length: defaultDataConfig.world.regionSideLength ** 2 },
     (_, i) =>
-      tileToId(
-        tileAt(
-          i % defaultDataConfig.world.regionSideLength,
-          Math.floor(i / defaultDataConfig.world.regionSideLength)
-        )
-      )
+      tileToId(tileAt(idxToPos(i, defaultDataConfig.world.regionSideLength)))
   );
 
 const baseRegion = region();
@@ -28,11 +23,11 @@ const origin = regionPosToId(unsafeRegionPos([0, 0]));
 const other = regionPosToId(unsafeRegionPos([-1, 2]));
 
 const storeWith = (
-  ...entries: [x: number, y: number, region: RegionTiles][]
+  ...entries: [pos: Pos, region: RegionTiles][]
 ): TerrainStore => {
   const store = new TerrainStore();
-  for (const [x, y, tilesOfRegion] of entries) {
-    store.add(regionPosToId(unsafeRegionPos([x, y])), tilesOfRegion);
+  for (const [pos, tilesOfRegion] of entries) {
+    store.add(regionPosToId(unsafeRegionPos(pos)), tilesOfRegion);
   }
   return store;
 };
@@ -69,7 +64,7 @@ describe("TerrainStore", () => {
 
   describe("delete", () => {
     it("removes a region and reports whether it existed", () => {
-      const store = storeWith([0, 0, baseRegion]);
+      const store = storeWith([[0, 0], baseRegion]);
 
       expect(store.delete(origin)).toBe(true);
       expect(store.delete(origin)).toBe(false);
@@ -79,26 +74,26 @@ describe("TerrainStore", () => {
 
   describe("ids", () => {
     it("lists the ids of its regions", () => {
-      const store = storeWith([0, 0, baseRegion], [-1, 2, altRegion]);
+      const store = storeWith([[0, 0], baseRegion], [[-1, 2], altRegion]);
 
       expect([...store.ids]).toEqual([origin, other]);
     });
   });
 
   describe("optTileAt / tileAt", () => {
-    const marked = region((x, y) =>
-      x === 3 && y === 5 ? markerTile : baseTile
+    const marked = region(pos =>
+      vector.equals(pos, [3, 5]) ? markerTile : baseTile
     );
 
     it("indexes the tile within its region", () => {
-      const store = storeWith([0, 0, marked]);
+      const store = storeWith([[0, 0], marked]);
 
       expect(store.tileAt([3, 5])).toBe(markerTile);
       expect(store.tileAt([5, 3])).toBe(baseTile);
     });
 
     it("finds the region that contains the position", () => {
-      const store = storeWith([1, 2, marked]);
+      const store = storeWith([[1, 2], marked]);
 
       expect(
         store.tileAt([
@@ -110,7 +105,7 @@ describe("TerrainStore", () => {
     });
 
     it("handles negative positions", () => {
-      const store = storeWith([-1, -1, marked]);
+      const store = storeWith([[-1, -1], marked]);
 
       expect(
         store.tileAt([
@@ -134,7 +129,7 @@ describe("TerrainStore", () => {
 
   describe("addTile", () => {
     it("sets the tile at a world position", () => {
-      const store = storeWith([0, 0, region()]);
+      const store = storeWith([[0, 0], region()]);
       store.addTile([3, 5], tileToId(markerTile));
 
       expect(store.tileAt([3, 5])).toBe(markerTile);
@@ -142,7 +137,7 @@ describe("TerrainStore", () => {
     });
 
     it("finds the region containing a negative position", () => {
-      const store = storeWith([-1, -1, region()]);
+      const store = storeWith([[-1, -1], region()]);
       store.addTile([-1, -1], tileToId(markerTile));
 
       expect(store.tileAt([-1, -1])).toBe(markerTile);
@@ -157,9 +152,7 @@ describe("TerrainStore", () => {
   });
 
   describe("dirty regions", () => {
-    const cleanStoreWith = (
-      ...entries: [x: number, y: number, region: RegionTiles][]
-    ) => {
+    const cleanStoreWith = (...entries: [pos: Pos, region: RegionTiles][]) => {
       const store = storeWith(...entries);
       store.flushDirtyRegions();
       return store;
@@ -173,7 +166,7 @@ describe("TerrainStore", () => {
     });
 
     it("marks a region dirty when it replaces an existing one", () => {
-      const store = cleanStoreWith([0, 0, baseRegion]);
+      const store = cleanStoreWith([[0, 0], baseRegion]);
       store.add(origin, altRegion);
 
       expect(store.flushDirtyRegions()).toEqual([origin]);
@@ -196,7 +189,7 @@ describe("TerrainStore", () => {
     });
 
     it("marks only the region a tile is in", () => {
-      const store = cleanStoreWith([0, 0, region()], [-1, -1, region()]);
+      const store = cleanStoreWith([[0, 0], region()], [[-1, -1], region()]);
       store.addTile([-1, -1], tileToId(markerTile));
 
       expect(store.flushDirtyRegions()).toEqual([
@@ -205,14 +198,14 @@ describe("TerrainStore", () => {
     });
 
     it("leaves a region clean when the tile is already that tile", () => {
-      const store = cleanStoreWith([0, 0, region()]);
+      const store = cleanStoreWith([[0, 0], region()]);
       store.addTile([3, 5], tileToId(baseTile));
 
       expect(store.flushDirtyRegions()).toEqual([]);
     });
 
     it("marks a region dirty when a tile is changed back", () => {
-      const store = cleanStoreWith([0, 0, region()]);
+      const store = cleanStoreWith([[0, 0], region()]);
       store.addTile([3, 5], tileToId(markerTile));
       store.flushDirtyRegions();
       store.addTile([3, 5], tileToId(baseTile));
@@ -221,7 +214,7 @@ describe("TerrainStore", () => {
     });
 
     it("marks nothing when a tile has no region to go in", () => {
-      const store = cleanStoreWith([0, 0, region()]);
+      const store = cleanStoreWith([[0, 0], region()]);
 
       expect(() => {
         store.addTile([-2, 7], tileToId(markerTile));
@@ -230,21 +223,21 @@ describe("TerrainStore", () => {
     });
 
     it("marks a region dirty when it is deleted", () => {
-      const store = cleanStoreWith([0, 0, region()]);
+      const store = cleanStoreWith([[0, 0], region()]);
       store.delete(origin);
 
       expect(store.flushDirtyRegions()).toEqual([origin]);
     });
 
     it("marks nothing dirty when deleting a region that does not exist", () => {
-      const store = cleanStoreWith([0, 0, region()]);
+      const store = cleanStoreWith([[0, 0], region()]);
 
       expect(store.delete(other)).toBe(false);
       expect(store.flushDirtyRegions()).toEqual([]);
     });
 
     it("does not mark anything dirty when reading", () => {
-      const store = cleanStoreWith([0, 0, region()]);
+      const store = cleanStoreWith([[0, 0], region()]);
 
       store.optGet(origin);
       store.get(origin);

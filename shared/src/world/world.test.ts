@@ -202,10 +202,7 @@ describe("World", () => {
       world.terrain.addTile([1, 1], tileToId(otherTile));
       world.structures.addStructureAt(
         [defaultDataConfig.world.regionSideLength + 1.5, 1.5],
-        {
-          type: "tree",
-          data: undefined,
-        }
+        { type: "tree" }
       );
 
       expect(dirtyAfter(world)).toEqual(
@@ -220,10 +217,7 @@ describe("World", () => {
       const world = new World();
       world.loadWorld([0, 0], flatGenerator);
       world.terrain.addTile([1, 1], tileToId(otherTile));
-      world.structures.addStructureAt([1.5, 1.5], {
-        type: "tree",
-        data: undefined,
-      });
+      world.structures.addStructureAt([1.5, 1.5], { type: "tree" });
       world.flushAllDirtyRegions();
 
       expect(world.flushAllDirtyRegions()).toEqual([]);

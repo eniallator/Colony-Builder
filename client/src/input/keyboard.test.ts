@@ -132,10 +132,8 @@ describe("Keyboard", () => {
     expect(keyboard.direction()).toEqual([1, 0]);
 
     press(element, "KeyW");
-    const diagonal = keyboard.direction();
-    expect(vector.getMagnitude(diagonal)).toBeCloseTo(1);
-    expect(diagonal[0]).toBeGreaterThan(0);
-    expect(diagonal[1]).toBeLessThan(0);
+    // Up and right at once, no faster than either alone.
+    expect(keyboard.direction()).toEqual(vector.normalise([1, -1]));
 
     release(element, "ArrowRight");
     press(element, "KeyA");

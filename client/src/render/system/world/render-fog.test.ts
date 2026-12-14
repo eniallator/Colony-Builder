@@ -9,6 +9,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { toElement } from "niall-utils/ui";
+import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientSystemContext } from "../../../system.ts";
@@ -44,11 +45,11 @@ const atlas = atlasOf({
 const frameOf = (now = 1) => ({ now, start: 0, lastFrame: now, delta: 0 });
 
 /** A world with a region of ground at each of the given region positions. */
-const worldOf = (...regions: [x: number, y: number][]) => {
+const worldOf = (...regions: Pos[]) => {
   const world = new World();
-  for (const [x, y] of regions) {
+  for (const region of regions) {
     world.terrain.add(
-      regionPosToId(unsafeRegionPos([x, y])),
+      regionPosToId(unsafeRegionPos(region)),
       Array.from({ length: side ** 2 }, () => tileToId(tile))
     );
   }
@@ -286,9 +287,7 @@ describe("renderFogEdge", () => {
   });
 
   // A block of regions, three on a side, with the middle one's position (0, 0).
-  const block = [-1, 0, 1].flatMap(y =>
-    [-1, 0, 1].map((x): [number, number] => [x, y])
-  );
+  const block = [-1, 0, 1].flatMap(y => [-1, 0, 1].map((x): Pos => [x, y]));
 
   it("veils nothing inside a region ringed by others", () => {
     const { painted } = edgeOf(worldOf(...block));
@@ -303,7 +302,7 @@ describe("renderFogEdge", () => {
 
   it("veils the ground round a gap between regions", () => {
     const { painted } = edgeOf(
-      worldOf(...block.filter(([x, y]) => x !== 0 || y !== 0))
+      worldOf(...block.filter(region => !vector.equals(region, [0, 0])))
     );
 
     // The block's outer edge, and the ring of tiles round the gap.

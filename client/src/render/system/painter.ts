@@ -3,6 +3,7 @@ import {
   conveyorLengthToTiles,
   conveyorSpan,
   getDataConfig,
+  idxToPos,
   posToCornerPos,
   type ConveyorData,
   type Pos,
@@ -116,7 +117,7 @@ export const GHOST_ALPHA = 0.3;
 /** How many art pixels wide and tall each chunk of fill is. */
 export const CHUNK_PX = 2;
 
-const chunkOrders = new Map<string, [col: number, row: number][]>();
+const chunkOrders = new Map<string, Pos[]>();
 
 /** Every chunk of art of this size, nearest to its bottom centre first. */
 const chunksFromBottomCentre = (width: number, height: number) => {
@@ -126,14 +127,12 @@ const chunksFromBottomCentre = (width: number, height: number) => {
 
   const across = width / CHUNK_PX;
   const down = height / CHUNK_PX;
-  const distFromBottomCentre = (col: number, row: number) =>
-    (col + 0.5 - across / 2) ** 2 + (row + 0.5 - down) ** 2;
-  const chunks = Array.from(
-    { length: across * down },
-    (_, i): [number, number] => [i % across, Math.floor(i / across)]
-  ).sort(([ac, ar], [bc, br]) => {
-    return distFromBottomCentre(ac, ar) - distFromBottomCentre(bc, br);
-  });
+  const bottomCentre: Pos = [across / 2, down];
+  const distFromBottomCentre = (chunk: Pos) =>
+    pipe(chunk, vector.add(0.5), vector.sqrDistTo(bottomCentre));
+  const chunks = Array.from({ length: across * down }, (_, i) =>
+    idxToPos(i, across)
+  ).sort((a, b) => distFromBottomCentre(a) - distFromBottomCentre(b));
   chunkOrders.set(key, chunks);
   return chunks;
 };
@@ -183,8 +182,8 @@ export const paintFilling = (
   ctx.globalAlpha = alpha;
 
   const chunks = chunksFromBottomCentre(artWidth, artHeight);
-  for (const [col, row] of chunks.slice(0, Math.round(share * chunks.length))) {
-    drawArea(col * CHUNK_PX, row * CHUNK_PX, CHUNK_PX, CHUNK_PX);
+  for (const chunk of chunks.slice(0, Math.round(share * chunks.length))) {
+    drawArea(...vector.multiply(chunk, CHUNK_PX), CHUNK_PX, CHUNK_PX);
   }
 };
 
