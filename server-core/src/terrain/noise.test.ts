@@ -38,7 +38,7 @@ describe("fbm", () => {
 
     for (let x = -300; x < 300; x += 7) {
       for (let y = -300; y < 300; y += 7) {
-        expect(Math.abs(fbm(noise, x, y, OPTIONS))).toBeLessThanOrEqual(1);
+        expect(Math.abs(fbm(noise, [x, y], OPTIONS))).toBeLessThanOrEqual(1);
       }
     }
   });
@@ -47,7 +47,7 @@ describe("fbm", () => {
     const noise = seededNoise("seed", "single");
     const options = { ...OPTIONS, octaves: 1 };
 
-    expect(fbm(noise, 10, 20, options)).toBe(
+    expect(fbm(noise, [10, 20], options)).toBe(
       noise(10 * options.scale, 20 * options.scale, 0)
     );
   });
@@ -65,6 +65,6 @@ describe("fbm", () => {
       (noise(10 * 0.1, 20 * 0.1, 0) + noise(10 * 0.3, 20 * 0.3, 1) * 0.25) /
       1.25;
 
-    expect(fbm(noise, 10, 20, options)).toBeCloseTo(expected, 12);
+    expect(fbm(noise, [10, 20], options)).toBeCloseTo(expected, 12);
   });
 });

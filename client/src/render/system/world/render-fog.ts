@@ -30,10 +30,10 @@ const veilsFrom = (atlas: Atlas, step = 1): AtlasSprite[] => {
 };
 
 /** The tiles a Chebyshev distance of `radius` away, as `[dx, dy]` steps. */
-const ringOf = (radius: number): [dx: number, dy: number][] => {
+const ringOf = (radius: number): Pos[] => {
   const steps = typedRange(2 * radius + 1).map(i => i - radius);
   return steps.flatMap(dx =>
-    mapFilter(steps, (dy): [number, number] | null =>
+    mapFilter(steps, (dy): Pos | null =>
       Math.max(Math.abs(dx), Math.abs(dy)) === radius ? [dx, dy] : null
     )
   );
@@ -45,7 +45,7 @@ interface Kit {
   /** The veils, from the thinnest to the thickest. */
   veils: AtlasSprite[];
   /** The tiles to look at to see how near unloaded ground is: by distance. */
-  rings: [dx: number, dy: number][][];
+  rings: Pos[][];
 }
 
 const kits = new WeakMap<Atlas, Kit>();

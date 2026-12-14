@@ -1,4 +1,4 @@
-import type { Tile } from "@colony-builder/shared";
+import type { Pos, Tile } from "@colony-builder/shared";
 import { isString } from "deep-guards";
 import { raise } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
@@ -50,8 +50,8 @@ export const renderTiles: ClientSystem = ({
     tile => tile
   );
 
-  const cornerOf = (x: number, y: number) =>
-    pipe([x, y], vector.multiply(pxPerTile), vector.add(origin), vector.floor);
+  const cornerOf = (pos: Pos) =>
+    pipe(pos, vector.multiply(pxPerTile), vector.add(origin), vector.floor);
 
   const [minX, minY] = pipe(origin, vector.divide(-pxPerTile), vector.floor);
   const [maxX, maxY] = pipe(
@@ -66,14 +66,14 @@ export const renderTiles: ClientSystem = ({
     const styleAt = (x: number) => {
       const tile = world.terrain.optTileAt([x, y]);
       const styles = tile != null ? stylesFor(tile) : undefined;
-      return styles?.[variantIndex(x, y, styles.length)];
+      return styles?.[variantIndex([x, y], styles.length)];
     };
 
     // Merge neighbours with the same look into one rect.
     for (const [style, start, end] of runsOf(minX, maxX + 1, styleAt)) {
       if (style != null) {
-        const topLeft = cornerOf(start, y);
-        const size = vector.sub(cornerOf(end, y + 1), topLeft);
+        const topLeft = cornerOf([start, y]);
+        const size = vector.sub(cornerOf([end, y + 1]), topLeft);
         const path = paths.get(style) ?? new Path2D();
         path.rect(...topLeft, ...size);
         paths.set(style, path);

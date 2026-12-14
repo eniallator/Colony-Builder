@@ -10,7 +10,7 @@ const scan = memoize(
   (seed: string) => {
     const stoneAt = createStoneAt(seed);
     return Array.from({ length: SIDE * SIDE }, (_, i) =>
-      stoneAt((i % SIDE) - SIDE / 2, Math.floor(i / SIDE) - SIDE / 2)
+      stoneAt([(i % SIDE) - SIDE / 2, Math.floor(i / SIDE) - SIDE / 2])
     );
   },
   seed => seed
@@ -58,7 +58,7 @@ describe("createStoneAt", () => {
     const b = createStoneAt("seed");
 
     for (let i = 0; i < 500; i++) {
-      expect(a(i * 31, -i * 17)).toBe(b(i * 31, -i * 17));
+      expect(a([i * 31, -i * 17])).toBe(b([i * 31, -i * 17]));
     }
   });
 
@@ -122,7 +122,7 @@ describe("createStoneAt", () => {
       const counts = new Map<string, number>();
       for (let x = -1600; x < 1600; x += 4) {
         for (let y = -1600; y < 1600; y += 4) {
-          const tile = stoneAt(x, y);
+          const tile = stoneAt([x, y]);
           if (tile != null && tile !== "stone")
             counts.set(tile, (counts.get(tile) ?? 0) + 1);
         }

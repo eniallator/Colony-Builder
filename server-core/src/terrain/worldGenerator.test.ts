@@ -52,10 +52,10 @@ const sampleTiles = memoize(
       );
       return tiles.map((tile, idx) => ({
         tile,
-        biome: biomeAt(
+        biome: biomeAt([
           originX + (idx % defaultDataConfig.world.regionSideLength),
-          originY + Math.floor(idx / defaultDataConfig.world.regionSideLength)
-        ),
+          originY + Math.floor(idx / defaultDataConfig.world.regionSideLength),
+        ]),
       }));
     });
   },

@@ -93,7 +93,7 @@ export const paintSprite = (
 
   const cell =
     sprite.mode === "variants"
-      ? sprite.cells.at(variantIndex(...variantTile, sprite.cells.length))
+      ? sprite.cells.at(variantIndex(variantTile, sprite.cells.length))
       : animate
         ? frameOf(sprite, sprite.cells, atlas.tileSize, now)
         : sprite.cells.at(0);

@@ -1,5 +1,7 @@
+import type { Pos } from "@colony-builder/shared";
 import alea from "alea";
 import { createNoise3D, type NoiseFunction3D } from "simplex-noise";
+import { vector } from "vectyped/functional";
 
 export interface FbmOptions {
   scale: number;
@@ -17,8 +19,7 @@ export const seededNoise = (seed: string, name: string): NoiseFunction3D =>
  */
 export const fbm = (
   noise3D: NoiseFunction3D,
-  x: number,
-  y: number,
+  pos: Pos,
   { scale, octaves, lacunarity, persistence }: FbmOptions
 ): number => {
   let sum = 0;
@@ -26,7 +27,8 @@ export const fbm = (
   for (let i = 0; i < octaves; i++) {
     const frequency = scale * lacunarity ** i;
     const amplitude = persistence ** i;
-    sum += noise3D(x * frequency, y * frequency, i) * amplitude;
+    const [x, y] = vector.multiply(pos, frequency);
+    sum += noise3D(x, y, i) * amplitude;
     totalAmplitude += amplitude;
   }
   return sum / totalAmplitude;

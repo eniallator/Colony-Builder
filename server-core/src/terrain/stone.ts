@@ -1,6 +1,8 @@
-import { getDataConfig, type Tile } from "@colony-builder/shared";
+import { getDataConfig, type Pos, type Tile } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
+import { pipe } from "niall-utils/functional";
 import { clamp } from "niall-utils/math";
+import { vector } from "vectyped/functional";
 
 import { fbm, seededNoise } from "./noise.ts";
 
@@ -31,7 +33,7 @@ export type StoneTile = "stone" | (typeof stoneOres)[number];
 
 export const createStoneAt = (
   seed: string
-): ((x: number, y: number) => StoneTile | undefined) => {
+): ((pos: Pos) => StoneTile | undefined) => {
   const {
     vein: veinShape,
     presence: presenceShape,
@@ -47,22 +49,22 @@ export const createStoneAt = (
   const vein = seededNoise(seed, "stone-vein");
   const presence = seededNoise(seed, "stone-presence");
   const oreKind = seededNoise(seed, "stone-ore-kind");
-  const oreKindAt = (x: number, y: number) => fbm(oreKind, x, y, oreKindShape);
+  const oreKindAt = (pos: Pos) => fbm(oreKind, pos, oreKindShape);
 
-  const samples = Array.from({ length: oreSampleSide ** 2 }, (_, i) =>
-    oreKindAt(
-      ((i % oreSampleSide) - oreSampleSide / 2) * oreSampleStep,
-      (Math.floor(i / oreSampleSide) - oreSampleSide / 2) * oreSampleStep
-    )
-  ).sort((a, b) => a - b);
+  const samples = Array.from({ length: oreSampleSide ** 2 }, (_, i) => {
+    const cell: Pos = [i % oreSampleSide, Math.floor(i / oreSampleSide)];
+    return oreKindAt(
+      pipe(cell, vector.sub(oreSampleSide / 2), vector.multiply(oreSampleStep))
+    );
+  }).sort((a, b) => a - b);
 
   const bucket = (i: number) =>
     Math.floor((i * stoneOres.length) / samples.length);
   const cuts = samples.filter((_, i) => i > 0 && bucket(i) > bucket(i - 1));
 
-  return (x, y) => {
+  return pos => {
     const strength = clamp(
-      (fbm(presence, x, y, presenceShape) - presenceStart) /
+      (fbm(presence, pos, presenceShape) - presenceStart) /
         (presenceFull - presenceStart),
       0,
       1
@@ -71,10 +73,10 @@ export const createStoneAt = (
     if (strength === 0) return undefined;
 
     const height =
-      (1 - Math.abs(fbm(vein, x, y, veinShape)) / veinWidth) * strength;
+      (1 - Math.abs(fbm(vein, pos, veinShape)) / veinWidth) * strength;
 
     if (height >= oreHeight) {
-      const kind = oreKindAt(x, y);
+      const kind = oreKindAt(pos);
       return stoneOres[cuts.reduce((n, cut) => n + (kind >= cut ? 1 : 0), 0)];
     }
     return height >= stoneHeight ? "stone" : undefined;

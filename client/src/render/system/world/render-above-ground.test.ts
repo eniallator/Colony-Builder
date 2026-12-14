@@ -351,9 +351,7 @@ describe("renderAboveGround", () => {
         const { context } = run(world, pos);
 
         const [, sprite] = drawn(context);
-        expect(sprite?.frame).toBe(
-          variantIndex(Math.floor(pos[0]), Math.floor(pos[1]), FRAMES)
-        );
+        expect(sprite?.frame).toBe(variantIndex(vector.floor(pos), FRAMES));
       }
     });
 

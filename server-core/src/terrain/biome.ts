@@ -63,9 +63,7 @@ const nearestBiome = (moisture: number, fertility: number): Biome => {
   return nearest?.item[0] ?? raise(new Error("There are no biomes"));
 };
 
-export const createBiomeAt = (
-  seed: string
-): ((x: number, y: number) => Biome) => {
+export const createBiomeAt = (seed: string): ((pos: Pos) => Biome) => {
   const {
     cellSize,
     climate: climateNoise,
@@ -87,8 +85,8 @@ export const createBiomeAt = (
       return {
         centre,
         biome: nearestBiome(
-          fbm(moisture, ...centre, climateNoise),
-          fbm(fertility, ...centre, climateNoise)
+          fbm(moisture, centre, climateNoise),
+          fbm(fertility, centre, climateNoise)
         ),
       };
     },
@@ -136,18 +134,14 @@ export const createBiomeAt = (
     MAX_CACHED
   );
 
-  return (x, y) => {
-    const block = blockAt(
-      Math.floor(x / BLOCK_SIZE),
-      Math.floor(y / BLOCK_SIZE)
-    );
+  return pos => {
+    const [blockX, blockY] = pipe(pos, vector.divide(BLOCK_SIZE), vector.floor);
+    const block = blockAt(blockX, blockY);
     // Well inside a biome, so there is no need to warp or search.
     if (block.biome != null) return block.biome;
 
-    const point: Pos = [
-      x + fbm(warpX, x, y, warp) * warpStrength,
-      y + fbm(warpY, x, y, warp) * warpStrength,
-    ];
+    const offset: Pos = [fbm(warpX, pos, warp), fbm(warpY, pos, warp)];
+    const point = pipe(offset, vector.multiply(warpStrength), vector.add(pos));
 
     // Each distance is worked out once, as this runs for many tiles.
     return block.sites

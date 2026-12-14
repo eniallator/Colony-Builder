@@ -1,6 +1,11 @@
-import { biomes, type Biome } from "@colony-builder/shared";
+import {
+  biomes,
+  defaultDataConfig,
+  setDataConfig,
+  type Biome,
+} from "@colony-builder/shared";
 import { memoize } from "niall-utils/data";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { createBiomeAt } from "./biome.ts";
 
@@ -22,10 +27,10 @@ const sampleGrid = memoize(
     for (let x = -EXTENT; x < EXTENT; x += STEP) {
       for (let y = -EXTENT; y < EXTENT; y += STEP) {
         samples.push({
-          biome: biomeAt(x, y),
-          neighbour: biomeAt(x + 1, y),
-          left: biomeAt(x - SLIVER_HALF_WIDTH, y),
-          right: biomeAt(x + SLIVER_HALF_WIDTH, y),
+          biome: biomeAt([x, y]),
+          neighbour: biomeAt([x + 1, y]),
+          left: biomeAt([x - SLIVER_HALF_WIDTH, y]),
+          right: biomeAt([x + SLIVER_HALF_WIDTH, y]),
         });
       }
     }
@@ -35,12 +40,30 @@ const sampleGrid = memoize(
 );
 
 describe("createBiomeAt", () => {
+  afterEach(() => {
+    setDataConfig(defaultDataConfig);
+  });
+
+  it("throws when the config has no biomes", () => {
+    const { generation } = defaultDataConfig;
+    setDataConfig({
+      ...defaultDataConfig,
+      generation: {
+        ...generation,
+        // as-never-needed: it has to lack the biomes the type requires.
+        biomes: { ...generation.biomes, definitions: {} as never },
+      },
+    });
+
+    expect(() => createBiomeAt("seed")([0, 0])).toThrow("There are no biomes");
+  });
+
   it("is deterministic for the same seed", () => {
     const a = createBiomeAt("seed");
     const b = createBiomeAt("seed");
 
     for (let i = 0; i < 200; i++) {
-      expect(a(i * 37, -i * 53)).toBe(b(i * 37, -i * 53));
+      expect(a([i * 37, -i * 53])).toBe(b([i * 37, -i * 53]));
     }
   });
 
@@ -48,7 +71,7 @@ describe("createBiomeAt", () => {
     const probe = (seed: string) => {
       const biomeAt = createBiomeAt(seed);
       return Array.from({ length: 1000 }, (_, i) =>
-        biomeAt((i * 7919) % 4000, (i * 104729) % 4000)
+        biomeAt([(i * 7919) % 4000, (i * 104729) % 4000])
       );
     };
 

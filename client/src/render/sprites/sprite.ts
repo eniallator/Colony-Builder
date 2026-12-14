@@ -1,3 +1,4 @@
+import type { Pos } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 
 export const MIN_TEXTURE_PX_PER_TILE = 8;
@@ -25,7 +26,7 @@ const mix = (value: number): number => {
  * Picks which of a tile's `count` interchangeable variants to show, from its
  * position alone. A given tile always looks the same, and neighbours differ.
  */
-export const variantIndex = (x: number, y: number, count: number): number =>
+export const variantIndex = ([x, y]: Pos, count: number): number =>
   count <= 1 ? 0 : mix(Math.imul(x, 0x9e3779b1) ^ mix(y)) % count;
 
 /** Splits `[from, to)` into runs of consecutive equal values: `[value, start, end)`. */

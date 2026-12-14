@@ -199,7 +199,7 @@ describe("renderTiles", () => {
 
       // The texture of the tile's variant is the one painted over the tile.
       const [x, y] = [4, 6];
-      const expected = bitmaps[variantIndex(x, y, bitmaps.length)];
+      const expected = bitmaps[variantIndex([x, y], bitmaps.length)];
       const made = context.createPattern.mock.calls.findIndex(
         ([bitmap]) => bitmap === expected
       );

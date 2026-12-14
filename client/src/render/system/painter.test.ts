@@ -350,13 +350,13 @@ describe("paintWithShadow", () => {
         [100, -5],
       ] satisfies [number, number][]) {
         expect(drawnColumn({ variantTile: tile })).toEqual([
-          variantIndex(...tile, cells.length),
+          variantIndex(tile, cells.length),
         ]);
       }
     });
 
     it("shows the variant of the origin tile when none is given", () => {
-      expect(drawnColumn()).toEqual([variantIndex(0, 0, cells.length)]);
+      expect(drawnColumn()).toEqual([variantIndex([0, 0], cells.length)]);
     });
   });
 

@@ -119,7 +119,7 @@ export const writePreview = (
       if (name == null) throw new Error(`unknown scene char "${ch}"`);
       // Variants are picked by position as the game does it, to show variety.
       const looks = frames.get(name)?.length ?? 0;
-      draw(name, variantIndex(tx, ty, looks), tx, ty);
+      draw(name, variantIndex([tx, ty], looks), tx, ty);
     });
   });
   // Belts lie on the ground, so they have no shadow.

@@ -12,10 +12,7 @@ export const posToCornerPos = (position: Pos, { width, height }: Bounds): Pos =>
   vector.sub(position, [width / 2, height / 2]);
 
 /** The top left of every tile which `bounds` at `position` reaches into. */
-export const tilesCovered = (
-  position: Pos,
-  bounds: Bounds
-): [x: number, y: number][] => {
+export const tilesCovered = (position: Pos, bounds: Bounds): Pos[] => {
   const [cornerX, cornerY] = posToCornerPos(position, bounds);
   const span = (from: number, size: number) => {
     const first = Math.floor(from);

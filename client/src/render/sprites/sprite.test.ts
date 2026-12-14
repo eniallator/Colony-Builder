@@ -24,15 +24,15 @@ describe("usesTextures", () => {
 
 describe("variantIndex", () => {
   it("is always 0 when there is only one variant", () => {
-    expect(variantIndex(5, -3, 1)).toBe(0);
-    expect(variantIndex(5, -3, 0)).toBe(0);
+    expect(variantIndex([5, -3], 1)).toBe(0);
+    expect(variantIndex([5, -3], 0)).toBe(0);
   });
 
   it("is deterministic and within range, including negative positions", () => {
     for (let y = -20; y <= 20; y++) {
       for (let x = -20; x <= 20; x++) {
-        const index = variantIndex(x, y, 4);
-        expect(index).toBe(variantIndex(x, y, 4));
+        const index = variantIndex([x, y], 4);
+        expect(index).toBe(variantIndex([x, y], 4));
         expect(Number.isInteger(index) && index >= 0 && index < 4).toBe(true);
       }
     }
@@ -42,7 +42,7 @@ describe("variantIndex", () => {
     const counts = [0, 0, 0, 0];
     for (let y = 0; y < 50; y++) {
       for (let x = 0; x < 50; x++) {
-        const index = variantIndex(x, y, 4);
+        const index = variantIndex([x, y], 4);
         counts[index] = (counts[index] ?? 0) + 1;
       }
     }
@@ -61,10 +61,10 @@ describe("variantIndex", () => {
       for (let y = -50; y < 50; y++) {
         let run = 1;
         for (let x = -50; x < 50; x++) {
-          const here = variantIndex(x, y, count);
-          const matchesRight = here === variantIndex(x + 1, y, count);
+          const here = variantIndex([x, y], count);
+          const matchesRight = here === variantIndex([x + 1, y], count);
           if (matchesRight) right++;
-          if (here === variantIndex(x, y + 1, count)) below++;
+          if (here === variantIndex([x, y + 1], count)) below++;
           run = matchesRight ? run + 1 : 1;
           longestRun = Math.max(longestRun, run);
         }

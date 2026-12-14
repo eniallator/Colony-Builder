@@ -7,12 +7,14 @@ import {
   subTilePosToId,
   tileToId,
   type Biome,
+  type Pos,
   type RegionId,
   type RegionStructures,
   type Tile,
   type WorldGenerator,
 } from "@colony-builder/shared";
 import alea from "alea";
+import { vector } from "vectyped/functional";
 
 import { biomeTile, createBiomeAt } from "./biome.ts";
 import { fbm, seededNoise } from "./noise.ts";
@@ -24,7 +26,7 @@ interface TerrainCell {
   biome: Biome;
 }
 
-const idxToDeltaXY = (idx: number): [x: number, y: number] => {
+const idxToDelta = (idx: number): Pos => {
   const { regionSideLength } = getDataConfig().world;
   return [idx % regionSideLength, Math.floor(idx / regionSideLength)];
 };
@@ -32,14 +34,13 @@ const idxToDeltaXY = (idx: number): [x: number, y: number] => {
 /** Generates a region's tiles, each with the biome it belongs to. */
 const generateTerrain = (
   id: RegionId,
-  terrainAt: (x: number, y: number) => TerrainCell
+  terrainAt: (pos: Pos) => TerrainCell
 ): TerrainCell[] => {
   const { regionSideLength } = getDataConfig().world;
-  const [originX, originY] = regionToWorldPos(regionIdToPos(id));
-  return Array.from({ length: regionSideLength ** 2 }, (_, idx) => {
-    const [dx, dy] = idxToDeltaXY(idx);
-    return terrainAt(originX + dx, originY + dy);
-  });
+  const origin = regionToWorldPos(regionIdToPos(id));
+  return Array.from({ length: regionSideLength ** 2 }, (_, idx) =>
+    terrainAt(vector.add(origin, idxToDelta(idx)))
+  );
 };
 
 /** Grows structures on a region's land, according to each tile's biome. */
@@ -61,7 +62,7 @@ const generateStructures = (
     // Only on tiles it can grow on, so never on water, stone or ore.
     if (growsOn.get(growth.structure.type)?.has(tile) !== true) return;
 
-    const [dx, dy] = idxToDeltaXY(idx);
+    const [dx, dy] = idxToDelta(idx);
     const { width, height } = structureBoundsOf(
       growth.structure.type,
       growth.structure.data
@@ -87,12 +88,12 @@ const buildWorldGenerator = (seed: string): WorldGenerator => {
   const biomeAt = createBiomeAt(seed);
   const stoneAt = createStoneAt(seed);
 
-  const terrainAt = (x: number, y: number): TerrainCell => {
-    const biome = biomeAt(x, y);
-    const isLand = fbm(waterNoise, x, y, water) >= waterLevel;
+  const terrainAt = (pos: Pos): TerrainCell => {
+    const biome = biomeAt(pos);
+    const isLand = fbm(waterNoise, pos, water) >= waterLevel;
     return {
       biome,
-      tile: isLand ? (stoneAt(x, y) ?? biomeTile(biome)) : "water",
+      tile: isLand ? (stoneAt(pos) ?? biomeTile(biome)) : "water",
     };
   };
 
