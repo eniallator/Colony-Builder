@@ -102,14 +102,12 @@ export class StructureStore {
     // be half a step past that.
     const worldPos =
       data.type === "conveyor"
-        ? vector.add(
-            stored,
-            pipe(
-              [bounds.width, bounds.height],
-              vector.multiply(subTileSideLength),
-              vector.mod(2),
-              vector.divide(2 * subTileSideLength)
-            )
+        ? pipe(
+            bounds,
+            vector.multiply(subTileSideLength),
+            vector.mod(2),
+            vector.divide(2 * subTileSideLength),
+            vector.add(stored)
           )
         : stored;
     return { ...data, worldPos, bounds };

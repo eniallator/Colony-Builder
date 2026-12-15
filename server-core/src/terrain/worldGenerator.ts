@@ -48,15 +48,21 @@ const generateStructures = (
     // Only on tiles it can grow on, so never on water, stone or ore.
     if (growsOn.get(growth.structure.type)?.has(tile) !== true) return;
 
-    const { width, height } = structureBoundsOf(
+    const bounds = structureBoundsOf(
       growth.structure.type,
       growth.structure.data
     );
     // Its centre is picked so that all of it stays on the tile.
+    const room = pipe(
+      bounds,
+      vector.multiply(-1),
+      vector.add(1),
+      vector.max(0)
+    );
     const centre = pipe(
       offset,
-      vector.multiply([Math.max(0, 1 - width), Math.max(0, 1 - height)]),
-      vector.add([width / 2, height / 2]),
+      vector.multiply(room),
+      vector.add(vector.divide(bounds, 2)),
       vector.add(idxToPos(idx, regionSideLength))
     );
     structures.set(

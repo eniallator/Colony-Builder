@@ -103,11 +103,7 @@ export class TileIndex {
       sharing
         ?.values()
         .filter(({ position, bounds }) =>
-          vector.inBounds(
-            point,
-            [bounds.width, bounds.height],
-            posToCornerPos(position, bounds)
-          )
+          vector.inBounds(point, bounds, posToCornerPos(position, bounds))
         )
         .map(({ occupant }) => occupant)
         .toArray() ?? []

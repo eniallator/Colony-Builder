@@ -576,7 +576,7 @@ describe("renderAboveGround", () => {
 
   describe("dropped items", () => {
     const item = { type: itemType, count: 1 } as const;
-    const size = defaultDataConfig.entities.bounds.item.width * PX_PER_TILE;
+    const size = defaultDataConfig.entities.bounds.item[0] * PX_PER_TILE;
 
     it("draws what the item holds, small, on its own shadow", () => {
       const world = new World();

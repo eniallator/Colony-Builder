@@ -105,7 +105,7 @@ export const renderAboveGround: ClientSystem = ({
       const bend = conveyorBend(world.structures, structure);
       aboveGround.push({
         // The belt's top edge, so everything standing on it is drawn after it.
-        depth: structure.worldPos[1] - structure.bounds.height / 2,
+        depth: structure.worldPos[1] - structure.bounds[1] / 2,
         paint: () => {
           paintConveyor(painter, structure, bend, origin, pxPerTile);
         },
@@ -187,7 +187,7 @@ export const renderAboveGround: ClientSystem = ({
             : undefined;
 
         if (itemType != null) {
-          const { width: itemTiles } = world.entities.get(id, "bounds");
+          const [itemTiles] = world.entities.get(id, "bounds");
           // Resting on a belt, it is held above the ground.
           const belt = world.structures.structureAt(pos, "conveyor");
           const raise =
@@ -223,7 +223,7 @@ export const renderAboveGround: ClientSystem = ({
           process != null &&
           (process.type === "queued" || process.type === "active");
         const name = PILE_SPRITE;
-        const { height } = world.entities.get(id, "bounds");
+        const [, height] = world.entities.get(id, "bounds");
         const { foot, tiles } = stanceOf(
           entityType,
           pos,
@@ -278,7 +278,7 @@ export const renderAboveGround: ClientSystem = ({
         const facing =
           result?.facing ?? world.entities.optGet(id, "facing") ?? "right";
         const name = `${result?.type ?? entityType}_${facing}`;
-        const { height } = world.entities.get(id, "bounds");
+        const [, height] = world.entities.get(id, "bounds");
         const { foot } = stanceOf(entityType, pos, height, painter.textured);
         const process = world.entities.optGet(id, "process");
         // A building is all there, a site as far as it has been raised, and

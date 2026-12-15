@@ -160,7 +160,7 @@ export const renderPickingHud = (
     const { foot, tiles } = stanceOf(
       type,
       position,
-      bounds.height,
+      bounds[1],
       painter.textured
     );
     paintSprite(

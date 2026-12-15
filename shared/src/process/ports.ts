@@ -2,7 +2,7 @@ import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import type { Bounds } from "../geometry/bounds/types.ts";
+import { unsafeBounds, type Bounds } from "../geometry/bounds/types.ts";
 import { facingToVec, turnsOf, type Facing } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import type { EntityId } from "../world/entity/types.ts";
@@ -22,9 +22,11 @@ export interface Ports {
  */
 export const portsOf = (
   position: Pos,
-  { width, height }: Bounds,
+  bounds: Bounds,
   facing: Facing
 ): Ports => {
+  // The top left tile's centre, relative to the building's centre.
+  const inset = vector.sub([0.5, 0.5], vector.divide(bounds, 2));
   // A clockwise quarter turn about the centre takes (x, y) to (-y, x).
   const turn = (offset: Pos): Pos => {
     let turned = offset;
@@ -36,9 +38,9 @@ export const portsOf = (
   };
 
   return {
-    input: turn([0.5 - width / 2, 0.5 - height / 2]),
+    input: turn(inset),
     output: vector.add(
-      turn([width / 2 - 0.5, 0.5 - height / 2]),
+      turn(vector.add(inset, [bounds[0] - 1, 0])),
       facingToVec[facing]
     ),
   };
@@ -69,7 +71,7 @@ export const portsAt = (
   const tile = vector.floor(point);
   // Wide enough to reach a processor standing beside a port outside it.
   return world.lookup
-    .overlapping(point, { width: 3, height: 3 })
+    .overlapping(point, unsafeBounds([3, 3]))
     .flatMap(occupant => {
       if (occupant.domain !== "entity") return [];
       const ports = portsOfEntity(world, occupant.id);

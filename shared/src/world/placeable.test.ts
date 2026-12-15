@@ -151,8 +151,7 @@ describe("placeableAt", () => {
     const world = worldOf();
     const { entities, structures } = defaultDataConfig;
     // Just touching what would be placed.
-    const apart =
-      (entities.bounds.robot.width + structures.bounds.tree.width) / 2;
+    const apart = (entities.bounds.robot[0] + structures.bounds.tree[0]) / 2;
     world.structures.addStructureAt(vector.add(spot, [apart, 0]), {
       type: "tree",
     });

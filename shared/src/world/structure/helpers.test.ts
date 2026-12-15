@@ -31,12 +31,7 @@ const worldPosOf = (facing: Facing, along: number, across: number): Pos =>
 const covers = (
   { position, bounds }: { position: Pos; bounds: Bounds },
   point: Pos
-) =>
-  vector.inBounds(
-    point,
-    [bounds.width, bounds.height],
-    posToCornerPos(position, bounds)
-  );
+) => vector.inBounds(point, bounds, posToCornerPos(position, bounds));
 
 describe("structureBoundsOf", () => {
   const tiles = 3;
@@ -51,12 +46,9 @@ describe("structureBoundsOf", () => {
   );
 
   it.each(FACINGS)("is as long as a belt along it (%s)", facing => {
-    const { width, height } = structureBoundsOf(
-      "conveyor",
-      belt(facing, tiles)
+    expect(structureBoundsOf("conveyor", belt(facing, tiles))).toEqual(
+      worldPosOf(facing, tiles, 1)
     );
-
-    expect([width, height]).toEqual(worldPosOf(facing, tiles, 1));
   });
 });
 

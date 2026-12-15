@@ -259,9 +259,7 @@ export const paintConveyor = (
     const { position, bounds } = conveyorSpan(anchor, data.facing, from, to);
     const corner = posToCornerPos(position, bounds);
     const topLeft = screenOf(corner);
-    const bottomRight = screenOf(
-      vector.add(corner, [bounds.width, bounds.height])
-    );
+    const bottomRight = screenOf(vector.add(corner, bounds));
     ctx.fillRect(...topLeft, ...vector.sub(bottomRight, topLeft));
   }
 };

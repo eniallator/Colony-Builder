@@ -1,3 +1,4 @@
+import { unsafeBounds } from "../geometry/bounds/index.ts";
 import type { ItemType } from "../item/types.ts";
 import type { StructureType } from "../world/structure/types.ts";
 import type { Tile } from "../world/terrain/types.ts";
@@ -34,11 +35,11 @@ export const defaultDataConfig: DataConfig = {
   items: { pickupSqrRadius: 1, dropJitterRadius: 0.4 },
   entities: {
     bounds: {
-      player: { width: 0.5, height: 0.5 },
-      robot: { width: 0.625, height: 0.625 },
-      item: { width: 0.5, height: 0.5 },
-      pile: { width: 1, height: 1 },
-      carpenter: { width: 2, height: 2 },
+      player: unsafeBounds([0.5, 0.5]),
+      robot: unsafeBounds([0.625, 0.625]),
+      item: unsafeBounds([0.5, 0.5]),
+      pile: unsafeBounds([1, 1]),
+      carpenter: unsafeBounds([2, 2]),
     },
   },
   tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },
@@ -83,10 +84,10 @@ export const defaultDataConfig: DataConfig = {
   }),
   structures: {
     bounds: {
-      cactus: { width: 0.5, height: 0.5 },
-      tree: { width: 0.5, height: 0.5 },
-      mushroom: { width: 0.25, height: 0.25 },
-      fern: { width: 0.5, height: 0.5 },
+      cactus: unsafeBounds([0.5, 0.5]),
+      tree: unsafeBounds([0.5, 0.5]),
+      mushroom: unsafeBounds([0.25, 0.25]),
+      fern: unsafeBounds([0.5, 0.5]),
     },
   },
   placing: {

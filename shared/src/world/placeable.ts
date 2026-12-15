@@ -99,7 +99,7 @@ export const placedAt = (
     return { position: point, bounds };
   }
 
-  const half = vector.divide([bounds.width, bounds.height], 2);
+  const half = vector.divide(bounds, 2);
   const corner = pipe(
     posToCornerPos(point, bounds),
     vector.add(0.5),

@@ -2,6 +2,7 @@ import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
+import { unsafeBounds } from "../geometry/bounds/index.ts";
 import { FACINGS } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { World } from "../world/index.ts";
@@ -101,7 +102,7 @@ describe("portsOfEntity and portsAt", () => {
   });
 });
 
-const bounds = { width: 2, height: 2 };
+const bounds = unsafeBounds([2, 2]);
 const centre: Pos = [10, 10];
 
 describe("portsOf", () => {

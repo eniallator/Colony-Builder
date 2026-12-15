@@ -3,6 +3,7 @@ import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../../config/index.ts";
+import { unsafeBounds } from "../../geometry/bounds/index.ts";
 import { FACINGS, facingToVec } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import {
@@ -266,9 +267,7 @@ describe("StructureStore", () => {
       ).toEqual({
         ...belt(length),
         worldPos: centre(1),
-        bounds: horizontal
-          ? { width: length, height: 1 }
-          : { width: 1, height: length },
+        bounds: unsafeBounds(horizontal ? [length, 1] : [1, length]),
         regionId,
         subTileId,
       });

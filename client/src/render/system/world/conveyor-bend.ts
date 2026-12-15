@@ -35,7 +35,7 @@ const endsOn = (
     vector.add(conveyorHead(belt.worldPos, belt.data))
   );
   const farSide = pipe(along, vector.multiply(0.5), vector.add(tile));
-  return Math.abs(pipe(tail, vector.sub(farSide), vector.dot(along))) < 0.5;
+  return pipe(tail, vector.sub(farSide), vector.dot(along), Math.abs) < 0.5;
 };
 
 /**

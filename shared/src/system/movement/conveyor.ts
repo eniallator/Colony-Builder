@@ -2,6 +2,7 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
+import { unsafeBounds } from "../../geometry/bounds/index.ts";
 import { facingOf, facingToVec } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { conveyorHead } from "../../world/structure/helpers.ts";
@@ -15,7 +16,7 @@ const TURN_RADIUS = 0.5;
  */
 export const conveyorMovementSystem: System = ({ world, time }) => {
   const { speed, centerSnapDistance, spacing } = getDataConfig().conveyor;
-  const nearby = { width: 2 * spacing, height: 2 * spacing };
+  const nearby = unsafeBounds([2 * spacing, 2 * spacing]);
 
   for (const id of world.entities.query("conveyable", "position")) {
     const position = world.entities.get(id, "position");

@@ -2,7 +2,7 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
-import type { Bounds } from "../../geometry/bounds/index.ts";
+import { unsafeBounds, type Bounds } from "../../geometry/bounds/index.ts";
 import { facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
@@ -49,9 +49,7 @@ const boundsByType: {
   conveyor: ({ facing, length }) => {
     const tiles = conveyorLengthToTiles(length);
     const [directionX] = facingToVec[facing];
-    return directionX !== 0
-      ? { width: tiles, height: 1 }
-      : { width: 1, height: tiles };
+    return unsafeBounds(directionX !== 0 ? [tiles, 1] : [1, tiles]);
   },
 };
 
