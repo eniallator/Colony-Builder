@@ -43,10 +43,7 @@ export const finishDismantling = (
     ([, placeable]) => placeable.domain === "entity" && placeable.type === built
   );
   if (founder != null) {
-    addItemToInventory(returned, {
-      type: founder[0],
-      count: founder[1].cost,
-    });
+    addItemToInventory(returned, { type: founder[0], count: founder[1].cost });
   }
 
   collect(worker, position, world, into => {

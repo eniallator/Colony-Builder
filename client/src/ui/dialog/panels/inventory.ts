@@ -69,8 +69,8 @@ export const renderInventoryList = (
     matches,
     held.length > 0 ? "No matching items" : "Empty",
     type =>
-      toElement(
-        `<li class="item">
+      toElement(`
+        <li class="item">
           <div class="item-body">
             <span class="icon"></span>
             <span class="label">${names[type]}</span>
@@ -82,8 +82,7 @@ export const renderInventoryList = (
           <button type="button" class="drop" data-tip="Drop one" aria-label="Drop ${names[type]}">
             <span class="px-icon"></span>
           </button>
-        </li>`
-      ),
+        </li>`),
     (row, type, { count }) => {
       paintItemIcon(row, type);
       setText(getElement(".count", row), count.toLocaleString());
@@ -117,7 +116,8 @@ const getInventoryElements = () => {
 export const inventoryTab: DialogTab = {
   id: "inventory",
   label: "Inventory",
-  html: `<input
+  html: `
+    <input
       class="search"
       type="search"
       placeholder="Search items"

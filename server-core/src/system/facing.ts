@@ -18,8 +18,7 @@ export const facingSystem: ServerSystem = ({ world, lastPositions }) => {
 
     const last = lastPositions.get(id);
     lastPositions.set(id, position);
-    const facing =
-      last != null ? facingOf(vector.sub(position, last)) : undefined;
+    const facing = last != null ? facingOf(vector.sub(position, last)) : null;
     if (facing != null) world.entities.add(id, "facing", facing);
   }
 };

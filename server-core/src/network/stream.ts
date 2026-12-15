@@ -6,6 +6,7 @@ import {
   type EntityId,
   type WorldGenerator,
 } from "@colony-builder/shared";
+import { mapFilter } from "niall-utils";
 
 import type { State } from "../state.ts";
 
@@ -33,8 +34,8 @@ export const streamToPlayers = (
     if (moved) {
       const unsent = new Set([
         ...around,
-        ...reaching.flatMap(occupant =>
-          occupant.domain === "structure" ? [occupant.regionId] : []
+        ...mapFilter(reaching, occupant =>
+          occupant.domain === "structure" ? occupant.regionId : null
         ),
       ]).difference(player.loadedRegions);
 
@@ -58,8 +59,8 @@ export const streamToPlayers = (
 
     const unsentEntities = new Set([
       ...world.entitiesAround(position, loadedSideLength),
-      ...reaching.flatMap(occupant =>
-        occupant.domain === "entity" ? [occupant.id] : []
+      ...mapFilter(reaching, occupant =>
+        occupant.domain === "entity" ? occupant.id : null
       ),
     ]).difference(upToDate);
 

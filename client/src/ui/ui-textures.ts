@@ -37,9 +37,9 @@ export const paintUiTextures = (): void => {
   for (const name of UI_SPRITES) {
     const frame = atlas.sprites.get(`ui_${name}`)?.frames[0];
     if (frame != null) {
-      const canvas = toElement("<canvas></canvas>");
-      canvas.width = frame.width;
-      canvas.height = frame.height;
+      const canvas = toElement(
+        `<canvas width="${frame.width}" height="${frame.height}"></canvas>`
+      );
       canvas.getContext("2d")?.drawImage(frame, 0, 0);
       document.documentElement.style.setProperty(
         `--ui-${name.replaceAll("_", "-")}`,

@@ -33,16 +33,14 @@ export class FakePattern {
 
 type DrawImage = (
   sheet: unknown,
-  ...rest: [
-    sx: number,
-    sy: number,
-    sw: number,
-    sh: number,
-    dx: number,
-    dy: number,
-    dw: number,
-    dh: number,
-  ]
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
 ) => void;
 
 export interface FakeContext {
