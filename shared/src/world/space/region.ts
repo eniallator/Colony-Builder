@@ -64,11 +64,10 @@ export const regionsAround = (
 
 export const worldPosToRegionIds = (pos: Pos): [RegionId, SubTileId] => [
   regionPosToId(worldToRegionPos(pos)),
-  pipe(
-    pos,
-    vector.positiveMod(getDataConfig().world.regionSideLength),
-    relativePosToSubTilePos,
-    subTilePosToId
+  subTilePosToId(
+    relativePosToSubTilePos(
+      vector.positiveMod(pos, getDataConfig().world.regionSideLength)
+    )
   ),
 ];
 

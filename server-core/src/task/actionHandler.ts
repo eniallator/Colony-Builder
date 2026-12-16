@@ -9,7 +9,7 @@ import {
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
-import { isValidTask } from "./system.ts";
+import { taskRunnerRegistry } from "./runners/index.ts";
 
 /** The id of the task being worked on, if any. */
 const activeTaskId = ({ mode, tasks }: TaskList): TaskId | undefined =>
@@ -65,7 +65,14 @@ export const handleTaskAction = (
         taskList => {
           // Progress is the server's to say, so end times are dropped.
           const accepted = tasks
-            .filter(task => isValidTask(world, id, task))
+            .filter(task =>
+              taskRunnerRegistry[task.type].validate({
+                world,
+                id,
+                task,
+                repeat: false,
+              })
+            )
             .map(cleanTask);
           // A player only works on their latest order, unless it says where in
           // the list it goes.

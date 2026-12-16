@@ -5,8 +5,12 @@ import {
 } from "vitest/config";
 import type { VitestEnvironment } from "vitest/node";
 
-type ProjectOptions = NonNullable<TestProjectInlineConfiguration["test"]> & {
+type ProjectOptions = Omit<
+  NonNullable<TestProjectInlineConfiguration["test"]>,
+  "setupFiles"
+> & {
   name: string;
+  setupFiles?: string[];
 };
 
 // Every project is inline so it inherits this file's options (notably

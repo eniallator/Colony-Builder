@@ -13,10 +13,17 @@ import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleTaskAction } from "./actionHandler.ts";
-import { isValidTask } from "./system.ts";
+import type { TaskRunner } from "./types.ts";
+
+const validate = vi.hoisted(() => vi.fn<TaskRunner["validate"]>());
 
 // Which tasks can be carried out is not under test here.
-vi.mock("./system.ts", () => ({ isValidTask: vi.fn() }));
+vi.mock("./runners/index.ts", () => ({
+  taskRunnerRegistry: {
+    dropInventory: { validate },
+    gatherTile: { validate },
+  },
+}));
 
 const drop = (x: number): Task => ({
   type: "dropInventory",
@@ -32,9 +39,7 @@ const timed = (endsAt?: number): Task => ({
 const impossible: Task = { type: "dropInventory", target: [99, 99] };
 
 beforeEach(() => {
-  vi.mocked(isValidTask)
-    .mockReset()
-    .mockImplementation((_world, _id, task) => task !== impossible);
+  validate.mockReset().mockImplementation(({ task }) => task !== impossible);
 });
 
 // A player and a robot, with a way for the player to act on task lists.
@@ -118,8 +123,14 @@ describe("handleTaskAction", () => {
 
       add(robot, drop(1), drop(2));
 
-      expect(isValidTask).toHaveBeenCalledWith(world, robot, drop(1));
-      expect(isValidTask).toHaveBeenCalledWith(world, robot, drop(2));
+      for (const task of [drop(1), drop(2)]) {
+        expect(validate).toHaveBeenCalledWith({
+          world,
+          id: robot,
+          task,
+          repeat: false,
+        });
+      }
     });
 
     it("leaves out the tasks which cannot be carried out", () => {

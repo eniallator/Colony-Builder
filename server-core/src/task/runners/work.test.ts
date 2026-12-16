@@ -1,9 +1,11 @@
 import {
+  canWork,
   getDataConfig,
   getRecipe,
   holdsMaterials,
   IDLE_PROCESS,
   isBuilding,
+  isWorkable,
   unsafeEntityId,
   World,
   type ActiveProcess,
@@ -31,7 +33,7 @@ import {
   pacedBy,
   workDurationOf,
 } from "../../process/index.ts";
-import { workProcessTask } from "./work.ts";
+import { workProcessRunner } from "./work.ts";
 
 // What the work does to a process is not under test here, only when it asks.
 vi.mock("../../process/index.ts", () => ({
@@ -42,8 +44,10 @@ vi.mock("../../process/index.ts", () => ({
 }));
 vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   ...(await importOriginal()),
+  canWork: vi.fn(),
   holdsMaterials: vi.fn(),
   isBuilding: vi.fn(),
+  isWorkable: vi.fn(),
 }));
 
 const duration = 10;
@@ -64,6 +68,8 @@ beforeEach(() => {
   vi.mocked(finishDismantling).mockReset();
   vi.mocked(holdsMaterials).mockReset().mockReturnValue(true);
   vi.mocked(isBuilding).mockReset().mockReturnValue(false);
+  vi.mocked(canWork).mockReset().mockReturnValue(true);
+  vi.mocked(isWorkable).mockReset().mockReturnValue(true);
 });
 
 const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
@@ -90,14 +96,54 @@ const scene = (
   });
   const task: WorkProcess = { type: "workProcess", processor };
   const run = (withTask: WorkProcess = task) =>
-    workProcessTask(taskContext(world, worker, withTask, now));
+    workProcessRunner.run(taskContext(world, worker, withTask, now));
   return { world, processor, worker, task, run };
 };
 
 const processOf = (world: World, id: EntityId) =>
   world.entities.get(id, "process");
 
-describe("workProcessTask", () => {
+describe("workProcessRunner.validate", () => {
+  // An id no entity in these worlds is given.
+  const nobody = unsafeEntityId(1000);
+
+  const validate = (action?: ProcessAction) =>
+    workProcessRunner.validate({
+      world: new World(),
+      id: nobody,
+      task: {
+        type: "workProcess",
+        processor: nobody,
+        ...(action != null && { action }),
+      },
+      repeat: false,
+    });
+
+  it("is allowed for a processor which the entity can work", () => {
+    expect(validate()).toBe(true);
+  });
+
+  it("is refused for a processor which can't be worked", () => {
+    vi.mocked(isWorkable).mockReturnValue(false);
+
+    expect(validate()).toBe(false);
+  });
+
+  it("is allowed for one which can't be worked until the action is done", () => {
+    vi.mocked(isWorkable).mockReturnValue(false);
+
+    expect(validate({ type: "dismantle" })).toBe(true);
+  });
+
+  it("is refused for an entity which can't work it, action or not", () => {
+    vi.mocked(canWork).mockReturnValue(false);
+
+    expect(validate()).toBe(false);
+    expect(validate({ type: "dismantle" })).toBe(false);
+  });
+});
+
+describe("workProcessRunner.run", () => {
   describe("joining the work", () => {
     it("sets the pace with itself among the workers", () => {
       const { world, processor, worker, run } = scene(active);

@@ -10,40 +10,56 @@ import { tuple } from "niall-utils/core";
 import { approach, centreOf } from "../helpers.ts";
 import type { TaskRunner } from "../types.ts";
 
-export const dropInventoryTask: TaskRunner<DropInventory> = ctx => {
-  const { entity, task, world } = ctx;
-  const { inventory } = entity;
-  // Nothing to drop.
-  if (inventory == null) return { done: true };
+export const dropInventoryRunner: TaskRunner<DropInventory> = {
+  // A drop where the entity stands is a one-off.
+  validate: ({ task, repeat }) => !repeat || task.target != null,
 
-  const { target, items } = task;
-  // A target is a tile, and everything lands around its middle.
-  const spot = target != null ? centreOf(target) : entity.position;
-  if (!approach(world, entity, spot)) return { done: false };
+  run: ({ entity, task, world }) => {
+    const { inventory } = entity;
+    // Nothing to drop.
+    if (inventory == null) return { done: true };
 
-  dropInventory(inventory, spot, world, entity.id, items);
-  return { done: true };
+    const { target, items } = task;
+    // A target is a tile, and everything lands around its middle.
+    const spot = target != null ? centreOf(target) : entity.position;
+    if (!approach(world, entity, spot)) return { done: false };
+
+    dropInventory(inventory, spot, world, entity.id, items);
+    return { done: true };
+  },
 };
 
-export const transferInventoryTask: TaskRunner<TransferInventory> = ctx => {
-  const { entity, task, world } = ctx;
-  const { inventory } = entity;
-  const theirs = world.entities.optGet(task.targetId, "inventory");
-  const position = world.entities.optGet(task.targetId, "position");
-  // Nowhere to hold items, or the target has gone.
-  if (inventory == null || theirs == null || position == null) {
+export const transferInventoryRunner: TaskRunner<TransferInventory> = {
+  // Players can be given items, but have none taken from them, and a player's
+  // own transfer is a one-off.
+  validate: ({ world, id, task, repeat }) =>
+    task.targetId !== id &&
+    world.entities.optGet(task.targetId, "inventory") != null &&
+    !(
+      task.direction === "take" &&
+      world.entities.optGet(task.targetId, "type") === "player"
+    ) &&
+    !(repeat && world.entities.optGet(id, "type") === "player"),
+
+  run: ({ entity, task, world }) => {
+    const { inventory } = entity;
+    const theirs = world.entities.optGet(task.targetId, "inventory");
+    const position = world.entities.optGet(task.targetId, "position");
+    // Nowhere to hold items, or the target has gone.
+    if (inventory == null || theirs == null || position == null) {
+      return { done: true };
+    }
+
+    if (!approach(world, entity, position, getDataConfig().placing.radius)) {
+      return { done: false };
+    }
+
+    const [from, to] =
+      task.direction === "give"
+        ? tuple(inventory, theirs)
+        : tuple(theirs, inventory);
+    moveItems(from, to, task.items);
+    world.entities.add(task.targetId, "inventory", theirs);
     return { done: true };
-  }
-
-  if (!approach(world, entity, position, getDataConfig().placing.radius)) {
-    return { done: false };
-  }
-
-  const [from, to] =
-    task.direction === "give"
-      ? tuple(inventory, theirs)
-      : tuple(theirs, inventory);
-  moveItems(from, to, task.items);
-  world.entities.add(task.targetId, "inventory", theirs);
-  return { done: true };
+  },
 };

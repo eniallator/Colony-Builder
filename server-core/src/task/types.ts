@@ -19,6 +19,14 @@ interface TaskRunResult {
   changed?: boolean;
 }
 
+export interface TaskValidatorCtx<T extends Task> {
+  world: World;
+  id: EntityId;
+  task: T;
+  /** Whether it is being queued again, having been done. */
+  repeat: boolean;
+}
+
 export interface TaskRunnerCtx<T extends Task> {
   entity: EntityParams;
   task: T;
@@ -26,12 +34,16 @@ export interface TaskRunnerCtx<T extends Task> {
   time: Time;
 }
 
-export type TaskRunner<T extends Task> = (
-  ctx: TaskRunnerCtx<T>
-) => TaskRunResult;
+// Declared as methods, so a runner for one type of task serves as one for any.
+export interface TaskRunner<T extends Task = Task> {
+  /** Whether the entity can carry the task out. */
+  validate(ctx: TaskValidatorCtx<T>): boolean;
+  run(ctx: TaskRunnerCtx<T>): TaskRunResult;
+}
 
-export type TaskByType = { [K in Task["type"]]: Extract<Task, { type: K }> };
+export type TaskType = Task["type"];
 
-export type TaskRunners = {
-  [K in keyof TaskByType]: TaskRunner<TaskByType[K]>;
+/** A runner for each type of task, under that type. */
+export type TaskRunnerRegistry = {
+  [K in TaskType]: TaskRunner<Extract<Task, { type: K }>>;
 };

@@ -13,7 +13,7 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { placeItemTask } from "./place.ts";
+import { placeItemRunner } from "./place.ts";
 
 // What placing does is not under test here, only when the runner asks for it.
 vi.mock(import("@colony-builder/shared"), async importOriginal => ({
@@ -58,11 +58,32 @@ const placer = (at: Pos, count: number = placeable.cost) => {
   return { world, id, held };
 };
 
-describe("placeItemTask", () => {
+describe("placeItemRunner.validate", () => {
+  const validate = (repeat: boolean) => {
+    const { world, id } = placer(far);
+    return placeItemRunner.validate({ world, id, task: placing(), repeat });
+  };
+
+  it("is allowed where the spot allows the item", () => {
+    expect(validate(false)).toBe(true);
+  });
+
+  it("is refused where the spot refuses the item", () => {
+    vi.mocked(placeableAt).mockReturnValue(null);
+
+    expect(validate(false)).toBe(false);
+  });
+
+  it("is never queued again, having used up its spot", () => {
+    expect(validate(true)).toBe(false);
+  });
+});
+
+describe("placeItemRunner.run", () => {
   it("sends the entity to within the place radius of the target", () => {
     const { world, id, held } = placer(far);
 
-    const result = placeItemTask(taskContext(world, id, placing()));
+    const result = placeItemRunner.run(taskContext(world, id, placing()));
 
     expect(result.done).toBe(false);
     const distance = vector.distTo(
@@ -80,7 +101,7 @@ describe("placeItemTask", () => {
     const pending: Pos = [1, 1];
     world.entities.add(id, "destination", pending);
 
-    placeItemTask(taskContext(world, id, placing()));
+    placeItemRunner.run(taskContext(world, id, placing()));
 
     expect(world.entities.get(id, "destination")).toBe(pending);
   });
@@ -91,7 +112,7 @@ describe("placeItemTask", () => {
       placeable.cost + 2
     );
 
-    const result = placeItemTask(taskContext(world, id, placing()));
+    const result = placeItemRunner.run(taskContext(world, id, placing()));
 
     expect(result.done).toBe(true);
     expect(place).toHaveBeenCalledExactlyOnceWith(
@@ -109,7 +130,7 @@ describe("placeItemTask", () => {
     facing => {
       const { world, id } = placer(target);
 
-      placeItemTask(taskContext(world, id, placing(facing)));
+      placeItemRunner.run(taskContext(world, id, placing(facing)));
 
       expect(place).toHaveBeenCalledExactlyOnceWith(
         world,
@@ -124,7 +145,7 @@ describe("placeItemTask", () => {
     const { world, id } = placer(target);
     world.entities.delete(id, "inventory");
 
-    const result = placeItemTask(taskContext(world, id, placing()));
+    const result = placeItemRunner.run(taskContext(world, id, placing()));
 
     expect(result).toEqual({ done: true });
     expect(place).not.toHaveBeenCalled();
@@ -134,7 +155,7 @@ describe("placeItemTask", () => {
     const { world, id } = placer(far, 0);
     world.entities.add(id, "inventory", { items: {} });
 
-    const result = placeItemTask(taskContext(world, id, placing()));
+    const result = placeItemRunner.run(taskContext(world, id, placing()));
 
     expect(result).toEqual({ done: true });
     expect(world.entities.optGet(id, "destination")).toBeUndefined();
@@ -144,7 +165,7 @@ describe("placeItemTask", () => {
   it("is done at once, using nothing, when too little is held", () => {
     const { world, id, held } = placer(target, placeable.cost - 1);
 
-    const result = placeItemTask(taskContext(world, id, placing()));
+    const result = placeItemRunner.run(taskContext(world, id, placing()));
 
     expect(result).toEqual({ done: true });
     expect(held()).toBe(placeable.cost - 1);
@@ -155,7 +176,7 @@ describe("placeItemTask", () => {
     vi.mocked(placeableAt).mockReturnValue(null);
     const { world, id, held } = placer(target);
 
-    const result = placeItemTask(taskContext(world, id, placing()));
+    const result = placeItemRunner.run(taskContext(world, id, placing()));
 
     expect(result).toEqual({ done: true });
     expect(held()).toBe(placeable.cost);

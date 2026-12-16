@@ -1,6 +1,7 @@
 import {
   getDataConfig,
   itemTypes,
+  unsafeEntityId,
   World,
   type DropInventory,
   type EntityId,
@@ -12,7 +13,7 @@ import { droppedItems, taskContext } from "@colony-builder/shared/testing";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
-import { dropInventoryTask, transferInventoryTask } from "./inventory.ts";
+import { dropInventoryRunner, transferInventoryRunner } from "./inventory.ts";
 
 const { items, placing, tasks } = getDataConfig();
 const [itemType] = itemTypes;
@@ -26,7 +27,100 @@ const holding = (count: number): Inventory => ({
 
 const countOf = (inventory: Inventory) => inventory.items[itemType]?.count ?? 0;
 
-describe("dropInventoryTask", () => {
+// An id no entity in these worlds is given.
+const nobody = unsafeEntityId(1000);
+
+describe("dropInventoryRunner.validate", () => {
+  const validate = (target: Pos | undefined, repeat: boolean) =>
+    dropInventoryRunner.validate({
+      world: new World(),
+      id: nobody,
+      task: { type: "dropInventory", ...(target != null && { target }) },
+      repeat,
+    });
+
+  it("is always allowed to start", () => {
+    expect(validate(undefined, false)).toBe(true);
+  });
+
+  it("is only queued again when it has a target to drop on", () => {
+    expect(validate(undefined, true)).toBe(false);
+    expect(validate(tile, true)).toBe(true);
+  });
+});
+
+describe("transferInventoryRunner.validate", () => {
+  const holder = (world: World, type?: "player" | "robot") =>
+    world.entities.spawn({
+      position: tile,
+      inventory: { items: {} },
+      ...(type != null && { type }),
+    });
+
+  const validate = (
+    world: World,
+    targetId: EntityId,
+    {
+      id = nobody,
+      direction = "give",
+      repeat = false,
+    }: {
+      id?: EntityId;
+      direction?: TransferInventory["direction"];
+      repeat?: boolean;
+    } = {}
+  ) =>
+    transferInventoryRunner.validate({
+      world,
+      id,
+      task: { type: "transferInventory", targetId, direction },
+      repeat,
+    });
+
+  it("is allowed for a target which can hold items", () => {
+    const world = new World();
+
+    expect(validate(world, holder(world))).toBe(true);
+  });
+
+  it("is refused for a target which can't hold items", () => {
+    const world = new World();
+    const target = world.entities.spawn({ position: tile });
+
+    expect(validate(world, target)).toBe(false);
+  });
+
+  it("is refused for a target which has gone", () => {
+    expect(validate(new World(), nobody)).toBe(false);
+  });
+
+  it("is refused with itself", () => {
+    const world = new World();
+    const id = holder(world);
+
+    expect(validate(world, id, { id })).toBe(false);
+  });
+
+  it("is refused for taking from a player, but not for giving to one", () => {
+    const world = new World();
+    const player = holder(world, "player");
+
+    expect(validate(world, player, { direction: "take" })).toBe(false);
+    expect(validate(world, player, { direction: "give" })).toBe(true);
+  });
+
+  it("is queued again for a robot, but not for a player", () => {
+    const world = new World();
+    const target = holder(world);
+    const robot = holder(world, "robot");
+    const player = holder(world, "player");
+
+    expect(validate(world, target, { id: robot, repeat: true })).toBe(true);
+    expect(validate(world, target, { id: player, repeat: true })).toBe(false);
+  });
+});
+
+describe("dropInventoryRunner.run", () => {
   const spawnHolder = (world: World, at: Pos, count = 2) =>
     world.entities.spawn({ position: at, inventory: holding(count) });
 
@@ -36,7 +130,7 @@ describe("dropInventoryTask", () => {
     const world = new World();
     const id = spawnHolder(world, far);
 
-    const result = dropInventoryTask(taskContext(world, id, dropOnTile));
+    const result = dropInventoryRunner.run(taskContext(world, id, dropOnTile));
 
     expect(result.done).toBe(false);
     expect(
@@ -51,7 +145,7 @@ describe("dropInventoryTask", () => {
     const pending: Pos = [1, 1];
     world.entities.add(id, "destination", pending);
 
-    dropInventoryTask(taskContext(world, id, dropOnTile));
+    dropInventoryRunner.run(taskContext(world, id, dropOnTile));
 
     expect(world.entities.get(id, "destination")).toBe(pending);
   });
@@ -60,7 +154,7 @@ describe("dropInventoryTask", () => {
     const world = new World();
     const id = world.entities.spawn({ position: far });
 
-    const result = dropInventoryTask(taskContext(world, id, dropOnTile));
+    const result = dropInventoryRunner.run(taskContext(world, id, dropOnTile));
 
     expect(result).toEqual({ done: true });
     expect(world.entities.optGet(id, "destination")).toBeUndefined();
@@ -70,7 +164,7 @@ describe("dropInventoryTask", () => {
     const world = new World();
     const id = spawnHolder(world, tileMiddle);
 
-    const result = dropInventoryTask(taskContext(world, id, dropOnTile));
+    const result = dropInventoryRunner.run(taskContext(world, id, dropOnTile));
 
     expect(result).toEqual({ done: true });
     expect(world.entities.get(id, "inventory")).toEqual({ items: {} });
@@ -81,7 +175,7 @@ describe("dropInventoryTask", () => {
     const world = new World();
     const id = spawnHolder(world, tileMiddle);
 
-    dropInventoryTask(taskContext(world, id, dropOnTile));
+    dropInventoryRunner.run(taskContext(world, id, dropOnTile));
 
     for (const dropped of world.entities.query("canPickup")) {
       expect(
@@ -100,7 +194,7 @@ describe("dropInventoryTask", () => {
       const world = new World();
       const id = spawnHolder(world, far);
 
-      const result = dropInventoryTask(taskContext(world, id, quickDrop));
+      const result = dropInventoryRunner.run(taskContext(world, id, quickDrop));
 
       expect(result).toEqual({ done: true });
       expect(countOf(world.entities.get(id, "inventory"))).toBe(1);
@@ -110,7 +204,7 @@ describe("dropInventoryTask", () => {
   });
 });
 
-describe("transferInventoryTask", () => {
+describe("transferInventoryRunner.run", () => {
   // An entity holding two of an item, beside another holding one of it.
   const beside = (
     direction: TransferInventory["direction"],
@@ -138,7 +232,7 @@ describe("transferInventoryTask", () => {
     const { world, id, targetId, task, held } = beside(direction);
     world.entities.flushDirtyEntities();
 
-    const result = transferInventoryTask(taskContext(world, id, task));
+    const result = transferInventoryRunner.run(taskContext(world, id, task));
 
     expect(result).toEqual({ done: true });
     expect(held(id)).toBe(mine);
@@ -149,7 +243,7 @@ describe("transferInventoryTask", () => {
   it("moves only the items named, up to the count of each", () => {
     const { world, id, targetId, task, held } = beside("give");
 
-    transferInventoryTask(
+    transferInventoryRunner.run(
       taskContext(world, id, {
         ...task,
         items: [{ type: itemType, count: 1 }],
@@ -164,7 +258,7 @@ describe("transferInventoryTask", () => {
     const outOfReach = vector.add(tileMiddle, [placing.radius + 1, 0]);
     const { world, id, targetId, task, held } = beside("give", outOfReach);
 
-    const result = transferInventoryTask(taskContext(world, id, task));
+    const result = transferInventoryRunner.run(taskContext(world, id, task));
 
     expect(result.done).toBe(false);
     expect(
@@ -178,7 +272,7 @@ describe("transferInventoryTask", () => {
     const { world, id, targetId, task, held } = beside("give");
     world.entities.despawn(targetId);
 
-    const result = transferInventoryTask(taskContext(world, id, task));
+    const result = transferInventoryRunner.run(taskContext(world, id, task));
 
     expect(result).toEqual({ done: true });
     expect(held(id)).toBe(2);
@@ -188,7 +282,7 @@ describe("transferInventoryTask", () => {
     const { world, id, targetId, task, held } = beside("give");
     world.entities.delete(targetId, "inventory");
 
-    const result = transferInventoryTask(taskContext(world, id, task));
+    const result = transferInventoryRunner.run(taskContext(world, id, task));
 
     expect(result).toEqual({ done: true });
     expect(held(id)).toBe(2);
@@ -198,7 +292,7 @@ describe("transferInventoryTask", () => {
     const { world, id, targetId, task, held } = beside("take");
     world.entities.delete(id, "inventory");
 
-    const result = transferInventoryTask(taskContext(world, id, task));
+    const result = transferInventoryRunner.run(taskContext(world, id, task));
 
     expect(result).toEqual({ done: true });
     expect(held(targetId)).toBe(1);

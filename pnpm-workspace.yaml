@@ -3,6 +3,3 @@ packages:
   - server-core
   - server-node
   - shared
-minimumReleaseAgeExclude:
-  - niall-utils@4.2.0
-  - vectyped@2.0.1

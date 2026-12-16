@@ -17,10 +17,15 @@ export const tiles = tuple(
   "stone",
   "iron_deposit",
   "copper_deposit"
-);
+) satisfies string[];
 export type Tile = (typeof tiles)[number];
 
-export const biomes = tuple("plains", "desert", "swamp", "jungle");
+export const biomes = tuple(
+  "plains",
+  "desert",
+  "swamp",
+  "jungle"
+) satisfies string[];
 export type Biome = (typeof biomes)[number];
 export type TileId = Tagged<number, "TileId">;
 

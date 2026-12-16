@@ -5,6 +5,7 @@ import {
   regionPosToId,
   tiles,
   tileToId,
+  unsafeEntityId,
   unsafeRegionPos,
   World,
   worldPosToRegionIds,
@@ -16,6 +17,7 @@ import {
   type ItemType,
   type Pos,
   type StructureType,
+  type Task,
   type Tile,
 } from "@colony-builder/shared";
 import {
@@ -27,10 +29,11 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { TaskValidatorCtx } from "../types.ts";
 import {
-  gatherEntityTask,
-  gatherStructureTask,
-  gatherTileTask,
+  gatherEntityRunner,
+  gatherStructureRunner,
+  gatherTileRunner,
 } from "./gather.ts";
 
 const { drops, tasks } = getDataConfig();
@@ -93,7 +96,125 @@ const actorAt = (
   held: Inventory | undefined = { items: {} }
 ): EntityId => world.entities.spawn({ position: at, inventory: held });
 
-describe("gatherTileTask", () => {
+// An id no entity in these worlds is given.
+const nobody = unsafeEntityId(1000);
+
+/** Whether an entity may queue the task for the first time. */
+const asked = <T extends Task>(world: World, task: T, id: EntityId = nobody) =>
+  ({ world, id, task, repeat: false }) satisfies TaskValidatorCtx<T>;
+
+describe("gatherTileRunner.validate", () => {
+  const task: GatherTile = {
+    type: "gatherTile",
+    target,
+    endsAt: undefined,
+  };
+  const withTile = (tile: Tile | undefined) => {
+    const world = new World();
+    vi.spyOn(world.terrain, "optTileAt").mockReturnValue(tile);
+    return world;
+  };
+
+  it("is allowed for a tile that drops something", () => {
+    expect(gatherTileRunner.validate(asked(withTile(dropTile), task))).toBe(
+      true
+    );
+  });
+
+  it("is refused for a tile that drops nothing", () => {
+    const barren =
+      tiles.find(tile => !drops.tiles.has(tile)) ??
+      raise(new Error("Every tile drops something"));
+
+    expect(gatherTileRunner.validate(asked(withTile(barren), task))).toBe(
+      false
+    );
+  });
+
+  it("is refused for terrain which isn't loaded", () => {
+    expect(gatherTileRunner.validate(asked(withTile(undefined), task))).toBe(
+      false
+    );
+  });
+});
+
+describe("gatherStructureRunner.validate", () => {
+  const [regionId, subTileId] = worldPosToRegionIds(target);
+  const task: GatherStructure = {
+    type: "gatherStructure",
+    regionId,
+    subTileId,
+    endsAt: undefined,
+  };
+  const withStructure = () => {
+    const world = new World();
+    world.structures.addStructureAt(target, { type: structureType });
+    return world;
+  };
+
+  it("is refused where there is no structure", () => {
+    expect(gatherStructureRunner.validate(asked(new World(), task))).toBe(
+      false
+    );
+  });
+
+  it("is allowed for a structure that drops something", () => {
+    expect(gatherStructureRunner.validate(asked(withStructure(), task))).toBe(
+      true
+    );
+  });
+
+  it("is refused for a structure that drops nothing", () => {
+    const world = withStructure();
+    vi.spyOn(drops.structures, "has").mockReturnValue(false);
+
+    expect(gatherStructureRunner.validate(asked(world, task))).toBe(false);
+  });
+});
+
+describe("gatherEntityRunner.validate", () => {
+  const gathering = (id: EntityId): GatherEntity => ({
+    type: "gatherEntity",
+    id,
+    endsAt: undefined,
+  });
+  const withTarget = () => {
+    const world = new World();
+    const id = world.entities.spawn({ position: target, type: entityType });
+    return { world, id };
+  };
+
+  it("is allowed for an entity of a type that drops something", () => {
+    const { world, id } = withTarget();
+
+    expect(gatherEntityRunner.validate(asked(world, gathering(id)))).toBe(true);
+  });
+
+  it("is refused for a type that drops nothing", () => {
+    const { world, id } = withTarget();
+    vi.spyOn(drops.entities, "has").mockReturnValue(false);
+
+    expect(gatherEntityRunner.validate(asked(world, gathering(id)))).toBe(
+      false
+    );
+  });
+
+  it("is refused for an entity which has gone", () => {
+    expect(
+      gatherEntityRunner.validate(asked(new World(), gathering(nobody)))
+    ).toBe(false);
+  });
+
+  it("is refused for gathering itself", () => {
+    const { world, id } = withTarget();
+
+    expect(gatherEntityRunner.validate(asked(world, gathering(id), id))).toBe(
+      false
+    );
+  });
+});
+
+describe("gatherTileRunner.run", () => {
   const gatherTile = (point: Pos = target): GatherTile => ({
     type: "gatherTile",
     target: point,
@@ -107,7 +228,7 @@ describe("gatherTileTask", () => {
       const id = actorAt(world, far);
       const task = gatherTile(clicked);
 
-      const result = gatherTileTask(taskContext(world, id, task));
+      const result = gatherTileRunner.run(taskContext(world, id, task));
 
       expect(result.done).toBe(false);
       expectWithinReach(world.entities.get(id, "destination"), tileMiddle);
@@ -122,7 +243,7 @@ describe("gatherTileTask", () => {
     const pending: Pos = [1, 1];
     world.entities.add(id, "destination", pending);
 
-    gatherTileTask(taskContext(world, id, gatherTile()));
+    gatherTileRunner.run(taskContext(world, id, gatherTile()));
 
     expect(world.entities.get(id, "destination")).toBe(pending);
   });
@@ -132,7 +253,7 @@ describe("gatherTileTask", () => {
     const id = actorAt(world, tileMiddle);
     const task = gatherTile();
 
-    const result = gatherTileTask(taskContext(world, id, task, 1));
+    const result = gatherTileRunner.run(taskContext(world, id, task, 1));
 
     expect(result).toEqual({ done: false, changed: true });
     expect(task.endsAt).toBe(1 + tasks.duration);
@@ -144,15 +265,17 @@ describe("gatherTileTask", () => {
     const world = worldWithTile(dropTile);
     const id = actorAt(world, tileMiddle);
     const task = gatherTile();
-    gatherTileTask(taskContext(world, id, task, 0));
+    gatherTileRunner.run(taskContext(world, id, task, 0));
 
-    const early = gatherTileTask(
+    const early = gatherTileRunner.run(
       taskContext(world, id, task, tasks.duration / 2)
     );
     expect(early.done).toBe(false);
     expect(countOf(world.entities.get(id, "inventory"), tileDrop.type)).toBe(0);
 
-    const result = gatherTileTask(taskContext(world, id, task, tasks.duration));
+    const result = gatherTileRunner.run(
+      taskContext(world, id, task, tasks.duration)
+    );
 
     expect(result.done).toBe(true);
     expect(
@@ -164,9 +287,9 @@ describe("gatherTileTask", () => {
     const world = worldWithTile(dropTile);
     const id = world.entities.spawn({ position: tileMiddle });
     const task = gatherTile();
-    gatherTileTask(taskContext(world, id, task, 0));
+    gatherTileRunner.run(taskContext(world, id, task, 0));
 
-    gatherTileTask(taskContext(world, id, task, tasks.duration));
+    gatherTileRunner.run(taskContext(world, id, task, tasks.duration));
 
     const [dropped, ...others] = droppedItems(world);
     expect(others).toEqual([]);
@@ -178,10 +301,10 @@ describe("gatherTileTask", () => {
     const world = worldWithTile(dropTile);
     const id = actorAt(world, tileMiddle);
     const task = gatherTile();
-    gatherTileTask(taskContext(world, id, task, 1));
+    gatherTileRunner.run(taskContext(world, id, task, 1));
 
     world.entities.add(id, "position", far);
-    const result = gatherTileTask(taskContext(world, id, task, 2));
+    const result = gatherTileRunner.run(taskContext(world, id, task, 2));
 
     expect(result).toEqual({ done: false, changed: true });
     expect(task.endsAt).toBeUndefined();
@@ -194,9 +317,11 @@ describe("gatherTileTask", () => {
     const world = worldWithTile(barren);
     const id = actorAt(world, tileMiddle);
     const task = gatherTile();
-    gatherTileTask(taskContext(world, id, task, 0));
+    gatherTileRunner.run(taskContext(world, id, task, 0));
 
-    const result = gatherTileTask(taskContext(world, id, task, tasks.duration));
+    const result = gatherTileRunner.run(
+      taskContext(world, id, task, tasks.duration)
+    );
 
     expect(result.done).toBe(true);
     expect(world.entities.get(id, "inventory")).toEqual({ items: {} });
@@ -206,15 +331,15 @@ describe("gatherTileTask", () => {
     const world = new World();
     const id = actorAt(world, tileMiddle);
     const task = gatherTile();
-    gatherTileTask(taskContext(world, id, task, 0));
+    gatherTileRunner.run(taskContext(world, id, task, 0));
 
-    gatherTileTask(taskContext(world, id, task, tasks.duration));
+    gatherTileRunner.run(taskContext(world, id, task, tasks.duration));
 
     expect(world.entities.get(id, "inventory")).toEqual({ items: {} });
   });
 });
 
-describe("gatherStructureTask", () => {
+describe("gatherStructureRunner.run", () => {
   // A structure at `at`, and the task that gathers it.
   const withStructure = (at: Pos = [30, 40]) => {
     const world = new World();
@@ -237,7 +362,7 @@ describe("gatherStructureTask", () => {
       const { world, task, structure } = withStructure(at);
       const id = actorAt(world, far);
 
-      gatherStructureTask(taskContext(world, id, task));
+      gatherStructureRunner.run(taskContext(world, id, task));
 
       expectWithinReach(
         world.entities.get(id, "destination"),
@@ -252,7 +377,7 @@ describe("gatherStructureTask", () => {
     const pending: Pos = [1, 1];
     world.entities.add(id, "destination", pending);
 
-    gatherStructureTask(taskContext(world, id, task));
+    gatherStructureRunner.run(taskContext(world, id, task));
 
     expect(world.entities.get(id, "destination")).toBe(pending);
   });
@@ -261,7 +386,7 @@ describe("gatherStructureTask", () => {
     const { world, task, structure } = withStructure();
     const id = actorAt(world, structure()?.worldPos ?? far);
 
-    const result = gatherStructureTask(taskContext(world, id, task, 1));
+    const result = gatherStructureRunner.run(taskContext(world, id, task, 1));
 
     expect(result.done).toBe(false);
     expect(task.endsAt).toBe(1 + tasks.duration);
@@ -272,9 +397,9 @@ describe("gatherStructureTask", () => {
   it("gathers what it drops, removing the structure, once the duration has elapsed", () => {
     const { world, task, structure } = withStructure();
     const id = actorAt(world, structure()?.worldPos ?? far);
-    gatherStructureTask(taskContext(world, id, task, 0));
+    gatherStructureRunner.run(taskContext(world, id, task, 0));
 
-    const result = gatherStructureTask(
+    const result = gatherStructureRunner.run(
       taskContext(world, id, task, tasks.duration)
     );
 
@@ -289,9 +414,9 @@ describe("gatherStructureTask", () => {
     const { world, task, structure } = withStructure();
     const id = actorAt(world, structure()?.worldPos ?? far);
     vi.spyOn(drops.structures, "get").mockReturnValue(undefined);
-    gatherStructureTask(taskContext(world, id, task, 0));
+    gatherStructureRunner.run(taskContext(world, id, task, 0));
 
-    gatherStructureTask(taskContext(world, id, task, tasks.duration));
+    gatherStructureRunner.run(taskContext(world, id, task, tasks.duration));
 
     expect(world.entities.get(id, "inventory")).toEqual({ items: {} });
   });
@@ -301,14 +426,14 @@ describe("gatherStructureTask", () => {
     const world = new World();
     const id = actorAt(world, far);
 
-    const result = gatherStructureTask(taskContext(world, id, task));
+    const result = gatherStructureRunner.run(taskContext(world, id, task));
 
     expect(result).toEqual({ done: true });
     expect(world.entities.optGet(id, "destination")).toBeUndefined();
   });
 });
 
-describe("gatherEntityTask", () => {
+describe("gatherEntityRunner.run", () => {
   // A gatherer at `from`, and an entity of a gatherable type at the target.
   const pair = (from: Pos, gatherer?: Inventory) => {
     const world = new World();
@@ -329,7 +454,7 @@ describe("gatherEntityTask", () => {
   it("sends the entity to within reach of the target's position", () => {
     const { world, gatherer, task } = pair(far);
 
-    const result = gatherEntityTask(taskContext(world, gatherer, task));
+    const result = gatherEntityRunner.run(taskContext(world, gatherer, task));
 
     expect(result.done).toBe(false);
     expectWithinReach(world.entities.get(gatherer, "destination"), target);
@@ -337,21 +462,21 @@ describe("gatherEntityTask", () => {
 
   it("keeps its destination while the target stays put", () => {
     const { world, gatherer, task } = pair(far);
-    gatherEntityTask(taskContext(world, gatherer, task));
+    gatherEntityRunner.run(taskContext(world, gatherer, task));
     const destination = world.entities.get(gatherer, "destination");
 
-    gatherEntityTask(taskContext(world, gatherer, task));
+    gatherEntityRunner.run(taskContext(world, gatherer, task));
 
     expect(world.entities.get(gatherer, "destination")).toBe(destination);
   });
 
   it("follows the target once it moves out of reach of the destination", () => {
     const { world, gatherer, gathered, task } = pair(far);
-    gatherEntityTask(taskContext(world, gatherer, task));
+    gatherEntityRunner.run(taskContext(world, gatherer, task));
     const moved: Pos = [20, 20];
     world.entities.add(gathered, "position", moved);
 
-    gatherEntityTask(taskContext(world, gatherer, task));
+    gatherEntityRunner.run(taskContext(world, gatherer, task));
 
     expect(
       vector.distTo(world.entities.get(gatherer, "destination"), moved)
@@ -361,7 +486,7 @@ describe("gatherEntityTask", () => {
   it("gathers the entity on the first tick in reach, removing it", () => {
     const { world, gatherer, gathered, task } = pair(target);
 
-    const result = gatherEntityTask(taskContext(world, gatherer, task));
+    const result = gatherEntityRunner.run(taskContext(world, gatherer, task));
 
     expect(result.done).toBe(true);
     expect(
@@ -375,7 +500,7 @@ describe("gatherEntityTask", () => {
     const { world, gatherer, gathered, task } = pair(far);
     world.entities.despawn(gathered);
 
-    const result = gatherEntityTask(taskContext(world, gatherer, task));
+    const result = gatherEntityRunner.run(taskContext(world, gatherer, task));
 
     expect(result).toEqual({ done: true });
     expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
@@ -385,7 +510,7 @@ describe("gatherEntityTask", () => {
     const { world, gatherer, gathered, task } = pair(target);
     vi.spyOn(drops.entities, "get").mockReturnValue(undefined);
 
-    gatherEntityTask(taskContext(world, gatherer, task));
+    gatherEntityRunner.run(taskContext(world, gatherer, task));
 
     expect(world.entities.get(gatherer, "inventory")).toEqual({ items: {} });
     expect(world.entities.optGet(gathered, "position")).toBeUndefined();
@@ -395,7 +520,7 @@ describe("gatherEntityTask", () => {
     const { world, gatherer } = pair(target);
     const untyped = world.entities.spawn({ position: target });
 
-    gatherEntityTask(
+    gatherEntityRunner.run(
       taskContext(world, gatherer, {
         type: "gatherEntity",
         id: untyped,
@@ -423,7 +548,7 @@ describe("gatherEntityTask", () => {
         items: { [itemA]: { count: 1 } },
       });
 
-      gatherEntityTask(taskContext(world, gatherer, task));
+      gatherEntityRunner.run(taskContext(world, gatherer, task));
 
       const inventory = world.entities.get(gatherer, "inventory");
       expect(countOf(inventory, itemA)).toBe(3);
@@ -436,7 +561,7 @@ describe("gatherEntityTask", () => {
         types: [entityDrop.type],
       });
 
-      gatherEntityTask(taskContext(world, gatherer, task));
+      gatherEntityRunner.run(taskContext(world, gatherer, task));
 
       const inventory = world.entities.get(gatherer, "inventory");
       expect(countOf(inventory, itemA) + countOf(inventory, itemB)).toBe(0);
@@ -448,7 +573,7 @@ describe("gatherEntityTask", () => {
       const { world, gatherer, task } = loaded();
       world.entities.delete(gatherer, "inventory");
 
-      gatherEntityTask(taskContext(world, gatherer, task));
+      gatherEntityRunner.run(taskContext(world, gatherer, task));
 
       expect(world.entities.optGet(gatherer, "inventory")).toBeUndefined();
       expect(onGround(world, itemA)).toBe(countA);
@@ -466,7 +591,7 @@ describe("gatherEntityTask", () => {
       progress: 0.5,
     });
 
-    gatherEntityTask(taskContext(world, gatherer, task));
+    gatherEntityRunner.run(taskContext(world, gatherer, task));
 
     const inventory = world.entities.get(gatherer, "inventory");
     for (const { type, count } of getRecipe(recipe).inputs) {

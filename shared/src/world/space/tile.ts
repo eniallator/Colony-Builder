@@ -1,4 +1,5 @@
 import { unsafeTag, type Tagged } from "niall-utils/core";
+import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
 import type { Pos } from "../../geometry/index.ts";
@@ -16,6 +17,9 @@ const tileBits = (): number =>
 
 export const tileKeyToPos = (key: TileKey): TilePos =>
   unsafeTilePos(unpackPos(key, tileBits()));
+
+export const worldToTilePos = (world: Pos): TilePos =>
+  unsafeTilePos(vector.floor(world));
 
 /** A key for the tile at whole world coordinates. */
 export const tilePosToKey = (pos: TilePos): TileKey =>

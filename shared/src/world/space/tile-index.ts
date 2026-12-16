@@ -1,4 +1,3 @@
-import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import {
@@ -12,7 +11,7 @@ import type { EntityId } from "../entity/id.ts";
 import type { StructureRef } from "../structure/types.ts";
 import { regionPosToId, worldToRegionPos, type RegionId } from "./region.ts";
 import type { SubTileId } from "./sub-tile.ts";
-import { tilePosToKey, unsafeTilePos, type TileKey } from "./tile.ts";
+import { tilePosToKey, worldToTilePos, type TileKey } from "./tile.ts";
 
 /** Anything which takes up room in the world. */
 export type Occupant =
@@ -50,7 +49,7 @@ export class TileIndex {
       occupant,
       position,
       bounds,
-      tiles: covered.map(tile => tilePosToKey(unsafeTilePos(tile))),
+      tiles: covered.map(tile => tilePosToKey(tile)),
       reaches: [...reaches],
     };
 
@@ -96,11 +95,9 @@ export class TileIndex {
 
   /** Whatever covers the point. */
   at(point: Pos): Occupant[] {
-    const sharing = this.tiles.get(
-      tilePosToKey(pipe(point, vector.floor, unsafeTilePos))
-    );
     return (
-      sharing
+      this.tiles
+        .get(tilePosToKey(worldToTilePos(point)))
         ?.values()
         .filter(({ position, bounds }) =>
           vector.inBounds(point, bounds, posToCornerPos(position, bounds))
@@ -114,7 +111,7 @@ export class TileIndex {
   overlapping(position: Pos, bounds: Bounds): Occupant[] {
     const near = new Set(
       tilesCovered(position, bounds).flatMap(tile => [
-        ...(this.tiles.get(tilePosToKey(unsafeTilePos(tile))) ?? []),
+        ...(this.tiles.get(tilePosToKey(tile)) ?? []),
       ])
     );
     return [...near]
