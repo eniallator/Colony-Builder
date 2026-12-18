@@ -3,7 +3,6 @@ import {
   createPlayer,
   createRobot,
   defaultDataConfig,
-  FACINGS,
   itemTypes,
   regionPosToId,
   termsOf,
@@ -389,14 +388,6 @@ describe("renderPickingHud", () => {
       ])
     );
 
-    const pressR = () => {
-      const keyboard = new Keyboard();
-      document.body.dispatchEvent(
-        new KeyboardEvent("keydown", { code: "KeyR", bubbles: true })
-      );
-      return keyboard;
-    };
-
     const placingIt = (
       picked: PickedTask = { type: "place", kind },
       overrides: Partial<ClientSystemContext> = {}
@@ -479,19 +470,15 @@ describe("renderPickingHud", () => {
       ]);
     });
 
-    it.each([undefined, ...FACINGS])(
-      "previews its body and both its ports, facing %s",
-      facing => {
-        const { run, context } = placingIt({ type: "place", kind, facing });
+    it("previews its body alone, with no ports", () => {
+      const { run, context } = placingIt();
 
-        run();
+      run();
 
-        // The body, then the input and output ports over it.
-        expect(context.drawImage).toHaveBeenCalledTimes(3);
-      }
-    );
+      expect(context.drawImage).toHaveBeenCalledOnce();
+    });
 
-    it("previews it as one flat square, without its ports, zoomed out", () => {
+    it("previews it as one flat square, zoomed out", () => {
       const { run, context } = placingIt(undefined, {
         camera: { center: [0, 0], zoom: 2 },
       });
@@ -500,33 +487,6 @@ describe("renderPickingHud", () => {
 
       expect(context.fillRect).toHaveBeenCalledOnce();
       expect(context.drawImage).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      [undefined, "down"],
-      ["down", "left"],
-      ["left", "up"],
-      ["up", "right"],
-    ] as const)("turns it a quarter from %s to %s on R", (from, to) => {
-      const { args, run } = placingIt(
-        { type: "place", kind, facing: from },
-        { keyboard: pressR() }
-      );
-
-      run();
-
-      expect(args.picking.value).toMatchObject({ facing: to });
-    });
-
-    it("leaves what isn't being placed unturned by R", () => {
-      const { args, picking, run } = setup(
-        { type: "gather" },
-        { keyboard: pressR() }
-      );
-
-      run();
-
-      expect(args.picking.value).toEqual(picking);
     });
   });
 

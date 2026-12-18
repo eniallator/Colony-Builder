@@ -13,7 +13,7 @@ import {
 import { encBounds } from "../../geometry/bounds/types.ts";
 import { encFacing } from "../../geometry/facing.ts";
 import { encInventory } from "../../item/types.ts";
-import { encProcess } from "../../process/index.ts";
+import { encBuildingPorts, encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";
 import { buildingTypes } from "./buildings.ts";
 import { encEntityId } from "./id.ts";
@@ -61,9 +61,9 @@ export const encComponents = encObjectOf({
   // Work under way on this entity, which holds the items it uses.
   process: encOptional(encProcess),
   // What a site becomes once its work is done.
-  result: encOptional(
-    encObjectOf({ type: encOneOf(sizedEntityTypes), facing: encFacing })
-  ),
+  result: encOptional(encObjectOf({ type: encOneOf(sizedEntityTypes) })),
+  // Where a building takes items in and puts them out.
+  ports: encOptional(encBuildingPorts),
 });
 export type Components = EncodableType<typeof encComponents>;
 
@@ -103,7 +103,8 @@ export const componentNames = tuple(
   "inventory",
   "taskList",
   "process",
-  "result"
+  "result",
+  "ports"
 );
 type _ComponentNamesComplete = AssertTrue<
   IsCompleteTuple<typeof componentNames, ComponentName>
@@ -119,7 +120,8 @@ export const optionalComponentNames = tuple(
   "inventory",
   "taskList",
   "process",
-  "result"
+  "result",
+  "ports"
 );
 type _OptionalComponentNamesComplete = AssertTrue<
   IsCompleteTuple<typeof optionalComponentNames, OptionalComponentName>

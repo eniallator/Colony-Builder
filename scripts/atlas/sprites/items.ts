@@ -404,6 +404,73 @@ export const items = [
     },
     { colour: PALETTE.flat.item.conveyor }
   ),
+  // A timber hood lashed with twine, banded green at the edge items come in at,
+  // with a chevron showing the way they pass.
+  item(
+    "input_port",
+    [
+      "................",
+      "................",
+      "................",
+      "..OOOOOOOOOOOO..",
+      ".OhhhhhhhhhhhhO.",
+      ".OtggffffffffsO.",
+      ".OhggffcfffffsO.",
+      ".OhggfffcffffsO.",
+      ".OhggffcfffffsO.",
+      ".OtggffffffffsO.",
+      ".OsssssssssssdO.",
+      "..OOOOOOOOOOOO..",
+      "................",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      // the timber: lit / body / shade, and the twine lashings
+      h: PALETTE.log.barkLight,
+      f: PALETTE.log.bark,
+      s: PALETTE.log.barkDark,
+      d: PALETTE.log.barkDark,
+      t: PALETTE.twine[1],
+      // the band, and the chevron on the hood
+      g: PALETTE.fern[2],
+      c: PALETTE.fern[3],
+    },
+    { colour: PALETTE.flat.item.inputPort }
+  ),
+  // The same hood, banded amber at the edge items go out at.
+  item(
+    "output_port",
+    [
+      "................",
+      "................",
+      "................",
+      "..OOOOOOOOOOOO..",
+      ".OhhhhhhhhhhhhO.",
+      ".OtfffffffggfsO.",
+      ".OhffffcffggfsO.",
+      ".OhfffffcfggfsO.",
+      ".OhffffcffggfsO.",
+      ".OtfffffffggfsO.",
+      ".OsssssssssssdO.",
+      "..OOOOOOOOOOOO..",
+      "................",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      h: PALETTE.log.barkLight,
+      f: PALETTE.log.bark,
+      s: PALETTE.log.barkDark,
+      d: PALETTE.log.barkDark,
+      t: PALETTE.twine[1],
+      g: PALETTE.belt.arrow,
+      c: PALETTE.belt.arrowHi,
+    },
+    { colour: PALETTE.flat.item.outputPort }
+  ),
   // Two halves of a cleft log, stacked askew.
   still(
     "item_split_logs",

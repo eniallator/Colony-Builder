@@ -77,7 +77,7 @@ const spawnSite = (world: World) =>
     type: "site",
     position: [0, 0],
     process: { type: "queued", recipe: siteRecipe },
-    result: { type: "carpenter", facing: "right" },
+    result: { type: "carpenter" },
     inventory: { items: {} },
   });
 

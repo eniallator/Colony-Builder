@@ -1,10 +1,8 @@
 import {
   defaultDataConfig,
-  facingToVec,
-  portsOf,
   unsafeBounds,
   World,
-  type Facing,
+  type BuildingPorts,
   type Pos,
 } from "@colony-builder/shared";
 import { vector } from "vectyped/functional";
@@ -23,72 +21,88 @@ const steps = (tiles: number) =>
 describe("snappedRunEnd by a building", () => {
   const position: Pos = [10, 10];
   const bounds = unsafeBounds([2, 2]);
-  const facing: Facing = "right";
-  const ports = portsOf(position, bounds, facing);
-  // Where the belt which feeds the input ends: in front of the hatch.
-  const behindInput = vector.sub(ports.input, facingToVec[facing]);
+  // An input at the left of its top left tile, and an output at the right of
+  // the tile beside it.
+  const ports: BuildingPorts = {
+    inputs: [{ tile: [0, 0], side: "left" }],
+    output: { tile: [1, 0], side: "right" },
+  };
+  // The tiles outside them, where belts meet them.
+  const outsideInput: Pos = [8.5, 9.5];
+  const outsideOutput: Pos = [11.5, 9.5];
 
-  const worldWith = () => {
+  const worldWith = (withPorts: BuildingPorts | undefined = ports) => {
     const world = new World();
     world.entities.spawn({
       type: "carpenter",
       position,
       bounds,
-      facing,
+      ports: withPorts,
       process: { type: "idle" },
     });
     return world;
   };
 
   it("starts a run on the tile where the building puts items out", () => {
-    const point = vector.add(ports.output, nudge);
+    const point = vector.add(outsideOutput, nudge);
 
-    expect(snappedRunEnd(worldWith(), point, "start")).toEqual(ports.output);
+    expect(snappedRunEnd(worldWith(), point, "start")).toEqual(outsideOutput);
   });
 
   it("ends a run on the tile which feeds the building's input", () => {
-    const point = vector.add(behindInput, nudge);
+    const point = vector.add(outsideInput, nudge);
 
-    expect(snappedRunEnd(worldWith(), point, "end")).toEqual(behindInput);
+    expect(snappedRunEnd(worldWith(), point, "end")).toEqual(outsideInput);
   });
 
   it("starts a run where it is when it is not near an output", () => {
-    const point = vector.add(behindInput, nudge);
+    const point = vector.add(outsideInput, nudge);
 
     expect(snappedRunEnd(worldWith(), point, "start")).toBe(point);
   });
 
   it("ends a run where it is when it is not near an input", () => {
-    const point = vector.add(ports.output, nudge);
+    const point = vector.add(outsideOutput, nudge);
 
     expect(snappedRunEnd(worldWith(), point, "end")).toBe(point);
   });
 
   it("starts a run where it is when it is too far from the output", () => {
-    const point = vector.add(ports.output, [awayBy, 0]);
+    const point = vector.add(outsideOutput, [awayBy, 0]);
 
     expect(snappedRunEnd(worldWith(), point, "start")).toBe(point);
   });
 
-  it("snaps to a site, which has its ports too", () => {
+  it("snaps to a port wherever on the building it is", () => {
+    const world = worldWith({
+      inputs: [{ tile: [1, 1], side: "down" }],
+      output: undefined,
+    });
+    // Below the tile of the building at its bottom right.
+    const outside: Pos = [10.5, 11.5];
+    const point = vector.add(outside, nudge);
+
+    expect(snappedRunEnd(world, point, "end")).toEqual(outside);
+  });
+
+  it("ignores a building with no ports", () => {
     const world = new World();
     world.entities.spawn({
-      type: "site",
+      type: "carpenter",
       position,
       bounds,
-      result: { type: "carpenter", facing },
       process: { type: "idle" },
     });
-    const point = vector.add(ports.output, nudge);
+    const point = vector.add(outsideOutput, nudge);
 
-    expect(snappedRunEnd(world, point, "start")).toEqual(ports.output);
+    expect(snappedRunEnd(world, point, "start")).toBe(point);
   });
 
   it("ignores what has no ports, whether an entity or a structure", () => {
     const world = new World();
-    world.entities.spawn({ type: "robot", position: ports.output, bounds });
-    world.structures.addStructureAt(ports.output, { type: "tree" });
-    const point = vector.add(ports.output, nudge);
+    world.entities.spawn({ type: "robot", position: outsideOutput, bounds });
+    world.structures.addStructureAt(outsideOutput, { type: "tree" });
+    const point = vector.add(outsideOutput, nudge);
 
     expect(snappedRunEnd(world, point, "start")).toBe(point);
   });

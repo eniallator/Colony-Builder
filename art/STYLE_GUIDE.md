@@ -286,15 +286,16 @@ A tile is built in three layers, in this order:
 ### Buildings
 
 - Two tiles each way (32×32, `cols: 2`), resting on the bottom edge of their
-  tiles, with one sprite, `<type>`, however they face.
+  tiles, with one sprite, `<type>`. A building doesn't turn.
 - Drawn as the workplace they are, seen from above: a floor with what is worked
   with on it.
 - **Ports** are hoods over the edge which items pass under, 4px deep and in the
   tier's material (wood's are lashed with twine). A band tells them apart:
   **green going in, amber coming out**. They are **drawn apart from the
-  building**, as 16×16 sprites the client lays over the tiles `portsOf` gives, so
-  a building's own art has no facing and no ports. Each is turned to its facing
-  and then lit, so the light stays top-left.
+  building**, as 16×16 sprites the client lays over the tiles of the building
+  which its ports are placed on, so a building's own art has no ports. Each is
+  turned to the way items pass through it and then lit, so the light stays
+  top-left.
 - A site has no art of its own: it is the building's sprite drawn faint, filling
   in as it is worked, as what a pile makes does.
 

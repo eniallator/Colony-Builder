@@ -2,10 +2,10 @@ import {
   FACINGS,
   facingToVec,
   getDataConfig,
+  outsideOf,
   portsOfEntity,
-  processorFacing,
   unsafeBounds,
-  type Ports,
+  type PortKind,
   type Pos,
   type World,
 } from "@colony-builder/shared";
@@ -17,28 +17,21 @@ import { snapped, tilesNear, type SnapSource } from "./snap.ts";
 // Which end of a run of belt a spot is for.
 export type RunEnd = "start" | "end";
 
-// The tiles where belts meet `port` of the buildings around.
+// The tiles where belts meet the `kind` of port of the buildings around.
 const portTiles =
-  (port: keyof Ports): SnapSource =>
+  (kind: PortKind): SnapSource =>
   (world, point, distance) => {
     // Wide enough to reach a building whose port is within the distance.
     const reach = 2 * (distance + 2);
     return world.lookup
       .overlapping(point, unsafeBounds([reach, reach]))
-      .flatMap(occupant => {
-        if (occupant.domain !== "entity") return [];
-
-        const facing = processorFacing(world, occupant.id);
-        const ports = portsOfEntity(world, occupant.id);
-        if (facing == null || ports == null) return [];
-
-        // An input is in the building, so the belt which feeds it ends behind it.
-        return [
-          port === "output"
-            ? ports.output
-            : vector.sub(ports.input, facingToVec[facing]),
-        ];
-      });
+      .flatMap(occupant =>
+        occupant.domain === "entity"
+          ? portsOfEntity(world, occupant.id)
+              .filter(port => port.kind === kind)
+              .map(outsideOf)
+          : []
+      );
   };
 
 // The free tiles around which carry on from the end of a belt.

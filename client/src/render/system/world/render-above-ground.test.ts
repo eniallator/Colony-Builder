@@ -149,15 +149,10 @@ describe("renderAboveGround", () => {
 
     const withSite = () => {
       const world = new World();
-      const id = createSite(
-        world,
-        here,
-        { type: "carpenter", facing: "up" },
-        { items: {} }
-      );
+      const id = createSite(world, here, { type: "carpenter" }, { items: {} });
       return { world, id };
     };
-    // A finished carpenter, which has no facing of its own until given one.
+    // A finished carpenter, with no ports until given some.
     const withCarpenter = () => {
       const world = new World();
       const id = world.entities.spawn({
@@ -172,20 +167,13 @@ describe("renderAboveGround", () => {
     const sizeDrawn = (context: FakeContext["context"]) =>
       context.drawImage.mock.calls[0]?.slice(7);
 
-    // A carpenter facing `dir`, and then its ports.
-    const carpenterFacing = (dir: (typeof FACINGS)[number]) => [
-      "carpenter",
-      portSpriteName("input", dir),
-      portSpriteName("output", dir),
-    ];
-
     it("draws a site as what it will be, over the whole of its tiles", () => {
       const { world } = withSite();
 
       const { context } = run(world, here);
 
       // Each is drawn faint, so it may be drawn more than once.
-      expect([...new Set(drawnNames(context))]).toEqual(carpenterFacing("up"));
+      expect([...new Set(drawnNames(context))]).toEqual(["carpenter"]);
       expect(sizeDrawn(context)).toEqual([2 * PX_PER_TILE, 2 * PX_PER_TILE]);
     });
 
@@ -243,16 +231,28 @@ describe("renderAboveGround", () => {
       });
     });
 
-    it.each([
-      [undefined, "right"],
-      ["left", "left"],
-    ] as const)("draws a carpenter facing %s as %s", (dir, shownAs) => {
-      const { world, id } = withCarpenter();
-      if (dir != null) world.entities.add(id, "facing", dir);
+    it("draws a building with no ports as itself alone", () => {
+      const { world } = withCarpenter();
 
       const { context } = run(world, here);
 
-      expect(drawnNames(context)).toEqual(carpenterFacing(shownAs));
+      expect(drawnNames(context)).toEqual(["carpenter"]);
+    });
+
+    it("draws each port of a building, over the tile it is on", () => {
+      const { world, id } = withCarpenter();
+      world.entities.add(id, "ports", {
+        inputs: [{ tile: [0, 0], side: "left" }],
+        output: { tile: [1, 0], side: "right" },
+      });
+
+      const { context } = run(world, here);
+
+      expect(drawnNames(context)).toEqual([
+        "carpenter",
+        portSpriteName("input", "right"),
+        portSpriteName("output", "right"),
+      ]);
     });
 
     it.each([withSite, withCarpenter])("draws a flat square zoomed out", of => {

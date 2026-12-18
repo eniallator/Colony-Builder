@@ -54,7 +54,6 @@ const placeBuilding: Task = {
   type: "place",
   kind: { domain: "entity", type: buildingTypes[0] },
   target: [5.5, 6],
-  facing: "left",
 };
 
 const placeRun: Task = {

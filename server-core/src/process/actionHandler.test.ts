@@ -70,7 +70,7 @@ const spawnSite = (world: World) =>
     type: "site",
     position,
     process: IDLE_PROCESS,
-    result: { type: builtType, facing: "right" },
+    result: { type: builtType },
   });
 
 const processOf = (world: World, id: EntityId) =>

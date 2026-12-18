@@ -265,10 +265,12 @@ describe("pickedTask", () => {
       tiles.find(tile => tile !== "water") ??
       raise(new Error("Every tile is water"));
 
-    it("places it on the spot picked, turned as asked", () => {
-      expect(
-        picked({ type: "place", kind, facing: "left" }, at(), worldOf(ground))
-      ).toEqual({ type: "place", kind, target: worldPos, facing: "left" });
+    it("places it on the spot picked", () => {
+      expect(picked({ type: "place", kind }, at(), worldOf(ground))).toEqual({
+        type: "place",
+        kind,
+        target: worldPos,
+      });
     });
 
     it("places nothing where it is not allowed", () => {
@@ -356,7 +358,7 @@ describe("pickedTask", () => {
     const id = createSite(
       world,
       worldPos,
-      { type: "carpenter", facing: "right" },
+      { type: "carpenter" },
       { items: {} }
     );
     const target: ClickableTarget = { domain: "entity", type: "site", id };
@@ -447,17 +449,6 @@ describe("describePicking", () => {
     [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {
     expect(describePicking(task)).toBe(text);
-  });
-
-  it("says a building being placed can be turned", () => {
-    const [building] = buildingTypes;
-
-    expect(
-      describePicking({
-        type: "place",
-        kind: { domain: "entity", type: building },
-      })
-    ).toBe(`Placing ${localisation.entities[building]}: R turns it`);
   });
 
   it("throws on a task it does not know", () => {

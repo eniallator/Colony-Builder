@@ -1,4 +1,5 @@
 import { getDataConfig } from "../config/holder.ts";
+import type { BuildingType } from "../world/entity/buildings.ts";
 import type { EntityId, EntityType } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 import { getRecipe, type RecipeId } from "./recipes.ts";
@@ -33,7 +34,9 @@ export const progressOf = (process: Process, now: number): number => {
 };
 
 // Whether `type` is a finished building, as against a pile or a site.
-export const isBuilding = (type: EntityType | undefined): boolean =>
+export const isBuilding = (
+  type: EntityType | undefined
+): type is BuildingType =>
   type != null && getDataConfig().processing.construction.has(type);
 
 // Whether `processor` is a site or building, not yet being taken apart.

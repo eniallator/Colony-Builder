@@ -479,7 +479,7 @@ describe("place", () => {
   it("takes what is needed, and puts a robot where it is placed", () => {
     const world = new World();
 
-    place(world, { kind: robotKind, position: spot, needs }, "up", inventory);
+    place(world, { kind: robotKind, position: spot, needs }, inventory);
 
     expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
       inventory,
@@ -492,7 +492,7 @@ describe("place", () => {
   it("takes what is needed, and puts a pile where it is placed", () => {
     const world = new World();
 
-    place(world, { kind: pileKind, position: centre, needs }, "up", inventory);
+    place(world, { kind: pileKind, position: centre, needs }, inventory);
 
     expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
       inventory,
@@ -502,20 +502,15 @@ describe("place", () => {
     expect(createPile).toHaveBeenCalledExactlyOnceWith(world, centre);
   });
 
-  it("starts a building as its site, turned the way it was placed", () => {
+  it("starts a building as its site", () => {
     const world = new World();
 
-    place(
-      world,
-      { kind: buildingKind, position: centre, needs },
-      "up",
-      inventory
-    );
+    place(world, { kind: buildingKind, position: centre, needs }, inventory);
 
     expect(createSite).toHaveBeenCalledExactlyOnceWith(
       world,
       centre,
-      { type: building, facing: "up" },
+      { type: building },
       inventory
     );
     // The site takes its materials itself.
@@ -531,7 +526,7 @@ describe("place", () => {
       belts: [{ worldPos: [21, 6.5], data }],
     };
 
-    place(world, { kind: beltKind, legs: [leg], needs }, "right", inventory);
+    place(world, { kind: beltKind, legs: [leg], needs }, inventory);
 
     expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
       inventory,

@@ -5,7 +5,6 @@ import {
   placedAt,
   placementAt,
   termsOf,
-  turnedFacing,
   type PlacedKind,
   type Pos,
 } from "@colony-builder/shared";
@@ -26,7 +25,6 @@ import { setText } from "../../../ui/widgets/rows.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
-import { portSpritesOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import {
   paintConveyor,
@@ -104,14 +102,6 @@ export const renderPickingHud = (
     outOfStock
   ) {
     stop();
-    return;
-  }
-
-  if (picked.type === "place" && keyboard.wasPressed("KeyR")) {
-    picking.setValue({
-      ...picked,
-      facing: turnedFacing(picked.facing ?? "right"),
-    });
     return;
   }
 
@@ -209,9 +199,8 @@ export const renderPickingHud = (
     }
   } else if (kind.type !== "robot") {
     // A pile or building covers whole tiles under the pointer, casting no
-    // shadow. A building is turned as it will be, ports and all.
+    // shadow.
     const { type } = kind;
-    const facing = picked.facing ?? "right";
     const { position, bounds } = placedAt(kind, worldPos);
     const { foot, tiles } = stanceOf(
       type,
@@ -225,18 +214,6 @@ export const renderPickingHud = (
       footOf(foot),
       tiles * pxPerTile
     );
-    // Zoomed out, a building is one flat square.
-    if (type !== "pile" && painter.textured) {
-      for (const port of portSpritesOf(position, bounds, facing)) {
-        // Each covers one tile, standing on its bottom edge.
-        paintSprite(
-          painter,
-          port.name,
-          footOf(vector.add(port.centre, [0, 0.5])),
-          pxPerTile
-        );
-      }
-    }
   } else {
     paintWithShadow(
       painter,

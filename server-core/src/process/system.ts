@@ -4,6 +4,7 @@ import {
   getRecipe,
   IDLE_PROCESS,
   moveItems,
+  outsideOf,
   portsOfEntity,
   progressOf,
   TILE_BOUNDS,
@@ -57,7 +58,6 @@ export const processSystem: ServerSystem = ({ world, time }) => {
     const result = world.entities.optGet(id, "result");
     if (result != null) {
       world.entities.add(id, "type", result.type);
-      world.entities.add(id, "facing", result.facing);
       world.entities.delete(id, "result");
       world.entities.add(id, "process", IDLE_PROCESS);
       // The limits were the site's.
@@ -66,8 +66,11 @@ export const processSystem: ServerSystem = ({ world, time }) => {
       continue;
     }
 
-    const position = world.entities.get(id, "position");
-    const dropAt = portsOfEntity(world, id)?.output ?? position;
+    const output = portsOfEntity(world, id).find(
+      port => port.kind === "output"
+    );
+    const dropAt =
+      output != null ? outsideOf(output) : world.entities.get(id, "position");
     for (const item of getRecipe(process.recipe).outputs) {
       dropItem(item, dropAt, world, id);
     }
@@ -79,50 +82,50 @@ export const processSystem: ServerSystem = ({ world, time }) => {
 };
 
 /**
- * Takes what a belt has brought to the input port of a site or building into
- * it, as far as its recipe needs for a few runs. The rest waits at the port.
+ * Takes what a belt has brought to an input port of a building into it, as far
+ * as its recipe needs for a few runs. The rest waits at the port.
  */
 export const portSystem: ServerSystem = ({ world }) => {
   const { portRuns } = getDataConfig().conveyor;
 
   for (const id of world.entities.query("process", "inventory")) {
     const process = world.entities.get(id, "process");
-    const ports = portsOfEntity(world, id);
-    if (
-      process.type === "idle" ||
-      process.type === "dismantling" ||
-      ports == null
-    ) {
-      continue;
-    }
+    if (process.type === "idle" || process.type === "dismantling") continue;
 
     const { inputs } = getRecipe(process.recipe);
     const inventory = world.entities.get(id, "inventory");
+    const ports = portsOfEntity(world, id).filter(
+      port => port.kind === "input"
+    );
 
-    for (const occupant of world.lookup.overlapping(ports.input, TILE_BOUNDS)) {
-      if (
-        occupant.domain !== "entity" ||
-        world.entities.optGet(occupant.id, "conveyable") == null
-      ) {
-        continue;
-      }
+    for (const { inside } of ports) {
+      for (const occupant of world.lookup.overlapping(inside, TILE_BOUNDS)) {
+        if (
+          occupant.domain !== "entity" ||
+          world.entities.optGet(occupant.id, "conveyable") == null
+        ) {
+          continue;
+        }
 
-      const carried = world.entities.get(occupant.id, "inventory");
-      const moved = moveItems(
-        carried,
-        inventory,
-        inputs.map(({ type, count }) => ({
-          type: type,
-          count: count * portRuns - (inventory.items[type]?.count ?? 0),
-        }))
-      );
-      if (moved.length === 0) continue;
+        const carried = world.entities.get(occupant.id, "inventory");
+        const moved = moveItems(
+          carried,
+          inventory,
+          inputs.map(({ type, count }) => ({
+            type: type,
+            count: count * portRuns - (inventory.items[type]?.count ?? 0),
+          }))
+        );
+        if (moved.length === 0) continue;
 
-      world.entities.add(id, "inventory", inventory);
-      if (typedKeys(carried.items).every(type => carried.items[type] == null)) {
-        world.entities.despawn(occupant.id);
-      } else {
-        world.entities.add(occupant.id, "inventory", carried);
+        world.entities.add(id, "inventory", inventory);
+        if (
+          typedKeys(carried.items).every(type => carried.items[type] == null)
+        ) {
+          world.entities.despawn(occupant.id);
+        } else {
+          world.entities.add(occupant.id, "inventory", carried);
+        }
       }
     }
   }

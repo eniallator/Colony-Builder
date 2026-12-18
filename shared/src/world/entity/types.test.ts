@@ -74,6 +74,7 @@ describe("encEntityType", () => {
       "carpenter",
       "item",
       "loom",
+      "machinist",
       "pile",
       "player",
       "robot",
@@ -97,6 +98,21 @@ describe("encComponents", () => {
 
   it("round-trips an entity without its optional fields", () => {
     expect(encComponents.decode(encComponents.encode(item))).toEqual(item);
+  });
+
+  it("round-trips a building with its ports", () => {
+    const building = entityComponents({
+      type: "carpenter",
+      position: [4, 6],
+      ports: {
+        inputs: [{ tile: [0, 1], side: "left" }],
+        output: { tile: [1, 0], side: "up" },
+      },
+    });
+
+    expect(encComponents.decode(encComponents.encode(building))).toEqual(
+      building
+    );
   });
 
   it("rejects non-finite numbers when decoding", () => {

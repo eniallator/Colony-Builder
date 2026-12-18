@@ -1,23 +1,11 @@
-import {
-  FACINGS,
-  facingToVec,
-  portsOf,
-  unsafeBounds,
-  type Pos,
-} from "@colony-builder/shared";
-import { vector } from "vectyped/functional";
-import { describe, expect, it, vi } from "vitest";
+import { FACINGS, turnedFacing, type Pos } from "@colony-builder/shared";
+import { describe, expect, it } from "vitest";
 
 import {
   portSpriteName,
   portSpriteNames,
-  portSpritesOf,
+  portSpriteOf,
 } from "./port-sprites.ts";
-
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
-  ...(await importOriginal()),
-  portsOf: vi.fn(),
-}));
 
 describe("portSpriteNames", () => {
   it("has a different name for each kind of port facing each way", () => {
@@ -29,24 +17,24 @@ describe("portSpriteNames", () => {
   });
 });
 
-describe("portSpritesOf", () => {
-  const position: Pos = [10, 20];
-  const bounds = unsafeBounds([2, 2]);
-  const input: Pos = [1, 2];
-  const output: Pos = [5, 6];
+describe("portSpriteOf", () => {
+  const inside: Pos = [3.5, 4.5];
 
-  it.each(FACINGS)("covers the building's own tiles facing %s", facing => {
-    vi.mocked(portsOf).mockReturnValue({ input, output });
+  it.each(FACINGS)(
+    "shows an input at the %s of its building as items going the other way",
+    side => {
+      expect(portSpriteOf({ kind: "input", side, inside })).toBe(
+        portSpriteName("input", turnedFacing(side, 2))
+      );
+    }
+  );
 
-    const sprites = portSpritesOf(position, bounds, facing);
-
-    expect(portsOf).toHaveBeenCalledWith(position, bounds, facing);
-    expect(sprites).toEqual([
-      { name: portSpriteName("input", facing), centre: input },
-      {
-        name: portSpriteName("output", facing),
-        centre: vector.sub(output, facingToVec[facing]),
-      },
-    ]);
-  });
+  it.each(FACINGS)(
+    "shows an output at the %s of its building as items going that way",
+    side => {
+      expect(portSpriteOf({ kind: "output", side, inside })).toBe(
+        portSpriteName("output", side)
+      );
+    }
+  );
 });

@@ -1,12 +1,10 @@
 import {
   canWork,
   getDataConfig,
-  isBuilding,
   isWorkable,
   placedName,
   placementAt,
   type EntityId,
-  type Facing,
   type PlacedKind,
   type Pos,
   type StructureRef,
@@ -26,7 +24,7 @@ export type PickedTask =
   | { type: "dropInventory" }
   // A structure is laid as a run, picked in two goes: where it starts is set
   // first, then where it ends.
-  | { type: "place"; kind: PlacedKind; facing?: Facing; start?: Pos }
+  | { type: "place"; kind: PlacedKind; start?: Pos }
   | { type: "workProcess" };
 
 // What the player is picking a target for, and whose task list it will join.
@@ -119,14 +117,14 @@ export const pickedTask = (
         : null;
 
     case "place": {
-      const { kind, facing, start } = picking;
+      const { kind, start } = picking;
       if (worldPos == null) return null;
 
       const { target, end } = placingSpot(picking, worldPos, world);
       // A run which hasn't been started can only be started, not sent.
       const ready = kind.domain === "entity" || start != null;
       return ready && placementAt(world, kind, target, end) != null
-        ? { type: "place", kind, target, end, facing }
+        ? { type: "place", kind, target, end }
         : null;
     }
 
@@ -156,13 +154,8 @@ export const describePicking = (picked: PickedTask): string => {
     case "place": {
       const { kind, start } = picked;
       const name = placedName(kind);
-      if (kind.domain === "structure") {
-        return `Placing ${name}: click where it ${start == null ? "starts" : "ends"}`;
-      }
-
-      // A building can be turned before it is put down.
-      return isBuilding(kind.type)
-        ? `Placing ${name}: R turns it`
+      return kind.domain === "structure"
+        ? `Placing ${name}: click where it ${start == null ? "starts" : "ends"}`
         : `Placing ${name}`;
     }
 

@@ -2,6 +2,7 @@
 // drawn over them, as `port_<kind>_<facing>` and `port_<tier>_<kind>_<facing>`.
 
 import { typedRange } from "niall-utils/data";
+import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { turnsOf, type Facing } from "../../../shared/src/geometry/facing.ts";
@@ -424,6 +425,103 @@ const steelLoom = (s: Pixels): void => {
   slab(s, [5, 23], [10, 4], LINEN);
 };
 
+const IRON: Ramp = [ironLo, iron, ironHi];
+
+// A round shape, outlined and lit from the top left.
+const disc = (s: Pixels, centre: Pos, radius: number, ramp: Ramp): void => {
+  const [lo, fill, hi] = ramp;
+  eachPixel(at => {
+    const offset = vector.sub(vector.add(at, 0.5), centre);
+    const dist = vector.getMagnitude(offset);
+    if (dist > radius) return;
+    const lit = vector.dot(offset, [1, 1]);
+    rect(
+      s,
+      at,
+      [1, 1],
+      dist > radius - 1
+        ? PALETTE.outline
+        : lit < -radius * 0.5
+          ? hi
+          : lit > radius * 0.5
+            ? lo
+            : fill
+    );
+  });
+};
+
+// A wooden cog: pegs round a disc.
+const cog = (s: Pixels, centre: Pos, radius: number): void => {
+  for (const turn of typedRange(8)) {
+    const angle = (turn * Math.PI) / 4;
+    const peg = pipe(
+      [Math.cos(angle), Math.sin(angle)] satisfies Pos,
+      vector.multiply(radius + 0.5),
+      vector.add(centre),
+      vector.round()
+    );
+    rect(s, vector.sub(peg, 1), [3, 3], PALETTE.outline);
+    rect(s, peg, [1, 1], barkLight);
+  }
+  disc(s, centre, radius, WOOD);
+  rect(s, vector.sub(vector.round(centre), 1), [2, 2], PALETTE.outline);
+};
+
+// A bench with a vice, a block for beating metal and a hammer, and a mat to
+// stand on, with parts lying about.
+const woodMachinist = (s: Pixels): void => {
+  block(s, [3, 3], [26, 9], SAWN);
+  block(s, [3, 11], [26, 3], WOOD);
+  block(s, [7, 5], [5, 6], IRON);
+  rect(s, [8, 7], [3, 1], PALETTE.outline);
+  block(s, [5, 7], [3, 2], WOOD);
+  block(s, [21, 4], [7, 6], IRON);
+  block(s, [27, 5], [3, 3], IRON);
+  block(s, [12, 7], [7, 2], WOOD);
+  block(s, [17, 6], [4, 4], IRON);
+  block(s, [6, 18], [20, 9], TWINE);
+  for (const y of [19, 21, 23, 25]) rect(s, [7, y], [18, 1], TWINE[0]);
+  cog(s, [11, 22], 3);
+  disc(s, [22, 23], 3, CASING);
+  disc(s, [22, 23], 1, IRON);
+};
+
+// A bench on timber legs, with a vice, an anvil and a hammer, and a belt
+// coiled on the floor.
+const stoneMachinist = (s: Pixels): void => {
+  block(s, [4, 13], [24, 8], WOOD);
+  block(s, [5, 21], [3, 5], WOOD);
+  block(s, [24, 21], [3, 5], WOOD);
+  block(s, [6, 6], [7, 8], IRON);
+  rect(s, [8, 8], [3, 2], PALETTE.outline);
+  block(s, [16, 8], [9, 6], IRON);
+  block(s, [24, 9], [5, 3], IRON);
+  block(s, [12, 16], [8, 2], SAWN);
+  block(s, [19, 15], [4, 4], IRON);
+  disc(s, [15, 25], 3.5, CASING);
+  disc(s, [15, 25], 1, IRON);
+  stamp(s, [20, 22], GEAR, METAL);
+};
+
+// A lathe, with a chuck on the headstock and a carriage on the bed, and a
+// belt running on the floor.
+const steelMachinist = (s: Pixels): void => {
+  const { outline, robot, belt } = PALETTE;
+  slab(s, [4, 6], [9, 11], CASING);
+  disc(s, [8.5, 11], 3.5, IRON);
+  disc(s, [8.5, 11], 1, [outline, outline, outline]);
+  slab(s, [13, 9], [14, 3], IRON);
+  slab(s, [17, 13], [5, 4], CASING);
+  slab(s, [4, 17], [24, 4], CASING);
+  rect(s, [6, 19], [2, 1], robot.glow);
+  rect(s, [10, 19], [1, 1], robot.led);
+  slab(s, [5, 24], [22, 4], CASING);
+  for (const x of [8, 13, 18]) {
+    rect(s, [x, 25], [1, 1], belt.arrow);
+    rect(s, [x + 1, 26], [1, 1], belt.arrow);
+  }
+};
+
 // A building on `tier`'s floor, with `props` standing on it.
 const workshop = (tier: Tier, props: (s: Pixels) => void): Pixels => {
   const s = new Uint8Array(SIDE * SIDE * 4);
@@ -482,6 +580,18 @@ export const buildings: Sprite[] = [
   still("loom_steel", workshop(STEEL_TIER, steelLoom), {
     ...META,
     colour: PALETTE.flat.loomSteel,
+  }),
+  still("machinist", workshop(WOOD_TIER, woodMachinist), {
+    ...META,
+    colour: PALETTE.flat.machinist,
+  }),
+  still("machinist_stone", workshop(STONE_TIER, stoneMachinist), {
+    ...META,
+    colour: PALETTE.flat.machinistStone,
+  }),
+  still("machinist_steel", workshop(STEEL_TIER, steelMachinist), {
+    ...META,
+    colour: PALETTE.flat.machinistSteel,
   }),
   ...ports("port", WOOD_TIER),
   ...ports("port_stone", STONE_TIER),

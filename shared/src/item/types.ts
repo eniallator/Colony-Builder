@@ -32,6 +32,8 @@ export const itemRegistry = {
   planks: encUndefined,
   fabric: encUndefined,
   conveyor: encUndefined,
+  input_port: encUndefined,
+  output_port: encUndefined,
 } as const satisfies Record<string, BinaryEncodable>;
 
 type ItemRegistry = typeof itemRegistry;

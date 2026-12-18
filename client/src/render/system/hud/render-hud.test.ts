@@ -377,12 +377,7 @@ describe("renderHUD", () => {
     const labels = () => buttons().map(button => button.textContent);
 
     const spawnSite = () =>
-      createSite(
-        world,
-        targetPos,
-        { type: "carpenter", facing: "right" },
-        { items: {} }
-      );
+      createSite(world, targetPos, { type: "carpenter" }, { items: {} });
 
     it("offers to work a site being built, which can't be picked up", () => {
       const id = spawnSite();

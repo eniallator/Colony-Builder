@@ -1,12 +1,15 @@
 import {
+  encArrayOf,
   encExact,
   encNumber,
   encObjectOf,
   encOptional,
   encSetOf,
+  encTupleOf,
   encUnionOf,
   type EncodableType,
 } from "../encoding/index.ts";
+import { encFacing } from "../geometry/facing.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { encRecipeId } from "./recipes.ts";
 
@@ -72,6 +75,22 @@ export const encProcess = encUnionOf(
   encDismantlingProcess
 );
 export type Process = EncodableType<typeof encProcess>;
+
+// Where a port is on a building.
+export const encPortSpot = encObjectOf({
+  // The tile of the building it is on, counted from its top left tile.
+  tile: encTupleOf(encNumber("u8"), encNumber("u8")),
+  // The edge of that tile it is at, which items pass through.
+  side: encFacing,
+});
+export type PortSpot = EncodableType<typeof encPortSpot>;
+
+// The ports of a building: any number to take items in, and one to put them out.
+export const encBuildingPorts = encObjectOf({
+  inputs: encArrayOf(encPortSpot, "u8"),
+  output: encOptional(encPortSpot),
+});
+export type BuildingPorts = EncodableType<typeof encBuildingPorts>;
 
 // Something a player can do to the process of a processor.
 export const encProcessAction = encUnionOf(

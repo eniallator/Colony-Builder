@@ -155,6 +155,9 @@ export const PALETTE = {
     loom: "#744723",
     loomStone: "#647f7a",
     loomSteel: "#5f7e7b",
+    machinist: "#4a3215",
+    machinistStone: "#314e58",
+    machinistSteel: "#8a7181",
     item: {
       robot: "#765d4c",
       log: "#604631",
@@ -167,6 +170,8 @@ export const PALETTE = {
       twine: "#45452a",
       fabric: "#7c856f",
       conveyor: "#473a2f",
+      inputPort: "#534010",
+      outputPort: "#765923",
     },
   },
 } as const;

@@ -3,84 +3,133 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { unsafeBounds } from "../geometry/bounds/index.ts";
-import { FACINGS } from "../geometry/facing.ts";
+import { FACINGS, facingToVec } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { World } from "../world/index.ts";
-import { portsAt, portsOf, portsOfEntity } from "./ports.ts";
-import { IDLE_PROCESS } from "./types.ts";
+import { outsideOf, portsAt, portsOfEntity, type Port } from "./ports.ts";
+import type { BuildingPorts, PortSpot } from "./types.ts";
 
-describe("portsOfEntity and portsAt", () => {
-  const building = (facing: (typeof FACINGS)[number]) => {
-    const world = new World();
-    const id = world.entities.spawn({
-      type: "carpenter",
-      position: centre,
-      bounds: defaultDataConfig.entities.bounds.carpenter,
-      facing,
-      process: IDLE_PROCESS,
+const bounds = unsafeBounds([2, 2]);
+const centre: Pos = [10, 10];
+
+// A building with `ports`, whose top left tile is the one with its corner at 9, 9.
+const building = (ports?: BuildingPorts) => {
+  const world = new World();
+  const id = world.entities.spawn({
+    position: centre,
+    bounds,
+    ...(ports != null && { ports }),
+  });
+  return { world, id };
+};
+
+// An input on the top left tile and an output on the top right, as one might be laid out.
+const inputSpot: PortSpot = { tile: [0, 0], side: "left" };
+const layout: BuildingPorts = {
+  inputs: [inputSpot],
+  output: { tile: [1, 0], side: "right" },
+};
+const input: Port = { kind: "input", side: "left", inside: [9.5, 9.5] };
+const output: Port = { kind: "output", side: "right", inside: [10.5, 9.5] };
+
+describe("portsOfEntity", () => {
+  it("gives nothing to a building with no ports", () => {
+    const { world, id } = building();
+
+    expect(portsOfEntity(world, id)).toEqual([]);
+  });
+
+  it("puts each port on the tile of the building it names, counted from its top left", () => {
+    const { world, id } = building(layout);
+
+    expect(portsOfEntity(world, id)).toEqual(
+      expect.arrayContaining([input, output])
+    );
+    expect(portsOfEntity(world, id)).toHaveLength(2);
+  });
+
+  it("gives every port in, and the one out", () => {
+    const { world, id } = building({
+      inputs: [
+        { tile: [0, 0], side: "up" },
+        { tile: [0, 1], side: "left" },
+      ],
+      output: { tile: [1, 1], side: "down" },
     });
+
+    const kinds = portsOfEntity(world, id).map(({ kind }) => kind);
+
+    expect(kinds.toSorted()).toEqual(["input", "input", "output"]);
+  });
+
+  it("gives a building with ports in but none out only those", () => {
+    const { world, id } = building({ inputs: [inputSpot] });
+
+    expect(portsOfEntity(world, id)).toEqual([input]);
+  });
+
+  it("keeps the side each port is at", () => {
+    const { world, id } = building({
+      inputs: FACINGS.map(side => ({ tile: [0, 0], side })),
+    });
+
+    expect(portsOfEntity(world, id).map(({ side }) => side)).toEqual(FACINGS);
+  });
+
+  it("follows the building when it moves", () => {
+    const { world, id } = building(layout);
+    world.entities.add(id, "position", vector.add(centre, [4, 2]));
+
+    expect(portsOfEntity(world, id)).toEqual(
+      expect.arrayContaining([
+        { ...input, inside: vector.add(input.inside, [4, 2]) },
+      ])
+    );
+  });
+});
+
+describe("outsideOf", () => {
+  it.each(FACINGS)("is a tile on from the port's, to its %s", side => {
+    const inside: Pos = [3.5, 4.5];
+
+    expect(outsideOf({ kind: "input", side, inside })).toEqual(
+      vector.add(inside, facingToVec[side])
+    );
+  });
+});
+
+describe("portsAt", () => {
+  const withPorts = () => {
+    const { world, id } = building(layout);
+    world.indexEntities();
     return { world, id };
   };
 
-  it("gives a building the ports its position, bounds and facing say", () => {
-    const { world, id } = building("down");
+  it("finds an input by a point on its inside tile", () => {
+    const { world, id } = withPorts();
 
-    expect(portsOfEntity(world, id)).toEqual(
-      portsOf(centre, defaultDataConfig.entities.bounds.carpenter, "down")
-    );
+    expect(portsAt(world, vector.add(input.inside, 0.2))).toEqual([
+      { id, port: input },
+    ]);
   });
 
-  it("gives a site the ports of what it will be", () => {
-    const world = new World();
-    const site = world.entities.spawn({
-      type: "site",
-      position: centre,
-      bounds: defaultDataConfig.entities.bounds.carpenter,
-      process: IDLE_PROCESS,
-      result: { type: "carpenter", facing: "up" },
-    });
+  it("finds an output by a point on its outside tile", () => {
+    const { world, id } = withPorts();
 
-    expect(portsOfEntity(world, site)).toEqual(
-      portsOf(centre, defaultDataConfig.entities.bounds.carpenter, "up")
-    );
+    expect(portsAt(world, vector.add(outsideOf(output), 0.2))).toEqual([
+      { id, port: output },
+    ]);
   });
 
-  it("gives nothing to what has no process", () => {
-    const { world, id } = building("right");
-    world.entities.delete(id, "process");
+  it("finds nothing at the tile an input's belt ends on, nor the one an output is on", () => {
+    const { world } = withPorts();
 
-    expect(portsOfEntity(world, id)).toBeUndefined();
+    expect(portsAt(world, outsideOf(input))).toEqual([]);
+    expect(portsAt(world, output.inside)).toEqual([]);
   });
-
-  it("gives nothing to what faces no way", () => {
-    const { world, id } = building("right");
-    world.entities.delete(id, "facing");
-
-    expect(portsOfEntity(world, id)).toBeUndefined();
-  });
-
-  it.each(FACINGS)(
-    "finds each port by a point on its tile, facing %s",
-    facing => {
-      const { world, id } = building(facing);
-      world.indexEntities();
-      const ports = portsOf(
-        centre,
-        defaultDataConfig.entities.bounds.carpenter,
-        facing
-      );
-
-      expect(portsAt(world, vector.add(ports.input, 0.2))).toEqual([
-        { id, port: "input" },
-      ]);
-      expect(portsAt(world, vector.sub(ports.output, 0.2))).toEqual([
-        { id, port: "output" },
-      ]);
-    }
-  );
 
   it("finds nothing away from the ports", () => {
-    const { world } = building("right");
+    const { world } = withPorts();
     // Neither a belt nor an entity with no ports has any, beside the point.
     const beside = vector.add(centre, 1.5);
     world.structures.addStructureAt(beside, {
@@ -99,41 +148,5 @@ describe("portsOfEntity and portsAt", () => {
 
     expect(portsAt(world, vector.add(centre, [0.5, 0.5]))).toEqual([]);
     expect(portsAt(world, vector.add(centre, 20))).toEqual([]);
-  });
-});
-
-const bounds = unsafeBounds([2, 2]);
-const centre: Pos = [10, 10];
-
-describe("portsOf", () => {
-  it("puts the ports in the top row, in on the left and out on the right, facing right", () => {
-    const { input, output } = portsOf(centre, bounds, "right");
-
-    expect(input).toEqual([9.5, 9.5]);
-    expect(output).toEqual([11.5, 9.5]);
-  });
-
-  it("puts the output port's tile outside the building, in the way it faces", () => {
-    for (const facing of FACINGS) {
-      const { output } = portsOf(centre, bounds, facing);
-      const outside = vector.sub(output, centre);
-      expect(Math.max(...outside.map(Math.abs))).toBe(1.5);
-    }
-  });
-
-  it("turns the ports with the building", () => {
-    const { input, output } = portsOf(centre, bounds, "down");
-
-    expect(input).toEqual([10.5, 9.5]);
-    expect(output).toEqual([10.5, 11.5]);
-  });
-
-  it("keeps the ports on a different tile each", () => {
-    for (const facing of FACINGS) {
-      const { input, output } = portsOf(centre, bounds, facing);
-      expect(vector.equals(vector.floor(input), vector.floor(output))).toBe(
-        false
-      );
-    }
   });
 });

@@ -36,7 +36,7 @@ describe("workDurationOf", () => {
     const world = new World();
     const id = world.entities.spawn({
       type: "site",
-      result: { type: built, facing: "right" },
+      result: { type: built },
     });
 
     expect(workDurationOf(world, id)).toBe(

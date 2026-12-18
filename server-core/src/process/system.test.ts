@@ -1,5 +1,6 @@
 import {
   dropItem,
+  facingToVec,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
@@ -14,6 +15,7 @@ import {
   type EntityType,
   type Inventory,
   type ItemType,
+  type Port,
   type Pos,
   type StructureType,
   type TaskList,
@@ -45,6 +47,15 @@ const duration = 10;
 const position: Pos = [5, 5];
 const portIn: Pos = [10, 10];
 const portOut: Pos = [12, 10];
+// A port taking items in at `portIn`, and one putting them out at `portOut`.
+const ports: Port[] = [
+  { kind: "input", side: "left", inside: portIn },
+  {
+    kind: "output",
+    side: "right",
+    inside: vector.sub(portOut, facingToVec.right),
+  },
+];
 const builtType =
   [...processing.construction.keys()].find(
     (type): type is Exclude<EntityType, "site"> => type !== "site"
@@ -54,7 +65,7 @@ const time = timeStep(1);
 
 beforeEach(() => {
   vi.mocked(dropItem).mockReset();
-  vi.mocked(portsOfEntity).mockReset().mockReturnValue(undefined);
+  vi.mocked(portsOfEntity).mockReset().mockReturnValue([]);
   vi.mocked(workDurationOf).mockReset().mockReturnValue(duration);
   vi.mocked(pacedBy)
     .mockReset()
@@ -94,15 +105,12 @@ describe("processSystem", () => {
   it("drops the outputs of a building at its output port", () => {
     const world = new World();
     const id = spawnProcessing(world, finished);
-    vi.mocked(portsOfEntity).mockReturnValue({
-      input: portIn,
-      output: portOut,
-    });
+    vi.mocked(portsOfEntity).mockReturnValue(ports);
 
     run(world);
 
     for (const call of vi.mocked(dropItem).mock.calls) {
-      expect(call[1]).toBe(portOut);
+      expect(call[1]).toEqual(portOut);
     }
     expect(dropItem).toHaveBeenCalled();
     expect(processOf(world, id)).toEqual({ type: "queued", recipe });
@@ -152,14 +160,13 @@ describe("processSystem", () => {
       type: "site",
       position,
       process: finished,
-      result: { type: builtType, facing: "up" },
+      result: { type: builtType },
       inventory: { items: { [kept]: { count: 1 } }, types: [] },
     });
 
     run(world);
 
     expect(world.entities.get(id, "type")).toBe(builtType);
-    expect(world.entities.get(id, "facing")).toBe("up");
     expect(world.entities.optGet(id, "result")).toBeUndefined();
     expect(processOf(world, id)).toBe(IDLE_PROCESS);
     // What it held stays with it, free of the site's limits.
@@ -311,10 +318,7 @@ describe("portSystem", () => {
   // A building with the recipe queued, and ports in and out of it.
   const building = (held: Inventory = { items: {} }) => {
     const world = new World();
-    vi.mocked(portsOfEntity).mockReturnValue({
-      input: portIn,
-      output: portOut,
-    });
+    vi.mocked(portsOfEntity).mockReturnValue(ports);
     const id = world.entities.spawn({
       process: { type: "queued", recipe },
       inventory: held,
@@ -435,9 +439,24 @@ describe("portSystem", () => {
     expect(world.entities.get(id, "inventory").items).toEqual({});
   });
 
+  it("takes in at every port in", () => {
+    const { world, id } = building();
+    const otherIn = vector.add(portIn, [0, 5]);
+    vi.mocked(portsOfEntity).mockReturnValue([
+      ...ports,
+      { kind: "input", side: "left", inside: otherIn },
+    ]);
+    leaveAt(world, portIn, needed.type, needed.count);
+    leaveAt(world, otherIn, needed.type, needed.count);
+
+    run(world, portSystem);
+
+    expect(countIn(world, id)).toBe(needed.count * 2);
+  });
+
   it("takes nothing in with no ports", () => {
     const { world, id } = building();
-    vi.mocked(portsOfEntity).mockReturnValue(undefined);
+    vi.mocked(portsOfEntity).mockReturnValue([]);
     leaveAt(world, portIn, needed.type, needed.count);
 
     run(world, portSystem);

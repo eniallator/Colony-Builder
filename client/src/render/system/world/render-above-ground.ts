@@ -1,6 +1,8 @@
 import {
   getDataConfig,
   getRecipe,
+  isBuilding,
+  portsOfEntity,
   progressOf,
   type Pos,
 } from "@colony-builder/shared";
@@ -14,7 +16,7 @@ import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
-import { portSpritesOf } from "../../sprites/port-sprites.ts";
+import { portSpriteOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
 import { currentTask, taskAnimation } from "../../sprites/task-animation.ts";
@@ -138,6 +140,60 @@ export const renderAboveGround: ClientSystem = ({
   for (const id of world.entities.query("type", "position")) {
     const entityType = world.entities.get(id, "type");
     const pos = world.entities.get(id, "position");
+
+    if (entityType === "site" || isBuilding(entityType)) {
+      // A site draws as what it will be.
+      const result = world.entities.optGet(id, "result");
+      const name = result?.type ?? entityType;
+      const bounds = world.entities.get(id, "bounds");
+      const [, height] = bounds;
+      const { foot } = stanceOf(entityType, pos, height, painter.textured);
+      const process = world.entities.optGet(id, "process");
+      // A building is all there, a site as far as it has been raised. Taken
+      // apart, either empties back to its ghost as the dismantling goes on.
+      const raised =
+        result == null
+          ? 1
+          : process?.type === "active"
+            ? progressOf(process, serverNow)
+            : 0;
+      const share =
+        process?.type === "dismantling"
+          ? 1 - progressOf(process, serverNow)
+          : raised;
+
+      considerTarget(
+        { domain: "entity", type: entityType, id },
+        name,
+        foot,
+        pxPerTile
+      );
+      aboveGround.push({
+        // Its top edge, so everything standing on it is drawn after it.
+        depth: pos[1] - height / 2,
+        paint: () => {
+          const filling =
+            (result != null || process?.type === "dismantling") &&
+            painter.textured;
+          const draw = (sprite: string, at: Pos) => {
+            if (filling) {
+              paintFilling(painter, sprite, footOf(at), pxPerTile, share);
+            } else {
+              paintSprite(painter, sprite, footOf(at), pxPerTile);
+            }
+          };
+
+          draw(name, foot);
+          // Zoomed out, a building is one flat square.
+          if (!painter.textured) return;
+          for (const port of portsOfEntity(world, id)) {
+            // Each covers one tile, standing on its bottom edge.
+            draw(portSpriteOf(port), vector.add(port.inside, [0, 0.5]));
+          }
+        },
+      });
+      continue;
+    }
 
     switch (entityType) {
       case "player":
@@ -269,64 +325,6 @@ export const renderAboveGround: ClientSystem = ({
             },
           });
         }
-        break;
-      }
-
-      case "carpenter":
-      case "loom":
-      case "site": {
-        // A site draws as what it will be.
-        const result = world.entities.optGet(id, "result");
-        const facing =
-          result?.facing ?? world.entities.optGet(id, "facing") ?? "right";
-        const name = result?.type ?? entityType;
-        const bounds = world.entities.get(id, "bounds");
-        const [, height] = bounds;
-        const { foot } = stanceOf(entityType, pos, height, painter.textured);
-        const process = world.entities.optGet(id, "process");
-        // A building is all there, a site as far as it has been raised. Taken
-        // apart, either empties back to its ghost as the dismantling goes on.
-        const raised =
-          result == null
-            ? 1
-            : process?.type === "active"
-              ? progressOf(process, serverNow)
-              : 0;
-        const share =
-          process?.type === "dismantling"
-            ? 1 - progressOf(process, serverNow)
-            : raised;
-
-        considerTarget(
-          { domain: "entity", type: entityType, id },
-          name,
-          foot,
-          pxPerTile
-        );
-        aboveGround.push({
-          // Its top edge, so everything standing on it is drawn after it.
-          depth: pos[1] - height / 2,
-          paint: () => {
-            const filling =
-              (result != null || process?.type === "dismantling") &&
-              painter.textured;
-            const draw = (sprite: string, at: Pos) => {
-              if (filling) {
-                paintFilling(painter, sprite, footOf(at), pxPerTile, share);
-              } else {
-                paintSprite(painter, sprite, footOf(at), pxPerTile);
-              }
-            };
-
-            draw(name, foot);
-            // Zoomed out, a building is one flat square.
-            if (!painter.textured) return;
-            for (const port of portSpritesOf(pos, bounds, facing)) {
-              // Each covers one tile, standing on its bottom edge.
-              draw(port.name, vector.add(port.centre, [0, 0.5]));
-            }
-          },
-        });
         break;
       }
 

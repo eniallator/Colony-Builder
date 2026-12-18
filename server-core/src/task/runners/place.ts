@@ -15,7 +15,7 @@ export const placeRunner: TaskRunner<Place> = {
     !repeat && placementAt(world, task.kind, task.target, task.end) != null,
 
   run: ({ entity, task, world }) => {
-    const { kind, target, end, facing } = task;
+    const { kind, target, end } = task;
     const { inventory } = entity;
     const placement = placementAt(world, kind, target, end);
     // Without what it takes, or with the spot no longer allowing it.
@@ -32,8 +32,7 @@ export const placeRunner: TaskRunner<Place> = {
       return { done: false };
     }
 
-    // Unturned, things start at their top left and run right, so face that way.
-    place(world, placement, facing ?? "right", inventory);
+    place(world, placement, inventory);
     return { done: true };
   },
 };

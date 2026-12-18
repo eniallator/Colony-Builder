@@ -81,9 +81,7 @@ describe("finishDismantling", () => {
       position,
       inventory: { items: { [keepsake]: { count: keepsakes.count } } },
       process,
-      ...(asSite
-        ? { type: "site", result: { type: built, facing: "right" } }
-        : { type: built }),
+      ...(asSite ? { type: "site", result: { type: built } } : { type: built }),
     });
     const worker = world.entities.spawn({
       position,

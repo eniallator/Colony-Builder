@@ -253,8 +253,13 @@ describe("pickupSystem", () => {
 
     it.each(["input", "output"] as const)(
       "leaves what lies at a building's %s port",
-      port => {
-        vi.mocked(portsAt).mockReturnValue([{ id: unsafeEntityId(0), port }]);
+      kind => {
+        vi.mocked(portsAt).mockReturnValue([
+          {
+            id: unsafeEntityId(0),
+            port: { kind, side: "left", inside: here },
+          },
+        ]);
         const world = new World();
         const player = spawnPlayer(world);
         const item = spawnPickup(world, itemOf(1));

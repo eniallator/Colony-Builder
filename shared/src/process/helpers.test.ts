@@ -46,7 +46,7 @@ const siteIn = (world: World) =>
     type: "site",
     position: [0, 0],
     process: { type: "queued", recipe: recipeId },
-    result: { type: builtType, facing: "right" },
+    result: { type: builtType },
   });
 
 describe("progressOf", () => {

@@ -9,7 +9,6 @@ import {
   tilesCovered,
   type Bounds,
 } from "../geometry/bounds/index.ts";
-import type { Facing } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { takeFromInventory } from "../item/inventory.ts";
 import type { Inventory, Item } from "../item/types.ts";
@@ -211,13 +210,12 @@ export const canAfford = (
   );
 
 /**
- * Puts what `placement` is of into the world, turned to `facing`, out of what
- * `inventory` holds. The site of a building is given its materials.
+ * Puts what `placement` is of into the world, out of what `inventory` holds.
+ * The site of a building is given its materials.
  */
 export const place = (
   world: World,
   placement: Placement,
-  facing: Facing,
   inventory: Inventory
 ): void => {
   const { needs } = placement;
@@ -240,5 +238,5 @@ export const place = (
     return;
   }
 
-  createSite(world, position, { type: kind.type, facing }, inventory);
+  createSite(world, position, { type: kind.type }, inventory);
 };

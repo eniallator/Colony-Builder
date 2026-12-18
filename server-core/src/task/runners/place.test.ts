@@ -39,12 +39,11 @@ beforeEach(() => {
   vi.mocked(place).mockReset();
 });
 
-const placing = (facing?: Place["facing"], runEnd?: Pos): Place => ({
+const placing = (runEnd?: Pos): Place => ({
   type: "place",
   kind: placement.kind,
   target,
   ...(runEnd != null && { end: runEnd }),
-  ...(facing != null && { facing }),
 });
 
 // An entity at `at`, with an inventory.
@@ -60,7 +59,7 @@ describe("placeRunner.validate", () => {
     const allowed = placeRunner.validate({
       world,
       id,
-      task: placing(undefined, runEnd),
+      task: placing(runEnd),
       repeat,
     });
     return { world, allowed };
@@ -124,32 +123,15 @@ describe("placeRunner.run", () => {
     expect(place).toHaveBeenCalledExactlyOnceWith(
       world,
       placement,
-      expect.anything(),
       world.entities.get(id, "inventory")
     );
     expect(world.entities.optGet(id, "destination")).toBeUndefined();
   });
 
-  it.each(["up", undefined] as const)(
-    "places it facing %s, or to the right when none is asked",
-    facing => {
-      const { world, id } = placer(target);
-
-      placeRunner.run(taskContext(world, id, placing(facing)));
-
-      expect(place).toHaveBeenCalledExactlyOnceWith(
-        world,
-        placement,
-        facing ?? "right",
-        expect.anything()
-      );
-    }
-  );
-
   it("asks for what is placed from where it starts to where it ends", () => {
     const { world, id } = placer(target);
 
-    placeRunner.run(taskContext(world, id, placing(undefined, end)));
+    placeRunner.run(taskContext(world, id, placing(end)));
 
     expect(placementAt).toHaveBeenCalledWith(
       world,

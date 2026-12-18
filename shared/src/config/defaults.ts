@@ -47,6 +47,7 @@ export const defaultDataConfig: DataConfig = {
       pile: unsafeBounds([1, 1]),
       carpenter: unsafeBounds([2, 2]),
       loom: unsafeBounds([2, 2]),
+      machinist: unsafeBounds([2, 2]),
     },
   },
   tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },
@@ -83,6 +84,20 @@ export const defaultDataConfig: DataConfig = {
         ],
         outputs: [{ type: "conveyor", count: 1 }],
       },
+      make_input_port: {
+        inputs: [
+          { type: "conveyor", count: 1 },
+          { type: "planks", count: 2 },
+        ],
+        outputs: [{ type: "input_port", count: 1 }],
+      },
+      make_output_port: {
+        inputs: [
+          { type: "conveyor", count: 1 },
+          { type: "planks", count: 2 },
+        ],
+        outputs: [{ type: "output_port", count: 1 }],
+      },
     },
     processors: {
       pile: {
@@ -90,9 +105,10 @@ export const defaultDataConfig: DataConfig = {
         recipes: ["chop_split_logs", "spin_twine", "make_mallet"],
       },
       carpenter: { duration: 5, recipes: ["chop_split_logs", "saw_planks"] },
-      loom: {
+      loom: { duration: 5, recipes: ["spin_twine", "weave_fabric"] },
+      machinist: {
         duration: 5,
-        recipes: ["spin_twine", "weave_fabric", "make_conveyor"],
+        recipes: ["make_conveyor", "make_input_port", "make_output_port"],
       },
     },
     construction: {
@@ -111,6 +127,16 @@ export const defaultDataConfig: DataConfig = {
           { type: "twine", count: 8 },
           { type: "split_logs", count: 6 },
           { type: "rock", count: 4 },
+        ],
+        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+      },
+      machinist: {
+        duration: 20,
+        inputs: [
+          { type: "fabric", count: 1 },
+          { type: "rock", count: 4 },
+          { type: "split_logs", count: 4 },
+          { type: "planks", count: 2 },
         ],
         rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
       },
@@ -184,6 +210,8 @@ export const defaultDataConfig: DataConfig = {
       mallet: "Mallet",
       fabric: "Fabric",
       conveyor: "Conveyor",
+      input_port: "Input Port",
+      output_port: "Output Port",
     },
     tiles: {
       grass: "Grass",
@@ -209,6 +237,7 @@ export const defaultDataConfig: DataConfig = {
       pile: "Pile",
       carpenter: "Carpenter",
       loom: "Loom",
+      machinist: "Machinist",
       site: "Site",
     },
   },

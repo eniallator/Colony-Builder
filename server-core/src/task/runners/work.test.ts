@@ -46,7 +46,8 @@ vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   ...(await importOriginal()),
   canWork: vi.fn(),
   holdsMaterials: vi.fn(),
-  isBuilding: vi.fn(),
+  // as-never-needed: a mock can't stand in for a type guard.
+  isBuilding: vi.fn() as never,
   isWorkable: vi.fn(),
 }));
 
@@ -254,7 +255,7 @@ describe("workProcessRunner.run", () => {
           (type): type is Exclude<EntityType, "site"> => type !== "site"
         ) ?? raise(new Error("Nothing can be built"));
       const { world, processor, run } = stocked({
-        result: { type: built, facing: "right" },
+        result: { type: built },
       });
 
       run();

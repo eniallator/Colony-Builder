@@ -18,7 +18,6 @@ import {
   type EncodableType,
   type EncodableWritableType,
 } from "../encoding/index.ts";
-import { encFacing } from "../geometry/facing.ts";
 import { encItem } from "../item/types.ts";
 import { encProcessAction } from "../process/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
@@ -85,8 +84,6 @@ export const encPlace = encObjectOf({
   target: encTupleOf(encNumber("f64"), encNumber("f64")),
   // Where a run of belt ends: where it starts, if left out.
   end: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
-  // Which way what is placed turns: to the right, if left out.
-  facing: encOptional(encFacing),
 });
 export type Place = EncodableWritableType<typeof encPlace>;
 
