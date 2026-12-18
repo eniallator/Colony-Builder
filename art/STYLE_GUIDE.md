@@ -72,7 +72,8 @@ Ramps run **dark → light** (index 0 → 3).
 | verdigris | `#4fae94` (+ dark stain `#2f6f62`)                    | Staining on copper         |
 | robot     | `#8a4e22` `#d98a3a` `#f0b866` (+ visor/code/glow/led) | Robots (orange)            |
 | player    | teal tunic ramp, skin `#f0c8a0`, hair `#5a3a22`       | Player characters (teal)   |
-| belt      | dark steel rails and bed, amber arrows                | Conveyors                  |
+| belt      | dark steel rails and bed, amber arrows                | Machines' casings, ports   |
+| conveyor  | dark timber rails, a canvas bed, amber arrows         | Conveyors, and their item  |
 | pile      | a tan, cream, clay and sage mix                       | A pile's heap              |
 | cement    | `#77756f` `#97958d` `#aeaca3` (+ joint `#86847d`)     | Steel buildings' floors    |
 | gravel    | stone greys tinted red, green and brown               | Stone buildings' floors    |
@@ -455,17 +456,17 @@ Set it with the sprite (`sprites/conveyors.ts`), never in `client/src`.
 
 Each recipe touches **one file** (plus the palette if you need a new colour).
 
-| I want to add…   | Do this                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------- |
-| A colour         | Add it to `scripts/atlas/palette.ts` (inside an existing ramp if possible).              |
-| A terrain tile   | Add patch tones; in `sprites/terrain.ts` draw details, lay out variants, `scattered()`.  |
-| An animated tile | Same file, `animated("id", frameCount, draw)`, moving a `scatter` layout each frame.     |
-| An item          | In `sprites/items.ts`: add `item("id", [16 ascii rows], { legend })`.                    |
-| An item pile     | Same file: `still("item_id", compose([[chunk, x, y], …], legend, outline))`.             |
-| A conveyor tier  | In `sprites/conveyors.ts`: recolour with `PALETTE.belt`, or draw another look beside it. |
-| A walking entity | In `sprites/entities.ts`: write `draw(dir, frame)`, add `directional(...)`.              |
-| A building tier  | In `sprites/buildings.ts`: draw its floor and fittings, add `still(...)` and `ports()`.  |
-| A new category   | New file in `sprites/` exporting a list; spread it into `sprites/index.ts`.              |
+| I want to add…   | Do this                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| A colour         | Add it to `scripts/atlas/palette.ts` (inside an existing ramp if possible).                  |
+| A terrain tile   | Add patch tones; in `sprites/terrain.ts` draw details, lay out variants, `scattered()`.      |
+| An animated tile | Same file, `animated("id", frameCount, draw)`, moving a `scatter` layout each frame.         |
+| An item          | In `sprites/items.ts`: add `item("id", [16 ascii rows], { legend })`.                        |
+| An item pile     | Same file: `still("item_id", compose([[chunk, x, y], …], legend, outline))`.                 |
+| A conveyor tier  | In `sprites/conveyors.ts`: recolour with `PALETTE.conveyor`, or draw another look beside it. |
+| A walking entity | In `sprites/entities.ts`: write `draw(dir, frame)`, add `directional(...)`.                  |
+| A building tier  | In `sprites/buildings.ts`: draw its floor and fittings, add `still(...)` and `ports()`.      |
+| A new category   | New file in `sprites/` exporting a list; spread it into `sprites/index.ts`.                  |
 
 Then run `pnpm atlas`. Seeds derive from sprite names, so adding or reordering
 sprites never changes the look of existing ones.

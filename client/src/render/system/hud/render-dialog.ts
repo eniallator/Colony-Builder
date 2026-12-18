@@ -2,7 +2,7 @@ import type { ClientSystem } from "../../../system.ts";
 import { updateTabs } from "../../../ui/dialog/dialog.ts";
 import { dialogs } from "../../../ui/dialog/dialogs.ts";
 
-/** Keeps the open dialog in sync with what it is showing. */
+// Keeps the open dialog in sync with what it is showing.
 export const renderDialog: ClientSystem = ({
   dialog,
   world,

@@ -59,7 +59,11 @@ export const workProcessRunner: TaskRunner<WorkProcess> = {
       (process.type === "queued" &&
         !holdsMaterials(world, processor, process.recipe))
     ) {
-      return { done: action != null || !isBuilding(world, processor) };
+      return {
+        done:
+          action != null ||
+          !isBuilding(world.entities.optGet(processor, "type")),
+      };
     }
 
     if (!approach(world, entity, world.entities.get(processor, "position"))) {

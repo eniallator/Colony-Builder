@@ -33,7 +33,7 @@ const ZOOM_STEPS: Partial<Record<string, number>> = {
   NumpadSubtract: -1,
 };
 
-/** Sets up the game and the page around it, and gives the state it starts with. */
+// Sets up the game and the page around it, and gives the state it starts with.
 export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   const transport = new URLSearchParams(location.search).has("singleplayer")
     ? connectLocal()
@@ -88,7 +88,7 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   return state;
 };
 
-/** Steps the game and draws it, once for each frame. */
+// Steps the game and draws it, once for each frame.
 export const frame = (
   state: State,
   { canvas, ctx, time, mouse, keyboard }: AppContext

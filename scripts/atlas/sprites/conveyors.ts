@@ -40,24 +40,24 @@ import {
 import { PALETTE } from "../palette.ts";
 import type { Sprite } from "./define.ts";
 
-/** A pixel of one of a belt's beams. */
+// A pixel of one of a belt's beams.
 interface Beam {
   at: Pos;
-  /** How deep into the beam from the bed, which faces roller rows. */
+  // How deep into the beam from the bed, which faces roller rows.
   depth?: number;
-  /** The way the beam faces, if it can show rollers. */
+  // The way the beam faces, if it can show rollers.
   faces?: Pos;
-  /** The way the belt moves there. */
+  // The way the belt moves there.
   travels?: Pos;
 }
 
-/** How a shape of belt is drawn, going up. */
+// How a shape of belt is drawn, going up.
 interface Belt {
   draw: (frame: number) => Pixels;
   beams: readonly Beam[];
-  /** Whether it goes on past the tile, so its bed's top row wraps round. */
+  // Whether it goes on past the tile, so its bed's top row wraps round.
   wraps: boolean;
-  /** A turn's chevrons for a frame. */
+  // A turn's chevrons for a frame.
   curve?: (frame: number) => Dot[];
 }
 
@@ -81,7 +81,7 @@ const RAISE_PX = 1;
 const ROLLER_SPACING_PX = 4;
 
 const RAIL_PX = 4;
-const { rail, railHi, base, arrow, arrowHi } = PALETTE.belt;
+const { rail, railHi, base, arrow, arrowHi } = PALETTE.conveyor;
 // A beam seen from above, from the ground edge in: a dark edge and a lit top,
 // then the belt surface carries on over the rest of its width (which is what
 // a front face fills when the beam faces the viewer). Every belt has the same
@@ -128,7 +128,7 @@ const rollerAt = (
   return place === marked ? rail : railHi;
 };
 
-/** A belt going up: a plain bed between two beams, and a chevron pointing up it. */
+// A belt going up: a plain bed between two beams, and a chevron pointing up it.
 const straight = (frame: number) => {
   const s = fill(base);
   for (let y = 0; y < TILE; y++) {

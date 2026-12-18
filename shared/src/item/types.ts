@@ -31,6 +31,7 @@ export const itemRegistry = {
   mallet: encUndefined,
   planks: encUndefined,
   fabric: encUndefined,
+  conveyor: encUndefined,
 } as const satisfies Record<string, BinaryEncodable>;
 
 type ItemRegistry = typeof itemRegistry;
@@ -80,16 +81,16 @@ export const encInventory = encObjectOf({
       encOptional(encObjectOf({ count: encCount, data: encData })),
     ])
   ),
-  /** The only types it can be given, if not any. */
+  // The only types it can be given, if not any.
   types: encOptional(encArrayOf(encItemType)),
-  /** The most of each type it can be given. One not named has no limit. */
+  // The most of each type it can be given. One not named has no limit.
   max: encOptional(encMapOf(encItemType, encCount)),
-  /** Whether each of `types` is listed even while none of it is held. */
+  // Whether each of `types` is listed even while none of it is held.
   showEmpty: encOptional(encBoolean),
-  /** Whether items can't be moved into it or out of it by anyone's say. */
+  // Whether items can't be moved into it or out of it by anyone's say.
   readonly: encOptional(encBoolean),
 });
-/** What is held, and the limits on it, which never change. */
+// What is held, and the limits on it, which never change.
 export type Inventory = {
   items: {
     [T in ItemType]?: Omit<Extract<Item, { type: T }>, "type"> | undefined;

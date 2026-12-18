@@ -58,13 +58,13 @@ const act = (
   handleProcessAction(world, processor, action, now);
 };
 
-/** A processor with nothing under way, or doing `process`. */
+// A processor with nothing under way, or doing `process`.
 const spawnProcessor = (
   world: World,
   process: ActiveProcess | typeof IDLE_PROCESS = IDLE_PROCESS
 ) => world.entities.spawn({ type: processorType, position, process });
 
-/** A site, which has the one thing to do. */
+// A site, which has the one thing to do.
 const spawnSite = (world: World) =>
   world.entities.spawn({
     type: "site",

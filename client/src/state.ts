@@ -9,7 +9,7 @@ export interface State {
   camera: Camera;
   world: World;
   playerId?: EntityId;
-  /** How far the server's clock is ahead of this one's, in seconds. */
+  // How far the server's clock is ahead of this one's, in seconds.
   serverOffset?: number;
   dialog: Stateful<Dialog | null>;
   picking: Stateful<Picking | null>;

@@ -11,10 +11,10 @@ import { createBiomeAt } from "./biome.ts";
 
 const EXTENT = 2000;
 const STEP = 64;
-/** A strip narrower than twice this counts as a sliver. */
+// A strip narrower than twice this counts as a sliver.
 const SLIVER_HALF_WIDTH = 6;
 
-/** Sampled once per seed and shared, since several tests read the same grid. */
+// Sampled once per seed and shared, since several tests read the same grid.
 const sampleGrid = memoize(
   (seed: string) => {
     const biomeAt = createBiomeAt(seed);

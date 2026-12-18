@@ -44,7 +44,7 @@ const atlas = atlasOf({
 
 const frameOf = (now = 1) => ({ now, start: 0, lastFrame: now, delta: 0 });
 
-/** A world with a region of ground at each of the given region positions. */
+// A world with a region of ground at each of the given region positions.
 const worldOf = (...regions: Pos[]) => {
   const world = new World();
   for (const region of regions) {
@@ -56,7 +56,7 @@ const worldOf = (...regions: Pos[]) => {
   return world;
 };
 
-/** A canvas with room for `size` pixels each way. */
+// A canvas with room for `size` pixels each way.
 const canvasOf = (size: number) => {
   const { canvas } = createSystemArgs();
   canvas.width = size;
@@ -184,7 +184,7 @@ describe("renderFogEdge", () => {
   const zoom = 0;
   const size = 200;
 
-  /** Each region's tiles which were veiled, with the colour veiling them. */
+  // Each region's tiles which were veiled, with the colour veiling them.
   const veiledIn = (
     painted: { style: unknown; shape: unknown }[],
     colour: string
@@ -392,14 +392,14 @@ describe("renderFogIntro", () => {
   const intro = (world: World, now: number, shown: Atlas | null = atlas) =>
     render(renderFogIntro, shown, { canvas, world, time: frameOf(now) });
 
-  /** How far, in cells, a cell's rect is from the middle of the canvas. */
+  // How far, in cells, a cell's rect is from the middle of the canvas.
   const distanceOf = ([x, y]: number[]) =>
     Math.hypot(
       ((x ?? 0) + cell / 2 - canvas.width / 2) / cell,
       ((y ?? 0) + cell / 2 - canvas.height / 2) / cell
     );
 
-  /** Time enough for the fog to clear. */
+  // Time enough for the fog to clear.
   const CLEARED = fadeStepSeconds * 100;
 
   it("draws nothing until the atlas has loaded", () => {

@@ -369,6 +369,41 @@ export const items = [
     },
     { colour: PALETTE.flat.item.fabric }
   ),
+  // A roll of belt: its canvas wound round, timber edge showing, with the loose
+  // end lying out in front.
+  item(
+    "conveyor",
+    [
+      "................",
+      "................",
+      ".....OOO........",
+      "...OOhhhOO......",
+      "..OhhHHHhhO.....",
+      ".OhhHlllHrrO....",
+      ".OhHlHHHlbrO....",
+      "OhHlHHHbblbrO...",
+      "OhHlHHOOblbrO...",
+      "OhHlHbbbblOOOOO.",
+      ".OhHlbbblbOhhhO.",
+      ".OhrblllbrObabO.",
+      "..OrrbbbrrObbaO.",
+      "...OOrrrOOOOOOO.",
+      ".....OOO........",
+      "................",
+    ],
+    {
+      // the timber edge: lit / shaded
+      h: PALETTE.conveyor.railHi,
+      r: PALETTE.conveyor.rail,
+      // the canvas: light / body / shade
+      H: PALETTE.conveyor.baseHi,
+      b: PALETTE.conveyor.base,
+      l: PALETTE.conveyor.baseLo,
+      // the arrow on the loose end
+      a: PALETTE.conveyor.arrow,
+    },
+    { colour: PALETTE.flat.item.conveyor }
+  ),
   // Two halves of a cleft log, stacked askew.
   still(
     "item_split_logs",

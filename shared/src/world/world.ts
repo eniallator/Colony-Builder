@@ -30,14 +30,14 @@ export class World {
 
   private entityRegions: Map<RegionId, EntityId[]> = new Map();
 
-  /** `trackChanges`: remember what changed, for `flush*Dirty*`. */
+  // `trackChanges`: remember what changed, for `flush*Dirty*`.
   constructor({ trackChanges = true }: { trackChanges?: boolean } = {}) {
     this.entityStore = new EntityStore(this.tileIndex, trackChanges);
     this.terrainStore = new TerrainStore(trackChanges);
     this.structureStore = new StructureStore(this.tileIndex, trackChanges);
   }
 
-  /** Where every structure and entity is. */
+  // Where every structure and entity is.
   get lookup() {
     return this.tileIndex;
   }
@@ -105,7 +105,7 @@ export class World {
     return ids;
   }
 
-  /** The `ids` whose region lies outside the square of regions centred on `center`. */
+  // The `ids` whose region lies outside the square of regions centred on `center`.
   private idsOutside<Id>(
     ids: MapIterator<Id>,
     regionPosOf: (id: Id) => RegionPos,

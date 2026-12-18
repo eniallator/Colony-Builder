@@ -24,14 +24,14 @@ export interface Painter {
   ctx: CanvasRenderingContext2D;
   atlas: Atlas;
   textured: boolean;
-  /** Seconds. */
+  // Seconds.
   now: number;
 }
 
 export interface PaintOptions {
-  /** Play the sprite's animation instead of showing its first frame. */
+  // Play the sprite's animation instead of showing its first frame.
   animate?: boolean;
-  /** The tile whose position picks which look of a sprite made of variants to show. */
+  // The tile whose position picks which look of a sprite made of variants to show.
   variantTile?: readonly [x: number, y: number];
 }
 
@@ -111,15 +111,15 @@ export const paintSprite = (
   );
 };
 
-/** How faint the unfilled part of an item being made is. */
+// How faint the unfilled part of an item being made is.
 export const GHOST_ALPHA = 0.3;
 
-/** How many art pixels wide and tall each chunk of fill is. */
+// How many art pixels wide and tall each chunk of fill is.
 export const CHUNK_PX = 2;
 
 const chunkOrders = new Map<string, Pos[]>();
 
-/** Every chunk of art of this size, nearest to its bottom centre first. */
+// Every chunk of art of this size, nearest to its bottom centre first.
 const chunksFromBottomCentre = (width: number, height: number) => {
   const key = `${width}x${height}`;
   const cached = chunkOrders.get(key);

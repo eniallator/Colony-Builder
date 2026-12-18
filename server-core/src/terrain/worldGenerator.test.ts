@@ -127,7 +127,7 @@ describe("createWorldGenerator", () => {
     const structuresOf = (seed = "seed") =>
       createWorldGenerator(seed)(region).structures;
 
-    /** Has the biome grow its structure on `chance` of its tiles. */
+    // Has the biome grow its structure on `chance` of its tiles.
     const growsOnChance = (chance: number) =>
       vi
         .spyOn(generation.biomes.structures, "get")

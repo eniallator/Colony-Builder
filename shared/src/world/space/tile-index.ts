@@ -13,7 +13,7 @@ import { regionPosToId, worldToRegionPos, type RegionId } from "./region.ts";
 import type { SubTileId } from "./sub-tile.ts";
 import { tilePosToKey, worldToTilePos, type TileKey } from "./tile.ts";
 
-/** Anything which takes up room in the world. */
+// Anything which takes up room in the world.
 export type Occupant =
   ({ domain: "structure" } & StructureRef) | { domain: "entity"; id: EntityId };
 
@@ -22,11 +22,11 @@ interface Entry {
   position: Pos;
   bounds: Bounds;
   tiles: TileKey[];
-  /** The regions it reaches into, other than the one its position is in. */
+  // The regions it reaches into, other than the one its position is in.
   reaches: RegionId[];
 }
 
-/** Where everything is: which tiles and regions each thing reaches into. */
+// Where everything is: which tiles and regions each thing reaches into.
 export class TileIndex {
   private readonly tiles = new Map<TileKey, Set<Entry>>();
   private readonly reached = new Map<RegionId, Set<Entry>>();
@@ -85,7 +85,7 @@ export class TileIndex {
     }
   }
 
-  /** Forgets the structures stored in a region. */
+  // Forgets the structures stored in a region.
   deleteRegion(regionId: RegionId): void {
     for (const { occupant } of this.entries.get(regionId)?.values() ?? []) {
       this.delete(occupant);
@@ -93,7 +93,7 @@ export class TileIndex {
     this.entries.delete(regionId);
   }
 
-  /** Whatever covers the point. */
+  // Whatever covers the point.
   at(point: Pos): Occupant[] {
     return (
       this.tiles
@@ -107,7 +107,7 @@ export class TileIndex {
     );
   }
 
-  /** Whatever shares any area with `bounds` at `position`. */
+  // Whatever shares any area with `bounds` at `position`.
   overlapping(position: Pos, bounds: Bounds): Occupant[] {
     const near = new Set(
       tilesCovered(position, bounds).flatMap(tile => [
@@ -121,7 +121,7 @@ export class TileIndex {
       .map(({ occupant }) => occupant);
   }
 
-  /** Whatever reaches into the region from outside it. */
+  // Whatever reaches into the region from outside it.
   reaching(regionId: RegionId): Occupant[] {
     return (
       this.reached

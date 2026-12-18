@@ -12,7 +12,7 @@ import { vector } from "vectyped/functional";
 
 const portKinds = tuple("input", "output") satisfies readonly (keyof Ports)[];
 
-/** The sprite of a building's `kind` of port, when it faces `facing`. */
+// The sprite of a building's `kind` of port, when it faces `facing`.
 export const portSpriteName = (kind: keyof Ports, facing: Facing): string =>
   `port_${kind}_${facing}`;
 

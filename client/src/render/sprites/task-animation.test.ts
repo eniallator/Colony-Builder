@@ -2,7 +2,6 @@ import {
   createPile,
   createRobot,
   defaultDataConfig,
-  itemTypes,
   unsafeEntityId,
   World,
   worldPosToRegionIds,
@@ -18,7 +17,6 @@ import { describe, expect, it } from "vitest";
 import { currentTask, taskAnimation } from "./task-animation.ts";
 
 const recipe = findRecipeId();
-const [itemType] = itemTypes;
 const active: Process = { type: "active", recipe, progress: 0.5 };
 const [regionId, subTileId] = worldPosToRegionIds([3, 4]);
 const here: Pos = [0, 0];
@@ -30,7 +28,7 @@ const swing: Task = {
 };
 const drop: Task = { type: "dropInventory", target: [0, 0] };
 
-/** The task list of a new robot with `tasks`. */
+// The task list of a new robot with `tasks`.
 const listOf = (...tasks: Task[]): TaskList => {
   const world = new World();
   return world.entities.get(createRobot(world, here, tasks), "taskList");
@@ -74,7 +72,11 @@ describe("taskAnimation on tasks which play none", () => {
   it.each<Task>([
     { type: "gatherEntity", id: unsafeEntityId(1) },
     drop,
-    { type: "placeItem", itemType, target: [0, 0] },
+    {
+      type: "place",
+      kind: { domain: "entity", type: "robot" },
+      target: [0, 0],
+    },
   ])("does nothing for a $type", task => {
     expect(taskAnimation(new World(), here, task)).toBeUndefined();
   });
@@ -94,7 +96,7 @@ describe("taskAnimation on tasks which play none", () => {
 });
 
 describe("taskAnimation on working a process", () => {
-  /** A pile with `process`, and the task of working it. */
+  // A pile with `process`, and the task of working it.
   const setup = (process: Process) => {
     const world = new World();
     const processor = createPile(world, [0, 0]);

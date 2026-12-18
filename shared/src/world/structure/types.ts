@@ -25,7 +25,7 @@ export const structureRefShape = {
   subTileId: encSubTileId,
 };
 
-/** Where a structure is stored. */
+// Where a structure is stored.
 export const encStructureRef = encObjectOf(structureRefShape);
 export type StructureRef = EncodableType<typeof encStructureRef>;
 
@@ -89,7 +89,7 @@ export const encRegionStructures = encMapOf(encSubTileId, encStructureData);
 export type RegionStructures = EncodableType<typeof encRegionStructures>;
 
 export type Structure = StructureData & {
-  /** Its centre. */
+  // Its centre.
   worldPos: Pos;
   bounds: Bounds;
 };

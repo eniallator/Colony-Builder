@@ -5,7 +5,7 @@ import { vector } from "vectyped/functional";
 import { encOneOf } from "../encoding/index.ts";
 import type { Pos } from "./pos.ts";
 
-/** In clockwise order, starting from the facing things are drawn in. */
+// In clockwise order, starting from the facing things are drawn in.
 export const FACINGS = tuple("right", "down", "left", "up");
 export type Facing = (typeof FACINGS)[number];
 
@@ -18,10 +18,10 @@ export const facingToVec: Record<Facing, Pos> = {
   up: [0, -1],
 };
 
-/** How many clockwise quarter turns take right round to `facing`. */
+// How many clockwise quarter turns take right round to `facing`.
 export const turnsOf = (facing: Facing): number => FACINGS.indexOf(facing);
 
-/** The facing `turns` clockwise quarter turns on from `facing`. */
+// The facing `turns` clockwise quarter turns on from `facing`.
 export const turnedFacing = (facing: Facing, turns: number = 1): Facing =>
   FACINGS[positiveMod(turnsOf(facing) + turns, FACINGS.length)] ??
   raise(new Error("No such facing"));

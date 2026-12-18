@@ -28,7 +28,7 @@ import { still } from "./define.ts";
 
 const [DEEP, , BASE, , LIGHT] = PALETTE.fog;
 
-/** The Bayer 4x4 thresholds, so a veil's pixels are spread evenly. */
+// The Bayer 4x4 thresholds, so a veil's pixels are spread evenly.
 const BAYER = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
@@ -38,11 +38,11 @@ const BAYER = [
 const BAYER_SIDE = BAYER.length;
 const BAYER_STEPS = BAYER_SIDE ** 2;
 
-/** The Bayer threshold repeated over the pixel at `pos`. */
+// The Bayer threshold repeated over the pixel at `pos`.
 const bayerAt = ([x, y]: Pos): number =>
   BAYER[y % BAYER_SIDE]?.[x % BAYER_SIDE] ?? 0;
 
-/** How many of the veils there are, from the thickest to the thinnest. */
+// How many of the veils there are, from the thickest to the thinnest.
 export const FOG_VEILS = 3;
 
 /**
@@ -74,7 +74,7 @@ const fogTile = (): Pixels => {
   return s;
 };
 
-/** The fog's base tone on the pixels the `step`th veil covers, the rest clear. */
+// The fog's base tone on the pixels the `step`th veil covers, the rest clear.
 const veil = (step: number): Pixels => {
   const covered = (BAYER_STEPS * (FOG_VEILS + 1 - step)) / (FOG_VEILS + 1);
   const s = blank();
@@ -85,14 +85,14 @@ const veil = (step: number): Pixels => {
   return s;
 };
 
-/** Cells across the coarsest layer of cloud, which each finer layer doubles. */
+// Cells across the coarsest layer of cloud, which each finer layer doubles.
 const CLOUD_CELLS = 4;
 const CLOUD_LAYERS = 3;
 
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Smooth noise over a grid of `values`, `cells` square, which wraps round. */
+// Smooth noise over a grid of `values`, `cells` square, which wraps round.
 const wrappedNoise = (
   values: readonly number[],
   cells: number,

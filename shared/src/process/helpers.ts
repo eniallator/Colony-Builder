@@ -1,10 +1,10 @@
 import { getDataConfig } from "../config/holder.ts";
-import type { EntityId } from "../world/entity/types.ts";
+import type { EntityId, EntityType } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 import { getRecipe, type RecipeId } from "./recipes.ts";
 import type { Process } from "./types.ts";
 
-/** Whether `processor` holds every material of `recipe`. */
+// Whether `processor` holds every material of `recipe`.
 export const holdsMaterials = (
   world: World,
   processor: EntityId,
@@ -32,20 +32,18 @@ export const progressOf = (process: Process, now: number): number => {
   return progress + (elapsed / (pace.endsAt - pace.at)) * (1 - progress);
 };
 
-/** Whether `processor` is a finished building, as against a pile or a site. */
-export const isBuilding = (world: World, processor: EntityId): boolean => {
-  const type = world.entities.optGet(processor, "type");
-  return type != null && getDataConfig().processing.construction.has(type);
-};
+// Whether `type` is a finished building, as against a pile or a site.
+export const isBuilding = (type: EntityType | undefined): boolean =>
+  type != null && getDataConfig().processing.construction.has(type);
 
-/** Whether `processor` is a site or building, not yet being taken apart. */
+// Whether `processor` is a site or building, not yet being taken apart.
 export const isDismantlable = (world: World, processor: EntityId): boolean => {
   const process = world.entities.optGet(processor, "process");
   return (
     process != null &&
     process.type !== "dismantling" &&
     (world.entities.optGet(processor, "result") != null ||
-      isBuilding(world, processor))
+      isBuilding(world.entities.optGet(processor, "type")))
   );
 };
 
@@ -63,7 +61,7 @@ export const isWorkable = (world: World, processor: EntityId): boolean => {
   );
 };
 
-/** Whether `worker` is of a kind which can work `processor`: not a robot a pile. */
+// Whether `worker` is of a kind which can work `processor`: not a robot a pile.
 export const canWork = (
   world: World,
   worker: EntityId,

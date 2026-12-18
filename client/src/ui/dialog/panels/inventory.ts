@@ -38,8 +38,8 @@ const updatePlaceButton = (
     placeable == null
       ? "Place"
       : missing > 0
-        ? `Need ${missing} more ${item} to place a ${placedName(placeable)}`
-        : `Place ${placedName(placeable)}`;
+        ? `Need ${missing} more ${item} to place a ${placedName(placeable.kind)}`
+        : `Place ${placedName(placeable.kind)}`;
 };
 
 /**
@@ -165,7 +165,7 @@ export const inventoryTab: DialogTab = {
   setup: (state: State) => {
     const { section, shown, ownList } = getInventoryElements();
 
-    /** Which way items go when dragged into the list `target` is in. */
+    // Which way items go when dragged into the list `target` is in.
     const directionInto = (target: EventTarget | null) => {
       const list = target instanceof Element ? target.closest("ul") : null;
       return list === shown ? "give" : list === ownList ? "take" : null;
@@ -255,14 +255,21 @@ export const inventoryTab: DialogTab = {
         return;
       }
 
-      state.picking.setValue({ type: "placeItem", itemType, entityId });
+      const placeable = getDataConfig().placing.placeables.get(itemType);
+      if (placeable == null) return;
+
+      state.picking.setValue({
+        type: "place",
+        kind: placeable.kind,
+        entityId,
+      });
       // Out of the way, to show the world to place it in.
       getElement<HTMLDialogElement>("#dialog").close();
     });
   },
 };
 
-/** The player's own inventory, opened from the page, and what they can build. */
+// The player's own inventory, opened from the page, and what they can build.
 export const inventoryDialog: DialogConfig = {
   tabs: [inventoryTab, buildTab],
   setup: (state, open) => {

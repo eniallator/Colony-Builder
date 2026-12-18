@@ -11,9 +11,9 @@ import {
 
 import { setupTooltip } from "./tooltip.ts";
 
-/** One art pixel, in CSS pixels. */
+// One art pixel, in CSS pixels.
 const UNIT = 2;
-/** What the tooltip measures, as jsdom does no layout. */
+// What the tooltip measures, as jsdom does no layout.
 const SIZE = { width: 40, height: 20 };
 
 const showPopover = vi.fn();
@@ -21,7 +21,7 @@ const hidePopover = vi.fn();
 
 const tooltip = () => getElement(".tooltip");
 
-/** An element with a tip, where jsdom has been told it is. */
+// An element with a tip, where jsdom has been told it is.
 const holderAt = (
   rect: { left: number; top: number; width: number; height: number },
   tip = "Tip text"

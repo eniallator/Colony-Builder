@@ -9,7 +9,7 @@ export interface Codec<T, Source, Sink extends unknown[], Written> {
   read(source: Source): T;
 }
 
-/** A guard, a codec, and the conversion of a value to and from the wire. */
+// A guard, a codec, and the conversion of a value to and from the wire.
 export interface Encodable<
   T,
   C extends Codec<unknown, never, unknown[], unknown>,
@@ -19,6 +19,6 @@ export interface Encodable<
   guard: Guard<T>;
   codec: C;
   encode: (value: T) => Encoded;
-  /** `Decodable` may be wider than what `encode` produces. */
+  // `Decodable` may be wider than what `encode` produces.
   decode: (encoded: Decodable) => T | undefined;
 }

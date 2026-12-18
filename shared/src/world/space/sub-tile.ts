@@ -10,7 +10,7 @@ const U32_MAX = 2 ** 32 - 1;
 
 export type SubTileId = Tagged<number, "SubTileId">;
 
-/** A position counted in sub-tiles. */
+// A position counted in sub-tiles.
 export type SubTilePos = Tagged<Pos, "SubTilePos">;
 export const unsafeSubTilePos = unsafeTag<SubTilePos>();
 

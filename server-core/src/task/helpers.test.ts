@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** An entity at `at`, in a world of its own. */
+// An entity at `at`, in a world of its own.
 const entityAt = (at: Pos) => {
   const world = new World();
   const id = world.entities.spawn({ position: at, inventory: { items: {} } });

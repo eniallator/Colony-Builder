@@ -8,11 +8,11 @@ import type { Pos } from "../geometry/pos.ts";
 import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 
-/** Where a building's belts meet it, as the centres of the tiles they use. */
+// Where a building's belts meet it, as the centres of the tiles they use.
 export interface Ports {
-  /** The tile items are taken in from. */
+  // The tile items are taken in from.
   input: Pos;
-  /** The tile just outside the building, which items are put down on. */
+  // The tile just outside the building, which items are put down on.
   output: Pos;
 }
 
@@ -46,15 +46,23 @@ export const portsOf = (
   };
 };
 
-/** The ports of the processor `id`, a building or a site, if it is one. */
+// Which way the processor `id`, a building or a site, faces, if it is one.
+export const processorFacing = (
+  world: World,
+  id: EntityId
+): Facing | undefined =>
+  world.entities.optGet(id, "process") != null
+    ? (world.entities.optGet(id, "facing") ??
+      world.entities.optGet(id, "result")?.facing)
+    : undefined;
+
+// The ports of the processor `id`, a building or a site, if it is one.
 export const portsOfEntity = (
   world: World,
   id: EntityId
 ): Ports | undefined => {
-  const facing =
-    world.entities.optGet(id, "facing") ??
-    world.entities.optGet(id, "result")?.facing;
-  return world.entities.optGet(id, "process") != null && facing != null
+  const facing = processorFacing(world, id);
+  return facing != null
     ? portsOf(
         world.entities.get(id, "position"),
         world.entities.get(id, "bounds"),
@@ -63,7 +71,7 @@ export const portsOfEntity = (
     : undefined;
 };
 
-/** Every port whose tile `point` is on, and the processor it belongs to. */
+// Every port whose tile `point` is on, and the processor it belongs to.
 export const portsAt = (
   world: World,
   point: Pos

@@ -10,6 +10,7 @@ import {
   World,
   worldPosToRegionIds,
   type EntityId,
+  type Facing,
   type GatherEntity,
   type GatherStructure,
   type GatherTile,
@@ -66,7 +67,7 @@ afterEach(() => {
 const countOf = (inventory: Inventory | undefined, item: ItemType) =>
   inventory?.items[item]?.count ?? 0;
 
-/** How much of the item lies on the ground, however it is split up. */
+// How much of the item lies on the ground, however it is split up.
 const onGround = (world: World, item: ItemType) =>
   droppedItems(world).reduce((sum, held) => sum + countOf(held, item), 0);
 
@@ -89,7 +90,7 @@ const expectWithinReach = (destination: Pos, point: Pos) => {
 // The middle of the tile `target` is on, which is what a tile is approached at.
 const tileMiddle = vector.add(vector.floor(target), 0.5);
 
-/** An entity at `at`, with an empty inventory unless `held` is given. */
+// An entity at `at`, with an empty inventory unless `held` is given.
 const actorAt = (
   world: World,
   at: Pos,
@@ -99,7 +100,7 @@ const actorAt = (
 // An id no entity in these worlds is given.
 const nobody = unsafeEntityId(1000);
 
-/** Whether an entity may queue the task for the first time. */
+// Whether an entity may queue the task for the first time.
 const asked = <T extends Task>(world: World, task: T, id: EntityId = nobody) =>
   ({ world, id, task, repeat: false }) satisfies TaskValidatorCtx<T>;
 
@@ -430,6 +431,132 @@ describe("gatherStructureRunner.run", () => {
 
     expect(result).toEqual({ done: true });
     expect(world.entities.optGet(id, "destination")).toBeUndefined();
+  });
+});
+
+describe("gatherStructureRunner.run, on belts", () => {
+  const { subTileSideLength } = getDataConfig().world;
+  const beltDrop =
+    drops.structures.get("conveyor") ??
+    raise(new Error("A belt drops nothing"));
+  // What each tile of a belt gives.
+  const perTile =
+    beltDrop.count.type === "constant"
+      ? beltDrop.count.value
+      : raise(new Error("A belt gives a different count each time"));
+
+  // A belt of `tiles` tiles, centred at `at`.
+  const lay = (world: World, at: Pos, facing: Facing, tiles = 1) => {
+    world.structures.addStructureAt(at, {
+      type: "conveyor",
+      data: { facing, length: tiles * subTileSideLength },
+    });
+  };
+  const isLaid = (world: World, at: Pos) =>
+    world.structures.structureAt(at, "conveyor") != null;
+
+  // Has an entity beside the belt at `at` gather it, with the time it takes.
+  const gatherAt = (world: World, at: Pos) => {
+    const [regionId, subTileId] = worldPosToRegionIds(at);
+    const task: GatherStructure = {
+      type: "gatherStructure",
+      regionId,
+      subTileId,
+      endsAt: undefined,
+    };
+    const id = actorAt(world, at);
+    const result = gatherStructureRunner.run(taskContext(world, id, task, 1));
+    return { id, result };
+  };
+
+  it("takes a belt apart at once", () => {
+    const world = new World();
+    lay(world, [30.5, 40.5], "right");
+
+    const { id, result } = gatherAt(world, [30.5, 40.5]);
+
+    expect(result.done).toBe(true);
+    expect(isLaid(world, [30.5, 40.5])).toBe(false);
+    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+      perTile
+    );
+  });
+
+  it("takes the belts joined to it in its line, whichever way they face", () => {
+    const world = new World();
+    lay(world, [30.5, 40.5], "right");
+    lay(world, [31.5, 40.5], "left");
+    lay(world, [32.5, 40.5], "right");
+
+    const { id } = gatherAt(world, [31.5, 40.5]);
+
+    for (const x of [30.5, 31.5, 32.5]) {
+      expect(isLaid(world, [x, 40.5])).toBe(false);
+    }
+    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+      3 * perTile
+    );
+  });
+
+  it("follows a line which runs up and down", () => {
+    const world = new World();
+    lay(world, [30.5, 40.5], "down");
+    lay(world, [30.5, 41.5], "down");
+    lay(world, [30.5, 42.5], "up");
+
+    const { id } = gatherAt(world, [30.5, 41.5]);
+
+    for (const y of [40.5, 41.5, 42.5]) {
+      expect(isLaid(world, [30.5, y])).toBe(false);
+    }
+    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+      3 * perTile
+    );
+  });
+
+  it("gives for every tile of the longer belts", () => {
+    const world = new World();
+    lay(world, [29.5, 40.5], "right");
+    lay(world, [31.5, 40.5], "right", 3);
+    lay(world, [33.5, 40.5], "right");
+
+    const { id } = gatherAt(world, [31.5, 40.5]);
+
+    expect(isLaid(world, [29.5, 40.5])).toBe(false);
+    expect(isLaid(world, [33.5, 40.5])).toBe(false);
+    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+      5 * perTile
+    );
+  });
+
+  it("leaves the belts past a gap", () => {
+    const world = new World();
+    lay(world, [30.5, 40.5], "right");
+    lay(world, [31.5, 40.5], "right");
+    lay(world, [33.5, 40.5], "right");
+
+    const { id } = gatherAt(world, [30.5, 40.5]);
+
+    expect(isLaid(world, [31.5, 40.5])).toBe(false);
+    expect(isLaid(world, [33.5, 40.5])).toBe(true);
+    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+      2 * perTile
+    );
+  });
+
+  it("leaves the belts which turn off its line", () => {
+    const world = new World();
+    lay(world, [29.5, 40.5], "up");
+    lay(world, [30.5, 40.5], "right");
+    lay(world, [31.5, 40.5], "right");
+    lay(world, [32.5, 40.5], "down");
+
+    gatherAt(world, [30.5, 40.5]);
+
+    expect(isLaid(world, [30.5, 40.5])).toBe(false);
+    expect(isLaid(world, [31.5, 40.5])).toBe(false);
+    expect(isLaid(world, [29.5, 40.5])).toBe(true);
+    expect(isLaid(world, [32.5, 40.5])).toBe(true);
   });
 });
 

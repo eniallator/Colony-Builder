@@ -46,7 +46,7 @@ export const dropItem = (
   createItem(world, item, dropPos, droppedBy);
 };
 
-/** Takes `items` out of `inventory`, up to the count of each, or else all of it. */
+// Takes `items` out of `inventory`, up to the count of each, or else all of it.
 export const takeItems = (
   inventory: Inventory,
   items: Pick<Item, "type" | "count">[] = typedKeys(inventory.items).map(

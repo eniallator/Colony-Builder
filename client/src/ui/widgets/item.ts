@@ -7,7 +7,7 @@ import { getElement } from "niall-utils/ui";
 
 import { getAtlas } from "../../render/atlas.ts";
 
-/** Markup for an amount of an item, as `Nx [icon] Name`. */
+// Markup for an amount of an item, as `Nx [icon] Name`.
 export const amountOf = ({ type, count }: Item): string =>
   `<span class="count">${count}x</span>
    <span class="icon"></span>

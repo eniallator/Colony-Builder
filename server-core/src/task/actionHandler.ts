@@ -11,7 +11,7 @@ import { checkExhausted } from "niall-utils/core";
 
 import { taskRunnerRegistry } from "./runners/index.ts";
 
-/** The id of the task being worked on, if any. */
+// The id of the task being worked on, if any.
 const activeTaskId = ({ mode, tasks }: TaskList): TaskId | undefined =>
   mode !== "rest" ? tasks.keys().next().value : undefined;
 
@@ -44,7 +44,7 @@ const editTasks = (
   world.entities.add(id, "taskList", taskList);
 };
 
-/** Does `action` to the task list of `id` for the player, if they may. */
+// Does `action` to the task list of `id` for the player, if they may.
 export const handleTaskAction = (
   world: World,
   playerId: EntityId,

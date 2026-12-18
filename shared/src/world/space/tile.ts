@@ -7,7 +7,7 @@ import { I32_BITS, packPos, unpackPos } from "./pack.ts";
 
 export type TileKey = Tagged<bigint, "TileKey">;
 
-/** A position counted in whole tiles. */
+// A position counted in whole tiles.
 export type TilePos = Tagged<Pos, "TilePos">;
 export const unsafeTilePos = unsafeTag<TilePos>();
 
@@ -21,6 +21,6 @@ export const tileKeyToPos = (key: TileKey): TilePos =>
 export const worldToTilePos = (world: Pos): TilePos =>
   unsafeTilePos(vector.floor(world));
 
-/** A key for the tile at whole world coordinates. */
+// A key for the tile at whole world coordinates.
 export const tilePosToKey = (pos: TilePos): TileKey =>
   packPos(pos, tileBits()) as TileKey;

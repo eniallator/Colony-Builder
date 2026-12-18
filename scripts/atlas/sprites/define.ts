@@ -25,20 +25,20 @@ import type { SpriteMode } from "../../../client/src/render/atlas.ts";
 import type { Facing } from "../../../shared/src/geometry/facing.ts";
 import { hash, mulberry32, type Pixels, type Rng } from "../core.ts";
 
-/** What the renderer needs to know about a sprite's art. */
+// What the renderer needs to know about a sprite's art.
 export interface SpriteMeta {
   frameSec?: number;
   stepPx?: number;
   ground?: number;
   raise?: number;
   colour?: string;
-  /** How many tiles wide each frame is, when more than 1. */
+  // How many tiles wide each frame is, when more than 1.
   cols?: number;
 }
 
 export interface Sprite extends SpriteMeta {
   name: string;
-  /** Animation frames when left out. */
+  // Animation frames when left out.
   mode?: SpriteMode;
   frames: Pixels[];
 }
@@ -82,7 +82,7 @@ export const animated = (
   ...meta,
 });
 
-/** A single static sprite from an already-drawn buffer. */
+// A single static sprite from an already-drawn buffer.
 export const still = (
   name: string,
   sprite: Pixels,
@@ -93,7 +93,7 @@ export const still = (
   ...meta,
 });
 
-/** Four-direction sprite set: `<name>_up|down|left|right`, `count` frames each. */
+// Four-direction sprite set: `<name>_up|down|left|right`, `count` frames each.
 export const directional = (
   name: string,
   count: number,

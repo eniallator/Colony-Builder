@@ -37,9 +37,9 @@ interface Site {
 }
 
 interface Block {
-  /** The sites which could be nearest to one of the block's warped tiles. */
+  // The sites which could be nearest to one of the block's warped tiles.
   sites: Site[];
-  /** The biome those sites share, if they do: then every tile has it. */
+  // The biome those sites share, if they do: then every tile has it.
   biome: Biome | undefined;
 }
 

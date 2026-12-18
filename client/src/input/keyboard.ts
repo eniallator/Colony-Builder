@@ -18,10 +18,10 @@ export interface Modifiers {
   meta: boolean;
 }
 
-/** Maps `KeyboardEvent.code`s to the direction they push in. */
+// Maps `KeyboardEvent.code`s to the direction they push in.
 export type DirectionKeys = Readonly<Record<string, Pos>>;
 
-/** The default keys for `Keyboard.direction`, in canvas space (up is -y) */
+// The default keys for `Keyboard.direction`, in canvas space (up is -y)
 export const WASD_AND_ARROWS = {
   KeyA: facingToVec.left,
   ArrowLeft: facingToVec.left,
@@ -139,22 +139,22 @@ export class Keyboard {
     return this._held.has(code);
   }
 
-  /** Whether at least one of the given keys is held */
+  // Whether at least one of the given keys is held
   anyDown(...codes: string[]): boolean {
     return codes.some(code => this._held.has(code));
   }
 
-  /** Whether every one of the given keys is held */
+  // Whether every one of the given keys is held
   allDown(...codes: string[]): boolean {
     return codes.every(code => this._held.has(code));
   }
 
-  /** Whether the key went down since the last frame ended */
+  // Whether the key went down since the last frame ended
   wasPressed(code: string): boolean {
     return this._pressed.has(code);
   }
 
-  /** Whether the key was let go of since the last frame ended */
+  // Whether the key was let go of since the last frame ended
   wasReleased(code: string): boolean {
     return this._released.has(code);
   }

@@ -14,7 +14,7 @@ import {
   unsafeSubTilePos,
 } from "./sub-tile.ts";
 
-/** The default config, with `world` changed. */
+// The default config, with `world` changed.
 const withWorld = (world: Partial<DataConfig["world"]>): DataConfig => ({
   ...defaultDataConfig,
   world: { ...defaultDataConfig.world, ...world },

@@ -14,7 +14,7 @@ import { animated, variants } from "./define.ts";
 type Layout = readonly Placement[];
 type Ramp = readonly [dark: string, mid: string, light: string, high: string];
 
-/** A `base` tile with shapes on it. `layout` is [[rows, at], ...]. */
+// A `base` tile with shapes on it. `layout` is [[rows, at], ...].
 const scatter = (base: string, legend: Legend, layout: Layout) => {
   const s = fill(base);
   for (const [rows, at] of layout)
@@ -22,7 +22,7 @@ const scatter = (base: string, legend: Legend, layout: Layout) => {
   return s;
 };
 
-/** A tile with one variant per layout, using a ramp's usual shading letters. */
+// A tile with one variant per layout, using a ramp's usual shading letters.
 const scattered = (
   name: string,
   [d, m, l, h]: Ramp,
@@ -43,12 +43,12 @@ const BROAD = [
   "....qqqqq...",
 ];
 const SMALL = ["..qqqq..", "qqqqqqq.", ".qqqqqqq", "..qqqq.."];
-/** The same patch in the lighter tone. */
+// The same patch in the lighter tone.
 const lighter = (rows: readonly string[]) =>
   rows.map(row => row.replaceAll("q", "r"));
 const BROAD_LIGHT = lighter(BROAD);
 const SMALL_LIGHT = lighter(SMALL);
-/** The legend letters of a terrain's [darker, lighter] patch tones. */
+// The legend letters of a terrain's [darker, lighter] patch tones.
 const patches = ([q, r]: readonly [darker: string, lighter: string]) => ({
   q,
   r,
@@ -301,7 +301,7 @@ const ORE_LAYOUTS: readonly Layout[] = [
   ],
 ];
 
-/** A deposit of an ore, bedded in the same ground as plain stone. */
+// A deposit of an ore, bedded in the same ground as plain stone.
 const deposit = (
   name: string,
   {
@@ -332,7 +332,7 @@ const WATER_WAVES: Layout = [
   [GLINT, [11, 12]],
 ];
 
-/** Waves slide 4px per frame -> a seamless 4-frame loop. */
+// Waves slide 4px per frame -> a seamless 4-frame loop.
 const water = (_rng: Rng, frame: number) => {
   const [d, m, l] = PALETTE.water;
   return scatter(m, { d, l, ...patches(PALETTE.patch.water) }, [

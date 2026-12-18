@@ -17,7 +17,7 @@ import { createStateful } from "#src/ui/types";
 export const CANVAS_SIZE = [100, 50] as const;
 export const TILE_SIZE = 16;
 
-/** Stands in for `Path2D`, which jsdom does not have. */
+// Stands in for `Path2D`, which jsdom does not have.
 export class FakePath {
   readonly rects: [x: number, y: number, width: number, height: number][] = [];
 
@@ -26,7 +26,7 @@ export class FakePath {
   }
 }
 
-/** Stands in for the `CanvasPattern` a context makes from a bitmap. */
+// Stands in for the `CanvasPattern` a context makes from a bitmap.
 export class FakePattern {
   readonly setTransform: Mock<(transform: DOMMatrix2DInit) => void> = vi.fn();
 }
@@ -44,9 +44,9 @@ type DrawImage = (
 ) => void;
 
 export interface FakeContext {
-  /** The context to give to what is being tested. */
+  // The context to give to what is being tested.
   ctx: CanvasRenderingContext2D;
-  /** The same context, with its recording methods typed as mocks. */
+  // The same context, with its recording methods typed as mocks.
   context: {
     fillStyle: unknown;
     globalAlpha: number;
@@ -63,7 +63,7 @@ export interface FakeContext {
     translate: Mock<(x: number, y: number) => void>;
     scale: Mock<(x: number, y: number) => void>;
   };
-  /** Each `fill` and `fillRect`, in order, with the fill style it used. */
+  // Each `fill` and `fillRect`, in order, with the fill style it used.
   painted: { style: unknown; shape: unknown }[];
 }
 
@@ -101,13 +101,13 @@ export const createFakeContext = (): FakeContext => {
   };
 };
 
-/** The sheet column of each cell a fake context drew, in order. */
+// The sheet column of each cell a fake context drew, in order.
 export const drawnColumns = ({
   drawImage,
 }: Pick<FakeContext["context"], "drawImage">): number[] =>
   drawImage.mock.calls.map(([, sx]) => sx / TILE_SIZE);
 
-/** Everything a client system is given, on a canvas of `CANVAS_SIZE`. */
+// Everything a client system is given, on a canvas of `CANVAS_SIZE`.
 export const createSystemArgs = (
   overrides: Partial<ClientSystemContext> = {}
 ): ClientSystemContext => {
@@ -130,7 +130,7 @@ export const createSystemArgs = (
   };
 };
 
-/** A one-frame sprite whose bitmap is a plain object. */
+// A one-frame sprite whose bitmap is a plain object.
 export const spriteOf = (
   overrides: Partial<AtlasSprite> = {}
 ): AtlasSprite => ({

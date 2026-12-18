@@ -5,12 +5,12 @@ import { PALETTE } from "./palette.ts";
 
 const ART_DIR = new URL("../../art/", import.meta.url);
 
-/** A ramp, or a named set of colours and ramps. */
+// A ramp, or a named set of colours and ramps.
 type PaletteGroup =
   | readonly (string | PaletteGroup)[]
   | { readonly [name: string]: string | PaletteGroup };
 
-/** Flattens PALETTE into [name, hex] pairs, e.g. ["grass-0", "#35693a"]. */
+// Flattens PALETTE into [name, hex] pairs, e.g. ["grass-0", "#35693a"].
 const flatten = (
   group: PaletteGroup = PALETTE,
   prefix = ""

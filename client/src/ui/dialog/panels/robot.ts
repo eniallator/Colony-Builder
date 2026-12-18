@@ -1,5 +1,7 @@
 import {
   getDataConfig,
+  isBuilding,
+  placedName,
   regionIdsToWorldPos,
   TASK_MODES,
   unsafeTaskId,
@@ -18,10 +20,10 @@ import { reconcileRows, setText } from "../../widgets/rows.ts";
 import type { DialogConfig, DialogTab } from "../dialog.ts";
 import { inventoryTab } from "./inventory.ts";
 
-/** The drag data type a task row carries: its task's id. */
+// The drag data type a task row carries: its task's id.
 const TASK_DRAG_TYPE = "application/x-task-id";
 
-/** The tasks which can be added from the dialog, as its menu names them. */
+// The tasks which can be added from the dialog, as its menu names them.
 const newTasks = (): [label: string, task: PickedTask][] => [
   ["Gather", { type: "gather" }],
   ["Drop inventory", { type: "dropInventory" }],
@@ -29,29 +31,29 @@ const newTasks = (): [label: string, task: PickedTask][] => [
   // Putting down piles is for the player, so robots aren't offered it.
   ...getDataConfig()
     .placing.placeables.entries()
-    .filter(([, placeable]) => placeable.type !== "pile")
-    .map(([itemType]): [string, PickedTask] => [
-      `Place ${getDataConfig().localisation.items[itemType]}`,
-      { type: "placeItem", itemType },
+    .filter(([, placeable]) => placeable.kind.type !== "pile")
+    .map(([, { kind }]): [string, PickedTask] => [
+      `Place ${placedName(kind)}`,
+      { type: "place", kind },
     ])
     .toArray(),
 ];
 
-/** What each task mode has the robot do. */
+// What each task mode has the robot do.
 const modeDetails: Record<TaskMode, string> = {
   rest: "The robot waits. Its tasks are kept.",
   once: "Works through the list, then stops.",
   loop: "Works through the list again and again.",
 };
 
-/** `what` and the tile it is on, if that's known. */
+// `what` and the tile it is on, if that's known.
 const placed = (what: string, position: Pos | undefined) => {
   const at =
     position != null ? ` at ${position.map(Math.floor).join(", ")}` : "";
   return `${what.replaceAll("_", " ")}${at}`;
 };
 
-/** A task's name, and a short description of what it acts on. */
+// A task's name, and a short description of what it acts on.
 export const describeTask = (
   world: World,
   task: Task
@@ -96,11 +98,14 @@ export const describeTask = (
       ];
     }
 
-    case "placeItem":
-      return ["Place", placed(task.itemType, task.target)];
-
-    case "placeBuilding":
-      return ["Build", placed(task.building, task.target)];
+    case "place": {
+      const { kind, target } = task;
+      // A building is raised, and the rest are put down.
+      return [
+        kind.domain === "entity" && isBuilding(kind.type) ? "Build" : "Place",
+        placed(kind.type, target),
+      ];
+    }
 
     case "workProcess": {
       const type = world.entities.optGet(task.processor, "type");
@@ -125,7 +130,7 @@ const getRobotElements = () => {
   };
 };
 
-/** Shows the robot's live task mode and list. */
+// Shows the robot's live task mode and list.
 const renderTasks = (world: World, id: EntityId) => {
   const taskList = world.entities.optGet(id, "taskList");
   // The robot has gone.
@@ -168,7 +173,7 @@ const rowOf = (target: EventTarget | null) =>
     ? target.closest<HTMLElement>("li[data-key]")
     : null;
 
-/** Offers each new task in the menu, once the config says what they are. */
+// Offers each new task in the menu, once the config says what they are.
 const fillTaskMenu = (): void => {
   const { menu } = getRobotElements();
   if (menu.childElementCount > 0) return;
@@ -257,7 +262,7 @@ const setupTasks = ({ dialog, picking, send }: State): void => {
   });
 };
 
-/** A robot's tasks: how it works through them, and what they are. */
+// A robot's tasks: how it works through them, and what they are.
 export const tasksTab: DialogTab = {
   id: "tasks",
   label: "Tasks",

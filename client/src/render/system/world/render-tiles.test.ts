@@ -31,7 +31,7 @@ vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
 const [tileA, tileB] = tiles;
 const [colourA, colourB] = ["#aa0000", "#0000bb"];
 
-/** A region of `tileA`, with the given tiles changed. */
+// A region of `tileA`, with the given tiles changed.
 const worldOf = (...changes: [pos: Pos, tile: Tile][]) => {
   const world = new World();
   world.terrain.add(

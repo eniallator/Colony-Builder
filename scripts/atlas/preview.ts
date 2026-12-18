@@ -13,7 +13,7 @@ import { TILE, tilesTall, type Pixels } from "./core.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
 
-/** A sprite placed on a tile of the scene, showing its first frame unless told. */
+// A sprite placed on a tile of the scene, showing its first frame unless told.
 type Placed = [tile: Pos, name: string, frame?: number];
 
 const SCENE: [string, ...string[]] = [

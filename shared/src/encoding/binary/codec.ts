@@ -10,14 +10,14 @@ export interface Cursor {
 
 export type CodecValue = NonNullable<unknown> | undefined;
 
-/** Fixed-layout binary codec. All multi-byte values are little-endian. */
+// Fixed-layout binary codec. All multi-byte values are little-endian.
 export interface BinaryCodec<T extends CodecValue> extends Codec<
   T,
   Cursor,
   [cursor: Cursor],
   void
 > {
-  /** The number of bytes `write` takes for `value`. */
+  // The number of bytes `write` takes for `value`.
   size(value: T): number;
 }
 
@@ -131,7 +131,7 @@ const assertFits = (cursor: Cursor, length: number, name: string): void => {
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder("utf-8", { fatal: true });
 
-/** A length prefix of the given precision followed by the UTF-8 bytes. */
+// A length prefix of the given precision followed by the UTF-8 bytes.
 export const codStringOf = (
   lengthPrecision: Precision = "u32"
 ): BinaryCodec<string> => {
@@ -231,7 +231,7 @@ export const codUnionOf = <const T extends CodecValue>(
   };
 };
 
-/** The items, led by their count unless the length is fixed. */
+// The items, led by their count unless the length is fixed.
 export const codArrayOf = <const T extends CodecValue>(
   codec: BinaryCodec<T>,
   lengthPrecision: Precision = "u32"
@@ -255,7 +255,7 @@ export const codArrayOf = <const T extends CodecValue>(
   };
 };
 
-/** The items, led by their count unless the length is fixed. */
+// The items, led by their count unless the length is fixed.
 export const codFixedArrayOf = <const T extends CodecValue>(
   codec: BinaryCodec<T>,
   fixedLength: number

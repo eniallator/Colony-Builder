@@ -44,7 +44,7 @@ const keepsake =
 
 const keepsakes: Item = { type: keepsake, count: 2 };
 
-/** What putting all of the items together comes to, by type. */
+// What putting all of the items together comes to, by type.
 const tally = (...groups: Item[][]) => {
   const totals: Partial<Record<ItemType, number>> = {};
   for (const { type, count } of groups.flat()) {
@@ -53,7 +53,7 @@ const tally = (...groups: Item[][]) => {
   return totals;
 };
 
-/** What the inventories hold between them, by type. */
+// What the inventories hold between them, by type.
 const countsIn = (...inventories: Inventory[]) =>
   tally(
     inventories.flatMap(({ items }) =>

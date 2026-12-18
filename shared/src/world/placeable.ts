@@ -2,11 +2,7 @@ import { checkExhausted } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import {
-  getDataConfig,
-  type Placeable,
-  type PlacementRule,
-} from "../config/index.ts";
+import { getDataConfig, type PlacementRule } from "../config/index.ts";
 import {
   posToCornerPos,
   TILE_BOUNDS,
@@ -15,26 +11,27 @@ import {
 } from "../geometry/bounds/index.ts";
 import type { Facing } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
-import type { Inventory, ItemType } from "../item/types.ts";
+import { takeFromInventory } from "../item/inventory.ts";
+import type { Inventory, Item } from "../item/types.ts";
 import { getRecipe } from "../process/recipes.ts";
-import type { BuildingType } from "./entity/buildings.ts";
 import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
 import { createSite } from "./entity/create/site.ts";
 import type { EntityType } from "./entity/types.ts";
 import type { World } from "./index.ts";
-import type { StructureType } from "./structure/types.ts";
+import type { PlacedKind } from "./placed-kind.ts";
+import {
+  conveyorLegsBetween,
+  conveyorLengthToTiles,
+  structureBoundsOf,
+  type ConveyorLeg,
+} from "./structure/helpers.ts";
 import type { Tile } from "./terrain/types.ts";
 
-/** The kind of thing which gets placed: what an item places, or a building. */
-export type PlacedKind =
-  | {
-      domain: "entity";
-      type: Extract<Placeable, { domain: "entity" }>["type"] | BuildingType;
-    }
-  | { domain: "structure"; type: StructureType };
+type PlacedEntity = Extract<PlacedKind, { domain: "entity" }>;
+type PlacedStructure = Extract<PlacedKind, { domain: "structure" }>;
 
-/** What the player reads a kind of placed thing as. */
+// What the player reads a kind of placed thing as.
 export const placedName = ({ domain, type }: PlacedKind): string => {
   const { localisation } = getDataConfig();
   return domain === "entity"
@@ -42,32 +39,49 @@ export const placedName = ({ domain, type }: PlacedKind): string => {
     : localisation.structures[type];
 };
 
-/** What the site of `building` takes to be built, or nothing if it can't be. */
-export const materialsOf = (building: BuildingType) => {
-  const construction = getDataConfig().processing.construction.get(building);
-  return construction != null ? getRecipe(construction.recipe).inputs : [];
+// What placing a kind of thing takes.
+export interface PlacingTerms {
+  /**
+   * What has to be held, and how much of it is used up. A need of none is a
+   * tool: one must still be held, but it isn't used up. For a belt, the count
+   * is for each tile of it.
+   */
+  needs: readonly Item[];
+  // All of these must allow the spot, as well as it being free.
+  rules: readonly PlacementRule[];
+}
+
+/**
+ * What placing `kind` takes, or nothing if it can't be placed. A building is
+ * raised from its materials with a tool; the rest are made of an item.
+ */
+export const termsOf = (kind: PlacedKind): PlacingTerms | undefined => {
+  const { placing, processing } = getDataConfig();
+  const construction =
+    kind.domain === "entity"
+      ? processing.construction.get(kind.type)
+      : undefined;
+  if (construction != null) {
+    return {
+      needs: [
+        ...getRecipe(construction.recipe).inputs,
+        { type: placing.tool, count: 0 },
+      ],
+      rules: construction.rules,
+    };
+  }
+
+  const made = [...placing.placeables].find(
+    ([, placeable]) =>
+      placeable.kind.domain === kind.domain && placeable.kind.type === kind.type
+  );
+  return made != null
+    ? {
+        needs: [{ type: made[0], count: made[1].cost }],
+        rules: made[1].rules,
+      }
+    : undefined;
 };
-
-type Creator = (world: World, position: Pos, facing: Facing) => unknown;
-
-/** What puts each kind of thing into the world. */
-const creators: {
-  entity: Partial<
-    Record<Extract<Placeable, { domain: "entity" }>["type"], Creator>
-  >;
-  structure: Partial<Record<StructureType, Creator>>;
-} = {
-  entity: {
-    robot: (world, position) => createRobot(world, position),
-    pile: (world, position) => createPile(world, position),
-  },
-  structure: {},
-};
-
-const creatorOf = (kind: Placeable): Creator | undefined =>
-  kind.domain === "structure"
-    ? creators.structure[kind.type]
-    : creators.entity[kind.type];
 
 const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   switch (rule.type) {
@@ -82,7 +96,7 @@ const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   }
 };
 
-/** The types of entity which don't stop anything being placed over them. */
+// The types of entity which don't stop anything being placed over them.
 const passable = new Set<EntityType>(["player", "robot", "item"]);
 
 /**
@@ -111,17 +125,16 @@ export const placedAt = (
 };
 
 /**
- * Whether `kind` can be placed at `position`: overlapping no structure or
- * blocking entity, and with every tile under it within every one of `rules`. A
- * tile which isn't loaded is within none.
+ * Whether something of `bounds` at `centre` overlaps no structure or blocking
+ * entity, and has every tile under it within every one of `rules`. A tile
+ * which isn't loaded is within none.
  */
-const isFreeAt = (
+const isClearAt = (
   world: World,
-  kind: PlacedKind,
-  rules: readonly PlacementRule[],
-  position: Pos
+  centre: Pos,
+  bounds: Bounds,
+  rules: readonly PlacementRule[]
 ): boolean => {
-  const { position: centre, bounds } = placedAt(kind, position);
   const free = world.lookup
     .overlapping(centre, bounds)
     .every(
@@ -136,65 +149,96 @@ const isFreeAt = (
   return free && allowed;
 };
 
-/**
- * What placing `itemType` at `position` would put there, if that's allowed.
- */
-export const placeableAt = (
-  world: World,
-  itemType: ItemType,
-  position: Pos
-): Placeable | null => {
-  const placeable = getDataConfig().placing.placeables.get(itemType);
-  if (placeable == null || creatorOf(placeable) == null) return null;
+// What placing something would do, and what it takes.
+export type Placement = Pick<PlacingTerms, "needs"> &
+  (
+    | { kind: PlacedEntity; position: Pos }
+    | { kind: PlacedStructure; legs: ConveyorLeg[] }
+  );
 
-  return isFreeAt(world, placeable, placeable.rules, position)
-    ? placeable
+/**
+ * What placing `kind` would do, if that's allowed. Something placed at a point
+ * goes there; a belt runs from the tile at `start` to the tile at `end`, and
+ * takes what it needs for every tile of it.
+ */
+export const placementAt = (
+  world: World,
+  kind: PlacedKind,
+  start: Pos,
+  end: Pos = start
+): Placement | null => {
+  const terms = termsOf(kind);
+  if (terms == null) return null;
+
+  const { needs, rules } = terms;
+  if (kind.domain === "entity") {
+    const { position, bounds } = placedAt(kind, start);
+    return isClearAt(world, position, bounds, rules)
+      ? { kind, position, needs }
+      : null;
+  }
+
+  // Belts are the only structures which are laid.
+  if (kind.type !== "conveyor") return null;
+
+  const legs = conveyorLegsBetween(start, end);
+  const belts = legs.flatMap(leg => leg.belts);
+  const tiles = belts.reduce(
+    (total, { data }) => total + conveyorLengthToTiles(data.length),
+    0
+  );
+  return belts.every(({ worldPos, data }) =>
+    isClearAt(world, worldPos, structureBoundsOf("conveyor", data), rules)
+  )
+    ? {
+        kind,
+        legs,
+        needs: needs.map(({ type, count }) => ({
+          type,
+          count: count * tiles,
+        })),
+      }
     : null;
 };
 
-/** Whether a site of `building` can be put at `position`. */
-export const buildableAt = (
-  world: World,
-  building: BuildingType,
-  position: Pos
-): boolean => {
-  const construction = getDataConfig().processing.construction.get(building);
-  return (
-    construction != null &&
-    isFreeAt(
-      world,
-      { domain: "entity", type: building },
-      construction.rules,
-      position
-    )
+// Whether `items` hold what is needed: at least one, where none is used up.
+export const canAfford = (
+  items: Inventory["items"],
+  needs: readonly Item[]
+): boolean =>
+  needs.every(
+    ({ type, count }) => (items[type]?.count ?? 0) >= Math.max(count, 1)
   );
-};
-
-/** Puts what `placeable` places into the world at `position`, turned to `facing`. */
-export const place = (
-  world: World,
-  placeable: Placeable,
-  position: Pos,
-  facing: Facing
-): void => {
-  creatorOf(placeable)?.(world, placedAt(placeable, position).position, facing);
-};
 
 /**
- * Puts a site of `building` into the world at `position`, turned to `facing`.
- * The site is given what it takes out of `materials`.
+ * Puts what `placement` is of into the world, turned to `facing`, out of what
+ * `inventory` holds. The site of a building is given its materials.
  */
-export const placeBuilding = (
+export const place = (
   world: World,
-  building: BuildingType,
-  position: Pos,
+  placement: Placement,
   facing: Facing,
-  materials: Inventory
+  inventory: Inventory
 ): void => {
-  createSite(
-    world,
-    placedAt({ domain: "entity", type: building }, position).position,
-    { type: building, facing },
-    materials
-  );
+  const { needs } = placement;
+  if ("legs" in placement) {
+    for (const { type, count } of needs) {
+      takeFromInventory(inventory, type, count);
+    }
+    for (const { worldPos, data } of placement.legs.flatMap(leg => leg.belts)) {
+      world.structures.addStructureAt(worldPos, { type: "conveyor", data });
+    }
+    return;
+  }
+
+  const { kind, position } = placement;
+  if (kind.type === "robot" || kind.type === "pile") {
+    for (const { type, count } of needs) {
+      takeFromInventory(inventory, type, count);
+    }
+    (kind.type === "robot" ? createRobot : createPile)(world, position);
+    return;
+  }
+
+  createSite(world, position, { type: kind.type, facing }, inventory);
 };

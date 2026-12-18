@@ -3,12 +3,12 @@ import { addListener, toElement } from "niall-utils/ui";
 
 import { artPxOf } from "./ui-textures.ts";
 
-/** How far the caret reaches past the tooltip's box, and the space after it. */
+// How far the caret reaches past the tooltip's box, and the space after it.
 const CARET_ART_PX = 4;
 const GAP_ART_PX = 1;
-/** Half the width of the caret's outline. */
+// Half the width of the caret's outline.
 const CARET_HALF_ART_PX = 5;
-/** The least space kept between a tooltip and the edge of the window. */
+// The least space kept between a tooltip and the edge of the window.
 const EDGE_ART_PX = 4;
 
 /**

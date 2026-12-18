@@ -49,12 +49,12 @@ const otherStructure: StructureData = { type: "cactus" };
 const [itemType] = itemTypes;
 const [facing] = FACINGS;
 
-/** The sprite's pixels are scaled by this: 16px per tile is the art's own size. */
+// The sprite's pixels are scaled by this: 16px per tile is the art's own size.
 const ZOOM = 4;
 const PX_PER_TILE = 2 ** ZOOM;
-/** How far a belt lifts what rides it, in art pixels. Only belts facing `facing` lift. */
+// How far a belt lifts what rides it, in art pixels. Only belts facing `facing` lift.
 const RAISE = 4;
-/** How far a pile's slab lifts what it is making, in art pixels. */
+// How far a pile's slab lifts what it is making, in art pixels.
 const PILE_RAISE = 5;
 
 const entitySprites = ["player", "robot"].flatMap(type =>
@@ -111,7 +111,7 @@ const atlas = atlasOf(
   )
 );
 
-/** What each drawn cell was: its sprite's name, and which of its frames. */
+// What each drawn cell was: its sprite's name, and which of its frames.
 const drawn = (context: FakeContext["context"]) =>
   drawnColumns(context).map(column => ({
     name: spriteNames[Math.floor(column / FRAMES)],
@@ -157,7 +157,7 @@ describe("renderAboveGround", () => {
       );
       return { world, id };
     };
-    /** A finished carpenter, which has no facing of its own until given one. */
+    // A finished carpenter, which has no facing of its own until given one.
     const withCarpenter = () => {
       const world = new World();
       const id = world.entities.spawn({
@@ -168,11 +168,11 @@ describe("renderAboveGround", () => {
       return { world, id };
     };
 
-    /** The size on screen of the first thing drawn. */
+    // The size on screen of the first thing drawn.
     const sizeDrawn = (context: FakeContext["context"]) =>
       context.drawImage.mock.calls[0]?.slice(7);
 
-    /** A carpenter facing `dir`, and then its ports. */
+    // A carpenter facing `dir`, and then its ports.
     const carpenterFacing = (dir: (typeof FACINGS)[number]) => [
       "carpenter",
       portSpriteName("input", dir),
@@ -210,7 +210,7 @@ describe("renderAboveGround", () => {
         defaultDataConfig.processing.construction.get("carpenter") ??
         raise(new Error("A carpenter can't be built"));
 
-      /** How much is drawn of `id` once it is `progress` dismantled. */
+      // How much is drawn of `id` once it is `progress` dismantled.
       const drawsWhen = (
         world: World,
         id: EntityId,
@@ -269,7 +269,7 @@ describe("renderAboveGround", () => {
     });
   });
 
-  /** Runs the system on `world`, with the camera centred on `centre`. */
+  // Runs the system on `world`, with the camera centred on `centre`.
   const run = (
     world: World,
     centre: Pos,

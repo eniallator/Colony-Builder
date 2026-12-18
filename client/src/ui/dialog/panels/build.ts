@@ -1,12 +1,13 @@
 import {
   buildingTypes,
   getDataConfig,
-  materialsOf,
+  termsOf,
   type EntityId,
   type Inventory,
   type World,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
+import { mapFilter } from "niall-utils/functional";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { State } from "../../../state.ts";
@@ -29,15 +30,22 @@ const heldBy = (world: World, playerId: EntityId | undefined) =>
  * its site is given to raise it.
  */
 const buildableWith = (held: Inventory["items"]) => {
-  const { placing, processing } = getDataConfig();
+  const { placing } = getDataConfig();
   return (held[placing.tool]?.count ?? 0) >= 1
-    ? buildingTypes
-        .filter(type => processing.construction.has(type))
-        .map(type => tuple(type, materialsOf(type)))
+    ? mapFilter(buildingTypes, type => {
+        const terms = termsOf({ domain: "entity", type });
+        // The tool is held rather than used up, so it isn't a cost.
+        return terms != null
+          ? tuple(
+              type,
+              terms.needs.filter(({ count }) => count > 0)
+            )
+          : null;
+      })
     : [];
 };
 
-/** Every building the player can build, with what each takes. */
+// Every building the player can build, with what each takes.
 const renderBuildings = (
   world: World,
   _id: EntityId,
@@ -91,7 +99,7 @@ const renderBuildings = (
   );
 };
 
-/** Has the player pick where a clicked building goes. */
+// Has the player pick where a clicked building goes.
 const setupBuildings = (state: State): void => {
   addListener(getBuildElements().list, "click", ({ target }) => {
     const { playerId, world } = state;
@@ -108,8 +116,8 @@ const setupBuildings = (state: State): void => {
     if (building == null) return;
 
     state.picking.setValue({
-      type: "placeBuilding",
-      building,
+      type: "place",
+      kind: { domain: "entity", type: building },
       entityId: playerId,
     });
     // Out of the way, to show the world to place it in.

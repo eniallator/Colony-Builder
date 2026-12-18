@@ -59,7 +59,7 @@ export type EncodableType<E extends BinaryEncodable> =
 
 type Primitive = string | number | bigint | boolean | symbol | null | undefined;
 
-/** `T` as a single object type, which an intersection is not. */
+// `T` as a single object type, which an intersection is not.
 type Flat<T> = { [K in keyof T]: T[K] };
 
 // Tagged primitives are `primitive & object`, so they must be kept whole
@@ -141,7 +141,7 @@ export const encNumber: {
       )
     : binaryEncodable(numberGuards[type], codNumber[type]);
 
-/** UTF-8 text, led by its length in bytes. */
+// UTF-8 text, led by its length in bytes.
 export const encString = (
   lengthPrecision?: Precision
 ): BinaryEncodable<string> =>
@@ -196,7 +196,7 @@ export const encOneOf = <
 ): BinaryEncodable<T[number]> =>
   binaryEncodable(isOneOf(...values), codOneOf(values, precision));
 
-/** What the encodings in `E` encode, with the optional ones at the end optional. */
+// What the encodings in `E` encode, with the optional ones at the end optional.
 type EncodedTuple<E extends readonly BinaryEncodable[]> = E extends readonly [
   ...infer Head extends readonly BinaryEncodable[],
   infer Last extends BinaryEncodable,
@@ -279,7 +279,7 @@ export const encRecordOf = <
     codRecordOf(encKey.codec, encVal.codec)
   );
 
-/** What the encodings in `S` encode, with the optional ones optional fields. */
+// What the encodings in `S` encode, with the optional ones optional fields.
 type EncodedObject<S extends Record<string, BinaryEncodable>> = Flat<
   {
     -readonly [

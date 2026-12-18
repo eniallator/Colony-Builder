@@ -65,7 +65,7 @@ const itemWhich = (placeable: boolean): ItemType =>
   itemTypes.find(id => placeables.has(id) === placeable) ??
   raise(new Error(`No item with placeable: ${placeable}`));
 
-/** A stack of `id` big enough to place one, if it can be placed. */
+// A stack of `id` big enough to place one, if it can be placed.
 const enoughOf = (id: ItemType) =>
   stackOf(placeables.get(id)?.cost ?? smallCount);
 
@@ -169,7 +169,7 @@ describe("renderInventoryList place buttons", () => {
     raise(new Error("Nothing takes more than one to place"));
   const placeable = placeables.get(costly) ?? raise(new Error("Not placeable"));
   const { cost } = placeable;
-  const placed = placedName(placeable);
+  const placed = placedName(placeable.kind);
 
   it("says how many more are needed, until there are enough", () => {
     renderInventoryList(list, "", holding({ [costly]: stackOf(cost - 1) }));
@@ -454,7 +454,7 @@ describe("moving items between two inventories", () => {
     expect(rowIn("shown").draggable).toBe(false);
   });
 
-  /** A drag's data, which jsdom has no stand-in for. */
+  // A drag's data, which jsdom has no stand-in for.
   const dragData = () => {
     const data = new Map<string, string>();
     return {
@@ -613,7 +613,7 @@ describe("inventory dialog setup", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  /** A row of the open dialog's list, holding `id`. */
+  // A row of the open dialog's list, holding `id`.
   const listed = (id: ItemType) => {
     const list = getElement<HTMLUListElement>("ul", element);
     renderInventoryList(list, "", holding({ [id]: enoughOf(id) }));
@@ -632,8 +632,8 @@ describe("inventory dialog setup", () => {
     clickOn(getElement(".place .px-icon", listed(itemType)));
 
     expect(state.picking.value).toEqual({
-      type: "placeItem",
-      itemType,
+      type: "place",
+      kind: placeables.get(itemType)?.kind,
       entityId,
     });
     expect(element.open).toBe(false);
@@ -650,6 +650,18 @@ describe("inventory dialog setup", () => {
     state.playerId = unsafeEntityId(1);
 
     clickOn(getElement(".place .px-icon", listed(itemWhich(false))));
+
+    expect(state.picking.value).toBeNull();
+    expect(element.open).toBe(true);
+  });
+
+  it("does not place an item which has stopped being placeable", () => {
+    state.playerId = unsafeEntityId(1);
+    const row = listed(itemWhich(false));
+    // The button was enabled when the item could be placed.
+    getElement<HTMLButtonElement>(".place", row).disabled = false;
+
+    clickOn(getElement(".place .px-icon", row));
 
     expect(state.picking.value).toBeNull();
     expect(element.open).toBe(true);

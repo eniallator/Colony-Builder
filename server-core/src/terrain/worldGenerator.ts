@@ -22,13 +22,13 @@ import { biomeTile, createBiomeAt } from "./biome.ts";
 import { fbm, seededNoise } from "./noise.ts";
 import { createStoneAt } from "./stone.ts";
 
-/** A generated tile, with the biome it belongs to for later passes. */
+// A generated tile, with the biome it belongs to for later passes.
 interface TerrainCell {
   tile: Tile;
   biome: Biome;
 }
 
-/** Grows structures on a region's land, according to each tile's biome. */
+// Grows structures on a region's land, according to each tile's biome.
 const generateStructures = (
   seed: string,
   id: RegionId,
@@ -102,7 +102,7 @@ const buildWorldGenerator = (seed: string): WorldGenerator => {
   };
 };
 
-/** It is set up on first use, as it reads the config of the game it is for. */
+// It is set up on first use, as it reads the config of the game it is for.
 export const createWorldGenerator = (seed: string): WorldGenerator => {
   let generator: WorldGenerator | undefined;
   return id => (generator ??= buildWorldGenerator(seed))(id);

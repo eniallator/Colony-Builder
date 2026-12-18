@@ -16,7 +16,7 @@ export const cleanTask = (task: Task): Task => {
   return clean;
 };
 
-/** Puts `tasks` into the list at `index`, which is its end unless given. */
+// Puts `tasks` into the list at `index`, which is its end unless given.
 export const addTasks = (
   list: TaskList,
   tasks: Task[],

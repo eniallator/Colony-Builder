@@ -7,10 +7,10 @@ import {
 } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
-/** The most bytes a client may send in one message. */
+// The most bytes a client may send in one message.
 const MAX_MESSAGE_BYTES = 64 * 1024;
 
-/** The most players connected at once. */
+// The most players connected at once.
 const MAX_CONNECTIONS = 32;
 
 const game = createGame();

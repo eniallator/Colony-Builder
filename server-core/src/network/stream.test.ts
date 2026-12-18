@@ -20,7 +20,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { State } from "../state.ts";
 import { streamToPlayers } from "./stream.ts";
 
-/** A small loaded square, since streaming costs grow with its area. */
+// A small loaded square, since streaming costs grow with its area.
 const config = {
   ...defaultDataConfig,
   world: { ...defaultDataConfig.world, loadedSideLength: 4 },
@@ -36,7 +36,7 @@ const origin: Pos = [0, 0];
 // Well outside what a player at the origin has loaded.
 const faraway: Pos = [regionSideLength * (half + 2), 0];
 
-/** A world with a way to connect players to it and stream to them. */
+// A world with a way to connect players to it and stream to them.
 const setup = () => {
   const world = new World({ trackChanges: true });
   const state: State = {

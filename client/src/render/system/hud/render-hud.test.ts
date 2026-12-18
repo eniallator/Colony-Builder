@@ -50,19 +50,19 @@ type StructureTarget = Extract<ClickableTarget, { domain: "structure" }>;
 
 const CANVAS_SIZE = [100, 50] as const;
 
-/** The space between a structure and its popover. */
+// The space between a structure and its popover.
 const POPOVER_GAP = 8;
 
 // The structure the popovers are about, and another of a different type.
 const structure: StructureData = { type: "tree" };
 const otherStructure: StructureData = { type: "cactus" };
 
-/** An entity type which offers no options when clicked. */
+// An entity type which offers no options when clicked.
 const entityType =
   allEntityTypes.find(type => type === "player" || type === "item") ??
   raise(new Error("Every entity type offers options"));
 
-/** The tiles which can be gathered from, and what each is titled. */
+// The tiles which can be gathered from, and what each is titled.
 const deposits = [
   ["iron_deposit", "Iron Deposit"],
   ["copper_deposit", "Copper Deposit"],
@@ -72,7 +72,7 @@ const groundTile =
   tiles.find(tile => deposits.every(([deposit]) => deposit !== tile)) ??
   raise(new Error("Every tile can be gathered from"));
 
-/** The structure is two tiles tall and rests on its 30th pixel row (of 32). */
+// The structure is two tiles tall and rests on its 30th pixel row (of 32).
 const structureSprite = {
   mode: "variants",
   cells: [[0, 0]],
@@ -199,7 +199,7 @@ describe("renderHUD", () => {
     });
   };
 
-  /** jsdom does no layout, so every element is 0x0 unless told otherwise. */
+  // jsdom does no layout, so every element is 0x0 unless told otherwise.
   const stubPopoverSize = (width: number, height: number) => {
     sizeSpies.push(
       vi
@@ -217,12 +217,12 @@ describe("renderHUD", () => {
   const popover = () => popovers()[0] ?? raise(new Error("No popover shown"));
   const buttons = () => [...popover().querySelectorAll("button")];
 
-  /** A frame in which `clicked` was clicked. */
+  // A frame in which `clicked` was clicked.
   const click = (clicked: ClickableTarget | null, worldPos: Pos = [0, 0]) => {
     pointerDetails.setValue({ target: clicked, worldPos, clicked: true });
     run();
   };
-  /** A frame without a click, with the mouse over `worldPos`. */
+  // A frame without a click, with the mouse over `worldPos`.
   const nextFrame = (worldPos: Pos = [0, 0]) => {
     pointerDetails.setValue({ target: null, worldPos, clicked: false });
     run();

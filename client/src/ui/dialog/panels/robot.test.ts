@@ -1,7 +1,7 @@
 import {
   buildingTypes,
   defaultDataConfig,
-  itemTypes,
+  placedName,
   regionPosToId,
   TASK_MODES,
   tiles,
@@ -29,7 +29,6 @@ import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
 const [tile] = tiles;
-const { items: itemLabels } = defaultDataConfig.localisation;
 
 const drop = (x: number): Task => ({
   type: "dropInventory",
@@ -174,15 +173,24 @@ describe("describeTask", () => {
   });
 
   it("says what will be placed, and where", () => {
-    const [itemType] = itemTypes;
-
     expect(
       describeTask(new World(), {
-        type: "placeItem",
-        itemType,
+        type: "place",
+        kind: { domain: "entity", type: "robot" },
         target: [7.5, 0],
       })
-    ).toEqual(["Place", `${itemType.replaceAll("_", " ")} at 7, 0`]);
+    ).toEqual(["Place", "robot at 7, 0"]);
+  });
+
+  it("says a run of belt will be placed, and where it starts", () => {
+    expect(
+      describeTask(new World(), {
+        type: "place",
+        kind: { domain: "structure", type: "conveyor" },
+        target: [7.5, 0],
+        end: [9.5, 0],
+      })
+    ).toEqual(["Place", "conveyor at 7, 0"]);
   });
 
   it("says which building will be built, and where", () => {
@@ -190,8 +198,8 @@ describe("describeTask", () => {
 
     expect(
       describeTask(new World(), {
-        type: "placeBuilding",
-        building,
+        type: "place",
+        kind: { domain: "entity", type: building },
         target: [7.5, 0],
       })
     ).toEqual(["Build", `${building} at 7, 0`]);
@@ -277,7 +285,7 @@ describe("tasksTab render", () => {
     expect(list().textContent).toBe("No tasks");
   });
 
-  /** Renders a robot whose task list is in `mode`. */
+  // Renders a robot whose task list is in `mode`.
   const renderIn = (mode: TaskMode) => {
     const { world, id } = withRobot();
     world.entities.add(id, "taskList", {
@@ -356,15 +364,12 @@ describe("tasksTab setup", () => {
       .find(option => option.textContent === label)
       ?.click();
   };
-  /** What a robot can be told to place: anything but a pile. */
-  const forRobots = itemTypes.filter(tpe => {
-    const placeable = defaultDataConfig.placing.placeables.get(tpe);
-    return placeable != null && placeable.type !== "pile";
-  });
-  const placeableType =
-    itemTypes.find(tpe => forRobots.includes(tpe)) ??
-    raise(new Error("Robots can place nothing"));
-  const placeLabel = `Place ${itemLabels[placeableType]}`;
+  // What a robot can be told to place: anything but a pile.
+  const forRobots = [...defaultDataConfig.placing.placeables.values()]
+    .filter(({ kind }) => kind.type !== "pile")
+    .map(({ kind }) => kind);
+  const [placed = raise(new Error("Robots can place nothing"))] = forRobots;
+  const placeLabel = `Place ${placedName(placed)}`;
 
   it("offers each kind of new task, and each item but a pile's", () => {
     setup();
@@ -378,7 +383,7 @@ describe("tasksTab setup", () => {
       "Work",
     ]);
     expect(place.toSorted()).toEqual(
-      forRobots.map(tpe => `Place ${itemLabels[tpe]}`).toSorted()
+      forRobots.map(found => `Place ${placedName(found)}`).toSorted()
     );
     for (const option of options()) {
       expect(option.getAttribute("popovertargetaction")).toBe("hide");
@@ -389,7 +394,7 @@ describe("tasksTab setup", () => {
     ["Gather", { type: "gather" }],
     ["Drop inventory", { type: "dropInventory" }],
     ["Work", { type: "workProcess" }],
-    [placeLabel, { type: "placeItem", itemType: placeableType }],
+    [placeLabel, { type: "place", kind: placed }],
   ])("has the player pick a target for %s", (label, task) => {
     const send = setup();
     element.open = true;
@@ -421,7 +426,7 @@ describe("tasksTab setup", () => {
     expect(picking.value).toBeNull();
   });
 
-  /** Just enough of the data a drag carries, which jsdom lacks. */
+  // Just enough of the data a drag carries, which jsdom lacks.
   const dragData = () => {
     const data = new Map<string, string>();
     return {

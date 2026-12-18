@@ -11,7 +11,7 @@ import {
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
-/** Does `action` to the process of `processor`, if it can be done. */
+// Does `action` to the process of `processor`, if it can be done.
 export const handleProcessAction = (
   world: World,
   processor: EntityId,

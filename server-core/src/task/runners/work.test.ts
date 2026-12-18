@@ -74,7 +74,7 @@ beforeEach(() => {
 
 const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
 
-/** A processor holding `process`, and a worker beside it, at `from`. */
+// A processor holding `process`, and a worker beside it, at `from`.
 const scene = (
   process: Components["process"],
   {

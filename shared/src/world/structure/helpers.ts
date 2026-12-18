@@ -10,7 +10,7 @@ import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
 export const conveyorLengthToTiles = (length: number): number =>
   length / getDataConfig().world.subTileSideLength;
 
-/** The centre of a belt's first tile. */
+// The centre of a belt's first tile.
 export const conveyorHead = (
   position: Pos,
   { facing, length }: ConveyorData
@@ -21,7 +21,7 @@ export const conveyorHead = (
     vector.add(position)
   );
 
-/** The part of a belt between two distances, in tiles, along it from `head`. */
+// The part of a belt between two distances, in tiles, along it from `head`.
 export const conveyorSpan = (
   head: Pos,
   facing: Facing,
@@ -83,4 +83,52 @@ export const splitConveyor = (
     worldPos: vector.with(pos, axis, start + length / 2),
     data: { facing, length: Math.round(length * subTileSideLength) },
   }));
+};
+
+// The belts of one straight stretch of a run.
+export interface ConveyorLeg {
+  facing: Facing;
+  // The centre of its first tile.
+  head: Pos;
+  // What it is made of, as the region edges cut it.
+  belts: { worldPos: Pos; data: ConveyorData }[];
+}
+
+const legOf = (head: Pos, facing: Facing, tiles: number): ConveyorLeg => ({
+  facing,
+  head,
+  belts: splitConveyor(
+    pipe(
+      facingToVec[facing],
+      vector.multiply((tiles - 1) / 2),
+      vector.add(head)
+    ),
+    facing,
+    tiles
+  ),
+});
+
+/**
+ * The stretches of belt which run from the tile at `start` to the tile at
+ * `end`: along first, then up or down. A run which stays in one line is one
+ * stretch, and a single tile faces right.
+ */
+export const conveyorLegsBetween = (start: Pos, end: Pos): ConveyorLeg[] => {
+  const centreOf = (point: Pos): Pos =>
+    pipe(point, vector.floor, vector.add(0.5));
+  const head = centreOf(start);
+  const [dx, dy] = vector.sub(centreOf(end), head);
+  const across = Math.abs(dx);
+  const down = Math.abs(dy);
+
+  // The stretch along stops short of the tile the one up or down starts on.
+  const horizontal =
+    across > 0 || down === 0
+      ? [legOf(head, dx < 0 ? "left" : "right", down > 0 ? across : across + 1)]
+      : [];
+  const vertical =
+    down > 0
+      ? [legOf(vector.add(head, [dx, 0]), dy < 0 ? "up" : "down", down + 1)]
+      : [];
+  return [...horizontal, ...vertical];
 };

@@ -23,13 +23,13 @@ import { patternFor, usesTextures } from "../../sprites/sprite.ts";
 
 const FOG = "fog";
 
-/** The veils are `fog_veil_1` (the thickest) up to the thinnest. */
+// The veils are `fog_veil_1` (the thickest) up to the thinnest.
 const veilsFrom = (atlas: Atlas, step = 1): AtlasSprite[] => {
   const veil = atlas.sprites.get(`${FOG}_veil_${step}`);
   return veil == null ? [] : [veil, ...veilsFrom(atlas, step + 1)];
 };
 
-/** The tiles a Chebyshev distance of `radius` away, as `[dx, dy]` steps. */
+// The tiles a Chebyshev distance of `radius` away, as `[dx, dy]` steps.
 const ringOf = (radius: number): Pos[] => {
   const steps = typedRange(2 * radius + 1).map(i => i - radius);
   return steps.flatMap(dx =>
@@ -39,12 +39,12 @@ const ringOf = (radius: number): Pos[] => {
   );
 };
 
-/** What the atlas has of the fog, found once for each atlas. */
+// What the atlas has of the fog, found once for each atlas.
 interface Kit {
   fog: AtlasSprite | undefined;
-  /** The veils, from the thinnest to the thickest. */
+  // The veils, from the thinnest to the thickest.
   veils: AtlasSprite[];
-  /** The tiles to look at to see how near unloaded ground is: by distance. */
+  // The tiles to look at to see how near unloaded ground is: by distance.
   rings: Pos[][];
 }
 
@@ -64,7 +64,7 @@ const kitOf = (atlas: Atlas): Kit => {
   return created;
 };
 
-/** A sprite's texture, repeating, `scale` times its size and anchored at the origin. */
+// A sprite's texture, repeating, `scale` times its size and anchored at the origin.
 const textureOf = (
   ctx: CanvasRenderingContext2D,
   sprite: AtlasSprite,
@@ -108,20 +108,20 @@ export const renderFogBackdrop: ClientSystem = ({ canvas, camera }) => {
   );
 };
 
-/** The fog over the ground beside what isn't loaded, for each such region. */
+// The fog over the ground beside what isn't loaded, for each such region.
 interface EdgeFog {
-  /** The region's tile at its top left, and how many tiles along its side. */
+  // The region's tile at its top left, and how many tiles along its side.
   corner: Pos;
   side: number;
-  /** One path of tiles, in tile units, for each veil: the thinnest first. */
+  // One path of tiles, in tile units, for each veil: the thinnest first.
   paths: Path2D[];
 }
 
 interface FogState {
-  /** The regions that were loaded last frame, to tell what has changed. */
+  // The regions that were loaded last frame, to tell what has changed.
   regions: Set<RegionId>;
   edges: Map<RegionId, EdgeFog>;
-  /** The fog the view starts under, which clears from its middle outwards. */
+  // The fog the view starts under, which clears from its middle outwards.
   intro: { startedAt?: number; isDone: boolean };
 }
 

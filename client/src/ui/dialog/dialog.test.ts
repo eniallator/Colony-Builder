@@ -70,7 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-/** The tabs of the elements matching `selector` which `include` accepts. */
+// The tabs of the elements matching `selector` which `include` accepts.
 const tabsWhere = (selector: string, include: (part: HTMLElement) => boolean) =>
   [...element.querySelectorAll<HTMLElement>(selector)]
     .filter(include)
@@ -185,7 +185,7 @@ describe("updateTabs", () => {
   const world = new World();
   const ids = fake.second.tabs.map(({ id }) => id);
 
-  /** Opens the dialog, with its tabs ready to be switched between. */
+  // Opens the dialog, with its tabs ready to be switched between.
   const open = () => {
     const state = createSystemArgs();
     setupDialog(state);

@@ -1,14 +1,15 @@
 import {
   buildingTypes,
   defaultDataConfig,
-  materialsOf,
+  setDataConfig,
+  termsOf,
   unsafeEntityId,
   World,
   type Inventory,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Picking } from "../../../input/picking.ts";
 import type { State } from "../../../state.ts";
@@ -29,7 +30,10 @@ const { items: itemLabels, entities: entityLabels } =
 const { tool } = defaultDataConfig.placing;
 // The first building is the first row, and what it takes the chips.
 const [building] = buildingTypes;
-const materials = materialsOf(building);
+// The tool is held rather than used up, so it is no material.
+const materials = (
+  termsOf({ domain: "entity", type: building })?.needs ?? []
+).filter(({ count }) => count > 0);
 const [firstMaterial = raise(new Error("Building takes nothing"))] = materials;
 
 let element: HTMLDialogElement;
@@ -40,6 +44,10 @@ beforeEach(() => {
   vi.mocked(paintItemIcon).mockClear();
 });
 
+afterEach(() => {
+  setDataConfig(defaultDataConfig);
+});
+
 const list = () => getElement("section[data-tab=build] ul", element);
 const rows = () => [...list().querySelectorAll<HTMLElement>("li[data-key]")];
 const row = () => rows()[0] ?? raise(new Error("No row"));
@@ -47,16 +55,16 @@ const tab = () => getElement('[role="tab"][data-tab="build"]', element);
 const text = (el: Element) => el.textContent.replaceAll(/\s+/g, " ").trim();
 const chip = (type: string) => getElement(`.chip[data-item="${type}"]`, row());
 
-/** The tool which builds, and nothing else. */
+// The tool which builds, and nothing else.
 const tools = (): Inventory["items"] => ({ [tool]: { count: 1 } });
 
-/** The tool, and everything the site of the first building takes. */
+// The tool, and everything the site of the first building takes.
 const stocked = (): Inventory["items"] => ({
   ...tools(),
   ...Object.fromEntries(materials.map(({ type, count }) => [type, { count }])),
 });
 
-/** A player holding `held`, which the tab shows. */
+// A player holding `held`, which the tab shows.
 const shownTo = (held: Inventory["items"]) => {
   const world = new World();
   const playerId = world.entities.spawn({ inventory: { items: held } });
@@ -155,6 +163,17 @@ describe("buildTab render", () => {
     }
   });
 
+  it("leaves out what can't be built", () => {
+    setDataConfig({
+      ...defaultDataConfig,
+      processing: { ...defaultDataConfig.processing, construction: new Map() },
+    });
+
+    shownTo(tools());
+
+    expect(text(list())).toBe("Nothing to build");
+  });
+
   it("says when nothing can be built, leaving the tab bare", () => {
     shownTo({});
 
@@ -172,7 +191,7 @@ describe("buildTab render", () => {
 describe("buildTab setup", () => {
   let picking: Stateful<Picking | null>;
 
-  /** Sets the tab up for a player, who is shown what `held` lets be built. */
+  // Sets the tab up for a player, who is shown what `held` lets be built.
   const setup = (held: Inventory["items"], known = true) => {
     const { world, playerId } = shownTo(held);
     picking = createStateful<Picking | null>(null);
@@ -196,8 +215,8 @@ describe("buildTab setup", () => {
     click(getElement(".made", row()));
 
     expect(picking.value).toEqual({
-      type: "placeBuilding",
-      building,
+      type: "place",
+      kind: { domain: "entity", type: building },
       entityId: playerId,
     });
     expect(element.open).toBe(false);

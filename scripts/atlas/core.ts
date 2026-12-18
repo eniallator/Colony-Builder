@@ -8,19 +8,19 @@ import { idxToPos, posToIdx, type Pos } from "../../shared/src/geometry/pos.ts";
 
 export const TILE = 16;
 
-/** A 16-wide RGBA pixel buffer, a whole number of tiles tall. */
+// A 16-wide RGBA pixel buffer, a whole number of tiles tall.
 export type Pixels = Uint8Array;
-/** A pixel to paint, with its `#rrggbb` colour. */
+// A pixel to paint, with its `#rrggbb` colour.
 export type Dot = readonly [at: Pos, colour: string];
-/** The `#rrggbb` colour of each character of an ASCII drawing. */
+// The `#rrggbb` colour of each character of an ASCII drawing.
 export type Legend = Readonly<Record<string, string>>;
 export type Rng = () => number;
-/** Where a pixel of a tile moves to. */
+// Where a pixel of a tile moves to.
 export type Mapping = (pos: Pos) => Pos;
-/** Paints one pixel of a buffer. */
+// Paints one pixel of a buffer.
 export type Plot = (s: Pixels, pos: Pos, colour: string) => void;
 
-/** The steps to the four pixels sharing an edge with one. */
+// The steps to the four pixels sharing an edge with one.
 export const NEIGHBOURS: readonly Pos[] = [
   [1, 0],
   [-1, 0],
@@ -28,14 +28,14 @@ export const NEIGHBOURS: readonly Pos[] = [
   [0, -1],
 ];
 
-/** The channel value at `index` of a pixel buffer, 0 past its end. */
+// The channel value at `index` of a pixel buffer, 0 past its end.
 export const byteAt = (s: Pixels, index: number): number => s[index] ?? 0;
 
-/** Where the pixel at `pos` starts in a buffer `width` pixels across. */
+// Where the pixel at `pos` starts in a buffer `width` pixels across.
 export const pixelAt = (pos: Pos, width = TILE): number =>
   posToIdx(pos, width) * 4;
 
-/** How many tiles tall a sprite buffer `cols` tiles wide is. */
+// How many tiles tall a sprite buffer `cols` tiles wide is.
 export const tilesTall = (s: Pixels, cols = 1): number =>
   s.length / (TILE * TILE * cols * 4);
 
@@ -44,7 +44,7 @@ export const hex = (h: string): [r: number, g: number, b: number] => {
   return [channel(1), channel(3), channel(5)];
 };
 
-/** FNV-1a. Seeds are derived from sprite names so new sprites never collide. */
+// FNV-1a. Seeds are derived from sprite names so new sprites never collide.
 export const hash = (str: string): number => {
   let h = 0x811c9dc5;
   for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
@@ -60,7 +60,7 @@ export const mulberry32 =
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-/** A transparent sprite buffer `tall` tiles high (taller than 1 for structures). */
+// A transparent sprite buffer `tall` tiles high (taller than 1 for structures).
 export const blank = (tall = 1): Pixels =>
   new Uint8Array(TILE * TILE * tall * 4);
 
@@ -68,7 +68,7 @@ export const put = (s: Pixels, pos: Pos, colour: string, alpha = 255): void => {
   if (!vector.inBounds(pos, [TILE, TILE * tilesTall(s)], 0)) return;
   s.set([...hex(colour), alpha], pixelAt(pos));
 };
-/** Like `put`, but wraps around the edges so terrain stays tileable. */
+// Like `put`, but wraps around the edges so terrain stays tileable.
 export const putWrap: Plot = (s, pos, colour) => {
   put(s, pipe(pos, vector.positiveMod(TILE)), colour);
 };
@@ -108,7 +108,7 @@ export const fromAscii = (rows: readonly string[], legend: Legend): Pixels => {
   return s;
 };
 
-/** Rounded box with a 1px outline and simple top-left lighting. */
+// Rounded box with a 1px outline and simple top-left lighting.
 export const roundBox = (
   s: Pixels,
   pos: Pos,
@@ -139,7 +139,7 @@ export const roundBox = (
   }
 };
 
-/** Maps each source pixel to a destination pixel. */
+// Maps each source pixel to a destination pixel.
 export const remap = (s: Pixels, mapping: Mapping): Pixels => {
   const out = blank();
   for (let i = 0; i < TILE * TILE; i++) {
@@ -150,7 +150,7 @@ export const remap = (s: Pixels, mapping: Mapping): Pixels => {
   return out;
 };
 
-/** `pos` mirrored across the tile, for something `width` pixels wide. */
+// `pos` mirrored across the tile, for something `width` pixels wide.
 export const mirrorX = (pos: Pos, width = 1): Pos =>
   pipe(pos, vector.multiply([-1, 1]), vector.add([TILE - width, 0]));
 

@@ -22,9 +22,9 @@ import { directional, still, type Sprite } from "./define.ts";
 
 const SIDE = 2 * TILE;
 
-/** Dark, middle and light. */
+// Dark, middle and light.
 type Ramp = readonly [lo: string, fill: string, hi: string];
-/** Whether a shape covers a pixel. */
+// Whether a shape covers a pixel.
 type Mask = (pos: Pos) => boolean;
 
 const rect = (s: Pixels, pos: Pos, size: Pos, colour: string): void => {
@@ -35,7 +35,7 @@ const rect = (s: Pixels, pos: Pos, size: Pos, colour: string): void => {
   }
 };
 
-/** Draws rows of characters, painting those found in `legend`. */
+// Draws rows of characters, painting those found in `legend`.
 const stamp = (
   s: Pixels,
   pos: Pos,
@@ -59,7 +59,7 @@ const box =
   at =>
     vector.inBounds(at, size, pos);
 
-/** A box with its corners left out. */
+// A box with its corners left out.
 const rounded = (pos: Pos, size: Pos): Mask => {
   const [left, top] = pos;
   const [right, bottom] = vector.add(pos, vector.sub(size, 1));
@@ -74,7 +74,7 @@ const rounded = (pos: Pos, size: Pos): Mask => {
 const isEdge = (inside: Mask, at: Pos): boolean =>
   inside(at) && !NEIGHBOURS.every(step => inside(vector.add(at, step)));
 
-/** An outlined shape, lit from the top left. */
+// An outlined shape, lit from the top left.
 const shape = (s: Pixels, inside: Mask, [lo, fill, hi]: Ramp): void => {
   const edge = (at: Pos) => isEdge(inside, at);
   eachPixel(at => {
@@ -90,12 +90,12 @@ const shape = (s: Pixels, inside: Mask, [lo, fill, hi]: Ramp): void => {
   });
 };
 
-/** An outlined block, lit from the top left, with its corners left out. */
+// An outlined block, lit from the top left, with its corners left out.
 const block = (s: Pixels, pos: Pos, size: Pos, ramp: Ramp): void => {
   shape(s, rounded(pos, size), ramp);
 };
 
-/** A block with sharp corners. */
+// A block with sharp corners.
 const slab = (s: Pixels, pos: Pos, size: Pos, ramp: Ramp): void => {
   shape(s, box(pos, size), ramp);
 };
@@ -105,20 +105,20 @@ const WOOD: Ramp = [barkDark, bark, barkLight];
 const SAWN: Ramp = [ring, skin, skin];
 const [ironLo, iron, ironHi] = PALETTE.ore;
 
-/** A workshop's look at one level of upgrade. */
+// A workshop's look at one level of upgrade.
 interface Tier {
-  /** The floor every building of the tier stands on. */
+  // The floor every building of the tier stands on.
   floor: (s: Pixels) => void;
-  /** What its ports' hoods are made of. */
+  // What its ports' hoods are made of.
   hood: Ramp;
-  /** The colour of the ties round its hoods, if they have any. */
+  // The colour of the ties round its hoods, if they have any.
   lashing?: string;
 }
 
 // How far a port reaches in: a belt beam's width.
 const PORT_DEPTH = 4;
 
-/** Where a box of a tile facing right is as it faces `facing`. */
+// Where a box of a tile facing right is as it faces `facing`.
 const turnedBox = (
   facing: Facing,
   pos: Pos,
@@ -166,13 +166,13 @@ const saw = (s: Pixels, pos: Pos): void => {
   for (const x of [5, 7, 9]) rect(s, at(x, 4), [1, 1], PALETTE.outline);
 };
 
-/** The mallet which founded the workshop: its head across a handle. */
+// The mallet which founded the workshop: its head across a handle.
 const mallet = (s: Pixels, pos: Pos): void => {
   block(s, vector.add(pos, [2, 3]), [3, 7], WOOD);
   block(s, pos, [7, 5], [barkDark, barkLight, ring]);
 };
 
-/** A log waiting to be cut, showing the rings of its end. */
+// A log waiting to be cut, showing the rings of its end.
 const logEnd = (s: Pixels, pos: Pos): void => {
   block(s, pos, [7, 7], WOOD);
   block(s, vector.add(pos, 1), [5, 4], SAWN);
@@ -215,7 +215,7 @@ const woodCarpenter = (s: Pixels): void => {
   logEnd(s, [21, 21]);
 };
 
-/** A large piece of gravel, chipped off the corner `chip` points to. */
+// A large piece of gravel, chipped off the corner `chip` points to.
 interface Cobble {
   pos: Pos;
   size: Pos;
@@ -263,7 +263,7 @@ const cobble = ({ pos, size, chip }: Cobble): Mask => {
   };
 };
 
-/** The bed of grout, a little in from the edge with its corners eased. */
+// The bed of grout, a little in from the edge with its corners eased.
 const inBed: Mask = ([x, y]) => {
   const margin = 1;
   const far = SIDE - 1 - margin;
@@ -316,7 +316,7 @@ const stoneCarpenter = (s: Pixels): void => {
   logEnd(s, [19, 21]);
 };
 
-/** A circular saw blade. */
+// A circular saw blade.
 const BLADE = [
   "....oo.o....",
   "..o.ohohoo..",
@@ -332,7 +332,7 @@ const BLADE = [
   "....o.oo....",
 ];
 
-/** A cog. */
+// A cog.
 const GEAR = [
   "....oo....",
   ".oo.ohoooo",
@@ -374,7 +374,7 @@ const steelCarpenter = (s: Pixels): void => {
 const TWINE: Ramp = PALETTE.twine;
 const { linen: LINEN, linenDark: LINEN_DARK } = PALETTE;
 
-/** Cloth, woven in a checker, with a darker edge along its top. */
+// Cloth, woven in a checker, with a darker edge along its top.
 const weave = (s: Pixels, pos: Pos, size: Pos, [lo, fill, hi]: Ramp): void => {
   const [width, height] = size;
   rect(s, pos, size, fill);
@@ -424,7 +424,7 @@ const steelLoom = (s: Pixels): void => {
   slab(s, [5, 23], [10, 4], LINEN);
 };
 
-/** A building on `tier`'s floor, with `props` standing on it. */
+// A building on `tier`'s floor, with `props` standing on it.
 const workshop = (tier: Tier, props: (s: Pixels) => void): Pixels => {
   const s = new Uint8Array(SIDE * SIDE * 4);
   tier.floor(s);
@@ -432,7 +432,7 @@ const workshop = (tier: Tier, props: (s: Pixels) => void): Pixels => {
   return s;
 };
 
-/** A tier's ports in and out, named with `prefix`. */
+// A tier's ports in and out, named with `prefix`.
 const ports = (prefix: string, tier: Tier): Sprite[] => {
   // Each stands on the bottom edge of its tile.
   const meta = { ground: TILE };

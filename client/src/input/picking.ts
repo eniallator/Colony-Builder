@@ -1,14 +1,16 @@
 import {
-  buildableAt,
   canWork,
   getDataConfig,
+  isBuilding,
   isWorkable,
-  placeableAt,
   placedName,
-  type BuildingType,
+  placementAt,
   type EntityId,
   type Facing,
-  type ItemType,
+  type PlacedKind,
+  type Pos,
+  type StructureRef,
+  type StructureType,
   type Task,
   type World,
 } from "@colony-builder/shared";
@@ -16,26 +18,44 @@ import { checkExhausted } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 
 import type { PointerDetails } from "./clickable.ts";
+import { snappedRunEnd } from "./conveyor-snap.ts";
 
-/** A kind of task whose target is picked in the world. */
+// A kind of task whose target is picked in the world.
 export type PickedTask =
   | { type: "gather" }
   | { type: "dropInventory" }
-  | { type: "placeItem"; itemType: ItemType; facing?: Facing }
-  | { type: "placeBuilding"; building: BuildingType; facing?: Facing }
+  // A structure is laid as a run, picked in two goes: where it starts is set
+  // first, then where it ends.
+  | { type: "place"; kind: PlacedKind; facing?: Facing; start?: Pos }
   | { type: "workProcess" };
 
-/** What the player is picking a target for, and whose task list it will join. */
+// What the player is picking a target for, and whose task list it will join.
 export type Picking = PickedTask & { entityId: EntityId };
 
-/** What can be gathered at the pointer, and the task which would gather it. */
+// What can be gathered at the pointer, and the task which would gather it.
 export const gatherableAt = (
   { target, worldPos }: PointerDetails,
   world: World
 ): { title: string; task: Task } | null => {
   const { drops, localisation } = getDataConfig();
+  const ofStructure = ({
+    type,
+    regionId,
+    subTileId,
+  }: StructureRef & { type: StructureType }) =>
+    drops.structures.has(type)
+      ? {
+          title: localisation.structures[type],
+          task: { type: "gatherStructure", regionId, subTileId } as const,
+        }
+      : null;
+
   if (target == null) {
     if (worldPos == null) return null;
+    // Belts are never the target, as what stands on them is drawn after them.
+    const belt = world.structures.structureAt(worldPos, "conveyor");
+    if (belt != null) return ofStructure(belt);
+
     const tile = world.terrain.optTileAt(worldPos);
     return tile != null && drops.tiles.has(tile)
       ? {
@@ -54,22 +74,29 @@ export const gatherableAt = (
           }
         : null;
 
-    case "structure": {
-      const { type, regionId, subTileId } = target;
-      return drops.structures.has(type)
-        ? {
-            title: localisation.structures[type],
-            task: { type: "gatherStructure", regionId, subTileId },
-          }
-        : null;
-    }
+    case "structure":
+      return ofStructure(target);
 
     default:
       return checkExhausted(target);
   }
 };
 
-/** The task made by picking what's at the pointer, or null if that won't do. */
+// Where the pointer puts what is being placed: a run has its start picked
+// first, and then its end, which snap to what they can join.
+export const placingSpot = (
+  { kind, start }: Extract<Picking, { type: "place" }>,
+  worldPos: Pos,
+  world: World
+): { target: Pos; end: Pos | undefined } => {
+  if (kind.domain !== "structure") return { target: worldPos, end: undefined };
+
+  return start == null
+    ? { target: snappedRunEnd(world, worldPos, "start"), end: undefined }
+    : { target: start, end: snappedRunEnd(world, worldPos, "end") };
+};
+
+// The task made by picking what's at the pointer, or null if that won't do.
 export const pickedTask = (
   picking: Picking,
   details: PointerDetails,
@@ -91,17 +118,15 @@ export const pickedTask = (
         ? { type: "dropInventory", target: vector.floor(worldPos) }
         : null;
 
-    case "placeItem": {
-      const { itemType, facing } = picking;
-      return worldPos != null && placeableAt(world, itemType, worldPos) != null
-        ? { type: "placeItem", itemType, target: worldPos, facing }
-        : null;
-    }
+    case "place": {
+      const { kind, facing, start } = picking;
+      if (worldPos == null) return null;
 
-    case "placeBuilding": {
-      const { building, facing } = picking;
-      return worldPos != null && buildableAt(world, building, worldPos)
-        ? { type: "placeBuilding", building, target: worldPos, facing }
+      const { target, end } = placingSpot(picking, worldPos, world);
+      // A run which hasn't been started can only be started, not sent.
+      const ready = kind.domain === "entity" || start != null;
+      return ready && placementAt(world, kind, target, end) != null
+        ? { type: "place", kind, target, end, facing }
         : null;
     }
 
@@ -119,7 +144,7 @@ export const pickedTask = (
   }
 };
 
-/** Says what is being picked. */
+// Says what is being picked.
 export const describePicking = (picked: PickedTask): string => {
   switch (picked.type) {
     case "gather":
@@ -128,19 +153,18 @@ export const describePicking = (picked: PickedTask): string => {
     case "dropInventory":
       return "Picking where to drop";
 
-    case "placeItem": {
-      const { itemType } = picked;
-      const { placing, localisation } = getDataConfig();
-      const placeable = placing.placeables.get(itemType);
-      // What goes down is named for what it becomes, not for the item.
-      return `Placing ${
-        placeable != null ? placedName(placeable) : localisation.items[itemType]
-      }`;
-    }
+    case "place": {
+      const { kind, start } = picked;
+      const name = placedName(kind);
+      if (kind.domain === "structure") {
+        return `Placing ${name}: click where it ${start == null ? "starts" : "ends"}`;
+      }
 
-    // A building can be turned before it is put down.
-    case "placeBuilding":
-      return `Placing ${getDataConfig().localisation.entities[picked.building]}: R turns it`;
+      // A building can be turned before it is put down.
+      return isBuilding(kind.type)
+        ? `Placing ${name}: R turns it`
+        : `Placing ${name}`;
+    }
 
     case "workProcess":
       return "Picking what to work";

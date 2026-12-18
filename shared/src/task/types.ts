@@ -19,10 +19,10 @@ import {
   type EncodableWritableType,
 } from "../encoding/index.ts";
 import { encFacing } from "../geometry/facing.ts";
-import { encItem, encItemType } from "../item/types.ts";
+import { encItem } from "../item/types.ts";
 import { encProcessAction } from "../process/types.ts";
-import { encBuildingType } from "../world/entity/buildings.ts";
 import { encEntityId } from "../world/entity/id.ts";
+import { encPlacedKind } from "../world/placed-kind.ts";
 import { structureRefShape } from "../world/structure/types.ts";
 
 const encEndsAt = encOptional(
@@ -56,9 +56,9 @@ export type GatherStructure = EncodableWritableType<typeof encGatherStructure>;
 
 export const encDropInventory = encObjectOf({
   type: encExact("dropInventory"),
-  /** Left out, it drops wherever the entity is. */
+  // Left out, it drops wherever the entity is.
   target: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
-  /** Up to the count of each. Everything, if left out. */
+  // Up to the count of each. Everything, if left out.
   items: encOptional(encArrayOf(encItem)),
 });
 export type DropInventory = EncodableWritableType<typeof encDropInventory>;
@@ -66,43 +66,35 @@ export type DropInventory = EncodableWritableType<typeof encDropInventory>;
 export const encTransferInventory = encObjectOf({
   type: encExact("transferInventory"),
   targetId: encEntityId,
-  /** Whether items go to the target, or come from it. */
+  // Whether items go to the target, or come from it.
   direction: encOneOf(["give", "take"]),
-  /** Up to the count of each. Everything, if left out. */
+  // Up to the count of each. Everything, if left out.
   items: encOptional(encArrayOf(encItem)),
 });
 export type TransferInventory = EncodableWritableType<
   typeof encTransferInventory
 >;
 
-export const encPlaceItem = encObjectOf({
-  type: encExact("placeItem"),
-  itemType: encItemType,
-  target: encTupleOf(encNumber("f64"), encNumber("f64")),
-  /** Which way what is placed turns: to the right, if left out. */
-  facing: encOptional(encFacing),
-});
-export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
-
 /**
- * Puts a site of a building where it is asked for, out of the materials the
- * entity holds. The entity must hold the item which is the tool for building,
- * which is not used up.
+ * Puts something into the world, out of what the entity holds. A building is
+ * placed as a site, given its materials.
  */
-export const encPlaceBuilding = encObjectOf({
-  type: encExact("placeBuilding"),
-  building: encBuildingType,
+export const encPlace = encObjectOf({
+  type: encExact("place"),
+  kind: encPlacedKind,
   target: encTupleOf(encNumber("f64"), encNumber("f64")),
-  /** Which way it turns: to the right, if left out. */
+  // Where a run of belt ends: where it starts, if left out.
+  end: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
+  // Which way what is placed turns: to the right, if left out.
   facing: encOptional(encFacing),
 });
-export type PlaceBuilding = EncodableWritableType<typeof encPlaceBuilding>;
+export type Place = EncodableWritableType<typeof encPlace>;
 
 // Adds its work to the process on a processor.
 export const encWorkProcess = encObjectOf({
   type: encExact("workProcess"),
   processor: encEntityId,
-  /** Done to the process once the worker is there, before it starts work. */
+  // Done to the process once the worker is there, before it starts work.
   action: encOptional(encProcessAction),
 });
 export type WorkProcess = EncodableWritableType<typeof encWorkProcess>;
@@ -113,8 +105,7 @@ export const encTask = encUnionOf(
   encGatherStructure,
   encDropInventory,
   encTransferInventory,
-  encPlaceItem,
-  encPlaceBuilding,
+  encPlace,
   encWorkProcess
 );
 export type Task = EncodableWritableType<typeof encTask>;
@@ -128,7 +119,7 @@ export type TaskMode = (typeof TASK_MODES)[number];
 
 export const encTaskMode = encOneOf(TASK_MODES);
 
-/** Something a player can do to the task list of an entity. */
+// Something a player can do to the task list of an entity.
 export const encTaskAction = encUnionOf(
   // Puts tasks in the list, at its end if `index` is left out.
   encObjectOf({

@@ -13,7 +13,7 @@ import { still } from "./define.ts";
 // of whatever casts the shadow, so half the shadow shows below it.
 const CENTRE_ROW = 13.5;
 
-/** Soft ellipse of half-width and half-height `radii`. */
+// Soft ellipse of half-width and half-height `radii`.
 const ellipse = (radii: Pos) => {
   const s = blank();
   for (let i = 0; i < TILE ** 2; i++) {
@@ -28,7 +28,7 @@ const ellipse = (radii: Pos) => {
   return s;
 };
 
-/** Soft contact shadow sprite. */
+// Soft contact shadow sprite.
 const shadow = (name: string, radii: Pos) =>
   // Its ground line is the middle of the ellipse, not its lowest pixel.
   still(name, ellipse(radii), { ground: CENTRE_ROW + 0.5 });

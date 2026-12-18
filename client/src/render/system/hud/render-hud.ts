@@ -32,12 +32,12 @@ import { spriteRect } from "../painter.ts";
 import { hidePickingHud, renderPickingHud } from "./picking-hud.ts";
 
 interface Shown {
-  /** The click this popover belongs to. */
+  // The click this popover belongs to.
   details: PointerDetails;
   popover: HTMLElement;
 }
 
-/** The popover on screen, if any. At most one exists at a time. */
+// The popover on screen, if any. At most one exists at a time.
 let shown: Shown | null = null;
 
 const dismiss = () => {
@@ -60,7 +60,7 @@ const listenForDismissal = memoize(() => {
   });
 });
 
-/** Where `target` stands in the world, if it is still there. */
+// Where `target` stands in the world, if it is still there.
 export const footPosOf = (
   world: World,
   target: ClickableTarget
@@ -232,7 +232,7 @@ const entityRunFor = (
   );
 };
 
-/** What a click does: offers options, acts straight away, or nothing. */
+// What a click does: offers options, acts straight away, or nothing.
 const runFor = (
   details: PointerDetails,
   world: World,
@@ -252,7 +252,7 @@ const runFor = (
     : null;
 };
 
-/** Acts on what was clicked, showing a popover where there are options. */
+// Acts on what was clicked, showing a popover where there are options.
 const renderClickHud = ({
   canvas,
   camera,

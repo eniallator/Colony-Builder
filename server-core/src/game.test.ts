@@ -39,7 +39,7 @@ beforeEach(() => {
   for (const system of serverSystems) vi.mocked(system).mockReset();
 });
 
-/** A connection which decodes whatever it is sent. */
+// A connection which decodes whatever it is sent.
 const connection = () => {
   const received: ServerMessage[] = [];
   const send: ConnectionSend = bytes => {
@@ -56,7 +56,7 @@ const playerIdOf = (received: ServerMessage[]) => {
   return init?.type === "init" ? init.id : raise(new Error("No init"));
 };
 
-/** The state which the game passes to streaming, as of the last tick. */
+// The state which the game passes to streaming, as of the last tick.
 const stateOf = (): State =>
   vi.mocked(streamToPlayers).mock.lastCall?.[0] ??
   raise(new Error("Nothing was streamed"));
@@ -268,7 +268,7 @@ describe("createGame", () => {
       const [changedRegion] = worldPosToRegionIds([...changedAt]);
       const untouched = regionPosToId(unsafeRegionPos([5, 5]));
 
-      /** A player who has been sent both regions, as of the first tick. */
+      // A player who has been sent both regions, as of the first tick.
       const sent = () => {
         const game = createGame(flatGenerator);
         const { send } = connection();

@@ -290,7 +290,7 @@ describe("conveyorMovementSystem with one thing in front of another", () => {
     conveyorMovementSystem({ world, time: timeStep(dt) });
   };
 
-  /** A belt which ends at x = 4, with something stopped just past it. */
+  // A belt which ends at x = 4, with something stopped just past it.
   const blockedEnd = () => {
     const world = new World();
     addBelt(

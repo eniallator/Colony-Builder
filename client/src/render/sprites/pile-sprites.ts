@@ -1,10 +1,10 @@
 import type { EntityType, Pos } from "@colony-builder/shared";
 import { vector } from "vectyped/functional";
 
-/** The sprite a pile draws as. It never shows what it holds. */
+// The sprite a pile draws as. It never shows what it holds.
 export const PILE_SPRITE = "pile";
 
-/** How many tiles wide a pile's flat square is, zoomed out. */
+// How many tiles wide a pile's flat square is, zoomed out.
 const FLAT_PILE_TILES = 0.5;
 
 /**

@@ -29,7 +29,7 @@ const mix = (value: number): number => {
 export const variantIndex = ([x, y]: Pos, count: number): number =>
   count <= 1 ? 0 : mix(Math.imul(x, 0x9e3779b1) ^ mix(y)) % count;
 
-/** Splits `[from, to)` into runs of consecutive equal values: `[value, start, end)`. */
+// Splits `[from, to)` into runs of consecutive equal values: `[value, start, end)`.
 export function* runsOf<T>(
   from: number,
   to: number,
@@ -52,7 +52,7 @@ export function* runsOf<T>(
 
 const patterns = new WeakMap<ImageBitmap, CanvasPattern>();
 
-/** A repeating fill pattern for a tile bitmap, created once and reused. */
+// A repeating fill pattern for a tile bitmap, created once and reused.
 export const patternFor = (
   ctx: CanvasRenderingContext2D,
   bitmap: ImageBitmap

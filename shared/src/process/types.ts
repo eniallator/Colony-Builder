@@ -12,7 +12,7 @@ import { encRecipeId } from "./recipes.ts";
 
 const encIdleProcess = encObjectOf({ type: encExact("idle") });
 
-/** The process of a processor with nothing to make. */
+// The process of a processor with nothing to make.
 export const IDLE_PROCESS: Process = { type: "idle" };
 
 const encQueuedProcess = encObjectOf({
@@ -43,7 +43,7 @@ const encActiveProcess = encObjectOf({
 });
 export type ActiveProcess = EncodableType<typeof encActiveProcess>;
 
-/** What a processor was doing before it was put to being taken apart. */
+// What a processor was doing before it was put to being taken apart.
 const encInterruptedProcess = encUnionOf(
   encIdleProcess,
   encQueuedProcess,
@@ -73,7 +73,7 @@ export const encProcess = encUnionOf(
 );
 export type Process = EncodableType<typeof encProcess>;
 
-/** Something a player can do to the process of a processor. */
+// Something a player can do to the process of a processor.
 export const encProcessAction = encUnionOf(
   // Sets what the processor makes, once it holds the materials.
   encObjectOf({ type: encExact("choose"), recipe: encRecipeId }),

@@ -8,7 +8,7 @@ import { createStoneAt, stoneOres, type StoneTile } from "./stone.ts";
 
 const SIDE = 400;
 
-/** Scanned once per seed and shared, since several tests read the same tiles. */
+// Scanned once per seed and shared, since several tests read the same tiles.
 const scan = memoize(
   (seed: string) => {
     const stoneAt = createStoneAt(seed);
@@ -23,7 +23,7 @@ type Scanned = StoneTile | undefined;
 
 const isOre = (tile: Scanned) => tile != null && tile !== "stone";
 
-/** Groups touching tiles that satisfy `wanted` into patches of scan indices. */
+// Groups touching tiles that satisfy `wanted` into patches of scan indices.
 const patches = (tiles: Scanned[], wanted: (tile: Scanned) => boolean) => {
   const seen = new Set<number>();
   const found: number[][] = [];

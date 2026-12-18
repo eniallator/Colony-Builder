@@ -7,13 +7,13 @@ import type { DataConfig, PlacementRule } from "./types.ts";
 
 type Processing = DataConfig["processing"];
 
-/** The processing config as it is written, naming its recipes by key. */
+// The processing config as it is written, naming its recipes by key.
 type ProcessingDefinition<K extends string> = {
   recipes: Record<K, Recipe>;
   processors: Partial<
     Record<EntityType, { duration: number; recipes: NoInfer<K>[] }>
   >;
-  /** Each building, by what it is built from. */
+  // Each building, by what it is built from.
   construction: Partial<
     Record<
       EntityType,

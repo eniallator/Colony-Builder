@@ -5,14 +5,14 @@ import type { State } from "../../state.ts";
 import type { Stateful } from "../types.ts";
 import { dialogs } from "./dialogs.ts";
 
-/** One tab of a dialog: how it looks, what it shows and what it sends. */
+// One tab of a dialog: how it looks, what it shows and what it sends.
 export interface DialogTab {
-  /** Names its section and its button. */
+  // Names its section and its button.
   id: string;
   label: string;
-  /** The markup of its section. */
+  // The markup of its section.
   html: string;
-  /** Whether it is visible at present, which it always is if left out. */
+  // Whether it is visible at present, which it always is if left out.
   visible?: (
     world: World,
     entityId: EntityId,
@@ -28,25 +28,25 @@ export interface DialogTab {
     playerId: EntityId | undefined,
     now: number
   ) => void;
-  /** Sends what is done in it, once the dialog is built. */
+  // Sends what is done in it, once the dialog is built.
   setup?: (state: State) => void;
 }
 
-/** What a type of dialog is made of. */
+// What a type of dialog is made of.
 export interface DialogConfig {
-  /** In the order they are offered, the first being the one opened on. */
+  // In the order they are offered, the first being the one opened on.
   tabs: readonly [DialogTab, ...DialogTab[]];
-  /** Whatever else the dialog needs, such as a way to open it with `open`. */
+  // Whatever else the dialog needs, such as a way to open it with `open`.
   setup?: (state: State, open: (dialog: Dialog) => void) => void;
 }
 
-/** What the dialog is showing. */
+// What the dialog is showing.
 export interface Dialog {
   type: keyof typeof dialogs;
   entityId: EntityId;
 }
 
-/** Every tab of every dialog, each once: dialogs share them. */
+// Every tab of every dialog, each once: dialogs share them.
 const allTabs = (): DialogTab[] => [
   ...new Map(
     Object.values<DialogConfig>(dialogs)
@@ -58,7 +58,7 @@ const allTabs = (): DialogTab[] => [
 const tabButtons = (element: Element) =>
   element.querySelectorAll<HTMLElement>('[role="tab"]');
 
-/** Shows the tab's section, and marks its button as the selected one. */
+// Shows the tab's section, and marks its button as the selected one.
 const selectTab = (element: Element, tab: string | undefined): void => {
   for (const button of tabButtons(element)) {
     button.setAttribute("aria-selected", `${button.dataset["tab"] === tab}`);
@@ -70,7 +70,7 @@ const selectTab = (element: Element, tab: string | undefined): void => {
   }
 };
 
-/** Fills the page's dialog with a button and a section for each tab. */
+// Fills the page's dialog with a button and a section for each tab.
 export const buildDialog = (): void => {
   const element = getElement<HTMLDialogElement>("#dialog");
   const buttons = getElement(".tabs", element);
@@ -113,7 +113,7 @@ export const updateTabs = (
   if (selected?.hidden === true) selectTab(element, shown[0]?.id);
 };
 
-/** Opens the dialog on the first tab for its type, with a cleared search. */
+// Opens the dialog on the first tab for its type, with a cleared search.
 export const openDialog = (
   dialog: Stateful<Dialog | null>,
   next: Dialog

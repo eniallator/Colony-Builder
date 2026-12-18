@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { defaultDataConfig } from "../config/index.ts";
 import { itemTypes } from "../item/types.ts";
 import { buildingTypes } from "../world/entity/buildings.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
 import { regionPosToId, unsafeRegionPos } from "../world/space/region.ts";
 import { subTilePosToId, unsafeSubTilePos } from "../world/space/sub-tile.ts";
+import { structureTypes } from "../world/structure/types.ts";
 import {
   encGatherStructure,
   encGatherTile,
@@ -48,17 +50,18 @@ const transferInventory: Task = {
   direction: "take",
 };
 
-const placeItem: Task = {
-  type: "placeItem",
-  itemType: itemTypes[0],
-  target: [5.5, 6],
-};
-
 const placeBuilding: Task = {
-  type: "placeBuilding",
-  building: buildingTypes[0],
+  type: "place",
+  kind: { domain: "entity", type: buildingTypes[0] },
   target: [5.5, 6],
   facing: "left",
+};
+
+const placeRun: Task = {
+  type: "place",
+  kind: { domain: "structure", type: structureTypes[0] },
+  target: [5.5, 6.5],
+  end: [9.5, 8.5],
 };
 
 const roundTrip = (task: Task) => encTask.decode(encTask.encode(task));
@@ -70,11 +73,22 @@ describe("encTask", () => {
     ["dropInventory", dropInventory],
     ["targetless dropInventory", quickDrop],
     ["transferInventory", transferInventory],
-    ["placeItem", placeItem],
-    ["placeBuilding", placeBuilding],
+    ["place of a building", placeBuilding],
+    ["place of a run", placeRun],
   ])("round-trips a %s task", (_, task) => {
     expect(roundTrip(task)).toEqual(task);
   });
+});
+
+describe("encTask place", () => {
+  it.each([...defaultDataConfig.placing.placeables])(
+    "round-trips the kind which an item places, as a place task (%s)",
+    (_, { kind }) => {
+      const task: Task = { type: "place", kind, target: [1.5, 2.5] };
+
+      expect(roundTrip(task)).toEqual(task);
+    }
+  );
 });
 
 // The union refuses to encode a value no variant accepts, so the end time

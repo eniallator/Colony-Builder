@@ -41,7 +41,7 @@ interface CactusLook {
   bloom: Pos;
 }
 
-/** One toadstool of a mushroom (see `MUSHROOM_LOOKS`). */
+// One toadstool of a mushroom (see `MUSHROOM_LOOKS`).
 interface Toadstool {
   x: number;
   base: number;
@@ -50,7 +50,7 @@ interface Toadstool {
   height: number;
 }
 
-/** Adds a 1px outline around every opaque pixel's transparent neighbours. */
+// Adds a 1px outline around every opaque pixel's transparent neighbours.
 const outlined = (s: Pixels, colour: string = outline) => {
   const height = s.length / (TILE * 4);
   const opaque = (at: Pos) =>
@@ -66,7 +66,7 @@ const outlined = (s: Pixels, colour: string = outline) => {
   return s;
 };
 
-/** Which of the 4 ramp steps a point lit from the top-left falls on. */
+// Which of the 4 ramp steps a point lit from the top-left falls on.
 const shade = (ramp: Ramp, lit: number) =>
   lit > 0.45 ? ramp[3] : lit > 0.05 ? ramp[2] : lit > -0.4 ? ramp[1] : ramp[0];
 // A tree is 16x32: a canopy of overlapping blobs on a short trunk. Each look
@@ -122,13 +122,13 @@ const TREE_LOOKS: readonly TreeLook[] = [
 ];
 const TREE_BASE = 31;
 
-/** A flower two pixels wide, starting at `at`. */
+// A flower two pixels wide, starting at `at`.
 const bloomAt = (s: Pixels, at: Pos) => {
   put(s, at, flower);
   put(s, vector.add(at, [1, 0]), flower);
 };
 
-/** The frontmost blob over a pixel, each with an evenly scalloped edge. */
+// The frontmost blob over a pixel, each with an evenly scalloped edge.
 const blobAt = (blobs: readonly Blob[], pos: Pos) =>
   blobs.findLast(([centre, radius]) => {
     const offset = vector.sub(pos, centre);

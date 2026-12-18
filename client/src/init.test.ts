@@ -49,7 +49,7 @@ const createState = (): State => ({
   send: vi.fn(),
 });
 
-/** Loads the page as it is once the server has sent the config. */
+// Loads the page as it is once the server has sent the config.
 const load = async () => {
   // A fresh copy of the module is loaded, which has no config yet.
   const { setDataConfig } = await import("@colony-builder/shared");

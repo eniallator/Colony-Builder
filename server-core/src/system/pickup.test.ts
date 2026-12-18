@@ -54,7 +54,7 @@ const spawnPlayer = (world: World, at: Pos = here) =>
     taskList: taskListOf([], "once"),
   });
 
-/** Something lying on the ground, which `droppedBy` can't pick up yet. */
+// Something lying on the ground, which `droppedBy` can't pick up yet.
 const spawnPickup = (
   world: World,
   { count }: Item,
@@ -109,7 +109,7 @@ describe("pickupSystem", () => {
   });
 
   describe("of a dropped item", () => {
-    /** A player standing on an item they dropped. */
+    // A player standing on an item they dropped.
     const dropper = () => {
       const world = new World();
       const player = spawnPlayer(world);

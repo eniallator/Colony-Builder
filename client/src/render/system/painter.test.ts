@@ -102,7 +102,7 @@ describe("paintFilling", () => {
   const name = "item";
   const foot: Pos = [50, 40];
 
-  /** Paints, and says what each draw covered and the alpha it was drawn at. */
+  // Paints, and says what each draw covered and the alpha it was drawn at.
   const paint = (share: number, options: { textured?: boolean } = {}) => {
     const { painter, context } = painterFor(
       { [name]: spriteOf() },

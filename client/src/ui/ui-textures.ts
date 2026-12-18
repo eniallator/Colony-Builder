@@ -3,7 +3,7 @@ import { toElement } from "niall-utils/ui";
 
 import { getAtlas } from "../render/atlas.ts";
 
-/** The atlas sprites CSS 9-slices, each exposed as `--ui-<name>` (e.g. `--ui-panel`). */
+// The atlas sprites CSS 9-slices, each exposed as `--ui-<name>` (e.g. `--ui-panel`).
 const UI_SPRITES = tuple(
   "panel",
   "button",
@@ -49,10 +49,10 @@ export const paintUiTextures = (): void => {
   }
 };
 
-/** Used when the page has not set `--art-px`. */
+// Used when the page has not set `--art-px`.
 const DEFAULT_ART_PX = 2;
 
-/** The CSS size of one art pixel, as `setupUiScale` has set it. */
+// The CSS size of one art pixel, as `setupUiScale` has set it.
 export const artPxOf = (): number => {
   const size = Number.parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue("--art-px")
@@ -60,7 +60,7 @@ export const artPxOf = (): number => {
   return Number.isNaN(size) ? DEFAULT_ART_PX : size;
 };
 
-/** Device pixels per art pixel the interface aims for (CSS pixels at 100% scale). */
+// Device pixels per art pixel the interface aims for (CSS pixels at 100% scale).
 const ART_PX_TARGET = 2;
 
 const setArtScale = (): void => {

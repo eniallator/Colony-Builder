@@ -22,7 +22,7 @@ const { recipe } =
   raise(new Error("A carpenter can't be built"));
 const { inputs } = getRecipe(recipe);
 
-/** More than it takes, by this much of each. */
+// More than it takes, by this much of each.
 const spare = 1;
 const stocked = (): Inventory => ({
   items: Object.fromEntries(

@@ -182,7 +182,7 @@ describe("processSystem", () => {
       return { world, id, process };
     };
 
-    /** An entity at `at` which has `list`, working nothing else. */
+    // An entity at `at` which has `list`, working nothing else.
     const workerAt = (world: World, at: Pos, list: TaskList) =>
       world.entities.spawn({ position: at, taskList: list });
 
@@ -308,7 +308,7 @@ describe("portSystem", () => {
   const recipeInputs = getRecipe(recipe).inputs;
   const [needed = raise(new Error("The recipe takes nothing"))] = recipeInputs;
 
-  /** A building with the recipe queued, and ports in and out of it. */
+  // A building with the recipe queued, and ports in and out of it.
   const building = (held: Inventory = { items: {} }) => {
     const world = new World();
     vi.mocked(portsOfEntity).mockReturnValue({
@@ -322,7 +322,7 @@ describe("portSystem", () => {
     return { world, id };
   };
 
-  /** Puts `count` of the item at `at`, as a belt would leave it. */
+  // Puts `count` of the item at `at`, as a belt would leave it.
   const leaveAt = (world: World, at: Pos, type: ItemType, count: number) =>
     world.entities.spawn({
       position: at,

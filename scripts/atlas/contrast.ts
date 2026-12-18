@@ -20,13 +20,13 @@ import { hex } from "./core.ts";
 import { flatColour } from "./pack.ts";
 import type { Sprite } from "./sprites/define.ts";
 
-/** Something in the game and all the looks it can have. */
+// Something in the game and all the looks it can have.
 interface Look {
   id: string;
   sprites: readonly string[];
 }
 
-/** Two neighbouring things which are too close, and their closest two looks. */
+// Two neighbouring things which are too close, and their closest two looks.
 export interface Clash {
   ids: string[];
   contrast: number;
@@ -48,7 +48,7 @@ const MIN_ROCK_CONTRAST = 2.8;
 
 const isRock = ({ id }: Look) => id === "stone" || id.endsWith("_deposit");
 
-/** An sRGB `#rrggbb` colour in CIE Lab, where distance tracks what we see. */
+// An sRGB `#rrggbb` colour in CIE Lab, where distance tracks what we see.
 const toLab = (colour: string): [l: number, a: number, b: number] => {
   const linear = (v: number) => {
     const c = v / 255;
@@ -66,7 +66,7 @@ const toLab = (colour: string): [l: number, a: number, b: number] => {
 export const contrastOf = (first: string, second: string): number =>
   vector.distTo(toLab(first), toLab(second));
 
-/** Every pair of things which can appear side by side. */
+// Every pair of things which can appear side by side.
 const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
   const terrain = tiles.map(id => ({ id, sprites: [id] }));
   // Things stand on the terrain: on any of it, unless the game limits where.
@@ -95,7 +95,7 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
     })),
   ];
 
-  /** Each unordered pair of different members. */
+  // Each unordered pair of different members.
   const pairsOf = (list: readonly Look[]) =>
     list.flatMap((a, i) => list.slice(i + 1).map((b): [Look, Look] => [a, b]));
 

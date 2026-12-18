@@ -1,8 +1,11 @@
 import {
-  getDataConfig,
+  canAfford,
+  conveyorHead,
+  conveyorLegsBetween,
   placedAt,
+  placementAt,
+  termsOf,
   turnedFacing,
-  type ItemType,
   type PlacedKind,
   type Pos,
 } from "@colony-builder/shared";
@@ -14,6 +17,7 @@ import { vector } from "vectyped/functional";
 import {
   describePicking,
   pickedTask,
+  placingSpot,
   type Picking,
 } from "../../../input/picking.ts";
 import type { ClientSystemContext } from "../../../system.ts";
@@ -24,15 +28,21 @@ import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { portSpritesOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
-import { paintSprite, paintWithShadow, type Painter } from "../painter.ts";
+import {
+  paintConveyor,
+  paintSprite,
+  paintWithShadow,
+  type Painter,
+} from "../painter.ts";
+import { bendOf } from "../world/conveyor-bend.ts";
 
-/** Seconds for the preview to fade out and back in. */
+// Seconds for the preview to fade out and back in.
 export const FADE_SEC = 1.2;
 
-/** How see-through the preview is where the item can't go. */
+// How see-through the preview is where the item can't go.
 export const REFUSED_ALPHA = 0.2;
 
-/** The sprites which preview something of this kind: its shadow, then itself. */
+// The sprites which preview something of this kind: its shadow, then itself.
 export const previewSpritesOf = (
   kind: PlacedKind
 ): [shadow: "shadow" | "shadow_small", sprite: string] => {
@@ -80,25 +90,13 @@ export const renderPickingHud = (
   };
 
   const { entityId } = picked;
-  const { placing } = getDataConfig();
-  const placeable =
-    picked.type === "placeItem"
-      ? placing.placeables.get(picked.itemType)
-      : undefined;
-  // What the preview shows: what an item places, or the building.
-  const kind: PlacedKind | undefined =
-    picked.type === "placeBuilding"
-      ? { domain: "entity", type: picked.building }
-      : placeable;
-  const held = (itemType: ItemType) =>
-    world.entities.optGet(entityId, "inventory")?.items[itemType]?.count ?? 0;
-  // The player has to hold enough to place it, or the tool to build it; a
-  // robot may yet gather it.
+  const kind = picked.type === "place" ? picked.kind : undefined;
+  const held = world.entities.optGet(entityId, "inventory")?.items ?? {};
+  // The player has to hold what placing one takes; a robot may yet gather it.
   const outOfStock =
     entityId === playerId &&
-    (picked.type === "placeItem"
-      ? held(picked.itemType) < (placeable?.cost ?? 1)
-      : picked.type === "placeBuilding" && held(placing.tool) < 1);
+    kind != null &&
+    !canAfford(held, termsOf(kind)?.needs ?? []);
   // Giving up, or the one the task is for has gone.
   if (
     keyboard.wasPressed("Escape") ||
@@ -109,10 +107,7 @@ export const renderPickingHud = (
     return;
   }
 
-  if (
-    (picked.type === "placeItem" || picked.type === "placeBuilding") &&
-    keyboard.wasPressed("KeyR")
-  ) {
+  if (picked.type === "place" && keyboard.wasPressed("KeyR")) {
     picking.setValue({
       ...picked,
       facing: turnedFacing(picked.facing ?? "right"),
@@ -125,7 +120,33 @@ export const renderPickingHud = (
   setText(getElement(".message", alert), describePicking(picked));
 
   const { worldPos, clicked } = pointerDetails.value;
-  const task = pickedTask(picked, pointerDetails.value, world);
+  const spot =
+    picked.type === "place" && worldPos != null
+      ? placingSpot(picked, worldPos, world)
+      : undefined;
+  const placement =
+    kind != null && spot != null
+      ? placementAt(world, kind, spot.target, spot.end)
+      : null;
+  // Anything placed has to be allowed there, and held by the player in full.
+  const allowed =
+    kind == null ||
+    (placement != null &&
+      (entityId !== playerId || canAfford(held, placement.needs)));
+  const task = allowed ? pickedTask(picked, pointerDetails.value, world) : null;
+
+  // The first click of a run only sets where it starts.
+  if (
+    clicked &&
+    allowed &&
+    picked.type === "place" &&
+    picked.kind.domain === "structure" &&
+    picked.start == null &&
+    spot != null
+  ) {
+    picking.setValue({ ...picked, start: spot.target });
+    return;
+  }
 
   if (clicked && task != null) {
     send({
@@ -141,9 +162,10 @@ export const renderPickingHud = (
 
   const atlas = getAtlas();
   if (
-    (picked.type !== "placeItem" && picked.type !== "placeBuilding") ||
+    picked.type !== "place" ||
     kind == null ||
     worldPos == null ||
+    spot == null ||
     atlas == null
   ) {
     return;
@@ -164,8 +186,28 @@ export const renderPickingHud = (
   };
   const wave = Math.sin((2 * Math.PI * time.now) / FADE_SEC);
 
-  ctx.globalAlpha = task != null ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
-  if (kind.domain === "entity" && kind.type !== "robot") {
+  // Where it can't go, or can't be paid for, it is shown refused.
+  ctx.globalAlpha = allowed ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
+  if (kind.domain === "structure") {
+    // The run laid so far, bending where it turns.
+    const origin = screenOrigin(canvas, camera);
+    const legs = conveyorLegsBetween(spot.target, spot.end ?? spot.target);
+    for (const [idx, leg] of legs.entries()) {
+      const feeder = legs[idx - 1]?.facing;
+      for (const belt of leg.belts) {
+        const turns =
+          feeder != null &&
+          vector.equals(conveyorHead(belt.worldPos, belt.data), leg.head);
+        paintConveyor(
+          painter,
+          belt,
+          turns ? bendOf(leg.facing, feeder) : null,
+          origin,
+          pxPerTile
+        );
+      }
+    }
+  } else if (kind.type !== "robot") {
     // A pile or building covers whole tiles under the pointer, casting no
     // shadow. A building is turned as it will be, ports and all.
     const { type } = kind;

@@ -4,47 +4,55 @@ import {
   createRobot,
   createSite,
   defaultDataConfig,
-  itemTypes,
   placedName,
   regionPosToId,
-  structureTypes,
   tiles,
   tileToId,
   unsafeEntityId,
   unsafeRegionPos,
   World,
   worldPosToRegionIds,
+  type PlacedKind,
   type Pos,
 } from "@colony-builder/shared";
 import { raise, tuple } from "niall-utils/core";
 import { vector } from "vectyped/functional";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClickableTarget, PointerDetails } from "./clickable.ts";
+import { snappedRunEnd } from "./conveyor-snap.ts";
 import {
   describePicking,
   gatherableAt,
   pickedTask,
+  placingSpot,
   type PickedTask,
 } from "./picking.ts";
+
+// What a run snaps to is not under test here, only that it is asked for.
+vi.mock("./conveyor-snap.ts", () => ({ snappedRunEnd: vi.fn() }));
 
 const { placeables } = defaultDataConfig.placing;
 const { localisation } = defaultDataConfig;
 
 // One which goes anywhere.
-const itemType =
-  itemTypes.find(tpe => {
-    const found = placeables.get(tpe);
-    return found?.rules.length === 0 && found.type !== "pile";
-  }) ?? raise(new Error("Nothing can be placed anywhere"));
-/** The item which goes down as a pile. */
-const pileItem =
-  itemTypes.find(tpe => placeables.get(tpe)?.type === "pile") ??
+const anywhere =
+  [...placeables.values()].find(
+    found => found.rules.length === 0 && found.kind.type !== "pile"
+  )?.kind ?? raise(new Error("Nothing can be placed anywhere"));
+// What goes down as a pile, which is kept out of some tiles.
+const pile =
+  [...placeables.values()].find(found => found.kind.type === "pile")?.kind ??
   raise(new Error("Nothing places a pile"));
+// A run of belt, which is laid between two spots.
+const belt: PlacedKind = { domain: "structure", type: "conveyor" };
+// Where each end of a run snaps to, when a test wants it to.
+const snappedStart: Pos = [2.5, 6.5];
+const snappedEnd: Pos = [6.5, 6.5];
 const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
 const worldPos: Pos = [5.5, 6.5];
-/** The tiles which can be gathered from, and what each is titled. */
+// The tiles which can be gathered from, and what each is titled.
 const deposits = [...defaultDataConfig.drops.tiles.keys()].map(tile =>
   tuple(tile, localisation.tiles[tile])
 );
@@ -78,6 +86,18 @@ const picked = (
   details: PointerDetails,
   world = new World()
 ) => pickedTask({ ...task, entityId: self }, details, world);
+
+beforeEach(() => {
+  vi.mocked(snappedRunEnd)
+    .mockReset()
+    .mockImplementation((_world, _point, end) =>
+      end === "start" ? snappedStart : snappedEnd
+    );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("gatherableAt", () => {
   it.each(deposits)("gathers from %s", (tile, title) => {
@@ -133,19 +153,62 @@ describe("gatherableAt", () => {
   });
 
   it("gathers no structure which drops nothing", () => {
+    vi.spyOn(defaultDataConfig.drops.structures, "has").mockReturnValue(false);
     const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
-    const type =
-      structureTypes.find(
-        tpe => !defaultDataConfig.drops.structures.has(tpe)
-      ) ?? raise(new Error("Every structure drops something"));
     const target = {
       domain: "structure",
-      type,
+      type: "tree",
       regionId,
       subTileId,
     } as const;
 
     expect(gatherableAt(at(target), new World())).toBeNull();
+  });
+
+  describe("a belt under the pointer", () => {
+    // A belt of one tile, with the tile it is on.
+    const withBelt = (world = new World()) => {
+      world.structures.addStructureAt(worldPos, {
+        type: "conveyor",
+        data: {
+          facing: "right",
+          length: defaultDataConfig.world.subTileSideLength,
+        },
+      });
+      return world;
+    };
+
+    it("is gathered, though it isn't the target", () => {
+      const [regionId, subTileId] = worldPosToRegionIds(worldPos);
+
+      expect(gatherableAt(at(), withBelt())).toEqual({
+        title: localisation.structures.conveyor,
+        task: {
+          type: "gatherStructure",
+          regionId,
+          subTileId,
+          endsAt: undefined,
+        },
+      });
+    });
+
+    it("is gathered in place of the tile under it", () => {
+      expect(gatherableAt(at(), withBelt(worldOf(deposit)))?.task.type).toBe(
+        "gatherStructure"
+      );
+    });
+
+    it("is not gathered where it drops nothing", () => {
+      vi.spyOn(defaultDataConfig.drops.structures, "has").mockReturnValue(
+        false
+      );
+
+      expect(gatherableAt(at(), withBelt())).toBeNull();
+    });
+
+    it("is not gathered from beside it", () => {
+      expect(gatherableAt(at(null, [9.5, 6.5]), withBelt())).toBeNull();
+    });
   });
 
   it("throws on a target it does not know", () => {
@@ -178,58 +241,81 @@ describe("pickedTask", () => {
     expect(picked({ type: "dropInventory" }, at(null, null))).toBeNull();
   });
 
-  it("places the item on the spot picked", () => {
-    expect(picked({ type: "placeItem", itemType }, at())).toEqual({
-      type: "placeItem",
-      itemType,
+  it("places the kind on the spot picked", () => {
+    expect(picked({ type: "place", kind: anywhere }, at())).toEqual({
+      type: "place",
+      kind: anywhere,
       target: worldPos,
     });
-    expect(picked({ type: "placeItem", itemType }, at(null, null))).toBeNull();
+    expect(
+      picked({ type: "place", kind: anywhere }, at(null, null))
+    ).toBeNull();
   });
 
   it("places nothing where it is not allowed", () => {
-    const unplaceable =
-      itemTypes.find(tpe => !placeables.has(tpe)) ??
-      raise(new Error("Everything can be placed"));
-
     expect(
-      picked({ type: "placeItem", itemType: unplaceable }, at())
+      picked({ type: "place", kind: pile }, at(), worldOf("water"))
     ).toBeNull();
   });
 
   describe("placing a building", () => {
     const [building] = buildingTypes;
+    const kind: PlacedKind = { domain: "entity", type: building };
     const ground =
       tiles.find(tile => tile !== "water") ??
       raise(new Error("Every tile is water"));
 
     it("places it on the spot picked, turned as asked", () => {
       expect(
-        picked(
-          { type: "placeBuilding", building, facing: "left" },
-          at(),
-          worldOf(ground)
-        )
-      ).toEqual({
-        type: "placeBuilding",
-        building,
-        target: worldPos,
-        facing: "left",
-      });
+        picked({ type: "place", kind, facing: "left" }, at(), worldOf(ground))
+      ).toEqual({ type: "place", kind, target: worldPos, facing: "left" });
     });
 
     it("places nothing where it is not allowed", () => {
       expect(
-        picked({ type: "placeBuilding", building }, at(), worldOf("water"))
+        picked({ type: "place", kind }, at(), worldOf("water"))
       ).toBeNull();
     });
 
     it("places nothing before the pointer is on the world", () => {
       expect(
+        picked({ type: "place", kind }, at(null, null), worldOf(ground))
+      ).toBeNull();
+    });
+  });
+
+  describe("placing a run of belt", () => {
+    const ground =
+      tiles.find(tile => tile !== "water") ??
+      raise(new Error("Every tile is water"));
+
+    it("only sets where it starts, with the first pick", () => {
+      expect(
+        picked({ type: "place", kind: belt }, at(), worldOf(ground))
+      ).toBeNull();
+    });
+
+    it("runs from where it started to where the end snaps to", () => {
+      expect(
         picked(
-          { type: "placeBuilding", building },
-          at(null, null),
+          { type: "place", kind: belt, start: snappedStart },
+          at(),
           worldOf(ground)
+        )
+      ).toEqual({
+        type: "place",
+        kind: belt,
+        target: snappedStart,
+        end: snappedEnd,
+      });
+    });
+
+    it("places nothing where a tile of it is not allowed", () => {
+      expect(
+        picked(
+          { type: "place", kind: belt, start: snappedStart },
+          at(),
+          worldOf("water")
         )
       ).toBeNull();
     });
@@ -297,39 +383,81 @@ describe("pickedTask", () => {
   });
 });
 
+describe("placingSpot", () => {
+  const world = new World();
+
+  it("is the spot pointed at, for what has no run", () => {
+    expect(
+      placingSpot(
+        { type: "place", kind: anywhere, entityId: self },
+        worldPos,
+        world
+      )
+    ).toEqual({ target: worldPos, end: undefined });
+    expect(snappedRunEnd).not.toHaveBeenCalled();
+  });
+
+  it("starts a run where the pointer snaps to as a start", () => {
+    expect(
+      placingSpot(
+        { type: "place", kind: belt, entityId: self },
+        worldPos,
+        world
+      )
+    ).toEqual({ target: snappedStart, end: undefined });
+    expect(snappedRunEnd).toHaveBeenCalledExactlyOnceWith(
+      world,
+      worldPos,
+      "start"
+    );
+  });
+
+  it("ends a run, once started, where the pointer snaps to as an end", () => {
+    const start: Pos = [1.5, 1.5];
+
+    expect(
+      placingSpot(
+        { type: "place", kind: belt, start, entityId: self },
+        worldPos,
+        world
+      )
+    ).toEqual({ target: start, end: snappedEnd });
+    expect(snappedRunEnd).toHaveBeenCalledExactlyOnceWith(
+      world,
+      worldPos,
+      "end"
+    );
+  });
+});
+
 describe("describePicking", () => {
   it.each([
     [{ type: "gather" }, "Picking what to gather"],
     [{ type: "dropInventory" }, "Picking where to drop"],
+    [{ type: "place", kind: anywhere }, `Placing ${placedName(anywhere)}`],
+    [{ type: "place", kind: pile }, `Placing ${localisation.entities.pile}`],
     [
-      { type: "placeItem", itemType },
-      `Placing ${placedName(placeables.get(itemType) ?? raise(new Error("Not placeable")))}`,
+      { type: "place", kind: belt },
+      `Placing ${localisation.structures.conveyor}: click where it starts`,
     ],
     [
-      { type: "placeItem", itemType: pileItem },
-      `Placing ${localisation.entities.pile}`,
+      { type: "place", kind: belt, start: snappedStart },
+      `Placing ${localisation.structures.conveyor}: click where it ends`,
     ],
     [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {
     expect(describePicking(task)).toBe(text);
   });
 
-  it("names the item when it places nothing", () => {
-    const unplaceable =
-      itemTypes.find(tpe => !placeables.has(tpe)) ??
-      raise(new Error("Everything can be placed"));
-
-    expect(describePicking({ type: "placeItem", itemType: unplaceable })).toBe(
-      `Placing ${localisation.items[unplaceable]}`
-    );
-  });
-
   it("says a building being placed can be turned", () => {
     const [building] = buildingTypes;
 
-    expect(describePicking({ type: "placeBuilding", building })).toBe(
-      `Placing ${localisation.entities[building]}: R turns it`
-    );
+    expect(
+      describePicking({
+        type: "place",
+        kind: { domain: "entity", type: building },
+      })
+    ).toBe(`Placing ${localisation.entities[building]}: R turns it`);
   });
 
   it("throws on a task it does not know", () => {

@@ -52,9 +52,9 @@ export const isAtlasJson = isObjectOf({
   sprites: isRecordOf(isString, isSpriteJson),
 });
 
-/** A sprite's `atlas.json` entry, plus its cells cut out as bitmaps. */
+// A sprite's `atlas.json` entry, plus its cells cut out as bitmaps.
 export interface AtlasSprite extends SpriteJson {
-  /** Each cell as its own bitmap, so it can become a repeating pattern. */
+  // Each cell as its own bitmap, so it can become a repeating pattern.
   frames: ImageBitmap[];
 }
 

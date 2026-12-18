@@ -92,6 +92,17 @@ export const PALETTE = {
     arrow: "#d9b45c",
     arrowHi: "#eed38a",
   },
+  // Conveyor belts: dark timber edges with a lit top round a canvas bed, and
+  // amber arrows, which stay the colour of logistics.
+  conveyor: {
+    rail: "#5e3b20",
+    railHi: "#b58a55",
+    base: "#8a8068",
+    baseLo: "#6e6652",
+    baseHi: "#a39a80",
+    arrow: "#d9b45c",
+    arrowHi: "#eed38a",
+  },
   robot: {
     dark: "#8a4e22",
     base: "#d98a3a",
@@ -135,7 +146,7 @@ export const PALETTE = {
   flat: {
     robot: "#7e5c3c",
     player: "#4f5148",
-    conveyor: "#3e4046",
+    conveyor: "#9c8265",
     mushroom: "#7f595f",
     pile: "#889090",
     carpenter: "#8c4a36",
@@ -155,6 +166,7 @@ export const PALETTE = {
       planks: "#5d5d42",
       twine: "#45452a",
       fabric: "#7c856f",
+      conveyor: "#473a2f",
     },
   },
 } as const;

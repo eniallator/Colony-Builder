@@ -1,5 +1,3 @@
-import type { NonEmptyArray } from "niall-utils/core";
-
 import {
   binaryEncodable,
   codNumber,
@@ -20,11 +18,8 @@ import {
 import { encBounds } from "../geometry/bounds/types.ts";
 import { encItemType, itemTypes } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
-import {
-  allEntityTypes,
-  sizedEntityTypes,
-  type EntityType,
-} from "../world/entity/types.ts";
+import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
+import { encPlacedKind } from "../world/placed-kind.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
 
@@ -34,29 +29,29 @@ const encCount = encNumber("u32");
 const encU32AtLeast = (min: number) =>
   binaryEncodable(isIntegerIn(min, 2 ** 32 - 1), codNumber.u32);
 
-/** What one kind of game object is called. */
+// What one kind of game object is called.
 const encName = encString("u8");
 
-/** How many of an item a drop gives. */
+// How many of an item a drop gives.
 const encDropCount = encUnionOf(
   encObjectOf({ type: encExact("constant"), value: encCount }),
   encObjectOf({
     type: encExact("range"),
     min: encCount,
     max: encCount,
-    /** Above 1 makes the smaller counts likelier. */
+    // Above 1 makes the smaller counts likelier.
     exponent: encFloat,
   })
 );
 
-/** What gathering something gives. */
+// What gathering something gives.
 const encDrop = encObjectOf({
   type: encItemType,
   count: encDropCount,
 });
 export type Drop = EncodableType<typeof encDrop>;
 
-/** The shape of a fractal noise. */
+// The shape of a fractal noise.
 const encFbm = encObjectOf({
   scale: encFloat,
   octaves: encCount,
@@ -65,14 +60,14 @@ const encFbm = encObjectOf({
 });
 export type Fbm = EncodableType<typeof encFbm>;
 
-/** One thing a spot must satisfy for something to be placed there. */
+// One thing a spot must satisfy for something to be placed there.
 const encPlacementRule = encUnionOf(
-  /** The spot must be one of these tiles. */
+  // The spot must be one of these tiles.
   encObjectOf({
     type: encExact("allowedTiles"),
     tiles: encSetOf(encOneOf(tiles)),
   }),
-  /** The spot must be none of these tiles. */
+  // The spot must be none of these tiles.
   encObjectOf({
     type: encExact("deniedTiles"),
     tiles: encSetOf(encOneOf(tiles)),
@@ -81,25 +76,18 @@ const encPlacementRule = encUnionOf(
 export type PlacementRule = EncodableType<typeof encPlacementRule>;
 
 const encPlaceableTerms = {
-  /** How many of the item placing it uses up. */
+  // How many of the item placing it uses up, for each tile of a belt.
   cost: encCount,
-  /** All of these must allow the spot, as well as it being free. */
+  // All of these must allow the spot, as well as it being free.
   rules: encArrayOf(encPlacementRule),
 };
 
-/** What an item places, and what that takes. */
-const encPlaceable = encUnionOf(
-  encObjectOf({
-    domain: encExact("entity"),
-    type: encOneOf(["robot", "pile"] satisfies NonEmptyArray<EntityType>),
-    ...encPlaceableTerms,
-  }),
-  encObjectOf({
-    domain: encExact("structure"),
-    type: encOneOf(structureTypes),
-    ...encPlaceableTerms,
-  })
-);
+// What an item places, and what that takes.
+const encPlaceable = encObjectOf({
+  // What placing it puts down.
+  kind: encPlacedKind,
+  ...encPlaceableTerms,
+});
 export type Placeable = EncodableType<typeof encPlaceable>;
 
 /**
@@ -108,20 +96,20 @@ export type Placeable = EncodableType<typeof encPlaceable>;
  */
 export const encDataConfig = encObjectOf({
   time: encObjectOf({
-    /** Server ticks per second. */
+    // Server ticks per second.
     tps: encNumber("u8"),
-    /** Longest step, in seconds, a tick or frame may advance by. */
+    // Longest step, in seconds, a tick or frame may advance by.
     maxDelta: encFloat,
   }),
 
   world: encObjectOf({
-    /** Tiles along one side of a region. */
+    // Tiles along one side of a region.
     regionSideLength: encU32AtLeast(2),
-    /** Steps along one side of a tile, which is what a sub-tile is. */
+    // Steps along one side of a tile, which is what a sub-tile is.
     subTileSideLength: encU32AtLeast(1),
-    /** Regions along one side of what a player has loaded. */
+    // Regions along one side of what a player has loaded.
     loadedSideLength: encNumber("u8"),
-    /** Regions along one side of what a player keeps before it is unloaded. */
+    // Regions along one side of what a player keeps before it is unloaded.
     unloadedSideLength: encNumber("u8"),
   }),
 
@@ -141,66 +129,68 @@ export const encDataConfig = encObjectOf({
 
   conveyor: encObjectOf({
     speed: encFloat,
-    /** How near the centre of a belt, in tiles, an item is pulled to it. */
+    // How near the centre of a belt, in tiles, an item is pulled to it.
     centerSnapDistance: encFloat,
-    /** How near, in tiles, an item comes to one in front before it waits. */
+    // How near, in tiles, an item comes to one in front before it waits.
     spacing: encFloat,
-    /** How many runs of its recipe a building's input port takes in advance. */
+    // How many runs of its recipe a building's input port takes in advance.
     portRuns: encCount,
+    // How near, in tiles, the pointer must be to something a belt can join for it to snap there.
+    snapDistance: encFloat,
   }),
 
   items: encObjectOf({
-    /** How near, squared, an entity must be to pick an item up. */
+    // How near, squared, an entity must be to pick an item up.
     pickupSqrRadius: encFloat,
-    /** How far, in tiles along each axis, a dropped item may scatter. */
+    // How far, in tiles along each axis, a dropped item may scatter.
     dropJitterRadius: encFloat,
   }),
 
   entities: encObjectOf({
-    /** How large, in tiles, each type of entity of a fixed size is. */
+    // How large, in tiles, each type of entity of a fixed size is.
     bounds: encRecordOf(encOneOf(sizedEntityTypes), encBounds),
   }),
 
   tasks: encObjectOf({
-    /** Seconds a gather takes. */
+    // Seconds a gather takes.
     duration: encFloat,
-    /** Seconds taking a site or building apart takes. */
+    // Seconds taking a site or building apart takes.
     dismantleDuration: encFloat,
-    /** How near, in tiles, an entity must be to its target to work on it. */
+    // How near, in tiles, an entity must be to its target to work on it.
     radius: encFloat,
-    /** Most tasks an entity can hold, within the ids a task can have. */
+    // Most tasks an entity can hold, within the ids a task can have.
     maxTasks: encNumber("u16"),
   }),
 
   processing: encObjectOf({
-    /** Every recipe, each at the index which is its id. */
+    // Every recipe, each at the index which is its id.
     recipes: encArrayOf(encRecipe),
-    /** How each type of processor works. */
+    // How each type of processor works.
     processors: encMapOf(
       encOneOf(allEntityTypes),
       encObjectOf({
-        /** Seconds a recipe takes it. */
+        // Seconds a recipe takes it.
         duration: encFloat,
-        /** The recipes it can make. */
+        // The recipes it can make.
         recipes: encSetOf(encConfigRecipeId),
       })
     ),
-    /** How the site of each type of building is worked. */
+    // How the site of each type of building is worked.
     construction: encMapOf(
       encOneOf(allEntityTypes),
       encObjectOf({
-        /** Seconds raising it takes. */
+        // Seconds raising it takes.
         duration: encFloat,
-        /** Takes the materials it is built from, and makes nothing. */
+        // Takes the materials it is built from, and makes nothing.
         recipe: encConfigRecipeId,
-        /** All of these must allow the spot, as well as it being free. */
+        // All of these must allow the spot, as well as it being free.
         rules: encArrayOf(encPlacementRule),
       })
     ),
   }),
 
   structures: encObjectOf({
-    /** How large, in tiles, each structure of a fixed size is. */
+    // How large, in tiles, each structure of a fixed size is.
     bounds: encObjectOf({
       cactus: encBounds,
       tree: encBounds,
@@ -210,33 +200,34 @@ export const encDataConfig = encObjectOf({
   }),
 
   placing: encObjectOf({
-    /** How near, in tiles, an entity must be to a spot to place an item there. */
+    // How near, in tiles, an entity must be to a spot to place an item there.
     radius: encFloat,
     placeables: encMapOf(encItemType, encPlaceable),
-    /** The item which must be held to place a building: it isn't used up. */
+    // The item which must be held to place a building: it isn't used up.
     tool: encItemType,
   }),
 
   drops: encObjectOf({
     tiles: encMapOf(encOneOf(tiles), encDrop),
+    // For a belt, what it gives is for each tile of it.
     structures: encMapOf(encOneOf(structureTypes), encDrop),
-    /** What picking an entity up gives, besides whatever it holds. */
+    // What picking an entity up gives, besides whatever it holds.
     entities: encMapOf(encOneOf(allEntityTypes), encDrop),
   }),
 
   generation: encObjectOf({
     water: encObjectOf({
       noise: encFbm,
-      /** Below this the noise is water. */
+      // Below this the noise is water.
       level: encFloat,
     }),
     biomes: encObjectOf({
-      /** Tiles along one side of the grid cells which each have a biome. */
+      // Tiles along one side of the grid cells which each have a biome.
       cellSize: encFloat,
       climate: encFbm,
       warp: encFbm,
       warpStrength: encFloat,
-      /** Where in climate each biome sits, and the tile it is made of. */
+      // Where in climate each biome sits, and the tile it is made of.
       definitions: encRecordOf(
         encOneOf(biomes),
         encObjectOf({
@@ -244,32 +235,32 @@ export const encDataConfig = encObjectOf({
           tile: encOneOf(tiles),
         })
       ),
-      /** What a biome grows, and the chance per land tile that it does. */
+      // What a biome grows, and the chance per land tile that it does.
       structures: encMapOf(
         encOneOf(biomes),
         encObjectOf({ structure: encStructureData, chance: encFloat })
       ),
-      /** The tiles each kind of structure can grow on. */
+      // The tiles each kind of structure can grow on.
       growsOn: encMapOf(encOneOf(structureTypes), encSetOf(encOneOf(tiles))),
     }),
     stone: encObjectOf({
       vein: encFbm,
       presence: encFbm,
       oreKind: encFbm,
-      /** Points along one side of the sample which splits the ores evenly. */
+      // Points along one side of the sample which splits the ores evenly.
       oreSampleSide: encCount,
-      /** Tiles between those points. */
+      // Tiles between those points.
       oreSampleStep: encFloat,
       veinWidth: encFloat,
       presenceStart: encFloat,
       presenceFull: encFloat,
-      /** The height from which stone shows, and ore. */
+      // The height from which stone shows, and ore.
       stoneHeight: encFloat,
       oreHeight: encFloat,
     }),
   }),
 
-  /** What each kind of game object is called, as the player reads it. */
+  // What each kind of game object is called, as the player reads it.
   localisation: encObjectOf({
     items: encRecordOf(encOneOf(itemTypes), encName),
     tiles: encRecordOf(encOneOf(tiles), encName),
@@ -282,14 +273,14 @@ export const encDataConfig = encObjectOf({
   }),
 
   fog: encObjectOf({
-    /** Seconds the fog the game starts under takes to clear a step. */
+    // Seconds the fog the game starts under takes to clear a step.
     fadeStepSeconds: encFloat,
     /**
      * Tiles (a sprite's size, on the screen) from the middle of the view that
      * the fog the game starts under clears by with each step.
      */
     introCellsPerStep: encFloat,
-    /** Tiles along one side of the repeating map of cloud, as the fog zoomed far out. */
+    // Tiles along one side of the repeating map of cloud, as the fog zoomed far out.
     cloudTiles: encU32AtLeast(1),
   }),
 });

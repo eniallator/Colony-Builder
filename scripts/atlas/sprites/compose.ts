@@ -16,7 +16,7 @@ import {
   type Plot,
 } from "../core.ts";
 
-/** A chunk's rows and where its top left corner goes. */
+// A chunk's rows and where its top left corner goes.
 export type Placement = readonly [rows: readonly string[], at: Pos];
 
 /**
@@ -52,7 +52,7 @@ export const stamp = (
   });
 };
 
-/** `layers` is [[rows, at], ...], painted in order (first = furthest back). */
+// `layers` is [[rows, at], ...], painted in order (first = furthest back).
 export const compose = (
   layers: readonly Placement[],
   legend: Legend,

@@ -6,11 +6,13 @@ import {
   FACINGS,
   itemTypes,
   regionPosToId,
+  termsOf,
   tiles,
   tileToId,
   unsafeRegionPos,
   World,
   type ClientMessage,
+  type PlacedKind,
   type Pos,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -29,6 +31,7 @@ import { createStateful } from "../../../ui/types.ts";
 import { getAtlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
 import { portSpriteNames } from "../../sprites/port-sprites.ts";
+import { conveyorSpriteNames } from "../../sprites/structure-sprites.ts";
 import {
   FADE_SEC,
   previewSpritesOf,
@@ -53,21 +56,25 @@ const { placeables } = defaultDataConfig.placing;
 const itemType =
   itemTypes.find(tpe => {
     const found = placeables.get(tpe);
-    return found?.rules.length === 0 && found.type !== "pile";
+    return found?.rules.length === 0 && found.kind.type !== "pile";
   }) ?? raise(new Error("Nothing can be placed anywhere"));
 const placeable = placeables.get(itemType) ?? raise(new Error("Not placeable"));
-const [, sprite] = previewSpritesOf(placeable);
-const placing: PickedTask = { type: "placeItem", itemType };
+const [, sprite] = previewSpritesOf(placeable.kind);
+const placing: PickedTask = { type: "place", kind: placeable.kind };
 
-/** The item which goes down as a pile, and what placing it takes. */
+// The item which goes down as a pile, and what placing it takes.
 const pileItem =
-  itemTypes.find(tpe => placeables.get(tpe)?.type === "pile") ??
+  itemTypes.find(tpe => placeables.get(tpe)?.kind.type === "pile") ??
   raise(new Error("Nothing places a pile"));
-const pileCost =
-  placeables.get(pileItem)?.cost ?? raise(new Error("Not placeable"));
-const unplaceable =
-  itemTypes.find(tpe => !placeables.has(tpe)) ??
-  raise(new Error("Everything can be placed"));
+const pilePlaceable =
+  placeables.get(pileItem) ?? raise(new Error("Not placeable"));
+const pileCost = pilePlaceable.cost;
+
+// The item which lays belts, and the kind of thing it lays.
+const beltItem =
+  itemTypes.find(tpe => placeables.get(tpe)?.kind.type === "conveyor") ??
+  raise(new Error("Nothing lays belts"));
+const belt: PlacedKind = { domain: "structure", type: "conveyor" };
 
 describe("previewSpritesOf", () => {
   it("shows an entity facing the viewer", () => {
@@ -112,7 +119,7 @@ describe("renderPickingHud", () => {
     );
   });
 
-  /** The player picking for themself, unless `forRobot` is set. */
+  // The player picking for themself, unless `forRobot` is set.
   const setup = (
     picked: PickedTask = placing,
     {
@@ -228,7 +235,7 @@ describe("renderPickingHud", () => {
       id: playerId,
       action: {
         type: "add",
-        tasks: [{ type: "placeItem", itemType, target: worldPos }],
+        tasks: [{ type: "place", kind: placeable.kind, target: worldPos }],
       },
     });
     expect(args.picking.value).toBeNull();
@@ -264,7 +271,7 @@ describe("renderPickingHud", () => {
     expect(args.picking.value).toEqual(picking);
   });
 
-  /** What it takes of a `setup` to see whether picking stops. */
+  // What it takes of a `setup` to see whether picking stops.
   interface Stoppable {
     args: ClientSystemContext;
     run: () => void;
@@ -299,14 +306,22 @@ describe("renderPickingHud", () => {
     expectStopped(picking);
   });
 
-  it("stops for an item which can't be placed at all", () => {
-    expectStopped(setup({ type: "placeItem", itemType: unplaceable }));
+  it("keeps picking for a kind which nothing places, as it takes nothing", () => {
+    const { args, picking, run } = setup({
+      type: "place",
+      kind: { domain: "structure", type: "tree" },
+    });
+
+    run();
+
+    expect(args.picking.value).toEqual(picking);
+    expect(alert.hidden).toBe(false);
   });
 
   describe("placing a pile", () => {
-    const pile: PickedTask = { type: "placeItem", itemType: pileItem };
+    const pile: PickedTask = { type: "place", kind: pilePlaceable.kind };
 
-    /** The player picking where to put a pile, holding `count` of its item. */
+    // The player picking where to put a pile, holding `count` of its item.
     const holding = (count: number, zoom: number = 4) => {
       vi.mocked(getAtlas).mockReturnValue(
         atlasOf({ [PILE_SPRITE]: spriteOf({ ground: TILE_SIZE }) })
@@ -364,8 +379,15 @@ describe("renderPickingHud", () => {
   });
 
   describe("placing a building", () => {
-    const { tool } = defaultDataConfig.placing;
     const [building] = buildingTypes;
+    const kind: PlacedKind = { domain: "entity", type: building };
+    // What it takes, with the tool held rather than used up.
+    const needed = Object.fromEntries(
+      (termsOf(kind)?.needs ?? []).map(({ type, count }) => [
+        type,
+        { count: Math.max(count, 1) },
+      ])
+    );
 
     const pressR = () => {
       const keyboard = new Keyboard();
@@ -376,7 +398,7 @@ describe("renderPickingHud", () => {
     };
 
     const placingIt = (
-      picked: PickedTask = { type: "placeBuilding", building },
+      picked: PickedTask = { type: "place", kind },
       overrides: Partial<ClientSystemContext> = {}
     ) => {
       vi.mocked(getAtlas).mockReturnValue(
@@ -393,7 +415,7 @@ describe("renderPickingHud", () => {
       );
       const picking = setup(picked, overrides);
       picking.args.world.entities.add(picking.playerId, "inventory", {
-        items: { [tool]: { count: 1 } },
+        items: needed,
       });
       return picking;
     };
@@ -427,13 +449,13 @@ describe("renderPickingHud", () => {
         id: playerId,
         action: {
           type: "add",
-          tasks: [{ type: "placeBuilding", building, target: inside }],
+          tasks: [{ type: "place", kind, target: inside }],
         },
       });
       expect(args.picking.value).toBeNull();
     });
 
-    it("stops once the player no longer holds the tool", () => {
+    it("stops once the player no longer holds what it takes", () => {
       const picking = placingIt();
       picking.args.world.entities.add(picking.playerId, "inventory", {
         items: {},
@@ -460,11 +482,7 @@ describe("renderPickingHud", () => {
     it.each([undefined, ...FACINGS])(
       "previews its body and both its ports, facing %s",
       facing => {
-        const { run, context } = placingIt({
-          type: "placeBuilding",
-          building,
-          facing,
-        });
+        const { run, context } = placingIt({ type: "place", kind, facing });
 
         run();
 
@@ -491,7 +509,7 @@ describe("renderPickingHud", () => {
       ["up", "right"],
     ] as const)("turns it a quarter from %s to %s on R", (from, to) => {
       const { args, run } = placingIt(
-        { type: "placeBuilding", building, facing: from },
+        { type: "place", kind, facing: from },
         { keyboard: pressR() }
       );
 
@@ -509,6 +527,146 @@ describe("renderPickingHud", () => {
       run();
 
       expect(args.picking.value).toEqual(picking);
+    });
+  });
+
+  describe("placing a run of belt", () => {
+    const start: Pos = [1.5, 1.5];
+    // Ground which can take it.
+    const ground =
+      tiles.find(tile => tile !== "water") ??
+      raise(new Error("Every tile is water"));
+
+    // The player picking a run, holding `held` of the item which lays it, with
+    // the pointer at `pointer`. Zoomed out, each stretch is flat rectangles.
+    const laying = (
+      picked: PickedTask,
+      held: number,
+      pointer: Pos,
+      overrides: Partial<ClientSystemContext> & { forRobot?: boolean } = {}
+    ) => {
+      vi.mocked(getAtlas).mockReturnValue(
+        atlasOf(
+          Object.fromEntries(
+            conveyorSpriteNames.map(name => [
+              name,
+              spriteOf({ ground: TILE_SIZE }),
+            ])
+          )
+        )
+      );
+      const picking = setup(picked, {
+        camera: { center: [0, 0], zoom: 2 },
+        ...overrides,
+      });
+      const { playerId, args } = picking;
+      args.world.terrain.add(
+        regionPosToId(unsafeRegionPos([0, 0])),
+        Array.from(
+          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          () => tileToId(ground)
+        )
+      );
+      args.world.entities.add(playerId, "inventory", {
+        items: { [beltItem]: { count: held } },
+      });
+      args.pointerDetails.setValue({
+        target: null,
+        worldPos: pointer,
+        clicked: false,
+      });
+      return picking;
+    };
+    const started: PickedTask = { type: "place", kind: belt, start };
+    // Four tiles along the row of the start, both ends included.
+    const along: Pos = [4.5, 1.5];
+
+    it("only sets where it starts with the first click, sending nothing", () => {
+      const { args, run, send } = laying(
+        { type: "place", kind: belt },
+        5,
+        start
+      );
+      click(args);
+
+      run();
+
+      expect(send).not.toHaveBeenCalled();
+      expect(args.picking.value).toMatchObject({
+        type: "place",
+        kind: belt,
+        start,
+      });
+    });
+
+    it("previews the one tile a run would start on, before it is started", () => {
+      const { run, context } = laying({ type: "place", kind: belt }, 5, start);
+
+      run();
+
+      expect(context.fillRect).toHaveBeenCalledOnce();
+    });
+
+    it("previews every stretch of the run so far", () => {
+      const line = laying(started, 9, along);
+      const turn = laying(started, 9, [4.5, 3.5]);
+
+      line.run();
+      turn.run();
+
+      // Each stretch is its first tile, then the rest of it.
+      expect(line.context.fillRect).toHaveBeenCalledTimes(2);
+      expect(turn.context.fillRect).toHaveBeenCalledTimes(4);
+    });
+
+    it("sends the whole run with the second click, then stops", () => {
+      const { args, run, send, playerId } = laying(started, 4, along);
+      click(args);
+
+      run();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "taskAction",
+        id: playerId,
+        action: {
+          type: "add",
+          tasks: [{ type: "place", kind: belt, target: start, end: along }],
+        },
+      });
+      expect(args.picking.value).toBeNull();
+    });
+
+    it("sends nothing for a run the player can't pay for all of", () => {
+      const { args, run, send } = laying(started, 3, along);
+      click(args);
+
+      run();
+
+      expect(send).not.toHaveBeenCalled();
+      expect(args.picking.value).not.toBeNull();
+    });
+
+    it("sends nothing for a run where something is in the way", () => {
+      const { args, run, send } = laying(started, 4, along);
+      args.world.structures.addStructureAt([3.5, 1.5], { type: "tree" });
+      click(args);
+
+      run();
+
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("lets a robot be sent to lay a run it can't pay for yet", () => {
+      const { args, run, send } = laying(started, 0, along, { forRobot: true });
+      click(args);
+
+      run();
+
+      expect(send).toHaveBeenCalledOnce();
+    });
+
+    it("stops once the player holds none of what lays it", () => {
+      expectStopped(laying(started, 0, along));
     });
   });
 

@@ -11,7 +11,7 @@ import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
 import { cloudMap } from "./sprites/fog.ts";
 
-/** What `atlas.json` holds, as the client checks it. */
+// What `atlas.json` holds, as the client checks it.
 type AtlasJson = TypeFromGuard<typeof isAtlasJson>;
 
 export const COLUMNS = 16;
@@ -20,7 +20,7 @@ export const OUT_DIR = new URL(
   import.meta.url
 );
 
-/** How many tiles tall a sprite is (all of its frames are the same height). */
+// How many tiles tall a sprite is (all of its frames are the same height).
 const heightOf = ({ name, frames, cols = 1 }: Sprite): number => {
   const [tall, ...rest] = frames.map(frame => tilesTall(frame, cols));
   if (
@@ -129,7 +129,7 @@ const lowestLine = (frames: readonly Pixels[], cols: number): number => {
   return line;
 };
 
-/** The `atlas.json` entry for one sprite (see define.ts for the metadata). */
+// The `atlas.json` entry for one sprite (see define.ts for the metadata).
 const describe = (
   sprite: Sprite,
   cells: Cell[]

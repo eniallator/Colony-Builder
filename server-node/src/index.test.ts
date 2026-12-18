@@ -80,7 +80,7 @@ const load = async () => {
   return servers.at(-1) ?? raise(new Error("No server was created"));
 };
 
-/** A socket connected to the server, and the session the game gave it. */
+// A socket connected to the server, and the session the game gave it.
 const connect = (server: FakeServer) => {
   const socket = new FakeSocket();
   server.emit("connection", socket);

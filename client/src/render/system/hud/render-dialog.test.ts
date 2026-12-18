@@ -27,7 +27,7 @@ describe("renderDialog", () => {
     element = addTestDialog();
   });
 
-  /** Renders a dialog of `type` about a new robot, or no dialog. */
+  // Renders a dialog of `type` about a new robot, or no dialog.
   const run = (type?: Dialog["type"]) => {
     const world = new World();
     const entityId = createRobot(world);

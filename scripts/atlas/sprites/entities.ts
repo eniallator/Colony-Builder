@@ -24,17 +24,17 @@ import { blit } from "../png.ts";
 import { stamp } from "./compose.ts";
 import { directional, DIRS, type Sprite, type SpriteMeta } from "./define.ts";
 
-/** Draws an entity facing `dir`. */
+// Draws an entity facing `dir`.
 type Draw = (dir: Facing, frame: number) => Pixels;
 
-/** One frame of a tool swing (see `SWINGS`). */
+// One frame of a tool swing (see `SWINGS`).
 interface Swing {
   lift: number;
   handle: Pos;
   len: number;
 }
 
-/** The pixels of a 2x2 square, from its top left corner. */
+// The pixels of a 2x2 square, from its top left corner.
 const QUAD: readonly Pos[] = [
   [0, 0],
   [1, 0],
@@ -185,7 +185,7 @@ const toolPixels = (
   ];
 };
 
-/** Puts `pixels` on `s` with a 1px outline around them, like the rest of the art. */
+// Puts `pixels` on `s` with a 1px outline around them, like the rest of the art.
 const drawOutlined = (s: Pixels, pixels: readonly Dot[]) => {
   const covered = new Set(pixels.map(([at]) => posToIdx(at, TILE)));
   const isEmpty = (at: Pos) =>
@@ -264,9 +264,9 @@ const gatherSprites = (
 // hands stay clear of the face.
 interface Beat {
   lift: number;
-  /** Hands in front of the body. */
+  // Hands in front of the body.
   near: readonly Pos[];
-  /** Hands beyond the body, which hides them where they overlap. */
+  // Hands beyond the body, which hides them where they overlap.
   far: readonly Pos[];
 }
 
@@ -383,7 +383,7 @@ const processSprites = (
     ...meta,
   }));
 
-/** Where each frame's sparks fall: below the body, and ahead of it side-on. */
+// Where each frame's sparks fall: below the body, and ahead of it side-on.
 const ENERGY_BEATS: readonly { down: readonly Pos[]; side: Pos }[] = [
   {
     down: [
@@ -420,11 +420,11 @@ const ENERGY_BEATS: readonly { down: readonly Pos[]; side: Pos }[] = [
 ];
 
 interface Burst {
-  /** Studs beyond the body, which hides them where they overlap. */
+  // Studs beyond the body, which hides them where they overlap.
   behind: readonly Pos[];
-  /** Studs in front of the body. */
+  // Studs in front of the body.
   front: readonly Pos[];
-  /** The light between and around the studs, drawn over everything. */
+  // The light between and around the studs, drawn over everything.
   light: readonly Dot[];
 }
 

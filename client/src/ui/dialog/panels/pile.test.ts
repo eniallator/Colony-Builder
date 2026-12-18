@@ -54,7 +54,7 @@ const choose = (id: RecipeId) =>
 const endButton = () => getElement<HTMLButtonElement>(".end-process", element);
 const text = (el: Element) => el.textContent.replaceAll(/\s+/g, " ").trim();
 
-/** A pile in the process, holding what is given, which the dialog shows. */
+// A pile in the process, holding what is given, which the dialog shows.
 const shown = (process: Process, held: Inventory["items"] = {}) => {
   const world = new World();
   const id = world.entities.spawn({
@@ -71,7 +71,7 @@ const { recipe: siteRecipe } =
   defaultDataConfig.processing.construction.get("carpenter") ??
   raise(new Error("A carpenter can't be built"));
 
-/** A site waiting for what it is built from, holding nothing yet. */
+// A site waiting for what it is built from, holding nothing yet.
 const spawnSite = (world: World) =>
   world.entities.spawn({
     type: "site",
@@ -203,7 +203,7 @@ describe("recipesTab render", () => {
   });
 });
 
-/** A pile and a player, each holding what is given, which the dialog shows. */
+// A pile and a player, each holding what is given, which the dialog shows.
 const shownTo = (own: Inventory["items"], held: Inventory["items"] = {}) => {
   const { world, id } = shown(IDLE_PROCESS, held);
   const playerId = world.entities.spawn({ inventory: { items: own } });
@@ -268,7 +268,7 @@ describe("recipesTab on a site", () => {
   const [needed = raise(new Error("Building takes nothing"))] =
     getRecipe(building).inputs;
 
-  /** A site holding `inside` of what it needs, shown to a player with `own`. */
+  // A site holding `inside` of what it needs, shown to a player with `own`.
   const showSite = (inside: number, own: number) => {
     const world = new World();
     const id = spawnSite(world);

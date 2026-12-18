@@ -3,7 +3,7 @@ import type { Time } from "@colony-builder/shared";
 import type { Keyboard } from "../input/keyboard.ts";
 import type { Mouse } from "../input/mouse.ts";
 
-/** A mutable value that systems share: `value` always reflects the latest `setValue`. */
+// A mutable value that systems share: `value` always reflects the latest `setValue`.
 export interface Stateful<T> {
   value: T;
   setValue: (value: T) => void;

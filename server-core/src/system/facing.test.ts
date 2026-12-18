@@ -21,7 +21,7 @@ describe("facingSystem", () => {
     vi.mocked(facingOf).mockReset().mockReturnValue(turned);
   });
 
-  /** A world, with a way to run a tick of the system on it. */
+  // A world, with a way to run a tick of the system on it.
   const setup = () => {
     const world = new World({ trackChanges: true });
     const lastPositions: State["lastPositions"] = new Map();
@@ -37,7 +37,7 @@ describe("facingSystem", () => {
     return { world, lastPositions, tick };
   };
 
-  /** An entity which has been seen standing at `here`. */
+  // An entity which has been seen standing at `here`.
   const seen = () => {
     const context = setup();
     const id = context.world.entities.spawn({

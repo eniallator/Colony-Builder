@@ -4,7 +4,7 @@ import type { Pos } from "../../../geometry/pos.ts";
 import { World } from "../../index.ts";
 import { createPile } from "./pile.ts";
 
-/** A point part way across a tile. */
+// A point part way across a tile.
 const spot: Pos = [20.75, 6.25];
 const centre: Pos = [20.5, 6.5];
 

@@ -14,7 +14,7 @@ const chunk = (type: string, data: Buffer): Buffer => {
   return Buffer.concat([len, body, crc]);
 };
 
-/** Minimal dependency-free RGBA PNG encoder. */
+// Minimal dependency-free RGBA PNG encoder.
 export const encodePng = ([width, height]: Pos, rgba: Pixels): Buffer => {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
@@ -37,7 +37,7 @@ export const encodePng = ([width, height]: Pos, rgba: Pixels): Buffer => {
   ]);
 };
 
-/** Copies a sprite into `dst`, optionally upscaled; `alpha: "copy"` keeps raw RGBA. */
+// Copies a sprite into `dst`, optionally upscaled; `alpha: "copy"` keeps raw RGBA.
 export const blit = (
   dst: Pixels,
   dstWidth: number,

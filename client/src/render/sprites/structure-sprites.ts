@@ -5,11 +5,11 @@ import {
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 
-/** The ways the head of a belt can turn. */
+// The ways the head of a belt can turn.
 export const conveyorBends = tuple("clockwise", "anticlockwise");
 export type ConveyorBend = (typeof conveyorBends)[number];
 
-/** The sprite a belt facing `facing` is drawn with, with its `bend` if it has one. */
+// The sprite a belt facing `facing` is drawn with, with its `bend` if it has one.
 export const conveyorSpriteName = (
   facing: Facing,
   bend: ConveyorBend | null = null

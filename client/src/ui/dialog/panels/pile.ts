@@ -148,7 +148,7 @@ const renderRecipes = (
   setText(end, working.type === "active" ? "Stop" : "Clear");
 };
 
-/** Sends the recipe chosen, materials moved in, and the ending of work. */
+// Sends the recipe chosen, materials moved in, and the ending of work.
 const setupRecipes = (state: State): void => {
   const { dialog, send } = state;
   const { list, end } = getRecipeElements();
@@ -212,7 +212,7 @@ const setupRecipes = (state: State): void => {
   });
 };
 
-/** What a processor can make, and which of it is chosen. */
+// What a processor can make, and which of it is chosen.
 export const recipesTab: DialogTab = {
   id: "recipes",
   label: "Recipes",

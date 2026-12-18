@@ -66,7 +66,7 @@ const setup = () => {
     act(id, { type: "add", tasks });
   };
 
-  /** Gives `id` the tasks as they are, and has it walking somewhere. */
+  // Gives `id` the tasks as they are, and has it walking somewhere.
   const busy = (id: EntityId, ...tasks: Task[]) => {
     addTasks(listOf(id), tasks);
     const destination: Pos = [1, 1];

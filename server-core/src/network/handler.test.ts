@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.mocked(handleTaskAction).mockReset();
 });
 
-/** A player in the world, with a task list to be cleared. */
+// A player in the world, with a task list to be cleared.
 const spawnPlayer = (world: World) =>
   world.entities.spawn({
     type: "player",

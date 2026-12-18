@@ -3,7 +3,7 @@ import { raise } from "niall-utils/core";
 import { getDataConfig } from "#src/config/holder";
 import type { RecipeId } from "#src/process/recipes";
 
-/** The id of a recipe which takes materials and satisfies `matches`. */
+// The id of a recipe which takes materials and satisfies `matches`.
 export const findRecipeId = (
   matches: (id: RecipeId) => boolean = () => true
 ): RecipeId => {

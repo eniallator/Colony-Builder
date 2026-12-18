@@ -7,11 +7,11 @@ import { unsafeBounds, type Bounds } from "./types.ts";
 
 export const TILE_BOUNDS = unsafeBounds([1, 1]);
 
-/** The top left corner of `bounds` centred on `position`. */
+// The top left corner of `bounds` centred on `position`.
 export const posToCornerPos = (position: Pos, bounds: Bounds): Pos =>
   vector.sub(position, vector.divide(bounds, 2));
 
-/** The top left of every tile which `bounds` at `position` reaches into. */
+// The top left of every tile which `bounds` at `position` reaches into.
 export const tilesCovered = (position: Pos, bounds: Bounds): TilePos[] => {
   const corner = posToCornerPos(position, bounds);
   const first = vector.floor(corner);
@@ -21,7 +21,7 @@ export const tilesCovered = (position: Pos, bounds: Bounds): TilePos[] => {
   );
 };
 
-/** Whether the two share any area. Touching edges don't count. */
+// Whether the two share any area. Touching edges don't count.
 export const boundsOverlap = (
   position: Pos,
   bounds: Bounds,

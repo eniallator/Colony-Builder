@@ -14,7 +14,7 @@ import type { EntityParams } from "./types.ts";
 
 const DESTINATION_EPSILON = 1e-3;
 
-/** The item a drop gives this time. */
+// The item a drop gives this time.
 export const rollDrop = ({ type, count }: Drop): Item => ({
   type,
   count:

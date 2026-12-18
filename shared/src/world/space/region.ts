@@ -17,7 +17,7 @@ import {
 // Two i32 region coordinates packed into one u64: `x` in the high 32 bits, `y` in the low 32.
 export type RegionId = Tagged<bigint, "RegionId">;
 
-/** A position counted in regions. */
+// A position counted in regions.
 export type RegionPos = Tagged<Pos, "RegionPos">;
 export const unsafeRegionPos = unsafeTag<RegionPos>();
 

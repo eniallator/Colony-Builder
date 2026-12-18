@@ -54,7 +54,7 @@ const posix = (path: string) => path.replaceAll("\\", "/");
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** Every `types` target in package.json, keyed by public import path. */
+// Every `types` target in package.json, keyed by public import path.
 const typeEntries = (
   name: string,
   pkg: Package
@@ -77,7 +77,7 @@ const typeEntries = (
     : [[name, rootTypes]];
 };
 
-/** Depth-first crawl, so files appear next to the barrel that exports them. */
+// Depth-first crawl, so files appear next to the barrel that exports them.
 const crawl = (entryFiles: string[]) => {
   const seen = new Set<string>();
   const visit = (file: string) => {

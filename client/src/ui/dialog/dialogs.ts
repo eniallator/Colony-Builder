@@ -2,7 +2,7 @@ import { inventoryDialog } from "./panels/inventory.ts";
 import { pileDialog } from "./panels/pile.ts";
 import { robotDialog } from "./panels/robot.ts";
 
-/** Every type of dialog, by the name it is opened under. */
+// Every type of dialog, by the name it is opened under.
 export const dialogs = {
   inventory: inventoryDialog,
   robot: robotDialog,

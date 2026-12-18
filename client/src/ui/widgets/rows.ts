@@ -1,6 +1,6 @@
 import { toElement } from "niall-utils/ui";
 
-/** Sets the text only when it differs, leaving the DOM alone otherwise. */
+// Sets the text only when it differs, leaving the DOM alone otherwise.
 export const setText = (element: Element, text: string): void => {
   if (element.textContent !== text) element.textContent = text;
 };

@@ -89,7 +89,7 @@ export class StructureStore {
     return data != null ? this.describe(reg, sub, data) : undefined;
   }
 
-  /** Where `data` stands in the world, and how much room it takes. */
+  // Where `data` stands in the world, and how much room it takes.
   private describe(
     reg: RegionId,
     sub: SubTileId,
@@ -135,7 +135,7 @@ export class StructureStore {
     );
   }
 
-  /** A structure covering the point, of `type` if given. */
+  // A structure covering the point, of `type` if given.
   structureAt<T extends StructureType = StructureType>(
     pos: Pos,
     type?: T

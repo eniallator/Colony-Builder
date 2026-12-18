@@ -40,7 +40,7 @@ const builtType =
     (type): type is Exclude<EntityType, "site"> => type !== "site"
   ) ?? raise(new Error("Nothing can be built"));
 
-/** A site waiting on the recipe's materials, to become a building. */
+// A site waiting on the recipe's materials, to become a building.
 const siteIn = (world: World) =>
   world.entities.spawn({
     type: "site",
@@ -127,35 +127,24 @@ describe("holdsMaterials", () => {
 });
 
 describe("isBuilding", () => {
-  const spawnOf = (type: EntityType) => {
-    const world = new World();
-    const id = world.entities.spawn({ type, position: [0, 0] });
-    return { world, id };
-  };
   const buildable =
     [...defaultDataConfig.processing.construction.keys()][0] ??
     raise(new Error("Nothing can be built"));
 
   it("is true of what a site becomes", () => {
-    const { world, id } = spawnOf(buildable);
-
-    expect(isBuilding(world, id)).toBe(true);
+    expect(isBuilding(buildable)).toBe(true);
   });
 
   it("is false of a site, which is not yet one", () => {
-    const { world, id } = spawnOf("site");
-
-    expect(isBuilding(world, id)).toBe(false);
+    expect(isBuilding("site")).toBe(false);
   });
 
   it("is false of a pile, which no site becomes", () => {
-    const { world, id } = spawnOf("pile");
-
-    expect(isBuilding(world, id)).toBe(false);
+    expect(isBuilding("pile")).toBe(false);
   });
 
   it("is false of what has no type", () => {
-    expect(isBuilding(new World(), unsafeEntityId(99))).toBe(false);
+    expect(isBuilding(undefined)).toBe(false);
   });
 });
 

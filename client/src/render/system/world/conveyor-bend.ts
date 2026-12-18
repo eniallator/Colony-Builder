@@ -20,7 +20,7 @@ interface PlacedConveyor {
 }
 
 // Whether a belt facing `facing` covers `tile` and ends at its far side.
-const endsOn = (
+export const endsOn = (
   structures: StructureStore,
   tile: Pos,
   facing: Facing
@@ -36,6 +36,15 @@ const endsOn = (
   );
   const farSide = pipe(along, vector.multiply(0.5), vector.add(tile));
   return pipe(tail, vector.sub(farSide), vector.dot(along), Math.abs) < 0.5;
+};
+
+// How a belt facing `facing` bends, with a belt facing `feeder` running on to it.
+export const bendOf = (facing: Facing, feeder: Facing): ConveyorBend => {
+  // A belt coming in from the left turns what it carries anticlockwise.
+  const left = facingToVec[turnedFacing(facing, -1)];
+  return vector.dot(facingToVec[feeder], left) < 0
+    ? "anticlockwise"
+    : "clockwise";
 };
 
 /**
@@ -57,11 +66,5 @@ export const conveyorBend = (
   const feeder = FACINGS.find(
     facing => vector.dot(facingToVec[facing], ahead) === 0 && feeds(facing)
   );
-  if (feeder == null) return null;
-
-  // A belt coming in from the left turns what it carries anticlockwise.
-  const left = facingToVec[turnedFacing(belt.data.facing, -1)];
-  return vector.dot(facingToVec[feeder], left) < 0
-    ? "anticlockwise"
-    : "clockwise";
+  return feeder != null ? bendOf(belt.data.facing, feeder) : null;
 };

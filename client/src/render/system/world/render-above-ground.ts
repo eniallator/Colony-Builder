@@ -28,9 +28,9 @@ import {
 } from "../painter.ts";
 import { conveyorBend } from "./conveyor-bend.ts";
 
-/** Something above the ground, to be painted in depth order. */
+// Something above the ground, to be painted in depth order.
 interface AboveGround {
-  /** World y of its feet: the larger it is, the nearer to the viewer. */
+  // World y of its feet: the larger it is, the nearer to the viewer.
   depth: number;
   paint: () => void;
 }

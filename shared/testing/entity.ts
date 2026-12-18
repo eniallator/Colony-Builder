@@ -15,7 +15,7 @@ const noOptionals = typedFromEntries<Pick<Components, OptionalComponentName>>(
   optionalComponentNames.map(name => [name, undefined])
 );
 
-/** What each item lying on the ground holds. */
+// What each item lying on the ground holds.
 export const droppedItems = (world: World): Inventory[] =>
   [...world.entities.query("canPickup")].map(id =>
     world.entities.get(id, "inventory")

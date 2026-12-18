@@ -15,7 +15,7 @@ import {
   tiles,
 } from "../../shared/src/index.ts";
 
-/** A sprite the game needs, and the entry of its registry that needs it. */
+// A sprite the game needs, and the entry of its registry that needs it.
 export interface Requirement {
   kind: "tile" | "item" | "entity" | "structure" | "port";
   id: string;
@@ -24,7 +24,7 @@ export interface Requirement {
 
 const { construction } = defaultDataConfig.processing;
 
-/** The sprite names the game needs. */
+// The sprite names the game needs.
 const REQUIRED_SPRITES: Requirement[] = [
   ...tiles.map(tile => ({ kind: "tile" as const, id: tile, sprite: tile })),
   ...typedKeys(itemRegistry).map(id => ({
@@ -57,7 +57,7 @@ const REQUIRED_SPRITES: Requirement[] = [
   ),
 ];
 
-/** The sprites the game needs which `spriteNames` lacks. */
+// The sprites the game needs which `spriteNames` lacks.
 export const checkCoverage = (
   spriteNames: readonly string[]
 ): Requirement[] => {

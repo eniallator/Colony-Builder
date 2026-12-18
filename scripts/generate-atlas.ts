@@ -33,7 +33,7 @@ console.log(
   `Atlas: ${Object.keys(cells).length} sprites, ${frameCount} frames, 16x${rows} cells. Palette: ${colours} colours.`
 );
 
-/** Reports a check's findings. Returns whether it found any. */
+// Reports a check's findings. Returns whether it found any.
 const report = <T>(
   found: readonly T[],
   {

@@ -4,7 +4,7 @@ import { unsafeTaskId, type Task, type TaskList } from "#src/task/types";
 import type { EntityId } from "#src/world/entity/types";
 import type { World } from "#src/world/world";
 
-/** A task list holding `tasks` in order, which repeats unless given a `mode`. */
+// A task list holding `tasks` in order, which repeats unless given a `mode`.
 export const taskListOf = (
   tasks: Task[] = [],
   mode: TaskList["mode"] = "loop"
@@ -14,7 +14,7 @@ export const taskListOf = (
   return list;
 };
 
-/** The entity as the task code is given it, as it stands in the world. */
+// The entity as the task code is given it, as it stands in the world.
 export const entityParams = (world: World, id: EntityId) => ({
   id,
   position: world.entities.get(id, "position"),

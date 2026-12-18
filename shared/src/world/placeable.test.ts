@@ -10,6 +10,7 @@ import {
 } from "../config/index.ts";
 import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
 import type { Pos } from "../geometry/pos.ts";
+import { takeFromInventory } from "../item/inventory.ts";
 import { itemTypes, type Inventory } from "../item/types.ts";
 import { getRecipe } from "../process/recipes.ts";
 import { buildingTypes } from "./entity/buildings.ts";
@@ -17,15 +18,16 @@ import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
 import { createSite } from "./entity/create/site.ts";
 import {
-  buildableAt,
-  materialsOf,
+  canAfford,
   place,
-  placeableAt,
-  placeBuilding,
   placedAt,
   placedName,
+  placementAt,
+  termsOf,
 } from "./placeable.ts";
+import type { PlacedKind } from "./placed-kind.ts";
 import { worldPosToRegionIds } from "./space/region.ts";
+import type { ConveyorLeg } from "./structure/helpers.ts";
 import { structureTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
 import { World } from "./world.ts";
@@ -33,31 +35,50 @@ import { World } from "./world.ts";
 vi.mock("./entity/create/pile.ts", () => ({ createPile: vi.fn() }));
 vi.mock("./entity/create/robot.ts", () => ({ createRobot: vi.fn() }));
 vi.mock("./entity/create/site.ts", () => ({ createSite: vi.fn() }));
+vi.mock(import("../item/inventory.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  takeFromInventory: vi.fn(),
+}));
 
 const [itemType] = itemTypes;
-const otherType =
-  itemTypes.find(tpe => tpe !== itemType) ??
-  raise(new Error("There is only one item type"));
 const ground =
   tiles.find(tile => tile !== "water") ??
   raise(new Error("Every tile is water"));
 const otherGround =
   tiles.find(tile => tile !== ground) ??
   raise(new Error("Only one tile exists"));
+const [building] = buildingTypes;
+const otherStructure =
+  structureTypes.find(type => type !== "conveyor") ??
+  raise(new Error("Only belts are structures"));
 
-/** A point part way across a tile. */
+const robotKind: PlacedKind = { domain: "entity", type: "robot" };
+const pileKind: PlacedKind = { domain: "entity", type: "pile" };
+const buildingKind: PlacedKind = { domain: "entity", type: building };
+const beltKind: PlacedKind = { domain: "structure", type: "conveyor" };
+
+// A point part way across a tile.
 const spot: Pos = [20.75, 6.25];
 const centre: Pos = [20.5, 6.5];
 
-/** What `itemType` places in the tests, under the rules a test gives. */
-const placing = (rules: PlacementRule[] = []): Placeable => ({
-  domain: "entity",
-  type: "robot",
-  cost: 1,
+const stepsOf = (tilesLong: number) =>
+  tilesLong * defaultDataConfig.world.subTileSideLength;
+
+// What `itemType` places in the tests, under the rules a test gives.
+const placing = (rules: PlacementRule[] = [], cost = 1): Placeable => ({
+  kind: robotKind,
+  cost,
   rules,
 });
 
-/** The default config, placing only `placeable` for `itemType`. */
+// What `itemType` lays as a belt.
+const laying = (rules: PlacementRule[] = [], cost = 1): Placeable => ({
+  kind: beltKind,
+  cost,
+  rules,
+});
+
+// The default config, placing only `placeable` for `itemType`.
 const placingOnly = (placeable: Placeable): void => {
   setDataConfig({
     ...defaultDataConfig,
@@ -68,7 +89,7 @@ const placingOnly = (placeable: Placeable): void => {
   });
 };
 
-/** A world with the region `spot` is in, all of it `tile`. */
+// A world with the region `spot` is in, all of it `tile`.
 const worldOf = (tile: Tile = ground) => {
   const world = new World();
   const [regionId] = worldPosToRegionIds(spot);
@@ -85,42 +106,66 @@ afterEach(() => {
   setDataConfig(defaultDataConfig);
 });
 
-describe("placeableAt", () => {
-  it("gives what the item places on free ground", () => {
-    const placeable = placing();
-    placingOnly(placeable);
+describe("termsOf", () => {
+  it("takes the item which places a kind of thing, and its rules", () => {
+    const rules: PlacementRule[] = [{ type: "deniedTiles", tiles: new Set() }];
+    placingOnly(placing(rules, 3));
 
-    expect(placeableAt(worldOf(), itemType, spot)).toBe(placeable);
+    expect(termsOf(robotKind)).toEqual({
+      needs: [{ type: itemType, count: 3 }],
+      rules,
+    });
   });
 
-  it("gives nothing for an item which can't be placed", () => {
+  it("takes a building's materials, and holds its tool without using it up", () => {
+    const construction =
+      defaultDataConfig.processing.construction.get(building) ??
+      raise(new Error(`A ${building} can't be built`));
+
+    expect(termsOf(buildingKind)).toEqual({
+      needs: [
+        ...getRecipe(construction.recipe).inputs,
+        { type: defaultDataConfig.placing.tool, count: 0 },
+      ],
+      rules: construction.rules,
+    });
+  });
+
+  it("takes nothing of what nothing places", () => {
     placingOnly(placing());
 
-    expect(placeableAt(worldOf(), otherType, spot)).toBeNull();
+    expect(termsOf(pileKind)).toBeUndefined();
+    expect(termsOf(beltKind)).toBeUndefined();
+  });
+});
+
+describe("placementAt", () => {
+  it("says where, and what it takes, on free ground", () => {
+    placingOnly(placing([], 3));
+
+    expect(placementAt(worldOf(), robotKind, spot)).toEqual({
+      kind: robotKind,
+      position: spot,
+      needs: [{ type: itemType, count: 3 }],
+    });
   });
 
-  it("gives nothing for something nothing can put into the world", () => {
-    placingOnly({
-      domain: "structure",
-      type: structureTypes[0],
-      cost: 1,
-      rules: [],
-    });
+  it("gives nothing for a kind which can't be placed", () => {
+    placingOnly(placing());
 
-    expect(placeableAt(worldOf(), itemType, spot)).toBeNull();
+    expect(placementAt(worldOf(), pileKind, spot)).toBeNull();
   });
 
   it("gives nothing where a rule applies and the terrain isn't loaded", () => {
     placingOnly(placing([{ type: "deniedTiles", tiles: new Set() }]));
 
-    expect(placeableAt(new World(), itemType, spot)).toBeNull();
+    expect(placementAt(new World(), robotKind, spot)).toBeNull();
   });
 
-  it("gives what it places with no rules, wherever the terrain is", () => {
-    const placeable = placing();
-    placingOnly(placeable);
+  it("gives a placement with no rules, wherever the terrain is", () => {
+    placingOnly(placing());
 
-    expect(placeableAt(new World(), itemType, spot)).toBe(placeable);
+    expect(placementAt(new World(), robotKind, spot)).not.toBeNull();
   });
 
   it("gives nothing where a structure stands over it", () => {
@@ -134,11 +179,11 @@ describe("placeableAt", () => {
       const world = worldOf();
       world.structures.addStructureAt(pos, { type: "tree" });
 
-      expect(placeableAt(world, itemType, spot)).toBeNull();
+      expect(placementAt(world, robotKind, spot)).toBeNull();
     }
   });
 
-  it("gives what it places beside a structure", () => {
+  it("gives a placement beside a structure", () => {
     placingOnly(placing());
     const world = worldOf();
     const { entities, structures } = defaultDataConfig;
@@ -148,7 +193,7 @@ describe("placeableAt", () => {
       type: "tree",
     });
 
-    expect(placeableAt(world, itemType, spot)).not.toBeNull();
+    expect(placementAt(world, robotKind, spot)).not.toBeNull();
   });
 
   it("gives nothing where a belt runs, but does beside it", () => {
@@ -157,15 +202,12 @@ describe("placeableAt", () => {
     // Four tiles from the one two to the left of `spot`, running right.
     world.structures.addStructureAt([20, 6.5], {
       type: "conveyor",
-      data: {
-        facing: "right",
-        length: 4 * defaultDataConfig.world.subTileSideLength,
-      },
+      data: { facing: "right", length: stepsOf(4) },
     });
 
-    expect(placeableAt(world, itemType, spot)).toBeNull();
+    expect(placementAt(world, robotKind, spot)).toBeNull();
     expect(
-      placeableAt(world, itemType, vector.add(spot, [0, 2]))
+      placementAt(world, robotKind, vector.add(spot, [0, 2]))
     ).not.toBeNull();
   });
 
@@ -178,13 +220,13 @@ describe("placeableAt", () => {
       bounds: defaultDataConfig.entities.bounds.pile,
     });
 
-    expect(placeableAt(world, itemType, centre)).toBeNull();
+    expect(placementAt(world, robotKind, centre)).toBeNull();
     expect(
-      placeableAt(world, itemType, vector.add(spot, [1, 0]))
+      placementAt(world, robotKind, vector.add(spot, [1, 0]))
     ).not.toBeNull();
   });
 
-  it("gives what it places where something else lies", () => {
+  it("gives a placement where something else lies", () => {
     placingOnly(placing());
     const world = worldOf();
     world.entities.spawn({
@@ -193,21 +235,21 @@ describe("placeableAt", () => {
       bounds: defaultDataConfig.entities.bounds.item,
     });
 
-    expect(placeableAt(world, itemType, spot)).not.toBeNull();
+    expect(placementAt(world, robotKind, spot)).not.toBeNull();
   });
 
-  it("gives what it places only on the tiles an allowed rule lists", () => {
+  it("gives a placement only on the tiles an allowed rule lists", () => {
     placingOnly(placing([{ type: "allowedTiles", tiles: new Set([ground]) }]));
 
-    expect(placeableAt(worldOf(ground), itemType, spot)).not.toBeNull();
-    expect(placeableAt(worldOf(otherGround), itemType, spot)).toBeNull();
+    expect(placementAt(worldOf(ground), robotKind, spot)).not.toBeNull();
+    expect(placementAt(worldOf(otherGround), robotKind, spot)).toBeNull();
   });
 
-  it("gives what it places except on the tiles a denied rule lists", () => {
+  it("gives a placement except on the tiles a denied rule lists", () => {
     placingOnly(placing([{ type: "deniedTiles", tiles: new Set([ground]) }]));
 
-    expect(placeableAt(worldOf(ground), itemType, spot)).toBeNull();
-    expect(placeableAt(worldOf(otherGround), itemType, spot)).not.toBeNull();
+    expect(placementAt(worldOf(ground), robotKind, spot)).toBeNull();
+    expect(placementAt(worldOf(otherGround), robotKind, spot)).not.toBeNull();
   });
 
   it("gives nothing where any one rule refuses", () => {
@@ -218,66 +260,69 @@ describe("placeableAt", () => {
       ])
     );
 
-    expect(placeableAt(worldOf(ground), itemType, spot)).toBeNull();
+    expect(placementAt(worldOf(ground), robotKind, spot)).toBeNull();
   });
 });
 
-describe("placeableAt with a rule it does not know", () => {
+describe("placementAt with a rule it does not know", () => {
   // as-never-needed: it has to be outside `PlacementRule`, so no typed value fits.
   const unknownRule = { type: "unknown" } as never;
 
   it("throws", () => {
     placingOnly(placing([unknownRule]));
 
-    expect(() => placeableAt(worldOf(), itemType, spot)).toThrow();
+    expect(() => placementAt(worldOf(), robotKind, spot)).toThrow();
   });
 });
 
-describe("buildableAt", () => {
-  const [building] = buildingTypes;
-  const construction = defaultDataConfig.processing.construction.get(building);
-  const built =
-    construction ?? raise(new Error(`A ${building} can't be built`));
+describe("placementAt for a building", () => {
+  const construction =
+    defaultDataConfig.processing.construction.get(building) ??
+    raise(new Error(`A ${building} can't be built`));
 
-  /** The default config, with the rules a building is placed under. */
+  // The default config, with the rules a building is placed under.
   const buildingUnder = (rules: PlacementRule[]): void => {
     setDataConfig({
       ...defaultDataConfig,
       processing: {
         ...defaultDataConfig.processing,
-        construction: new Map([[building, { ...built, rules }]]),
+        construction: new Map([[building, { ...construction, rules }]]),
       },
     });
   };
 
-  it("allows a building on free ground", () => {
+  it("says where it goes, and what raising it takes", () => {
     buildingUnder([]);
 
-    expect(buildableAt(worldOf(), building, spot)).toBe(true);
+    expect(placementAt(worldOf(), buildingKind, spot)).toEqual({
+      kind: buildingKind,
+      position: placedAt(buildingKind, spot).position,
+      needs: termsOf(buildingKind)?.needs,
+    });
   });
 
-  it("refuses what can't be built", () => {
+  it("gives nothing for what can't be built", () => {
     setDataConfig({
       ...defaultDataConfig,
       processing: { ...defaultDataConfig.processing, construction: new Map() },
     });
 
-    expect(buildableAt(worldOf(), building, spot)).toBe(false);
+    expect(placementAt(worldOf(), buildingKind, spot)).toBeNull();
   });
 
-  it("refuses a building where a structure stands over it", () => {
+  it("gives nothing where a structure stands over it", () => {
     buildingUnder([]);
     const world = worldOf();
     world.structures.addStructureAt(spot, { type: "tree" });
 
-    expect(buildableAt(world, building, spot)).toBe(false);
+    expect(placementAt(world, buildingKind, spot)).toBeNull();
   });
 
   it("allows a building only on the tiles its own rules allow", () => {
     buildingUnder([{ type: "allowedTiles", tiles: new Set([ground]) }]);
 
-    expect(buildableAt(worldOf(ground), building, spot)).toBe(true);
-    expect(buildableAt(worldOf(otherGround), building, spot)).toBe(false);
+    expect(placementAt(worldOf(ground), buildingKind, spot)).not.toBeNull();
+    expect(placementAt(worldOf(otherGround), buildingKind, spot)).toBeNull();
   });
 
   it("keeps the rules of each building to itself", () => {
@@ -293,7 +338,7 @@ describe("buildableAt", () => {
           [
             building,
             {
-              ...built,
+              ...construction,
               rules: [{ type: "deniedTiles", tiles: new Set([ground]) }],
             },
           ],
@@ -302,27 +347,117 @@ describe("buildableAt", () => {
       },
     });
 
-    expect(buildableAt(worldOf(ground), building, spot)).toBe(false);
-    expect(buildableAt(worldOf(ground), other, spot)).toBe(true);
+    expect(placementAt(worldOf(ground), buildingKind, spot)).toBeNull();
+    expect(
+      placementAt(worldOf(ground), { domain: "entity", type: other }, spot)
+    ).not.toBeNull();
+  });
+});
+
+describe("placementAt for a run of belt", () => {
+  // The middle of the tile a run starts on, within the region of `spot`.
+  const start: Pos = [20.5, 6.5];
+  const cost = 2;
+
+  it("takes what it needs for each tile of a line, both ends included", () => {
+    placingOnly(laying([], cost));
+
+    expect(placementAt(worldOf(), beltKind, start, [23.5, 6.5])).toMatchObject({
+      kind: beltKind,
+      needs: [{ type: itemType, count: cost * 4 }],
+      legs: [{ facing: "right" }],
+    });
+  });
+
+  it("takes what it needs for each tile of a turn, the corner once", () => {
+    placingOnly(laying([], cost));
+
+    expect(placementAt(worldOf(), beltKind, start, [22.5, 8.5])).toMatchObject({
+      needs: [{ type: itemType, count: cost * 5 }],
+      legs: [{ facing: "right" }, { facing: "down" }],
+    });
+  });
+
+  it("is one tile when it has no end", () => {
+    placingOnly(laying([], cost));
+
+    expect(placementAt(worldOf(), beltKind, start)).toMatchObject({
+      needs: [{ type: itemType, count: cost }],
+    });
+  });
+
+  it("gives nothing where a structure stands on one of its tiles", () => {
+    placingOnly(laying());
+    const world = worldOf();
+    world.structures.addStructureAt([22.5, 6.5], { type: "tree" });
+
+    expect(placementAt(world, beltKind, start, [23.5, 6.5])).toBeNull();
+    expect(placementAt(world, beltKind, start, [21.5, 6.5])).not.toBeNull();
+  });
+
+  it("gives nothing where a rule refuses one of its tiles", () => {
+    placingOnly(laying([{ type: "deniedTiles", tiles: new Set([ground]) }]));
+
+    expect(placementAt(worldOf(ground), beltKind, start)).toBeNull();
+    expect(placementAt(worldOf(otherGround), beltKind, start)).not.toBeNull();
+  });
+
+  it("gives nothing for a structure which isn't a belt", () => {
+    placingOnly({
+      kind: { domain: "structure", type: otherStructure },
+      cost: 1,
+      rules: [],
+    });
+
+    expect(
+      placementAt(
+        worldOf(),
+        { domain: "structure", type: otherStructure },
+        start
+      )
+    ).toBeNull();
+  });
+});
+
+describe("canAfford", () => {
+  const needs = [{ type: itemType, count: 3 }];
+
+  it("holds what is needed when it has exactly that, or more", () => {
+    expect(canAfford({ [itemType]: { count: 3 } }, needs)).toBe(true);
+    expect(canAfford({ [itemType]: { count: 4 } }, needs)).toBe(true);
+  });
+
+  it("doesn't when it has too little, or none", () => {
+    expect(canAfford({ [itemType]: { count: 2 } }, needs)).toBe(false);
+    expect(canAfford({}, needs)).toBe(false);
+  });
+
+  it("wants one held of what none is used up of", () => {
+    const tool = [{ type: itemType, count: 0 }];
+
+    expect(canAfford({ [itemType]: { count: 1 } }, tool)).toBe(true);
+    expect(canAfford({}, tool)).toBe(false);
+  });
+
+  it("is satisfied by needing nothing", () => {
+    expect(canAfford({}, [])).toBe(true);
   });
 });
 
 describe("placedAt", () => {
   it("leaves what blocks nothing where it was put", () => {
-    expect(placedAt(placing(), spot).position).toEqual(spot);
+    expect(placedAt(robotKind, spot).position).toEqual(spot);
   });
 
   it("lines what blocks others up with the tile pointed at", () => {
-    expect(placedAt({ domain: "entity", type: "pile" }, spot)).toEqual({
+    expect(placedAt(pileKind, spot)).toEqual({
       position: centre,
       bounds: defaultDataConfig.entities.bounds.pile,
     });
   });
 
   it("gives a structure a tile", () => {
-    const kind = { domain: "structure", type: structureTypes[0] } as const;
-
-    expect(placedAt(kind, spot)).toEqual({
+    expect(placedAt(beltKind, spot)).toEqual({
       position: centre,
       bounds: TILE_BOUNDS,
     });
@@ -330,86 +465,82 @@ describe("placedAt", () => {
 });
 
 describe("place", () => {
+  const inventory: Inventory = { items: {} };
+  const needs = [{ type: itemType, count: 3 }];
+
   // What each creator makes is not under test here, only which one is used.
   beforeEach(() => {
     vi.mocked(createRobot).mockReset();
     vi.mocked(createPile).mockReset();
     vi.mocked(createSite).mockReset();
+    vi.mocked(takeFromInventory).mockReset();
   });
 
-  it("puts a robot where it is placed", () => {
+  it("takes what is needed, and puts a robot where it is placed", () => {
     const world = new World();
 
-    place(world, placing(), spot, "right");
+    place(world, { kind: robotKind, position: spot, needs }, "up", inventory);
 
+    expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
+      inventory,
+      itemType,
+      3
+    );
     expect(createRobot).toHaveBeenCalledExactlyOnceWith(world, spot);
   });
 
-  it("puts a pile lined up with the tile pointed at", () => {
+  it("takes what is needed, and puts a pile where it is placed", () => {
     const world = new World();
 
-    place(
-      world,
-      { domain: "entity", type: "pile", cost: 1, rules: [] },
-      spot,
-      "up"
-    );
+    place(world, { kind: pileKind, position: centre, needs }, "up", inventory);
 
+    expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
+      inventory,
+      itemType,
+      3
+    );
     expect(createPile).toHaveBeenCalledExactlyOnceWith(world, centre);
-  });
-
-  it("puts nothing where nothing can put it", () => {
-    place(
-      new World(),
-      { domain: "structure", type: structureTypes[0], cost: 1, rules: [] },
-      centre,
-      "right"
-    );
-
-    expect(createRobot).not.toHaveBeenCalled();
-    expect(createPile).not.toHaveBeenCalled();
-    expect(createSite).not.toHaveBeenCalled();
-  });
-});
-
-describe("placeBuilding", () => {
-  beforeEach(() => {
-    vi.mocked(createSite).mockReset();
   });
 
   it("starts a building as its site, turned the way it was placed", () => {
     const world = new World();
-    const [building] = buildingTypes;
-    const materials: Inventory = { items: {} };
 
-    placeBuilding(world, building, spot, "up", materials);
+    place(
+      world,
+      { kind: buildingKind, position: centre, needs },
+      "up",
+      inventory
+    );
 
     expect(createSite).toHaveBeenCalledExactlyOnceWith(
       world,
-      placedAt({ domain: "entity", type: building }, spot).position,
+      centre,
       { type: building, facing: "up" },
-      materials
+      inventory
     );
-  });
-});
-
-describe("materialsOf", () => {
-  it("lists what the site of a building takes", () => {
-    const [building] = buildingTypes;
-    const { recipe } =
-      defaultDataConfig.processing.construction.get(building) ??
-      raise(new Error(`A ${building} can't be built`));
-
-    expect(materialsOf(building)).toEqual(getRecipe(recipe).inputs);
+    // The site takes its materials itself.
+    expect(takeFromInventory).not.toHaveBeenCalled();
   });
 
-  it("lists nothing for what can't be built", () => {
-    setDataConfig({
-      ...defaultDataConfig,
-      processing: { ...defaultDataConfig.processing, construction: new Map() },
-    });
+  it("takes what is needed, and lays every belt of a run", () => {
+    const world = new World();
+    const data = { facing: "right", length: stepsOf(2) } as const;
+    const leg: ConveyorLeg = {
+      facing: "right",
+      head: [20.5, 6.5],
+      belts: [{ worldPos: [21, 6.5], data }],
+    };
 
-    expect(materialsOf(buildingTypes[0])).toEqual([]);
+    place(world, { kind: beltKind, legs: [leg], needs }, "right", inventory);
+
+    expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
+      inventory,
+      itemType,
+      3
+    );
+    expect(world.structures.structureAt([20.5, 6.5], "conveyor")?.data).toEqual(
+      data
+    );
   });
 });
 
@@ -417,14 +548,10 @@ describe("placedName", () => {
   const { localisation } = defaultDataConfig;
 
   it("names an entity from the entity names", () => {
-    expect(placedName({ domain: "entity", type: "robot" })).toBe(
-      localisation.entities.robot
-    );
+    expect(placedName(robotKind)).toBe(localisation.entities.robot);
   });
 
   it("names a structure from the structure names", () => {
-    expect(placedName({ domain: "structure", type: structureTypes[0] })).toBe(
-      localisation.structures[structureTypes[0]]
-    );
+    expect(placedName(beltKind)).toBe(localisation.structures.conveyor);
   });
 });

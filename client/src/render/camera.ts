@@ -7,7 +7,7 @@ export interface Camera {
   zoom: number;
 }
 
-/** How many canvas pixels one world tile covers. */
+// How many canvas pixels one world tile covers.
 export const pxPerTileOf = ({ zoom }: Camera): number => 2 ** zoom;
 
 const canvasHalfSize = ({ width, height }: HTMLCanvasElement): Pos =>
@@ -25,7 +25,7 @@ export const toCanvasCoords = (
     vector.add(canvasHalfSize(canvas))
   );
 
-/** Where the world origin is on the canvas, rounded to a whole pixel. */
+// Where the world origin is on the canvas, rounded to a whole pixel.
 export const screenOrigin = (canvas: HTMLCanvasElement, camera: Camera): Pos =>
   pipe(toCanvasCoords(canvas, camera, [0, 0]), vector.round());
 

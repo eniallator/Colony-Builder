@@ -14,7 +14,7 @@ import { vector } from "vectyped/functional";
  */
 export type TaskAnimation = "gather" | "process";
 
-/** The task being done now, which is none while the list rests. */
+// The task being done now, which is none while the list rests.
 export const currentTask = (
   taskList: TaskList | undefined
 ): Task | undefined =>
@@ -56,8 +56,7 @@ export const taskAnimation = (
     case "gatherEntity":
     case "dropInventory":
     case "transferInventory":
-    case "placeItem":
-    case "placeBuilding":
+    case "place":
       return undefined;
 
     default:

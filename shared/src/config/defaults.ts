@@ -5,7 +5,7 @@ import type { Tile } from "../world/terrain/types.ts";
 import { createProcessingConfig } from "./processing.ts";
 import type { DataConfig, Drop } from "./types.ts";
 
-/** A drop of `min` to `max` of an item, favouring fewer as `exponent` grows. */
+// A drop of `min` to `max` of an item, favouring fewer as `exponent` grows.
 const dropRange = (
   type: ItemType,
   min: number,
@@ -13,13 +13,13 @@ const dropRange = (
   exponent: number = 1
 ): Drop => ({ type, count: { type: "range", min, max, exponent } });
 
-/** A drop of exactly `value` of an item. */
+// A drop of exactly `value` of an item.
 const dropConstant = (type: ItemType, value: number): Drop => ({
   type,
   count: { type: "constant", value },
 });
 
-/** The configuration a server starts with unless it is given another. */
+// The configuration a server starts with unless it is given another.
 export const defaultDataConfig: DataConfig = {
   time: { tps: 20, maxDelta: 1 / 10 },
   world: {
@@ -31,7 +31,13 @@ export const defaultDataConfig: DataConfig = {
   camera: { initialZoom: 6, minZoom: 1, maxZoom: 6 },
   player: { speed: 7 },
   robot: { speed: 5 },
-  conveyor: { speed: 2, centerSnapDistance: 0.08, spacing: 0.6, portRuns: 3 },
+  conveyor: {
+    speed: 2,
+    centerSnapDistance: 0.08,
+    spacing: 0.6,
+    portRuns: 3,
+    snapDistance: 1,
+  },
   items: { pickupSqrRadius: 1, dropJitterRadius: 0.4 },
   entities: {
     bounds: {
@@ -46,7 +52,7 @@ export const defaultDataConfig: DataConfig = {
   tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },
   processing: createProcessingConfig({
     recipes: {
-      chop_log: {
+      chop_split_logs: {
         inputs: [{ type: "log", count: 1 }],
         outputs: [{ type: "split_logs", count: 4 }],
       },
@@ -54,7 +60,7 @@ export const defaultDataConfig: DataConfig = {
         inputs: [{ type: "fibre", count: 3 }],
         outputs: [{ type: "twine", count: 1 }],
       },
-      mallet: {
+      make_mallet: {
         inputs: [
           { type: "split_logs", count: 1 },
           { type: "rock", count: 2 },
@@ -62,7 +68,7 @@ export const defaultDataConfig: DataConfig = {
         ],
         outputs: [{ type: "mallet", count: 1 }],
       },
-      planks: {
+      saw_planks: {
         inputs: [{ type: "split_logs", count: 2 }],
         outputs: [{ type: "planks", count: 1 }],
       },
@@ -70,11 +76,24 @@ export const defaultDataConfig: DataConfig = {
         inputs: [{ type: "twine", count: 6 }],
         outputs: [{ type: "fabric", count: 1 }],
       },
+      make_conveyor: {
+        inputs: [
+          { type: "planks", count: 2 },
+          { type: "fabric", count: 1 },
+        ],
+        outputs: [{ type: "conveyor", count: 1 }],
+      },
     },
     processors: {
-      pile: { duration: 7, recipes: ["chop_log", "spin_twine", "mallet"] },
-      carpenter: { duration: 5, recipes: ["chop_log", "planks"] },
-      loom: { duration: 5, recipes: ["weave_fabric"] },
+      pile: {
+        duration: 7,
+        recipes: ["chop_split_logs", "spin_twine", "make_mallet"],
+      },
+      carpenter: { duration: 5, recipes: ["chop_split_logs", "saw_planks"] },
+      loom: {
+        duration: 5,
+        recipes: ["spin_twine", "weave_fabric", "make_conveyor"],
+      },
     },
     construction: {
       carpenter: {
@@ -108,13 +127,23 @@ export const defaultDataConfig: DataConfig = {
   placing: {
     radius: 5,
     placeables: new Map([
-      ["robot", { domain: "entity", type: "robot", cost: 1, rules: [] }],
+      [
+        "robot",
+        { kind: { domain: "entity", type: "robot" }, cost: 1, rules: [] },
+      ],
       [
         "rock",
         {
-          domain: "entity",
-          type: "pile",
+          kind: { domain: "entity", type: "pile" },
           cost: 4,
+          rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+        },
+      ],
+      [
+        "conveyor",
+        {
+          kind: { domain: "structure", type: "conveyor" },
+          cost: 1,
           rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
         },
       ],
@@ -132,6 +161,7 @@ export const defaultDataConfig: DataConfig = {
       ["cactus", dropRange("cactus", 1, 4, 1.5)],
       ["mushroom", dropRange("mushroom", 1, 3)],
       ["fern", dropRange("fibre", 1, 3)],
+      ["conveyor", dropConstant("conveyor", 1)],
     ]),
     entities: new Map([
       ["robot", dropConstant("robot", 1)],
@@ -153,6 +183,7 @@ export const defaultDataConfig: DataConfig = {
       planks: "Planks",
       mallet: "Mallet",
       fabric: "Fabric",
+      conveyor: "Conveyor",
     },
     tiles: {
       grass: "Grass",

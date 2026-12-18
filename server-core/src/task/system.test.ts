@@ -60,7 +60,7 @@ const runSystem = (world: World) => {
 const dropOnTile: Task = { type: "dropInventory", target: position };
 const dropOnSpot: Task = { type: "dropInventory" };
 
-/** An entity with a task list, which repeats unless it is given a `mode`. */
+// An entity with a task list, which repeats unless it is given a `mode`.
 const listed = (
   world: World,
   tasks: Task[],
