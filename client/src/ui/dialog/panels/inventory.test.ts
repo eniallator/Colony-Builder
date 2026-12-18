@@ -1,5 +1,4 @@
 import {
-  buildingOf,
   defaultDataConfig,
   itemTypes,
   placedName,
@@ -30,8 +29,7 @@ import { createSystemArgs } from "#test/render";
 
 vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const { items: itemLabels, entities: entityLabels } =
-  defaultDataConfig.localisation;
+const { items: itemLabels } = defaultDataConfig.localisation;
 
 const [itemB] = itemTypes;
 const labelB = itemLabels[itemB];
@@ -189,19 +187,13 @@ describe("renderInventoryList place buttons", () => {
     expect(button().dataset["tip"]).toBe(`Place ${placed}`);
   });
 
-  it("sends the item which founds a building to the Build tab", () => {
-    const [founder, founding] =
-      [...placeables].find(([, found]) => buildingOf(found) != null) ??
-      raise(new Error("Nothing founds a building"));
-    const building = buildingOf(founding) ?? raise(new Error("Not a building"));
+  it("offers the tool which builds nothing to place", () => {
+    const { tool } = defaultDataConfig.placing;
 
-    renderInventoryList(list, "", holding({ [founder]: enoughOf(founder) }));
+    renderInventoryList(list, "", holding({ [tool]: stackOf(smallCount) }));
 
     expect(button().disabled).toBe(true);
-    expect(button().classList.contains("short")).toBe(false);
-    expect(button().dataset["tip"]).toBe(
-      `Build a ${entityLabels[building]} from the Build tab`
-    );
+    expect(button().dataset["tip"]).toBe("Place");
   });
 
   it("says nothing is missing from a read only inventory", () => {
@@ -449,6 +441,18 @@ describe("moving items between two inventories", () => {
   const rowIn = (name: "shown" | "own") =>
     getElement<HTMLElement>("li", listOf(name));
   const own = () => getElement(".own-items", element);
+
+  it("offers no moving of items to or from a readonly inventory", () => {
+    state.world.entities.add(targetId, "inventory", {
+      ...holding({ [itemA]: stackOf(held) }),
+      readonly: true,
+    });
+
+    inventoryTab.render(state.world, targetId, playerId, 0);
+
+    expect(own().hidden).toBe(true);
+    expect(rowIn("shown").draggable).toBe(false);
+  });
 
   /** A drag's data, which jsdom has no stand-in for. */
   const dragData = () => {

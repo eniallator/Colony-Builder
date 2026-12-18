@@ -1,5 +1,4 @@
 import {
-  buildingOf,
   getDataConfig,
   itemTypes,
   placedName,
@@ -30,22 +29,17 @@ const updatePlaceButton = (
 ) => {
   const { placing, localisation } = getDataConfig();
   const placeable = readOnly ? undefined : placing.placeables.get(type);
-  // A building is placed from the Build tab, not from the item which founds it.
-  const founded = placeable != null ? buildingOf(placeable) : undefined;
-  const offered = founded == null ? placeable : undefined;
   const item = localisation.items[type];
-  const missing = offered != null ? Math.max(0, offered.cost - count) : 0;
+  const missing = placeable != null ? Math.max(0, placeable.cost - count) : 0;
 
-  button.disabled = offered == null || missing > 0;
+  button.disabled = placeable == null || missing > 0;
   button.classList.toggle("short", missing > 0);
   button.dataset["tip"] =
-    founded != null
-      ? `Build a ${localisation.entities[founded]} from the Build tab`
-      : offered == null
-        ? "Place"
-        : missing > 0
-          ? `Need ${missing} more ${item} to place a ${placedName(offered)}`
-          : `Place ${placedName(offered)}`;
+    placeable == null
+      ? "Place"
+      : missing > 0
+        ? `Need ${missing} more ${item} to place a ${placedName(placeable)}`
+        : `Place ${placedName(placeable)}`;
 };
 
 /**
@@ -148,7 +142,10 @@ export const inventoryTab: DialogTab = {
       !isOwn
     );
 
-    const viewer = isOwn ? undefined : playerId;
+    const shownInventory = world.entities.optGet(id, "inventory");
+    // Nothing can be moved to or from a readonly inventory.
+    const viewer =
+      isOwn || shownInventory?.readonly === true ? undefined : playerId;
     own.hidden = viewer == null;
     if (viewer != null) {
       renderInventoryList(

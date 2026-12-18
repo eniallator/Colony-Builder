@@ -273,6 +273,7 @@ export const renderAboveGround: ClientSystem = ({
       }
 
       case "carpenter":
+      case "loom":
       case "site": {
         // A site draws as what it will be.
         const result = world.entities.optGet(id, "result");
@@ -283,19 +284,17 @@ export const renderAboveGround: ClientSystem = ({
         const [, height] = bounds;
         const { foot } = stanceOf(entityType, pos, height, painter.textured);
         const process = world.entities.optGet(id, "process");
-        // A building is all there, a site as far as it has been raised, and
-        // either empties back to its ghost as it is taken apart.
-        const working =
-          process?.type === "dismantling" ? process.previous : process;
+        // A building is all there, a site as far as it has been raised. Taken
+        // apart, either empties back to its ghost as the dismantling goes on.
         const raised =
           result == null
             ? 1
-            : working?.type === "active"
-              ? progressOf(working, serverNow)
+            : process?.type === "active"
+              ? progressOf(process, serverNow)
               : 0;
         const share =
           process?.type === "dismantling"
-            ? raised * (1 - progressOf(process, serverNow))
+            ? 1 - progressOf(process, serverNow)
             : raised;
 
         considerTarget(

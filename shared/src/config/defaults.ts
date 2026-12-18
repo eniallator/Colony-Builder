@@ -40,6 +40,7 @@ export const defaultDataConfig: DataConfig = {
       item: unsafeBounds([0.5, 0.5]),
       pile: unsafeBounds([1, 1]),
       carpenter: unsafeBounds([2, 2]),
+      loom: unsafeBounds([2, 2]),
     },
   },
   tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },
@@ -65,21 +66,35 @@ export const defaultDataConfig: DataConfig = {
         inputs: [{ type: "split_logs", count: 2 }],
         outputs: [{ type: "planks", count: 1 }],
       },
-      build_carpenter: {
-        inputs: [
-          { type: "split_logs", count: 8 },
-          { type: "rock", count: 4 },
-          { type: "twine", count: 6 },
-        ],
-        outputs: [],
+      weave_fabric: {
+        inputs: [{ type: "twine", count: 6 }],
+        outputs: [{ type: "fabric", count: 1 }],
       },
     },
     processors: {
       pile: { duration: 7, recipes: ["chop_log", "spin_twine", "mallet"] },
       carpenter: { duration: 5, recipes: ["chop_log", "planks"] },
+      loom: { duration: 5, recipes: ["weave_fabric"] },
     },
     construction: {
-      carpenter: { duration: 20, recipe: "build_carpenter" },
+      carpenter: {
+        duration: 20,
+        inputs: [
+          { type: "split_logs", count: 8 },
+          { type: "rock", count: 4 },
+          { type: "twine", count: 6 },
+        ],
+        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+      },
+      loom: {
+        duration: 20,
+        inputs: [
+          { type: "twine", count: 8 },
+          { type: "split_logs", count: 6 },
+          { type: "rock", count: 4 },
+        ],
+        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+      },
     },
   }),
   structures: {
@@ -103,16 +118,8 @@ export const defaultDataConfig: DataConfig = {
           rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
         },
       ],
-      [
-        "mallet",
-        {
-          domain: "entity",
-          type: "carpenter",
-          cost: 1,
-          rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
-        },
-      ],
     ]),
+    tool: "mallet",
   },
   drops: {
     tiles: new Map([
@@ -145,6 +152,7 @@ export const defaultDataConfig: DataConfig = {
       split_logs: "Split Logs",
       planks: "Planks",
       mallet: "Mallet",
+      fabric: "Fabric",
     },
     tiles: {
       grass: "Grass",
@@ -169,6 +177,7 @@ export const defaultDataConfig: DataConfig = {
       item: "Item",
       pile: "Pile",
       carpenter: "Carpenter",
+      loom: "Loom",
       site: "Site",
     },
   },

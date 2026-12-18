@@ -10,14 +10,18 @@ import {
 } from "../config/index.ts";
 import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
 import type { Pos } from "../geometry/pos.ts";
-import { itemTypes } from "../item/types.ts";
+import { itemTypes, type Inventory } from "../item/types.ts";
+import { getRecipe } from "../process/recipes.ts";
+import { buildingTypes } from "./entity/buildings.ts";
 import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
 import { createSite } from "./entity/create/site.ts";
 import {
-  buildingOf,
+  buildableAt,
+  materialsOf,
   place,
   placeableAt,
+  placeBuilding,
   placedAt,
   placedName,
 } from "./placeable.ts";
@@ -101,24 +105,6 @@ describe("placeableAt", () => {
       type: structureTypes[0],
       cost: 1,
       rules: [],
-    });
-
-    expect(placeableAt(worldOf(), itemType, spot)).toBeNull();
-  });
-
-  it("gives nothing for a building which can't be built", () => {
-    setDataConfig({
-      ...defaultDataConfig,
-      placing: {
-        ...defaultDataConfig.placing,
-        placeables: new Map([
-          [
-            itemType,
-            { domain: "entity", type: "carpenter", cost: 1, rules: [] },
-          ],
-        ]),
-      },
-      processing: { ...defaultDataConfig.processing, construction: new Map() },
     });
 
     expect(placeableAt(worldOf(), itemType, spot)).toBeNull();
@@ -247,6 +233,80 @@ describe("placeableAt with a rule it does not know", () => {
   });
 });
 
+describe("buildableAt", () => {
+  const [building] = buildingTypes;
+  const construction = defaultDataConfig.processing.construction.get(building);
+  const built =
+    construction ?? raise(new Error(`A ${building} can't be built`));
+
+  /** The default config, with the rules a building is placed under. */
+  const buildingUnder = (rules: PlacementRule[]): void => {
+    setDataConfig({
+      ...defaultDataConfig,
+      processing: {
+        ...defaultDataConfig.processing,
+        construction: new Map([[building, { ...built, rules }]]),
+      },
+    });
+  };
+
+  it("allows a building on free ground", () => {
+    buildingUnder([]);
+
+    expect(buildableAt(worldOf(), building, spot)).toBe(true);
+  });
+
+  it("refuses what can't be built", () => {
+    setDataConfig({
+      ...defaultDataConfig,
+      processing: { ...defaultDataConfig.processing, construction: new Map() },
+    });
+
+    expect(buildableAt(worldOf(), building, spot)).toBe(false);
+  });
+
+  it("refuses a building where a structure stands over it", () => {
+    buildingUnder([]);
+    const world = worldOf();
+    world.structures.addStructureAt(spot, { type: "tree" });
+
+    expect(buildableAt(world, building, spot)).toBe(false);
+  });
+
+  it("allows a building only on the tiles its own rules allow", () => {
+    buildingUnder([{ type: "allowedTiles", tiles: new Set([ground]) }]);
+
+    expect(buildableAt(worldOf(ground), building, spot)).toBe(true);
+    expect(buildableAt(worldOf(otherGround), building, spot)).toBe(false);
+  });
+
+  it("keeps the rules of each building to itself", () => {
+    const other = buildingTypes[1];
+    const otherBuilt =
+      defaultDataConfig.processing.construction.get(other) ??
+      raise(new Error(`A ${other} can't be built`));
+    setDataConfig({
+      ...defaultDataConfig,
+      processing: {
+        ...defaultDataConfig.processing,
+        construction: new Map([
+          [
+            building,
+            {
+              ...built,
+              rules: [{ type: "deniedTiles", tiles: new Set([ground]) }],
+            },
+          ],
+          [other, { ...otherBuilt, rules: [] }],
+        ]),
+      },
+    });
+
+    expect(buildableAt(worldOf(ground), building, spot)).toBe(false);
+    expect(buildableAt(worldOf(ground), other, spot)).toBe(true);
+  });
+});
+
 describe("placedAt", () => {
   it("leaves what blocks nothing where it was put", () => {
     expect(placedAt(placing(), spot).position).toEqual(spot);
@@ -285,7 +345,7 @@ describe("place", () => {
     expect(createRobot).toHaveBeenCalledExactlyOnceWith(world, spot);
   });
 
-  it("puts a pile lined up with the tile pointed at, turned the way it was placed", () => {
+  it("puts a pile lined up with the tile pointed at", () => {
     const world = new World();
 
     place(
@@ -295,25 +355,7 @@ describe("place", () => {
       "up"
     );
 
-    expect(createPile).toHaveBeenCalledExactlyOnceWith(world, centre, "up");
-  });
-
-  it("starts a building as its site, turned the way it was placed", () => {
-    const world = new World();
-    const building: Placeable = {
-      domain: "entity",
-      type: "carpenter",
-      cost: 1,
-      rules: [],
-    };
-
-    place(world, building, spot, "up");
-
-    expect(createSite).toHaveBeenCalledExactlyOnceWith(
-      world,
-      placedAt(building, spot).position,
-      { type: "carpenter", facing: "up" }
-    );
+    expect(createPile).toHaveBeenCalledExactlyOnceWith(world, centre);
   });
 
   it("puts nothing where nothing can put it", () => {
@@ -330,26 +372,44 @@ describe("place", () => {
   });
 });
 
-describe("buildingOf", () => {
-  it("names the building a placeable raises a site of", () => {
-    expect(
-      buildingOf({ domain: "entity", type: "carpenter", cost: 1, rules: [] })
-    ).toBe("carpenter");
+describe("placeBuilding", () => {
+  beforeEach(() => {
+    vi.mocked(createSite).mockReset();
   });
 
-  it("gives nothing for an entity which is not built", () => {
-    expect(buildingOf(placing())).toBeUndefined();
+  it("starts a building as its site, turned the way it was placed", () => {
+    const world = new World();
+    const [building] = buildingTypes;
+    const materials: Inventory = { items: {} };
+
+    placeBuilding(world, building, spot, "up", materials);
+
+    expect(createSite).toHaveBeenCalledExactlyOnceWith(
+      world,
+      placedAt({ domain: "entity", type: building }, spot).position,
+      { type: building, facing: "up" },
+      materials
+    );
+  });
+});
+
+describe("materialsOf", () => {
+  it("lists what the site of a building takes", () => {
+    const [building] = buildingTypes;
+    const { recipe } =
+      defaultDataConfig.processing.construction.get(building) ??
+      raise(new Error(`A ${building} can't be built`));
+
+    expect(materialsOf(building)).toEqual(getRecipe(recipe).inputs);
   });
 
-  it("gives nothing for a structure", () => {
-    expect(
-      buildingOf({
-        domain: "structure",
-        type: structureTypes[0],
-        cost: 1,
-        rules: [],
-      })
-    ).toBeUndefined();
+  it("lists nothing for what can't be built", () => {
+    setDataConfig({
+      ...defaultDataConfig,
+      processing: { ...defaultDataConfig.processing, construction: new Map() },
+    });
+
+    expect(materialsOf(buildingTypes[0])).toEqual([]);
   });
 });
 

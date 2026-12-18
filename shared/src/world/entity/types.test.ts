@@ -73,6 +73,7 @@ describe("encEntityType", () => {
     expect(allEntityTypes.toSorted()).toEqual([
       "carpenter",
       "item",
+      "loom",
       "pile",
       "player",
       "robot",

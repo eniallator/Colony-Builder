@@ -107,7 +107,8 @@ const [ironLo, iron, ironHi] = PALETTE.ore;
 
 /** A workshop's look at one level of upgrade. */
 interface Tier {
-  draw: (s: Pixels) => void;
+  /** The floor every building of the tier stands on. */
+  floor: (s: Pixels) => void;
   /** What its ports' hoods are made of. */
   hood: Ramp;
   /** The colour of the ties round its hoods, if they have any. */
@@ -178,8 +179,8 @@ const logEnd = (s: Pixels, pos: Pos): void => {
   rect(s, vector.add(pos, [3, 2]), [1, 2], ring);
 };
 
-// Upright planks notched where they meet, under a lean-to of loose boards.
-const wood = (s: Pixels): void => {
+// Upright planks notched where they meet.
+const woodFloor = (s: Pixels): void => {
   const seams = [8, 16, 24];
   const floor = box([0, 0], [SIDE, SIDE]);
   const notched = [0, ...seams, SIDE - 1];
@@ -192,7 +193,10 @@ const wood = (s: Pixels): void => {
     WOOD
   );
   for (const x of seams) rect(s, [x, 2], [1, SIDE - 4], barkDark);
+};
 
+// A lean-to of loose boards over a saw bench.
+const woodCarpenter = (s: Pixels): void => {
   const loose: Ramp = [barkDark, barkLight, ring];
   block(s, [6, 4], [5, 8], SAWN);
   block(s, [10, 5], [5, 10], loose);
@@ -270,7 +274,7 @@ const inBed: Mask = ([x, y]) => {
 };
 
 // Cobbles set in grout, which keeps the floor whole between them.
-const stone = (s: Pixels): void => {
+const stoneFloor = (s: Pixels): void => {
   const masks = COBBLES.map(cobble);
   const floor: Mask = at => inBed(at) || masks.some(inside => inside(at));
   eachPixel(at => {
@@ -300,7 +304,10 @@ const stone = (s: Pixels): void => {
   eachPixel(at => {
     if (isEdge(floor, at)) rect(s, at, [1, 1], PALETTE.outline);
   });
+};
 
+// A saw bench on timber, with its mallet and a log.
+const stoneCarpenter = (s: Pixels): void => {
   block(s, [6, 7], [20, 11], SAWN);
   block(s, [6, 16], [20, 4], WOOD);
   saw(s, [8, 10]);
@@ -339,30 +346,89 @@ const GEAR = [
   "....oo....",
 ];
 
-// A flat cement floor carrying a saw table and its gearing.
-const steel = (s: Pixels): void => {
+const { rail, railHi, base } = PALETTE.belt;
+const CASING: Ramp = [rail, base, railHi];
+const METAL = { o: PALETTE.outline, h: ironHi, f: iron, l: ironLo };
+
+// A flat cement floor, jointed.
+const steelFloor = (s: Pixels): void => {
   const { cement, cementJoint, outline } = PALETTE;
   slab(s, [0, 0], [SIDE, SIDE], cement);
   rect(s, [1, SIDE - 4], [SIDE - 2, 1], outline);
   rect(s, [1, SIDE - 3], [SIDE - 2, 2], cement[0]);
   rect(s, [15, 1], [1, SIDE - 5], cementJoint);
   rect(s, [1, 20], [SIDE - 2, 1], cementJoint);
+};
 
-  const { rail, railHi, base } = PALETTE.belt;
-  const casing: Ramp = [rail, base, railHi];
-  const metal = { o: outline, h: ironHi, f: iron, l: ironLo };
-  slab(s, [8, 4], [16, 14], casing);
-  stamp(s, [10, 5], BLADE, metal);
-  slab(s, [8, 17], [16, 5], casing);
+// A saw table and its gearing.
+const steelCarpenter = (s: Pixels): void => {
+  slab(s, [8, 4], [16, 14], CASING);
+  stamp(s, [10, 5], BLADE, METAL);
+  slab(s, [8, 17], [16, 5], CASING);
   rect(s, [16, 19], [2, 1], PALETTE.robot.glow);
   rect(s, [21, 19], [1, 1], PALETTE.robot.led);
-  stamp(s, [4, 18], GEAR, metal);
+  stamp(s, [4, 18], GEAR, METAL);
   slab(s, [17, 23], [10, 4], SAWN);
 };
 
-const carpenter = (tier: Tier): Pixels => {
+const TWINE: Ramp = PALETTE.twine;
+const { linen: LINEN, linenDark: LINEN_DARK } = PALETTE;
+
+/** Cloth, woven in a checker, with a darker edge along its top. */
+const weave = (s: Pixels, pos: Pos, size: Pos, [lo, fill, hi]: Ramp): void => {
+  const [width, height] = size;
+  rect(s, pos, size, fill);
+  for (let i = 0; i < width * height; i++) {
+    const at = idxToPos(i, width);
+    if ((at[0] + at[1]) % 2 === 0) rect(s, vector.add(pos, at), [1, 1], hi);
+  }
+  rect(s, pos, [width, 1], lo);
+};
+
+// Thread runs from a spool to a roll of cloth, over a bench and stacked bolts.
+const woodLoom = (s: Pixels): void => {
+  block(s, [5, 5], [7, 9], WOOD);
+  rect(s, [6, 7], [5, 5], TWINE[1]);
+  rect(s, [6, 7], [5, 1], TWINE[2]);
+  for (const y of [6, 8, 10, 12]) rect(s, [12, y], [12, 1], TWINE[1]);
+  block(s, [15, 4], [3, 11], WOOD);
+  weave(s, [19, 5], [6, 8], LINEN);
+  block(s, [24, 4], [4, 10], LINEN);
+  block(s, [6, 17], [16, 4], SAWN);
+  block(s, [6, 22], [10, 5], LINEN_DARK);
+  block(s, [17, 22], [10, 5], LINEN);
+};
+
+// One timber frame, the cloth growing up inside it.
+const stoneLoom = (s: Pixels): void => {
+  block(s, [7, 4], [4, 22], WOOD);
+  block(s, [21, 4], [4, 22], WOOD);
+  block(s, [7, 4], [18, 4], WOOD);
+  block(s, [7, 22], [18, 4], WOOD);
+  for (const x of [12, 14, 16, 18]) rect(s, [x, 8], [1, 14], TWINE[1]);
+  weave(s, [12, 14], [8, 8], LINEN);
+};
+
+// A casing whose window shows fine threads drawn through a comb into cloth.
+const steelLoom = (s: Pixels): void => {
+  const { outline, robot, cementJoint } = PALETTE;
+  slab(s, [6, 4], [20, 15], CASING);
+  slab(s, [8, 6], [16, 11], [outline, robot.visor, robot.visor]);
+  for (const y of [7, 9, 11, 13, 15]) rect(s, [9, y], [7, 1], TWINE[1]);
+  slab(s, [16, 6], [2, 11], CASING);
+  weave(s, [18, 7], [5, 9], LINEN);
+  rect(s, [8, 20], [16, 1], cementJoint);
+  rect(s, [9, 21], [2, 1], robot.glow);
+  rect(s, [13, 21], [1, 1], robot.led);
+  stamp(s, [18, 19], GEAR, METAL);
+  slab(s, [5, 23], [10, 4], LINEN);
+};
+
+/** A building on `tier`'s floor, with `props` standing on it. */
+const workshop = (tier: Tier, props: (s: Pixels) => void): Pixels => {
   const s = new Uint8Array(SIDE * SIDE * 4);
-  tier.draw(s);
+  tier.floor(s);
+  props(s);
   return s;
 };
 
@@ -381,25 +447,41 @@ const ports = (prefix: string, tier: Tier): Sprite[] => {
   ];
 };
 
-const WOOD_TIER: Tier = { draw: wood, hood: WOOD, lashing: PALETTE.twine[1] };
-const STONE_TIER: Tier = { draw: stone, hood: GREY };
-const STEEL_TIER: Tier = { draw: steel, hood: [ironLo, iron, ironHi] };
+const WOOD_TIER: Tier = {
+  floor: woodFloor,
+  hood: WOOD,
+  lashing: PALETTE.twine[1],
+};
+const STONE_TIER: Tier = { floor: stoneFloor, hood: GREY };
+const STEEL_TIER: Tier = { floor: steelFloor, hood: [ironLo, iron, ironHi] };
 
 // The art fills its tiles, so it rests on their bottom edge.
 const META = { cols: 2, ground: SIDE };
 
 export const buildings: Sprite[] = [
-  still("carpenter", carpenter(WOOD_TIER), {
+  still("carpenter", workshop(WOOD_TIER, woodCarpenter), {
     ...META,
     colour: PALETTE.flat.carpenter,
   }),
-  still("carpenter_stone", carpenter(STONE_TIER), {
+  still("carpenter_stone", workshop(STONE_TIER, stoneCarpenter), {
     ...META,
     colour: PALETTE.flat.carpenterStone,
   }),
-  still("carpenter_steel", carpenter(STEEL_TIER), {
+  still("carpenter_steel", workshop(STEEL_TIER, steelCarpenter), {
     ...META,
     colour: PALETTE.flat.carpenterSteel,
+  }),
+  still("loom", workshop(WOOD_TIER, woodLoom), {
+    ...META,
+    colour: PALETTE.flat.loom,
+  }),
+  still("loom_stone", workshop(STONE_TIER, stoneLoom), {
+    ...META,
+    colour: PALETTE.flat.loomStone,
+  }),
+  still("loom_steel", workshop(STEEL_TIER, steelLoom), {
+    ...META,
+    colour: PALETTE.flat.loomSteel,
   }),
   ...ports("port", WOOD_TIER),
   ...ports("port_stone", STONE_TIER),

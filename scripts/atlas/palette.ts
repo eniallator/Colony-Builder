@@ -53,6 +53,9 @@ export const PALETTE = {
   },
   // Dried fern fibre: an olive straw, clear of the logistics amber.
   twine: ["#6e6a38", "#a29a56", "#d2ca86"],
+  // Woven cloth: a pale linen, and a duskier one for what lies in its shade.
+  linen: ["#a89b7c", "#cfc3a1", "#e9e0c4"],
+  linenDark: ["#9a8c6c", "#bfb08c", "#d9cdaa"],
 
   // --- Structures (grown on the terrain) ---
   // Foliage is much deeper and bluer than grass, so trees stand out on it, even
@@ -138,6 +141,9 @@ export const PALETTE = {
     carpenter: "#8c4a36",
     carpenterStone: "#887e75",
     carpenterSteel: "#a9a8a8",
+    loom: "#744723",
+    loomStone: "#647f7a",
+    loomSteel: "#5f7e7b",
     item: {
       robot: "#765d4c",
       log: "#604631",
@@ -148,6 +154,7 @@ export const PALETTE = {
       splitLogs: "#7b6c4b",
       planks: "#5d5d42",
       twine: "#45452a",
+      fabric: "#7c856f",
     },
   },
 } as const;

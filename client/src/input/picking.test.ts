@@ -1,4 +1,5 @@
 import {
+  buildingTypes,
   createPile,
   createRobot,
   createSite,
@@ -196,6 +197,44 @@ describe("pickedTask", () => {
     ).toBeNull();
   });
 
+  describe("placing a building", () => {
+    const [building] = buildingTypes;
+    const ground =
+      tiles.find(tile => tile !== "water") ??
+      raise(new Error("Every tile is water"));
+
+    it("places it on the spot picked, turned as asked", () => {
+      expect(
+        picked(
+          { type: "placeBuilding", building, facing: "left" },
+          at(),
+          worldOf(ground)
+        )
+      ).toEqual({
+        type: "placeBuilding",
+        building,
+        target: worldPos,
+        facing: "left",
+      });
+    });
+
+    it("places nothing where it is not allowed", () => {
+      expect(
+        picked({ type: "placeBuilding", building }, at(), worldOf("water"))
+      ).toBeNull();
+    });
+
+    it("places nothing before the pointer is on the world", () => {
+      expect(
+        picked(
+          { type: "placeBuilding", building },
+          at(null, null),
+          worldOf(ground)
+        )
+      ).toBeNull();
+    });
+  });
+
   it("works what is picked if it can process", () => {
     const world = new World();
     const processor = createPile(world, worldPos);
@@ -228,10 +267,12 @@ describe("pickedTask", () => {
 
   it("does not work a site which needs materials", () => {
     const world = new World();
-    const id = createSite(world, worldPos, {
-      type: "carpenter",
-      facing: "right",
-    });
+    const id = createSite(
+      world,
+      worldPos,
+      { type: "carpenter", facing: "right" },
+      { items: {} }
+    );
     const target: ClickableTarget = { domain: "entity", type: "site", id };
 
     expect(picked({ type: "workProcess" }, at(target), world)).toBeNull();
@@ -284,12 +325,10 @@ describe("describePicking", () => {
   });
 
   it("says a building being placed can be turned", () => {
-    const mallet =
-      itemTypes.find(tpe => placeables.get(tpe)?.type === "carpenter") ??
-      raise(new Error("Nothing places a carpenter"));
+    const [building] = buildingTypes;
 
-    expect(describePicking({ type: "placeItem", itemType: mallet })).toBe(
-      `Placing ${localisation.entities.carpenter}: R turns it`
+    expect(describePicking({ type: "placeBuilding", building })).toBe(
+      `Placing ${localisation.entities[building]}: R turns it`
     );
   });
 

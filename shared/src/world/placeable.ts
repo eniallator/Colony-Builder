@@ -15,7 +15,9 @@ import {
 } from "../geometry/bounds/index.ts";
 import type { Facing } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
-import type { ItemType } from "../item/types.ts";
+import type { Inventory, ItemType } from "../item/types.ts";
+import { getRecipe } from "../process/recipes.ts";
+import type { BuildingType } from "./entity/buildings.ts";
 import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
 import { createSite } from "./entity/create/site.ts";
@@ -24,9 +26,12 @@ import type { World } from "./index.ts";
 import type { StructureType } from "./structure/types.ts";
 import type { Tile } from "./terrain/types.ts";
 
-/** The kind of thing which gets placed. */
+/** The kind of thing which gets placed: what an item places, or a building. */
 export type PlacedKind =
-  | { domain: "entity"; type: Extract<Placeable, { domain: "entity" }>["type"] }
+  | {
+      domain: "entity";
+      type: Extract<Placeable, { domain: "entity" }>["type"] | BuildingType;
+    }
   | { domain: "structure"; type: StructureType };
 
 /** What the player reads a kind of placed thing as. */
@@ -37,42 +42,32 @@ export const placedName = ({ domain, type }: PlacedKind): string => {
     : localisation.structures[type];
 };
 
-/** The building which placing `placeable` raises a site of, if it does. */
-export const buildingOf = (placeable: Placeable): EntityType | undefined =>
-  placeable.domain === "entity" &&
-  getDataConfig().processing.construction.has(placeable.type)
-    ? placeable.type
-    : undefined;
+/** What the site of `building` takes to be built, or nothing if it can't be. */
+export const materialsOf = (building: BuildingType) => {
+  const construction = getDataConfig().processing.construction.get(building);
+  return construction != null ? getRecipe(construction.recipe).inputs : [];
+};
 
 type Creator = (world: World, position: Pos, facing: Facing) => unknown;
 
 /** What puts each kind of thing into the world. */
 const creators: {
   entity: Partial<
-    Record<Extract<PlacedKind, { domain: "entity" }>["type"], Creator>
+    Record<Extract<Placeable, { domain: "entity" }>["type"], Creator>
   >;
   structure: Partial<Record<StructureType, Creator>>;
 } = {
   entity: {
     robot: (world, position) => createRobot(world, position),
-    pile: createPile,
+    pile: (world, position) => createPile(world, position),
   },
   structure: {},
 };
 
-const creatorOf = (kind: PlacedKind): Creator | undefined => {
-  if (kind.domain === "structure") return creators.structure[kind.type];
-
-  // A building starts as its site.
-  const { type } = kind;
-  return (
-    creators.entity[type] ??
-    (getDataConfig().processing.construction.has(type)
-      ? (world, position, facing) =>
-          createSite(world, position, { type, facing })
-      : undefined)
-  );
-};
+const creatorOf = (kind: Placeable): Creator | undefined =>
+  kind.domain === "structure"
+    ? creators.structure[kind.type]
+    : creators.entity[kind.type];
 
 const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   switch (rule.type) {
@@ -116,19 +111,17 @@ export const placedAt = (
 };
 
 /**
- * What placing `itemType` at `position` would put there, if that's allowed:
- * overlapping no structure or blocking entity, and with every tile under it
- * within every rule of the item. A tile which isn't loaded is within none.
+ * Whether `kind` can be placed at `position`: overlapping no structure or
+ * blocking entity, and with every tile under it within every one of `rules`. A
+ * tile which isn't loaded is within none.
  */
-export const placeableAt = (
+const isFreeAt = (
   world: World,
-  itemType: ItemType,
+  kind: PlacedKind,
+  rules: readonly PlacementRule[],
   position: Pos
-): Placeable | null => {
-  const placeable = getDataConfig().placing.placeables.get(itemType);
-  if (placeable == null || creatorOf(placeable) == null) return null;
-
-  const { position: centre, bounds } = placedAt(placeable, position);
+): boolean => {
+  const { position: centre, bounds } = placedAt(kind, position);
   const free = world.lookup
     .overlapping(centre, bounds)
     .every(
@@ -138,11 +131,43 @@ export const placeableAt = (
     );
   const allowed = tilesCovered(centre, bounds).every(spot => {
     const tile = world.terrain.optTileAt(spot);
-    return placeable.rules.every(
-      rule => tile != null && ruleAllows(rule, tile)
-    );
+    return rules.every(rule => tile != null && ruleAllows(rule, tile));
   });
-  return free && allowed ? placeable : null;
+  return free && allowed;
+};
+
+/**
+ * What placing `itemType` at `position` would put there, if that's allowed.
+ */
+export const placeableAt = (
+  world: World,
+  itemType: ItemType,
+  position: Pos
+): Placeable | null => {
+  const placeable = getDataConfig().placing.placeables.get(itemType);
+  if (placeable == null || creatorOf(placeable) == null) return null;
+
+  return isFreeAt(world, placeable, placeable.rules, position)
+    ? placeable
+    : null;
+};
+
+/** Whether a site of `building` can be put at `position`. */
+export const buildableAt = (
+  world: World,
+  building: BuildingType,
+  position: Pos
+): boolean => {
+  const construction = getDataConfig().processing.construction.get(building);
+  return (
+    construction != null &&
+    isFreeAt(
+      world,
+      { domain: "entity", type: building },
+      construction.rules,
+      position
+    )
+  );
 };
 
 /** Puts what `placeable` places into the world at `position`, turned to `facing`. */
@@ -153,4 +178,23 @@ export const place = (
   facing: Facing
 ): void => {
   creatorOf(placeable)?.(world, placedAt(placeable, position).position, facing);
+};
+
+/**
+ * Puts a site of `building` into the world at `position`, turned to `facing`.
+ * The site is given what it takes out of `materials`.
+ */
+export const placeBuilding = (
+  world: World,
+  building: BuildingType,
+  position: Pos,
+  facing: Facing,
+  materials: Inventory
+): void => {
+  createSite(
+    world,
+    placedAt({ domain: "entity", type: building }, position).position,
+    { type: building, facing },
+    materials
+  );
 };

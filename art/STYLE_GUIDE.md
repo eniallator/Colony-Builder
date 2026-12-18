@@ -68,6 +68,7 @@ Ramps run **dark → light** (index 0 → 3).
 | rust      | `#a8654a` (+ dark stain `#6e3f2e`)                    | Staining on iron           |
 | copper    | `#8e4a3c` `#c8704f` `#ec9f7c` (+ deep `#5c2f2c`)      | Copper: deposits and items |
 | twine     | `#6e6a38` `#a29a56` `#d2ca86`                         | Twine, and lashings of it  |
+| linen     | `#a89b7c` `#cfc3a1` `#e9e0c4` (+ a duskier ramp)      | Cloth                      |
 | verdigris | `#4fae94` (+ dark stain `#2f6f62`)                    | Staining on copper         |
 | robot     | `#8a4e22` `#d98a3a` `#f0b866` (+ visor/code/glow/led) | Robots (orange)            |
 | player    | teal tunic ramp, skin `#f0c8a0`, hair `#5a3a22`       | Player characters (teal)   |
@@ -316,6 +317,10 @@ Each tier is told apart by its floor and its edge first, then by what is on it.
 - **Gravel** is stones about 8px across, chipped rather than smooth, each
   apart from the next by grout. Tint them only slightly: the colours should be
   noticed second, after the stones.
+- A building is its tier's floor with props on it (`workshop` in
+  `buildings.ts`), so a new building is drawn as a set of props for each tier,
+  and the floors and ports come with them. Keep the props few and large: a stone
+  floor is already busy, so give it only a few shapes, set in timber.
 - A tier is `<type>_<tier>` (the first, wood, is `<type>`), with its ports
   `port_<tier>_<input|output>_<facing>` (`port_<input|output>_<facing>`). It sets
   its own zoomed-out `colour` where its mean is too close to a neighbour's.

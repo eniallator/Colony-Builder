@@ -1,7 +1,7 @@
 import {
-  buildingOf,
+  buildingTypes,
   defaultDataConfig,
-  getRecipe,
+  materialsOf,
   unsafeEntityId,
   World,
   type Inventory,
@@ -26,15 +26,10 @@ vi.mock(import("../../widgets/item.ts"), async importOriginal => ({
 const { items: itemLabels, entities: entityLabels } =
   defaultDataConfig.localisation;
 
-const [founder, founding] =
-  [...defaultDataConfig.placing.placeables].find(
-    ([, placeable]) => buildingOf(placeable) != null
-  ) ?? raise(new Error("Nothing founds a building"));
-const building = buildingOf(founding) ?? raise(new Error("Not a building"));
-const materials = getRecipe(
-  defaultDataConfig.processing.construction.get(building)?.recipe ??
-    raise(new Error("The building can't be built"))
-).inputs;
+const { tool } = defaultDataConfig.placing;
+// The first building is the first row, and what it takes the chips.
+const [building] = buildingTypes;
+const materials = materialsOf(building);
 const [firstMaterial = raise(new Error("Building takes nothing"))] = materials;
 
 let element: HTMLDialogElement;
@@ -52,9 +47,13 @@ const tab = () => getElement('[role="tab"][data-tab="build"]', element);
 const text = (el: Element) => el.textContent.replaceAll(/\s+/g, " ").trim();
 const chip = (type: string) => getElement(`.chip[data-item="${type}"]`, row());
 
-/** What it takes to found the building. */
-const founders = (count: number = founding.cost): Inventory["items"] => ({
-  [founder]: { count },
+/** The tool which builds, and nothing else. */
+const tools = (): Inventory["items"] => ({ [tool]: { count: 1 } });
+
+/** The tool, and everything the site of the first building takes. */
+const stocked = (): Inventory["items"] => ({
+  ...tools(),
+  ...Object.fromEntries(materials.map(({ type, count }) => [type, { count }])),
 });
 
 /** A player holding `held`, which the tab shows. */
@@ -75,13 +74,13 @@ describe("buildTab visible", () => {
     return buildTab.visible?.(world, unsafeEntityId(0), playerId);
   };
 
-  it("is for a player holding what founds a building", () => {
-    expect(visibleTo(founders())).toBe(true);
+  it("is for a player holding the tool which builds", () => {
+    expect(visibleTo(tools())).toBe(true);
   });
 
   it.each([
-    ["holding too few", founders(founding.cost - 1)],
     ["holding nothing", {}],
+    ["holding none of the tool", { [tool]: undefined }],
     ["not known yet", undefined],
   ])("is not for a player %s", (_case, held) => {
     expect(visibleTo(held)).toBe(false);
@@ -89,20 +88,22 @@ describe("buildTab visible", () => {
 });
 
 describe("buildTab render", () => {
-  it("lists a row for each building the player's items found", () => {
-    shownTo(founders());
+  it("lists a row for every building", () => {
+    shownTo(tools());
 
-    expect(rows().map(({ dataset }) => dataset["key"])).toEqual([building]);
+    expect(rows().map(({ dataset }) => dataset["key"])).toEqual([
+      ...buildingTypes,
+    ]);
   });
 
   it("names the building", () => {
-    shownTo(founders());
+    shownTo(tools());
 
     expect(text(getElement(".made", row()))).toBe(entityLabels[building]);
   });
 
   it("shows each material below it as a chip of Nx and its name", () => {
-    shownTo(founders());
+    shownTo(tools());
 
     expect([...row().querySelectorAll<HTMLElement>(".chip")].map(text)).toEqual(
       materials.map(({ type, count }) => `${count}x ${itemLabels[type]}`)
@@ -111,7 +112,7 @@ describe("buildTab render", () => {
 
   it("marks the materials the player holds enough of", () => {
     shownTo({
-      ...founders(),
+      ...tools(),
       [firstMaterial.type]: { count: firstMaterial.count },
     });
 
@@ -120,18 +121,35 @@ describe("buildTab render", () => {
 
   it("leaves the materials the player is short of unmarked", () => {
     shownTo({
-      ...founders(),
+      ...tools(),
       [firstMaterial.type]: { count: firstMaterial.count - 1 },
     });
 
     expect(chip(firstMaterial.type).classList.contains("met")).toBe(false);
   });
 
-  it("paints the tab, the row and each chip with the sprite of what they are", () => {
-    shownTo(founders());
+  it("enables a building the player holds everything for", () => {
+    shownTo(stocked());
 
-    expect(paintItemIcon).toHaveBeenCalledWith(tab(), founder);
-    expect(paintItemIcon).toHaveBeenCalledWith(row(), founder);
+    expect(getElement<HTMLButtonElement>(".choose", row()).disabled).toBe(
+      false
+    );
+  });
+
+  it("disables a building the player is short of a material for", () => {
+    shownTo({
+      ...stocked(),
+      [firstMaterial.type]: { count: firstMaterial.count - 1 },
+    });
+
+    expect(getElement<HTMLButtonElement>(".choose", row()).disabled).toBe(true);
+  });
+
+  it("paints the tab, the row and each chip with the sprite of what they are", () => {
+    shownTo(tools());
+
+    expect(paintItemIcon).toHaveBeenCalledWith(tab(), tool);
+    expect(paintItemIcon).toHaveBeenCalledWith(row(), tool);
     for (const { type } of materials) {
       expect(paintItemIcon).toHaveBeenCalledWith(chip(type), type);
     }
@@ -154,7 +172,7 @@ describe("buildTab render", () => {
 describe("buildTab setup", () => {
   let picking: Stateful<Picking | null>;
 
-  /** Sets the tab up for a player, who is shown what `held` founds. */
+  /** Sets the tab up for a player, who is shown what `held` lets be built. */
   const setup = (held: Inventory["items"], known = true) => {
     const { world, playerId } = shownTo(held);
     picking = createStateful<Picking | null>(null);
@@ -172,21 +190,21 @@ describe("buildTab setup", () => {
   };
 
   it("has the player pick where a clicked building goes, out of the way", () => {
-    const { playerId } = setup(founders());
+    const { playerId } = setup(stocked());
     element.open = true;
 
     click(getElement(".made", row()));
 
     expect(picking.value).toEqual({
-      type: "placeItem",
-      itemType: founder,
+      type: "placeBuilding",
+      building,
       entityId: playerId,
     });
     expect(element.open).toBe(false);
   });
 
   it("picks nothing for a click which is on no building", () => {
-    setup(founders());
+    setup(stocked());
     element.open = true;
     const bare = document.createTextNode("");
     list().append(bare);
@@ -198,9 +216,17 @@ describe("buildTab setup", () => {
     expect(element.open).toBe(true);
   });
 
-  it("picks nothing once what founds the building is gone", () => {
-    const { world, playerId } = setup(founders());
-    world.entities.get(playerId, "inventory").items[founder] = undefined;
+  it("picks nothing for a building the player can't afford yet", () => {
+    setup(tools());
+
+    click(getElement(".made", row()));
+
+    expect(picking.value).toBeNull();
+  });
+
+  it("picks nothing once the tool is gone", () => {
+    const { world, playerId } = setup(stocked());
+    world.entities.get(playerId, "inventory").items[tool] = undefined;
 
     click(getElement(".made", row()));
 
@@ -208,7 +234,7 @@ describe("buildTab setup", () => {
   });
 
   it("picks nothing before the player is known", () => {
-    setup(founders(), false);
+    setup(stocked(), false);
 
     click(getElement(".made", row()));
 

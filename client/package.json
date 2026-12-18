@@ -17,6 +17,8 @@
     "vectyped": "^2.0.1"
   },
   "devDependencies": {
+    "@types/browser-sync": "^2.29.1",
+    "browser-sync": "^3.0.4",
     "jsdom": "^31.2.0",
     "vite": "^8.4.2"
   },

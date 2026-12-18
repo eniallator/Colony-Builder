@@ -30,6 +30,7 @@ export const itemRegistry = {
   split_logs: encUndefined,
   mallet: encUndefined,
   planks: encUndefined,
+  fabric: encUndefined,
 } as const satisfies Record<string, BinaryEncodable>;
 
 type ItemRegistry = typeof itemRegistry;
@@ -85,6 +86,8 @@ export const encInventory = encObjectOf({
   max: encOptional(encMapOf(encItemType, encCount)),
   /** Whether each of `types` is listed even while none of it is held. */
   showEmpty: encOptional(encBoolean),
+  /** Whether items can't be moved into it or out of it by anyone's say. */
+  readonly: encOptional(encBoolean),
 });
 /** What is held, and the limits on it, which never change. */
 export type Inventory = {

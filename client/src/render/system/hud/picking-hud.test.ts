@@ -1,7 +1,9 @@
 import {
+  buildingTypes,
   createPlayer,
   createRobot,
   defaultDataConfig,
+  FACINGS,
   itemTypes,
   regionPosToId,
   tiles,
@@ -26,6 +28,7 @@ import type { Dialog } from "../../../ui/dialog/dialog.ts";
 import { createStateful } from "../../../ui/types.ts";
 import { getAtlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
+import { portSpriteNames } from "../../sprites/port-sprites.ts";
 import {
   FADE_SEC,
   previewSpritesOf,
@@ -361,9 +364,8 @@ describe("renderPickingHud", () => {
   });
 
   describe("placing a building", () => {
-    const mallet =
-      itemTypes.find(tpe => placeables.get(tpe)?.type === "carpenter") ??
-      raise(new Error("Nothing places a carpenter"));
+    const { tool } = defaultDataConfig.placing;
+    const [building] = buildingTypes;
 
     const pressR = () => {
       const keyboard = new Keyboard();
@@ -374,24 +376,71 @@ describe("renderPickingHud", () => {
     };
 
     const placingIt = (
-      picked: PickedTask = { type: "placeItem", itemType: mallet },
+      picked: PickedTask = { type: "placeBuilding", building },
       overrides: Partial<ClientSystemContext> = {}
     ) => {
       vi.mocked(getAtlas).mockReturnValue(
         atlasOf({
-          carpenter_right: spriteOf({
+          [building]: spriteOf({
             ground: 2 * TILE_SIZE,
             rows: 2,
             cols: 2,
           }),
+          ...Object.fromEntries(
+            portSpriteNames.map(name => [name, spriteOf({ ground: TILE_SIZE })])
+          ),
         })
       );
       const picking = setup(picked, overrides);
       picking.args.world.entities.add(picking.playerId, "inventory", {
-        items: { [mallet]: { count: 1 } },
+        items: { [tool]: { count: 1 } },
       });
       return picking;
     };
+
+    it("orders the building on the target clicked, then stops", () => {
+      const { args, run, playerId, send } = placingIt();
+      // Ground which can take it, under the pointer.
+      const ground =
+        tiles.find(tile => tile !== "water") ??
+        raise(new Error("Every tile is water"));
+      args.world.terrain.add(
+        regionPosToId(unsafeRegionPos([0, 0])),
+        Array.from(
+          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          () => tileToId(ground)
+        )
+      );
+      // Well inside the region, as a building covers tiles round the pointer.
+      const inside: Pos = [8, 8];
+      args.pointerDetails.setValue({
+        target: null,
+        worldPos: inside,
+        clicked: false,
+      });
+      click(args);
+
+      run();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "taskAction",
+        id: playerId,
+        action: {
+          type: "add",
+          tasks: [{ type: "placeBuilding", building, target: inside }],
+        },
+      });
+      expect(args.picking.value).toBeNull();
+    });
+
+    it("stops once the player no longer holds the tool", () => {
+      const picking = placingIt();
+      picking.args.world.entities.add(picking.playerId, "inventory", {
+        items: {},
+      });
+
+      expectStopped(picking);
+    });
 
     it("previews it over the whole tiles it will take", () => {
       const { run, context } = placingIt();
@@ -408,6 +457,33 @@ describe("renderPickingHud", () => {
       ]);
     });
 
+    it.each([undefined, ...FACINGS])(
+      "previews its body and both its ports, facing %s",
+      facing => {
+        const { run, context } = placingIt({
+          type: "placeBuilding",
+          building,
+          facing,
+        });
+
+        run();
+
+        // The body, then the input and output ports over it.
+        expect(context.drawImage).toHaveBeenCalledTimes(3);
+      }
+    );
+
+    it("previews it as one flat square, without its ports, zoomed out", () => {
+      const { run, context } = placingIt(undefined, {
+        camera: { center: [0, 0], zoom: 2 },
+      });
+
+      run();
+
+      expect(context.fillRect).toHaveBeenCalledOnce();
+      expect(context.drawImage).not.toHaveBeenCalled();
+    });
+
     it.each([
       [undefined, "down"],
       ["down", "left"],
@@ -415,7 +491,7 @@ describe("renderPickingHud", () => {
       ["up", "right"],
     ] as const)("turns it a quarter from %s to %s on R", (from, to) => {
       const { args, run } = placingIt(
-        { type: "placeItem", itemType: mallet, facing: from },
+        { type: "placeBuilding", building, facing: from },
         { keyboard: pressR() }
       );
 

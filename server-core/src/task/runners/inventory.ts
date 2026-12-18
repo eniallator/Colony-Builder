@@ -31,15 +31,20 @@ export const dropInventoryRunner: TaskRunner<DropInventory> = {
 
 export const transferInventoryRunner: TaskRunner<TransferInventory> = {
   // Players can be given items, but have none taken from them, and a player's
-  // own transfer is a one-off.
-  validate: ({ world, id, task, repeat }) =>
-    task.targetId !== id &&
-    world.entities.optGet(task.targetId, "inventory") != null &&
-    !(
-      task.direction === "take" &&
-      world.entities.optGet(task.targetId, "type") === "player"
-    ) &&
-    !(repeat && world.entities.optGet(id, "type") === "player"),
+  // own transfer is a one-off. Nothing moves in or out of a readonly inventory.
+  validate: ({ world, id, task, repeat }) => {
+    const theirs = world.entities.optGet(task.targetId, "inventory");
+    return (
+      task.targetId !== id &&
+      theirs != null &&
+      theirs.readonly !== true &&
+      !(
+        task.direction === "take" &&
+        world.entities.optGet(task.targetId, "type") === "player"
+      ) &&
+      !(repeat && world.entities.optGet(id, "type") === "player")
+    );
+  },
 
   run: ({ entity, task, world }) => {
     const { inventory } = entity;

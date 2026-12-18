@@ -39,11 +39,18 @@ export const handleProcessAction = (
       break;
     }
 
-    // A dismantle called off puts back what was there. What work was under way
-    // gives back its materials, on the ground.
+    // A dismantle called off puts back what was there, a site as far on as it
+    // was left. What work was under way gives back its materials, on the ground.
     case "end": {
       if (process.type === "dismantling") {
-        world.entities.add(processor, "process", process.previous);
+        const { previous } = process;
+        world.entities.add(
+          processor,
+          "process",
+          isSite && previous.type === "active"
+            ? { ...previous, progress: 1 - progressOf(process, now) }
+            : previous
+        );
         break;
       }
 
@@ -62,18 +69,22 @@ export const handleProcessAction = (
 
     case "dismantle": {
       if (process.type !== "dismantling" && isDismantlable(world, processor)) {
+        // Work under way is put on hold where it is.
+        const previous =
+          process.type === "active"
+            ? {
+                ...process,
+                progress: progressOf(process, now),
+                pace: undefined,
+              }
+            : process;
         world.entities.add(processor, "process", {
           type: "dismantling",
-          progress: 0,
-          // Work under way is put on hold where it is.
-          previous:
-            process.type === "active"
-              ? {
-                  ...process,
-                  progress: progressOf(process, now),
-                  pace: undefined,
-                }
-              : process,
+          // A site is taken apart from as far as it was built, back to nothing.
+          progress: isSite
+            ? 1 - (previous.type === "active" ? previous.progress : 0)
+            : 0,
+          previous,
         });
       }
       break;

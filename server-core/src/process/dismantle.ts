@@ -15,8 +15,8 @@ import type { EntityParams } from "../task/types.ts";
 
 /**
  * Takes `processor` apart once its dismantling is done. Whoever finishes gets
- * everything: what it holds, what its work under way took, what it was built
- * from and what founded it.
+ * everything: what it holds, what its work under way took, and what it was
+ * built from.
  */
 export const finishDismantling = (
   world: World,
@@ -28,7 +28,6 @@ export const finishDismantling = (
   const position = world.entities.get(processor, "position");
   const type = world.entities.get(processor, "type");
   const result = world.entities.optGet(processor, "result");
-  const built = result?.type ?? type;
   const returned: Inventory = { items: {} };
   moveItems(world.entities.get(processor, "inventory"), returned);
   const { previous } = process;
@@ -39,12 +38,6 @@ export const finishDismantling = (
     ...(building != null ? getRecipe(building.recipe).inputs : []),
   ];
   for (const item of materials) addItemToInventory(returned, item);
-  const founder = [...getDataConfig().placing.placeables].find(
-    ([, placeable]) => placeable.domain === "entity" && placeable.type === built
-  );
-  if (founder != null) {
-    addItemToInventory(returned, { type: founder[0], count: founder[1].cost });
-  }
 
   collect(worker, position, world, into => {
     moveItems(returned, into);

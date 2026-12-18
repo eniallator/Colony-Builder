@@ -15,8 +15,10 @@ import { encFacing } from "../../geometry/facing.ts";
 import { encInventory } from "../../item/types.ts";
 import { encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";
+import { buildingTypes } from "./buildings.ts";
 import { encEntityId } from "./id.ts";
 
+export * from "./buildings.ts";
 export * from "./id.ts";
 
 export const allEntityTypes = tuple(
@@ -24,7 +26,7 @@ export const allEntityTypes = tuple(
   "robot",
   "item",
   "pile",
-  "carpenter",
+  ...buildingTypes,
   // Something not yet built.
   "site"
 );

@@ -4,7 +4,8 @@ import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
-import { createItem, type EntityId, type World } from "../world/index.ts";
+import { createItem } from "../world/entity/create/item.ts";
+import type { EntityId, World } from "../world/index.ts";
 import type { Inventory, Item, ItemType } from "./types.ts";
 
 export const addItemToInventory = (inventory: Inventory, item: Item) => {

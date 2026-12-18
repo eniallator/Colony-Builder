@@ -29,17 +29,46 @@ describe("createProcessingConfig", () => {
     expect(offered.map(id => recipes[id])).toEqual([second]);
   });
 
-  it("gives each building the id of the recipe it names", () => {
+  it("gives each building a recipe which takes what it is built from", () => {
+    const inputs = [{ type: itemType, count: 3 }];
     const { recipes, construction } = createProcessingConfig({
       recipes: { first, second },
       processors: {},
-      construction: { [processorType]: { duration, recipe: "second" } },
+      construction: { [processorType]: { duration, inputs, rules: [] } },
     });
 
     const site = construction.get(processorType);
 
     expect(site?.duration).toBe(duration);
-    expect(site != null && recipes[site.recipe]).toBe(second);
+    expect(site != null && recipes[site.recipe]).toEqual({
+      inputs,
+      outputs: [],
+    });
+  });
+
+  it("gives the recipes of buildings ids after those it is given", () => {
+    const { recipes, construction } = createProcessingConfig({
+      recipes: { first, second },
+      processors: {},
+      construction: {
+        [processorType]: { duration, inputs: [], rules: [] },
+      },
+    });
+
+    expect(construction.get(processorType)?.recipe).toBe(recipes.length - 1);
+  });
+
+  it("keeps where each building can be placed", () => {
+    const rules = [{ type: "deniedTiles", tiles: new Set<never>() }] as const;
+    const { construction } = createProcessingConfig({
+      recipes: {},
+      processors: {},
+      construction: {
+        [processorType]: { duration, inputs: [], rules: [...rules] },
+      },
+    });
+
+    expect(construction.get(processorType)?.rules).toEqual(rules);
   });
 
   it("keeps how long each processor takes", () => {

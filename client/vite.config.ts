@@ -1,3 +1,4 @@
+import browserSync from "browser-sync";
 import { defineConfig } from "vite";
 
 import pkg from "../package.json" with { type: "json" };
@@ -7,7 +8,33 @@ const target = pkg.browserslist.map(query => query.replace(" ", ""));
 
 // The page is `public/index.html`, which loads the bundle built beside it. So
 // the build goes into `public`, and `vite preview` serves that.
+let serving = false;
+
 export default defineConfig(({ mode }) => ({
+  plugins: [
+    {
+      // Serves the build once, reloading pages as it changes, for as long as it
+      // is being watched.
+      name: "serve-while-watching",
+      apply: "build",
+      buildStart() {
+        if (!this.meta.watchMode || serving) return;
+        serving = true;
+        browserSync.create().init({
+          server: "public",
+          port: 3000,
+          files: [
+            "public/index.html",
+            "public/styles.css",
+            "public/*.js",
+            "public/textures/**",
+          ],
+          notify: false,
+          open: false,
+        });
+      },
+    },
+  ],
   // Relative URLs, so the build works from wherever it is hosted.
   base: "./",
   // Nothing is copied: `public` is where the build goes.

@@ -1,10 +1,16 @@
 import {
+  buildableAt,
+  buildingTypes,
   getDataConfig,
   itemTypes,
+  materialsOf,
   place,
   placeableAt,
+  placeBuilding,
   World,
+  type EntityId,
   type Placeable,
+  type PlaceBuilding,
   type PlaceItem,
   type Pos,
 } from "@colony-builder/shared";
@@ -13,13 +19,16 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { placeItemRunner } from "./place.ts";
+import { placeBuildingRunner, placeItemRunner } from "./place.ts";
 
 // What placing does is not under test here, only when the runner asks for it.
 vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   ...(await importOriginal()),
   place: vi.fn(),
   placeableAt: vi.fn(),
+  placeBuilding: vi.fn(),
+  buildableAt: vi.fn(),
+  materialsOf: vi.fn(),
 }));
 
 const { radius } = getDataConfig().placing;
@@ -37,6 +46,11 @@ const placeable: Placeable = {
 beforeEach(() => {
   vi.mocked(placeableAt).mockReset().mockReturnValue(placeable);
   vi.mocked(place).mockReset();
+  vi.mocked(buildableAt).mockReset().mockReturnValue(true);
+  vi.mocked(placeBuilding).mockReset();
+  vi.mocked(materialsOf)
+    .mockReset()
+    .mockReturnValue([{ type: material, count: needed }]);
 });
 
 const placing = (facing?: PlaceItem["facing"]): PlaceItem => ({
@@ -57,6 +71,145 @@ const placer = (at: Pos, count: number = placeable.cost) => {
     world.entities.get(id, "inventory").items[itemType]?.count ?? 0;
   return { world, id, held };
 };
+
+// A building takes the tool to build, which isn't used up, and its materials.
+const { tool } = getDataConfig().placing;
+const material =
+  itemTypes.find(type => type !== tool) ??
+  raise(new Error("Only one item type"));
+const needed = 2;
+const [building] = buildingTypes;
+
+const buildingTask = (facing?: PlaceBuilding["facing"]): PlaceBuilding => ({
+  type: "placeBuilding",
+  building,
+  target,
+  ...(facing != null && { facing }),
+});
+
+interface Builder {
+  world: World;
+  id: EntityId;
+}
+
+/** An entity at `at`, holding `tools` of the tool and `count` of the material. */
+const builder = (at: Pos, { tools = 1, count = needed } = {}): Builder => {
+  const world = new World();
+  const id = world.entities.spawn({
+    position: at,
+    inventory: {
+      items: {
+        ...(tools > 0 && { [tool]: { count: tools } }),
+        ...(count > 0 && { [material]: { count } }),
+      },
+    },
+  });
+  return { world, id };
+};
+
+describe("placeBuildingRunner.validate", () => {
+  const validate = (repeat: boolean) => {
+    const { world, id } = builder(far);
+    return placeBuildingRunner.validate({
+      world,
+      id,
+      task: buildingTask(),
+      repeat,
+    });
+  };
+
+  it("is allowed where the spot allows the building", () => {
+    expect(validate(false)).toBe(true);
+    expect(buildableAt).toHaveBeenCalledWith(
+      expect.anything(),
+      building,
+      target
+    );
+  });
+
+  it("is refused where the spot refuses the building", () => {
+    vi.mocked(buildableAt).mockReturnValue(false);
+
+    expect(validate(false)).toBe(false);
+  });
+
+  it("is never queued again, having used up its spot", () => {
+    expect(validate(true)).toBe(false);
+  });
+});
+
+describe("placeBuildingRunner.run", () => {
+  const run = ({ world, id }: Builder, task = buildingTask()) =>
+    placeBuildingRunner.run(taskContext(world, id, task));
+
+  it("sends the entity to within the place radius of the target", () => {
+    const { world, id } = builder(far);
+
+    const result = run({ world, id });
+
+    expect(result.done).toBe(false);
+    expect(
+      vector.distTo(world.entities.get(id, "destination"), target)
+    ).toBeLessThan(radius);
+    expect(placeBuilding).not.toHaveBeenCalled();
+  });
+
+  it.each(["up", undefined] as const)(
+    "puts a site there facing %s, or to the right when none is asked, giving it the materials",
+    facing => {
+      const { world, id } = builder(target);
+
+      const result = run({ world, id }, buildingTask(facing));
+
+      expect(result).toEqual({ done: true });
+      expect(placeBuilding).toHaveBeenCalledExactlyOnceWith(
+        world,
+        building,
+        target,
+        facing ?? "right",
+        world.entities.get(id, "inventory")
+      );
+    }
+  );
+
+  it("does not use up the tool", () => {
+    const { world, id } = builder(target);
+
+    run({ world, id });
+
+    expect(world.entities.get(id, "inventory").items[tool]?.count).toBe(1);
+  });
+
+  it.each([
+    ["the tool", { tools: 0 }],
+    ["a material", { count: 0 }],
+    ["enough of a material", { count: needed - 1 }],
+  ])("is done at once, building nothing, without %s", (_case, held) => {
+    const result = run(builder(target, held));
+
+    expect(result).toEqual({ done: true });
+    expect(placeBuilding).not.toHaveBeenCalled();
+  });
+
+  it("is done at once, building nothing, without an inventory", () => {
+    const { world, id } = builder(target);
+    world.entities.delete(id, "inventory");
+
+    const result = run({ world, id });
+
+    expect(result).toEqual({ done: true });
+    expect(placeBuilding).not.toHaveBeenCalled();
+  });
+
+  it("is done at once, building nothing, once the spot refuses the building", () => {
+    vi.mocked(buildableAt).mockReturnValue(false);
+
+    const result = run(builder(target));
+
+    expect(result).toEqual({ done: true });
+    expect(placeBuilding).not.toHaveBeenCalled();
+  });
+});
 
 describe("placeItemRunner.validate", () => {
   const validate = (repeat: boolean) => {

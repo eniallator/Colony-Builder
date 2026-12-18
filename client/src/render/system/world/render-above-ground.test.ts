@@ -149,10 +149,12 @@ describe("renderAboveGround", () => {
 
     const withSite = () => {
       const world = new World();
-      const id = createSite(world, here, {
-        type: "carpenter",
-        facing: "up",
-      });
+      const id = createSite(
+        world,
+        here,
+        { type: "carpenter", facing: "up" },
+        { items: {} }
+      );
       return { world, id };
     };
     /** A finished carpenter, which has no facing of its own until given one. */
@@ -231,18 +233,12 @@ describe("renderAboveGround", () => {
         );
       });
 
-      it("empties a site as far as it was raised", () => {
+      it("empties a site back to its ghost as the dismantling goes on", () => {
         const { world, id } = withSite();
+        const previous = { type: "queued", recipe: building } as const;
 
-        expect(
-          drawsWhen(
-            world,
-            id,
-            { type: "active", recipe: building, progress: 0.5 },
-            0.5
-          )
-        ).toBeGreaterThan(
-          drawsWhen(world, id, { type: "queued", recipe: building }, 0.5)
+        expect(drawsWhen(world, id, previous, 0.5)).toBeGreaterThan(
+          drawsWhen(world, id, previous, 1)
         );
       });
     });

@@ -5,7 +5,7 @@ import {
   gatherTileRunner,
 } from "./gather.ts";
 import { dropInventoryRunner, transferInventoryRunner } from "./inventory.ts";
-import { placeItemRunner } from "./place.ts";
+import { placeBuildingRunner, placeItemRunner } from "./place.ts";
 import { workProcessRunner } from "./work.ts";
 
 export const taskRunnerRegistry: Record<TaskType, TaskRunner> = {
@@ -15,6 +15,7 @@ export const taskRunnerRegistry: Record<TaskType, TaskRunner> = {
   dropInventory: dropInventoryRunner,
   transferInventory: transferInventoryRunner,
   placeItem: placeItemRunner,
+  placeBuilding: placeBuildingRunner,
   workProcess: workProcessRunner,
 } satisfies TaskRunnerRegistry;
 

@@ -91,11 +91,7 @@ const encPlaceableTerms = {
 const encPlaceable = encUnionOf(
   encObjectOf({
     domain: encExact("entity"),
-    type: encOneOf([
-      "robot",
-      "pile",
-      "carpenter",
-    ] satisfies NonEmptyArray<EntityType>),
+    type: encOneOf(["robot", "pile"] satisfies NonEmptyArray<EntityType>),
     ...encPlaceableTerms,
   }),
   encObjectOf({
@@ -197,6 +193,8 @@ export const encDataConfig = encObjectOf({
         duration: encFloat,
         /** Takes the materials it is built from, and makes nothing. */
         recipe: encConfigRecipeId,
+        /** All of these must allow the spot, as well as it being free. */
+        rules: encArrayOf(encPlacementRule),
       })
     ),
   }),
@@ -215,6 +213,8 @@ export const encDataConfig = encObjectOf({
     /** How near, in tiles, an entity must be to a spot to place an item there. */
     radius: encFloat,
     placeables: encMapOf(encItemType, encPlaceable),
+    /** The item which must be held to place a building: it isn't used up. */
+    tool: encItemType,
   }),
 
   drops: encObjectOf({

@@ -21,6 +21,7 @@ import {
 import { encFacing } from "../geometry/facing.ts";
 import { encItem, encItemType } from "../item/types.ts";
 import { encProcessAction } from "../process/types.ts";
+import { encBuildingType } from "../world/entity/buildings.ts";
 import { encEntityId } from "../world/entity/id.ts";
 import { structureRefShape } from "../world/structure/types.ts";
 
@@ -83,6 +84,20 @@ export const encPlaceItem = encObjectOf({
 });
 export type PlaceItem = EncodableWritableType<typeof encPlaceItem>;
 
+/**
+ * Puts a site of a building where it is asked for, out of the materials the
+ * entity holds. The entity must hold the item which is the tool for building,
+ * which is not used up.
+ */
+export const encPlaceBuilding = encObjectOf({
+  type: encExact("placeBuilding"),
+  building: encBuildingType,
+  target: encTupleOf(encNumber("f64"), encNumber("f64")),
+  /** Which way it turns: to the right, if left out. */
+  facing: encOptional(encFacing),
+});
+export type PlaceBuilding = EncodableWritableType<typeof encPlaceBuilding>;
+
 // Adds its work to the process on a processor.
 export const encWorkProcess = encObjectOf({
   type: encExact("workProcess"),
@@ -99,6 +114,7 @@ export const encTask = encUnionOf(
   encDropInventory,
   encTransferInventory,
   encPlaceItem,
+  encPlaceBuilding,
   encWorkProcess
 );
 export type Task = EncodableWritableType<typeof encTask>;

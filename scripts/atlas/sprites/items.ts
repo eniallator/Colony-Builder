@@ -338,6 +338,37 @@ export const items = [
     },
     { colour: PALETTE.flat.item.twine }
   ),
+  // A bolt of cloth, rolled on a pole whose ends show either side.
+  item(
+    "fabric",
+    [
+      "................",
+      "................",
+      "................",
+      "..O..........O..",
+      ".OeOOOOOOOOOOeO.",
+      ".OeOhhhhhhhhOeO.",
+      ".OeOaddddddaOeO.",
+      ".OeOaaaaaaaaOeO.",
+      ".OeOaaaaaaaaOeO.",
+      ".OeOaaaaaaaaOeO.",
+      ".OeOddddddddOeO.",
+      ".OeOOOOOOOOOOeO.",
+      "..O..........O..",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      // cloth: light / body / shade
+      h: PALETTE.linen[2],
+      a: PALETTE.linen[1],
+      d: PALETTE.linen[0],
+      // the ends of the pole
+      e: PALETTE.linenDark[0],
+    },
+    { colour: PALETTE.flat.item.fabric }
+  ),
   // Two halves of a cleft log, stacked askew.
   still(
     "item_split_logs",

@@ -203,6 +203,32 @@ describe("handleProcessAction", () => {
       expect(processOf(world, id)).toBe(active);
     });
 
+    it("puts a site back as far on as its dismantling had left it", () => {
+      const world = new World();
+      const id = spawnSite(world);
+      world.entities.add(id, "process", active);
+      act(world, id, { type: "dismantle" });
+      const started = processOf(world, id);
+      if (started.type !== "dismantling") throw new Error("Not dismantling");
+      world.entities.add(id, "process", { ...started, progress: 0.6 });
+
+      end(world, id);
+
+      const after = processOf(world, id);
+      expect(after).toMatchObject({ type: "active", recipe });
+      expect(after.type === "active" ? after.progress : NaN).toBeCloseTo(0.4);
+    });
+
+    it("puts a site which was never worked back as it was", () => {
+      const world = new World();
+      const id = spawnSite(world);
+      act(world, id, { type: "dismantle" });
+
+      end(world, id);
+
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
+    });
+
     it("puts back what a dismantle was called off from", () => {
       const world = new World();
       const id = spawnProcessor(world, active);
@@ -243,6 +269,38 @@ describe("handleProcessAction", () => {
         type: "dismantling",
         progress: 0,
         previous: { type: "active", recipe, progress: 0.5 },
+      });
+    });
+
+    it("takes a site apart from as far as it was built", () => {
+      const world = new World();
+      const id = spawnSite(world);
+      const built = 0.75;
+      world.entities.add(id, "process", {
+        type: "active",
+        recipe,
+        progress: built,
+      });
+
+      act(world, id, { type: "dismantle" });
+
+      expect(processOf(world, id)).toEqual({
+        type: "dismantling",
+        progress: 1 - built,
+        previous: { type: "active", recipe, progress: built },
+      });
+    });
+
+    it("has a site which was never worked already taken apart", () => {
+      const world = new World();
+      const id = spawnSite(world);
+
+      act(world, id, { type: "dismantle" });
+
+      expect(processOf(world, id)).toEqual({
+        type: "dismantling",
+        progress: 1,
+        previous: IDLE_PROCESS,
       });
     });
 

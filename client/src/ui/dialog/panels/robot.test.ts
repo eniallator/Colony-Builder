@@ -1,4 +1,5 @@
 import {
+  buildingTypes,
   defaultDataConfig,
   itemTypes,
   regionPosToId,
@@ -182,6 +183,18 @@ describe("describeTask", () => {
         target: [7.5, 0],
       })
     ).toEqual(["Place", `${itemType.replaceAll("_", " ")} at 7, 0`]);
+  });
+
+  it("says which building will be built, and where", () => {
+    const [building] = buildingTypes;
+
+    expect(
+      describeTask(new World(), {
+        type: "placeBuilding",
+        building,
+        target: [7.5, 0],
+      })
+    ).toEqual(["Build", `${building} at 7, 0`]);
   });
 
   it("names the processor to work and where it is", () => {

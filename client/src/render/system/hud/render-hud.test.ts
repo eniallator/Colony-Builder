@@ -377,10 +377,12 @@ describe("renderHUD", () => {
     const labels = () => buttons().map(button => button.textContent);
 
     const spawnSite = () =>
-      createSite(world, targetPos, {
-        type: "carpenter",
-        facing: "right",
-      });
+      createSite(
+        world,
+        targetPos,
+        { type: "carpenter", facing: "right" },
+        { items: {} }
+      );
 
     it("offers to work a site being built, which can't be picked up", () => {
       const id = spawnSite();
@@ -395,7 +397,7 @@ describe("renderHUD", () => {
 
       click({ domain: "entity", type: "site", id });
 
-      expect(labels()).toEqual(["Work", "Dismantle", "Details"]);
+      expect(labels()).toEqual(["Work", "Dismantle"]);
     });
 
     it("has the player dismantle it, once there", () => {
@@ -442,7 +444,7 @@ describe("renderHUD", () => {
       it("offers to carry on dismantling instead of working, and to cancel", () => {
         spawnDismantling();
 
-        expect(labels()).toEqual(["Dismantle", "Cancel dismantle", "Details"]);
+        expect(labels()).toEqual(["Dismantle", "Cancel dismantle"]);
       });
 
       it("has the player carry on dismantling by working it", () => {
@@ -483,7 +485,7 @@ describe("renderHUD", () => {
 
       click({ domain: "entity", type: "site", id });
 
-      expect(labels()).toEqual(["Dismantle", "Details"]);
+      expect(labels()).toEqual(["Dismantle"]);
     });
 
     it("offers only the details of a carpenter", () => {

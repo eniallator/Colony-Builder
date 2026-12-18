@@ -3,7 +3,7 @@ import { typedKeys, typedToEntries } from "niall-utils/data";
 
 import type { Recipe, RecipeId } from "../process/recipes.ts";
 import type { EntityType } from "../world/entity/types.ts";
-import type { DataConfig } from "./types.ts";
+import type { DataConfig, PlacementRule } from "./types.ts";
 
 type Processing = DataConfig["processing"];
 
@@ -13,12 +13,20 @@ type ProcessingDefinition<K extends string> = {
   processors: Partial<
     Record<EntityType, { duration: number; recipes: NoInfer<K>[] }>
   >;
+  /** Each building, by what it is built from. */
   construction: Partial<
-    Record<EntityType, { duration: number; recipe: NoInfer<K> }>
+    Record<
+      EntityType,
+      { duration: number; inputs: Recipe["inputs"]; rules: PlacementRule[] }
+    >
   >;
 };
 
-/** Builds the processing config, replacing each recipe's key with its id. */
+/**
+ * Builds the processing config, replacing each recipe's key with its id. A
+ * building's site works a recipe which takes what it is built from and makes
+ * nothing, which is made here, after the others.
+ */
 export const createProcessingConfig = <K extends string>({
   recipes,
   processors,
@@ -26,9 +34,16 @@ export const createProcessingConfig = <K extends string>({
 }: ProcessingDefinition<K>): Processing => {
   const keys = typedKeys(recipes);
   const idOf = (key: K) => keys.indexOf(key) as RecipeId;
+  // A key which is there has a value.
+  const buildings = typedToEntries(
+    construction as Required<typeof construction>
+  );
 
   return {
-    recipes: keys.map(key => recipes[key]),
+    recipes: [
+      ...keys.map(key => recipes[key]),
+      ...buildings.map(([, { inputs }]): Recipe => ({ inputs, outputs: [] })),
+    ],
     processors: new Map(
       // A key which is there has a value.
       typedToEntries(processors as Required<typeof processors>).map(
@@ -40,8 +55,12 @@ export const createProcessingConfig = <K extends string>({
       )
     ),
     construction: new Map(
-      typedToEntries(construction as Required<typeof construction>).map(
-        ([type, site]) => tuple(type, { ...site, recipe: idOf(site.recipe) })
+      buildings.map(([type, { duration, rules }], i) =>
+        tuple(type, {
+          duration,
+          rules,
+          recipe: (keys.length + i) as RecipeId,
+        })
       )
     ),
   };

@@ -211,15 +211,18 @@ const entityRunFor = (
       },
     });
   }
-  options.push({
-    label: "Details",
-    value: () => {
-      openDialog(dialog, {
-        type: type === "robot" ? "robot" : "process",
-        entityId: id,
-      });
-    },
-  });
+  // A site has nothing to show: what it holds can't be changed.
+  if (type !== "site") {
+    options.push({
+      label: "Details",
+      value: () => {
+        openDialog(dialog, {
+          type: type === "robot" ? "robot" : "process",
+          entityId: id,
+        });
+      },
+    });
+  }
   return clickableSelect(
     getDataConfig().localisation.entities[type],
     options,

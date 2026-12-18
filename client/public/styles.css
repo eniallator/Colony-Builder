@@ -674,11 +674,11 @@ dialog {
             pointer-events: none;
           }
 
-          .item-body:has(.choose:hover) {
+          .item-body:has(.choose:enabled:hover) {
             --grey: #5c5c5c;
           }
 
-          .item-body:has(.choose:active) {
+          .item-body:has(.choose:enabled:active) {
             --grey: #8a8a8a;
             box-shadow:
               inset var(--bevel) var(--bevel) 0 var(--highlight),

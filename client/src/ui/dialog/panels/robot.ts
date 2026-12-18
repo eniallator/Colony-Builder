@@ -99,6 +99,9 @@ export const describeTask = (
     case "placeItem":
       return ["Place", placed(task.itemType, task.target)];
 
+    case "placeBuilding":
+      return ["Build", placed(task.building, task.target)];
+
     case "workProcess": {
       const type = world.entities.optGet(task.processor, "type");
       const position = world.entities.optGet(task.processor, "position");

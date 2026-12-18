@@ -1,10 +1,11 @@
 import {
-  buildingOf,
+  buildableAt,
   canWork,
   getDataConfig,
   isWorkable,
   placeableAt,
   placedName,
+  type BuildingType,
   type EntityId,
   type Facing,
   type ItemType,
@@ -21,6 +22,7 @@ export type PickedTask =
   | { type: "gather" }
   | { type: "dropInventory" }
   | { type: "placeItem"; itemType: ItemType; facing?: Facing }
+  | { type: "placeBuilding"; building: BuildingType; facing?: Facing }
   | { type: "workProcess" };
 
 /** What the player is picking a target for, and whose task list it will join. */
@@ -96,6 +98,13 @@ export const pickedTask = (
         : null;
     }
 
+    case "placeBuilding": {
+      const { building, facing } = picking;
+      return worldPos != null && buildableAt(world, building, worldPos)
+        ? { type: "placeBuilding", building, target: worldPos, facing }
+        : null;
+    }
+
     case "workProcess": {
       const { target } = details;
       return target?.domain === "entity" &&
@@ -124,15 +133,14 @@ export const describePicking = (picked: PickedTask): string => {
       const { placing, localisation } = getDataConfig();
       const placeable = placing.placeables.get(itemType);
       // What goes down is named for what it becomes, not for the item.
-      const name =
-        placeable != null
-          ? placedName(placeable)
-          : localisation.items[itemType];
-      // A building can be turned before it is put down.
-      return placeable != null && buildingOf(placeable) != null
-        ? `Placing ${name}: R turns it`
-        : `Placing ${name}`;
+      return `Placing ${
+        placeable != null ? placedName(placeable) : localisation.items[itemType]
+      }`;
     }
+
+    // A building can be turned before it is put down.
+    case "placeBuilding":
+      return `Placing ${getDataConfig().localisation.entities[picked.building]}: R turns it`;
 
     case "workProcess":
       return "Picking what to work";

@@ -109,6 +109,19 @@ describe("transferInventoryRunner.validate", () => {
     expect(validate(world, player, { direction: "give" })).toBe(true);
   });
 
+  it.each(["give", "take"] as const)(
+    "is refused for a %s with a readonly inventory",
+    direction => {
+      const world = new World();
+      const target = world.entities.spawn({
+        position: tile,
+        inventory: { items: {}, readonly: true },
+      });
+
+      expect(validate(world, target, { direction })).toBe(false);
+    }
+  );
+
   it("is queued again for a robot, but not for a player", () => {
     const world = new World();
     const target = holder(world);

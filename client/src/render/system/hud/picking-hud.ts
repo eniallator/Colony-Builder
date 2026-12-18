@@ -2,6 +2,7 @@ import {
   getDataConfig,
   placedAt,
   turnedFacing,
+  type ItemType,
   type PlacedKind,
   type Pos,
 } from "@colony-builder/shared";
@@ -21,6 +22,7 @@ import { setText } from "../../../ui/widgets/rows.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
+import { portSpritesOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import { paintSprite, paintWithShadow, type Painter } from "../painter.ts";
 
@@ -78,16 +80,25 @@ export const renderPickingHud = (
   };
 
   const { entityId } = picked;
+  const { placing } = getDataConfig();
   const placeable =
     picked.type === "placeItem"
-      ? getDataConfig().placing.placeables.get(picked.itemType)
+      ? placing.placeables.get(picked.itemType)
       : undefined;
-  // The player has to hold enough to place it; a robot may yet gather it.
+  // What the preview shows: what an item places, or the building.
+  const kind: PlacedKind | undefined =
+    picked.type === "placeBuilding"
+      ? { domain: "entity", type: picked.building }
+      : placeable;
+  const held = (itemType: ItemType) =>
+    world.entities.optGet(entityId, "inventory")?.items[itemType]?.count ?? 0;
+  // The player has to hold enough to place it, or the tool to build it; a
+  // robot may yet gather it.
   const outOfStock =
-    picked.type === "placeItem" &&
     entityId === playerId &&
-    (world.entities.optGet(entityId, "inventory")?.items[picked.itemType]
-      ?.count ?? 0) < (placeable?.cost ?? 1);
+    (picked.type === "placeItem"
+      ? held(picked.itemType) < (placeable?.cost ?? 1)
+      : picked.type === "placeBuilding" && held(placing.tool) < 1);
   // Giving up, or the one the task is for has gone.
   if (
     keyboard.wasPressed("Escape") ||
@@ -98,7 +109,10 @@ export const renderPickingHud = (
     return;
   }
 
-  if (picked.type === "placeItem" && keyboard.wasPressed("KeyR")) {
+  if (
+    (picked.type === "placeItem" || picked.type === "placeBuilding") &&
+    keyboard.wasPressed("KeyR")
+  ) {
     picking.setValue({
       ...picked,
       facing: turnedFacing(picked.facing ?? "right"),
@@ -127,8 +141,8 @@ export const renderPickingHud = (
 
   const atlas = getAtlas();
   if (
-    picked.type !== "placeItem" ||
-    placeable == null ||
+    (picked.type !== "placeItem" && picked.type !== "placeBuilding") ||
+    kind == null ||
     worldPos == null ||
     atlas == null
   ) {
@@ -151,12 +165,12 @@ export const renderPickingHud = (
   const wave = Math.sin((2 * Math.PI * time.now) / FADE_SEC);
 
   ctx.globalAlpha = task != null ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
-  if (placeable.domain === "entity" && placeable.type !== "robot") {
+  if (kind.domain === "entity" && kind.type !== "robot") {
     // A pile or building covers whole tiles under the pointer, casting no
     // shadow. A building is turned as it will be, ports and all.
-    const { type } = placeable;
+    const { type } = kind;
     const facing = picked.facing ?? "right";
-    const { position, bounds } = placedAt(placeable, worldPos);
+    const { position, bounds } = placedAt(kind, worldPos);
     const { foot, tiles } = stanceOf(
       type,
       position,
@@ -165,14 +179,26 @@ export const renderPickingHud = (
     );
     paintSprite(
       painter,
-      type === "pile" ? PILE_SPRITE : `${type}_${facing}`,
+      type === "pile" ? PILE_SPRITE : type,
       footOf(foot),
       tiles * pxPerTile
     );
+    // Zoomed out, a building is one flat square.
+    if (type !== "pile" && painter.textured) {
+      for (const port of portSpritesOf(position, bounds, facing)) {
+        // Each covers one tile, standing on its bottom edge.
+        paintSprite(
+          painter,
+          port.name,
+          footOf(vector.add(port.centre, [0, 0.5])),
+          pxPerTile
+        );
+      }
+    }
   } else {
     paintWithShadow(
       painter,
-      ...previewSpritesOf(placeable),
+      ...previewSpritesOf(kind),
       footOf(worldPos),
       pxPerTile
     );

@@ -1,4 +1,5 @@
 import {
+  buildingTypes,
   getDataConfig,
   getRecipe,
   itemTypes,
@@ -8,7 +9,6 @@ import {
   type Inventory,
   type Item,
   type ItemType,
-  type Placeable,
   type Pos,
 } from "@colony-builder/shared";
 import {
@@ -17,21 +17,17 @@ import {
   findRecipeId,
 } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { finishDismantling } from "./dismantle.ts";
 
-const { processing, placing } = getDataConfig();
-const { placeables } = placing;
+const { processing } = getDataConfig();
 const position: Pos = [5.5, 5.5];
 
-// A building founded by placing an item, and what it takes to make and build.
-const [founderItem, founder] =
-  [...placeables].find(
-    (entry): entry is [ItemType, Extract<Placeable, { domain: "entity" }>] =>
-      entry[1].domain === "entity" && processing.construction.has(entry[1].type)
-  ) ?? raise(new Error("Nothing places a building"));
-const built = founder.type;
+// A building which can make something, and what it takes to build and make.
+const built =
+  buildingTypes.find(type => processing.processors.has(type)) ??
+  raise(new Error("Nothing which is built processes"));
 const { recipe: buildRecipe } =
   processing.construction.get(built) ?? raise(new Error("Nothing builds it"));
 const makeRecipe = findRecipeId(
@@ -40,16 +36,13 @@ const makeRecipe = findRecipeId(
 
 // Something which nothing else here accounts for.
 const keepsake =
-  itemTypes.find(
-    tpe =>
-      tpe !== founderItem &&
-      [buildRecipe, makeRecipe].every(id =>
-        getRecipe(id).inputs.every(input => input.type !== tpe)
-      )
+  itemTypes.find(tpe =>
+    [buildRecipe, makeRecipe].every(id =>
+      getRecipe(id).inputs.every(input => input.type !== tpe)
+    )
   ) ?? raise(new Error("Every item is accounted for"));
 
 const keepsakes: Item = { type: keepsake, count: 2 };
-const founding: Item = { type: founderItem, count: founder.cost };
 
 /** What putting all of the items together comes to, by type. */
 const tally = (...groups: Item[][]) => {
@@ -72,11 +65,6 @@ const countsIn = (...inventories: Inventory[]) =>
   );
 
 describe("finishDismantling", () => {
-  // The first of the placeables is put back after the tests which remove it.
-  afterEach(() => {
-    placeables.set(founderItem, founder);
-  });
-
   // A processor being taken apart, which was doing `previous`, and a worker.
   const scene = (
     previous: DismantlingProcess["previous"] = { type: "idle" },
@@ -108,13 +96,13 @@ describe("finishDismantling", () => {
     return { world, processor, worker, finish, held };
   };
 
-  it("gives whoever finishes what it held, what it was built from and what founded it", () => {
+  it("gives whoever finishes what it held, and what it was built from", () => {
     const { world, processor, worker, finish, held } = scene();
 
     finish();
 
     expect(countsIn(held(worker))).toEqual(
-      tally([keepsakes], getRecipe(buildRecipe).inputs, [founding])
+      tally([keepsakes], getRecipe(buildRecipe).inputs)
     );
     expect(world.entities.optGet(processor, "position")).toBeUndefined();
   });
@@ -132,8 +120,7 @@ describe("finishDismantling", () => {
       tally(
         [keepsakes],
         getRecipe(makeRecipe).inputs,
-        getRecipe(buildRecipe).inputs,
-        [founding]
+        getRecipe(buildRecipe).inputs
       )
     );
   });
@@ -148,7 +135,7 @@ describe("finishDismantling", () => {
     finish();
 
     expect(countsIn(held(worker))).toEqual(
-      tally([keepsakes], getRecipe(buildRecipe).inputs, [founding])
+      tally([keepsakes], getRecipe(buildRecipe).inputs)
     );
   });
 
@@ -162,7 +149,7 @@ describe("finishDismantling", () => {
 
     expect(held(worker).items).toEqual({});
     expect(countsIn(...droppedItems(world))).toEqual(
-      tally([keepsakes], getRecipe(buildRecipe).inputs, [founding])
+      tally([keepsakes], getRecipe(buildRecipe).inputs)
     );
   });
 
@@ -173,17 +160,6 @@ describe("finishDismantling", () => {
     finish();
 
     expect(countsIn(...droppedItems(world))).toEqual(
-      tally([keepsakes], getRecipe(buildRecipe).inputs, [founding])
-    );
-  });
-
-  it("gives back no more than the rest with nothing which founds it", () => {
-    placeables.delete(founderItem);
-    const { worker, finish, held } = scene();
-
-    finish();
-
-    expect(countsIn(held(worker))).toEqual(
       tally([keepsakes], getRecipe(buildRecipe).inputs)
     );
   });

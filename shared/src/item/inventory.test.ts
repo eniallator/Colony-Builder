@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
+import { createItem } from "../world/entity/create/item.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
-import { createItem } from "../world/index.ts";
 import { World } from "../world/world.ts";
 import {
   addItemToInventory,
@@ -18,7 +18,7 @@ import {
 import { itemTypes, type Inventory, type Item } from "./types.ts";
 
 // What an item on the ground is made of is not under test here.
-vi.mock(import("../world/index.ts"), async importOriginal => ({
+vi.mock(import("../world/entity/create/item.ts"), async importOriginal => ({
   ...(await importOriginal()),
   createItem: vi.fn(),
 }));

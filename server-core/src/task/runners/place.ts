@@ -1,8 +1,12 @@
 import {
+  buildableAt,
   getDataConfig,
+  materialsOf,
   place,
   placeableAt,
+  placeBuilding,
   takeFromInventory,
+  type PlaceBuilding,
   type PlaceItem,
 } from "@colony-builder/shared";
 
@@ -36,6 +40,35 @@ export const placeItemRunner: TaskRunner<PlaceItem> = {
     takeFromInventory(inventory, itemType, placeable.cost);
     // Unturned, things start at their top left and run right, so face that way.
     place(world, placeable, target, task.facing ?? "right");
+    return { done: true };
+  },
+};
+
+export const placeBuildingRunner: TaskRunner<PlaceBuilding> = {
+  // Placing uses up its spot.
+  validate: ({ world, task, repeat }) =>
+    !repeat && buildableAt(world, task.building, task.target),
+
+  run: ({ entity, task, world }) => {
+    const { building, target } = task;
+    const { inventory } = entity;
+    // Without the tool or the materials, or with the spot no longer allowing it.
+    if (
+      inventory == null ||
+      (inventory.items[getDataConfig().placing.tool]?.count ?? 0) < 1 ||
+      materialsOf(building).some(
+        ({ type, count }) => (inventory.items[type]?.count ?? 0) < count
+      ) ||
+      !buildableAt(world, building, target)
+    ) {
+      return { done: true };
+    }
+
+    if (!approach(world, entity, target, getDataConfig().placing.radius)) {
+      return { done: false };
+    }
+
+    placeBuilding(world, building, target, task.facing ?? "right", inventory);
     return { done: true };
   },
 };
