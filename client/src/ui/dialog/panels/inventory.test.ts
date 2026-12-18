@@ -1,4 +1,5 @@
 import {
+  buildingOf,
   defaultDataConfig,
   itemTypes,
   placedName,
@@ -29,7 +30,8 @@ import { createSystemArgs } from "#test/render";
 
 vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const { items: itemLabels } = defaultDataConfig.localisation;
+const { items: itemLabels, entities: entityLabels } =
+  defaultDataConfig.localisation;
 
 const [itemB] = itemTypes;
 const labelB = itemLabels[itemB];
@@ -185,6 +187,21 @@ describe("renderInventoryList place buttons", () => {
     expect(button().disabled).toBe(false);
     expect(button().classList.contains("short")).toBe(false);
     expect(button().dataset["tip"]).toBe(`Place ${placed}`);
+  });
+
+  it("sends the item which founds a building to the Build tab", () => {
+    const [founder, founding] =
+      [...placeables].find(([, found]) => buildingOf(found) != null) ??
+      raise(new Error("Nothing founds a building"));
+    const building = buildingOf(founding) ?? raise(new Error("Not a building"));
+
+    renderInventoryList(list, "", holding({ [founder]: enoughOf(founder) }));
+
+    expect(button().disabled).toBe(true);
+    expect(button().classList.contains("short")).toBe(false);
+    expect(button().dataset["tip"]).toBe(
+      `Build a ${entityLabels[building]} from the Build tab`
+    );
   });
 
   it("says nothing is missing from a read only inventory", () => {

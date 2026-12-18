@@ -69,6 +69,16 @@ export const PALETTE = {
     stalk: ["#9c8672", "#c9b497", "#ebdcc0"],
   },
 
+  // --- Building floors ---
+  cement: ["#77756f", "#97958d", "#aeaca3"],
+  cementJoint: "#86847d",
+  // Stone greys leaning a little towards red, green and brown.
+  gravel: {
+    red: ["#6f6166", "#8c7e82", "#a8999d"],
+    green: ["#5e6c67", "#7b8a84", "#97a69f"],
+    brown: ["#6d6861", "#8b857c", "#a7a197"],
+  },
+
   // --- Machines ---
   // Dark steel, much darker than stone so belts show up when zoomed out, with
   // amber arrows.
@@ -126,6 +136,8 @@ export const PALETTE = {
     mushroom: "#7f595f",
     pile: "#889090",
     carpenter: "#8c4a36",
+    carpenterStone: "#887e75",
+    carpenterSteel: "#a9a8a8",
     item: {
       robot: "#765d4c",
       log: "#604631",

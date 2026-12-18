@@ -1,4 +1,5 @@
 import {
+  buildingOf,
   canWork,
   getDataConfig,
   isWorkable,
@@ -120,7 +121,7 @@ export const describePicking = (picked: PickedTask): string => {
 
     case "placeItem": {
       const { itemType } = picked;
-      const { placing, processing, localisation } = getDataConfig();
+      const { placing, localisation } = getDataConfig();
       const placeable = placing.placeables.get(itemType);
       // What goes down is named for what it becomes, not for the item.
       const name =
@@ -128,8 +129,7 @@ export const describePicking = (picked: PickedTask): string => {
           ? placedName(placeable)
           : localisation.items[itemType];
       // A building can be turned before it is put down.
-      return placeable?.domain === "entity" &&
-        processing.construction.has(placeable.type)
+      return placeable != null && buildingOf(placeable) != null
         ? `Placing ${name}: R turns it`
         : `Placing ${name}`;
     }

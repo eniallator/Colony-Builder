@@ -27,6 +27,7 @@ import { INITIAL_POINTER_DETAILS } from "../../../input/clickable.ts";
 import type { ClientSystemContext } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
+import { portSpriteName, portSpriteNames } from "../../sprites/port-sprites.ts";
 import { variantIndex } from "../../sprites/sprite.ts";
 import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
 import { renderAboveGround } from "./render-above-ground.ts";
@@ -74,7 +75,8 @@ const spriteNames = [
   ...entitySprites,
   ...itemTypes.map(tpe => `item_${tpe}`),
   PILE_SPRITE,
-  ...FACINGS.map(dir => `carpenter_${dir}`),
+  "carpenter",
+  ...portSpriteNames,
 ];
 const FRAMES = 2;
 
@@ -100,9 +102,10 @@ const atlas = atlasOf(
         ...(name === conveyorSpriteName(facing) ? { raise: RAISE } : {}),
         ...(name === PILE_SPRITE ? { raise: PILE_RAISE } : {}),
         // Buildings are two tiles each way.
-        ...(name.startsWith("carpenter_")
+        ...(name === "carpenter"
           ? { ground: 2 * TILE_SIZE, rows: 2, cols: 2 }
           : {}),
+        ...(portSpriteNames.includes(name) ? { ground: TILE_SIZE } : {}),
       }),
     ])
   )
@@ -167,12 +170,20 @@ describe("renderAboveGround", () => {
     const sizeDrawn = (context: FakeContext["context"]) =>
       context.drawImage.mock.calls[0]?.slice(7);
 
+    /** A carpenter facing `dir`, and then its ports. */
+    const carpenterFacing = (dir: (typeof FACINGS)[number]) => [
+      "carpenter",
+      portSpriteName("input", dir),
+      portSpriteName("output", dir),
+    ];
+
     it("draws a site as what it will be, over the whole of its tiles", () => {
       const { world } = withSite();
 
       const { context } = run(world, here);
 
-      expect(drawnNames(context)).toEqual(["carpenter_up"]);
+      // Each is drawn faint, so it may be drawn more than once.
+      expect([...new Set(drawnNames(context))]).toEqual(carpenterFacing("up"));
       expect(sizeDrawn(context)).toEqual([2 * PX_PER_TILE, 2 * PX_PER_TILE]);
     });
 
@@ -245,7 +256,7 @@ describe("renderAboveGround", () => {
 
       const { context } = run(world, here);
 
-      expect(drawnNames(context)).toEqual([`carpenter_${shownAs}`]);
+      expect(drawnNames(context)).toEqual(carpenterFacing(shownAs));
     });
 
     it.each([withSite, withCarpenter])("draws a flat square zoomed out", of => {
@@ -255,6 +266,8 @@ describe("renderAboveGround", () => {
         camera: { center: here, zoom: 2 },
       });
 
+      // One square, with no ports over it.
+      expect(context.fillRect).toHaveBeenCalledOnce();
       const [, , width, height] = context.fillRect.mock.calls[0] ?? [];
       expect([width, height]).toEqual([2 * 2 ** 2, 2 * 2 ** 2]);
     });

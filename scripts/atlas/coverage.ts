@@ -6,15 +6,23 @@
 import { typedKeys, typedToEntries } from "niall-utils/data";
 
 import { PILE_SPRITE } from "../../client/src/render/sprites/pile-sprites.ts";
+import { portSpriteNames } from "../../client/src/render/sprites/port-sprites.ts";
 import { structureSprites } from "../../client/src/render/sprites/structure-sprites.ts";
-import { allEntityTypes, itemRegistry, tiles } from "../../shared/src/index.ts";
+import {
+  allEntityTypes,
+  defaultDataConfig,
+  itemRegistry,
+  tiles,
+} from "../../shared/src/index.ts";
 
 /** A sprite the game needs, and the entry of its registry that needs it. */
 export interface Requirement {
-  kind: "tile" | "item" | "entity" | "structure";
+  kind: "tile" | "item" | "entity" | "structure" | "port";
   id: string;
   sprite: string;
 }
+
+const { construction } = defaultDataConfig.processing;
 
 /** The sprite names the game needs. */
 const REQUIRED_SPRITES: Requirement[] = [
@@ -25,16 +33,25 @@ const REQUIRED_SPRITES: Requirement[] = [
     sprite: `item_${id}`,
   })),
   // "item" entities render the item's own icon, and sites what they will be, so
-  // neither needs a sprite. Piles don't face any way.
+  // neither needs a sprite. Piles don't face any way, and nor do buildings,
+  // whose ports are drawn apart.
   ...allEntityTypes
     .filter(type => type !== "item" && type !== "site")
-    .flatMap(type =>
-      (type === "pile" ? [PILE_SPRITE] : [`${type}_down`]).map(sprite => ({
-        kind: "entity" as const,
-        id: type,
-        sprite,
-      }))
-    ),
+    .map(type => ({
+      kind: "entity" as const,
+      id: type,
+      sprite:
+        type === "pile"
+          ? PILE_SPRITE
+          : construction.has(type)
+            ? type
+            : `${type}_down`,
+    })),
+  ...portSpriteNames.map(sprite => ({
+    kind: "port" as const,
+    id: sprite,
+    sprite,
+  })),
   ...typedToEntries(structureSprites).flatMap(([id, sprites]) =>
     sprites.map(sprite => ({ kind: "structure" as const, id, sprite }))
   ),

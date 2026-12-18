@@ -73,6 +73,8 @@ Ramps run **dark → light** (index 0 → 3).
 | player    | teal tunic ramp, skin `#f0c8a0`, hair `#5a3a22`       | Player characters (teal)   |
 | belt      | dark steel rails and bed, amber arrows                | Conveyors                  |
 | pile      | a tan, cream, clay and sage mix                       | A pile's heap              |
+| cement    | `#77756f` `#97958d` `#aeaca3` (+ joint `#86847d`)     | Steel buildings' floors    |
+| gravel    | stone greys tinted red, green and brown               | Stone buildings' floors    |
 
 **Colour roles.** These carry meaning across the whole game, so keep them
 consistent as content grows:
@@ -81,6 +83,8 @@ consistent as content grows:
 - **Teal** = player.
 - **Amber/yellow** = movement and logistics (belt arrows, future inserters).
 - **Cyan glow** = power / "active" (robot eyes). Reuse for powered machines.
+- **Green** (the `fern` ramp) bands a building's input port, against amber on its
+  output.
 - **Red LED** = a status or warning light. Keep it tiny.
 - **Terminal green** = program code on a screen.
 - **Rust brown** = raw iron and weathered metal. Only ever as small stains on
@@ -142,7 +146,8 @@ further work.
 | Mushrooms                        | 1px `outline` colour, all around.   |
 | Conveyors                        | The rails' edges act as it.         |
 
-Round off corners by omitting the 4 corner pixels. Don't use pure black or white.
+Round off corners by omitting the 4 corner pixels, except where a building's tier
+says otherwise (see "Buildings"). Don't use pure black or white.
 
 ## Shape language
 
@@ -279,16 +284,41 @@ A tile is built in three layers, in this order:
 ### Buildings
 
 - Two tiles each way (32×32, `cols: 2`), resting on the bottom edge of their
-  tiles, with one sprite per facing: `<type>_up|down|left|right`.
-- Drawn as the workplace they are, seen from above: the carpenter is a boarded
-  floor with posts at its corners, a workbench holding a saw and the mallet
-  which founded it, stacked boards and a log.
-- **Ports** are dark hatches in the edge with an amber arrow, the way items run.
-  Facing right they are in the top row; the generator turns them with the
-  facing, and leaves the rest of the art unturned so the light stays top-left.
-  Keep tools clear of every edge a port can turn to.
+  tiles, with one sprite, `<type>`, however they face.
+- Drawn as the workplace they are, seen from above: a floor with what is worked
+  with on it.
+- **Ports** are hoods over the edge which items pass under, 4px deep and in the
+  tier's material (wood's are lashed with twine). A band tells them apart:
+  **green going in, amber coming out**. They are **drawn apart from the
+  building**, as 16×16 sprites the client lays over the tiles `portsOf` gives, so
+  a building's own art has no facing and no ports. Each is turned to its facing
+  and then lit, so the light stays top-left.
 - A site has no art of its own: it is the building's sprite drawn faint, filling
   in as it is worked, as what a pile makes does.
+
+#### Layout
+
+- The floor fills the building's tiles to every edge, so belts meet it.
+- **The outer 4px** (a belt beam's width) on every side hold only floor and
+  ports. Benches, tools, walls, posts, mechanisms and markings stay in the middle
+  24×24.
+
+#### Tiers
+
+Each tier is told apart by its floor and its edge first, then by what is on it.
+
+| Tier  | Character                          | Floor                            | Edge                                           | On it                                      |
+| ----- | ---------------------------------- | -------------------------------- | ---------------------------------------------- | ------------------------------------------ |
+| Wood  | Not pretty, but it works           | Upright planks                   | Straight, notched 1px where two planks meet    | Planks, twine lashings and hand tools      |
+| Stone | Wonky and textured, with structure | Large tinted gravel set in grout | As uneven as the stones, rounded by them       | Hand tools, with wood for contrast         |
+| Steel | Sharp and precise                  | A flat, jointed cement slab      | Straight, sharp corners, a thick edge in front | Metal mechanisms, with small status lights |
+
+- **Gravel** is stones about 8px across, chipped rather than smooth, each
+  apart from the next by grout. Tint them only slightly: the colours should be
+  noticed second, after the stones.
+- A tier is `<type>_<tier>` (the first, wood, is `<type>`), with its ports
+  `port_<tier>_<input|output>_<facing>` (`port_<input|output>_<facing>`). It sets
+  its own zoomed-out `colour` where its mean is too close to a neighbour's.
 
 ### Piles
 
@@ -361,7 +391,9 @@ A tile is built in three layers, in this order:
   browser draws in its own style. An icon button also needs an `aria-label`.
 - A dialog's tabs take the place of a title. They are flat rather than button
   boxes: the selected one is the panel's fill (`ui.panel.fill`), so it runs into
-  the body, and the others are darker (`ui.panel.lo`).
+  the body, and the others are darker (`ui.panel.lo`). A tab only some players
+  have is hidden from the rest, and can lead with the sprite of the item which
+  grants it, as the Build tab does with a mallet.
 - The client cuts them out of the atlas (`client/src/ui/ui-textures.ts`) and
   CSS draws them with `border-image` at 2× with `image-rendering: pixelated`,
   so a UI pixel is two screen pixels. Don't use radius, blur or gradients on UI.
@@ -382,6 +414,7 @@ A tile is built in three layers, in this order:
 | `ItemId` `x`               | `item_x`                                                                                                                                                                                                    |
 | Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; workers (robot, player) also `x_gather_<facing>` and `x_process_<facing>`                                                                                            |
 | Entity type `pile`         | `pile`, as `client/src/render/sprites/pile-sprites.ts` names it                                                                                                                                             |
+| A building's type `x`      | `x`, and the ports drawn over it, as `client/src/render/sprites/port-sprites.ts` names them                                                                                                                 |
 | Entity type `site`         | none of its own: it draws as what it will be                                                                                                                                                                |
 | Structure id `x`           | the sprites `structureSprites[x]` lists: `tree`, `cactus`, `mushroom` and `fern` one named after them, `conveyor` the `conveyor_<facing>` and `conveyor_<facing>_turning_<clockwise\|anticlockwise>` family |
 | Renderer helper            | `shadow`, `shadow_small`                                                                                                                                                                                    |
@@ -426,6 +459,7 @@ Each recipe touches **one file** (plus the palette if you need a new colour).
 | An item pile     | Same file: `still("item_id", compose([[chunk, x, y], …], legend, outline))`.             |
 | A conveyor tier  | In `sprites/conveyors.ts`: recolour with `PALETTE.belt`, or draw another look beside it. |
 | A walking entity | In `sprites/entities.ts`: write `draw(dir, frame)`, add `directional(...)`.              |
+| A building tier  | In `sprites/buildings.ts`: draw its floor and fittings, add `still(...)` and `ports()`.  |
 | A new category   | New file in `sprites/` exporting a list; spread it into `sprites/index.ts`.              |
 
 Then run `pnpm atlas`. Seeds derive from sprite names, so adding or reordering
@@ -444,6 +478,8 @@ sprites never changes the look of existing ones.
 - [ ] Natural things are jagged, not smooth blobs; piles are tallest in the
       middle, at most 4 chunks.
 - [ ] Items look like pieces of the terrain they come from.
+- [ ] Buildings reach every edge, with only floor in the outer 4px, and their
+      ports look right in all four facings.
 - [ ] Looks right in the preview scene (`pnpm atlas --preview out.png`).
 - [ ] `pnpm atlas:check` passes.
 
@@ -453,8 +489,6 @@ Designed so each can be added without reworking existing art:
 
 - **Terrain transitions** (grass↔water, sand↔water edges): a `transitions`
   category plus a neighbour-bitmask lookup in the renderer.
-- **Multi-tile machines** (32×32+): extend the packer to place larger sprites
-  on a multiple-of-16 grid.
 - **Machine states** (idle/working/blocked): frames or name suffixes
   (`smelter_working`), following the same naming contract.
 - **Day/night or biome tinting**: do it at render time with composite

@@ -12,6 +12,12 @@ export interface DialogTab {
   label: string;
   /** The markup of its section. */
   html: string;
+  /** Whether it is visible at present, which it always is if left out. */
+  visible?: (
+    world: World,
+    entityId: EntityId,
+    playerId: EntityId | undefined
+  ) => boolean;
   /**
    * Brings what it shows up to date with the entity and the player, at `now` on
    * the server's clock.
@@ -79,6 +85,32 @@ export const buildDialog = (): void => {
       toElement(`<section role="tabpanel" data-tab="${id}">${html}</section>`)
     );
   }
+};
+
+/**
+ * Shows the tabs of the open dialog which are visible, and moves to the first
+ * of them if the one showing no longer is.
+ */
+export const updateTabs = (
+  { type, entityId }: Dialog,
+  world: World,
+  playerId: EntityId | undefined
+): void => {
+  const element = getElement<HTMLDialogElement>("#dialog");
+  const { tabs } = dialogs[type];
+  const shown = tabs.filter(
+    ({ visible }) => visible?.(world, entityId, playerId) !== false
+  );
+  for (const { id } of tabs) {
+    getElement(`[role="tab"][data-tab="${id}"]`, element).hidden = !shown.some(
+      tab => tab.id === id
+    );
+  }
+
+  const selected = element.querySelector<HTMLElement>(
+    '[role="tab"][aria-selected="true"]'
+  );
+  if (selected?.hidden === true) selectTab(element, shown[0]?.id);
 };
 
 /** Opens the dialog on the first tab for its type, with a cleared search. */

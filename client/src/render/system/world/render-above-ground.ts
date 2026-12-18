@@ -14,6 +14,7 @@ import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
+import { portSpritesOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
 import { currentTask, taskAnimation } from "../../sprites/task-animation.ts";
@@ -277,8 +278,9 @@ export const renderAboveGround: ClientSystem = ({
         const result = world.entities.optGet(id, "result");
         const facing =
           result?.facing ?? world.entities.optGet(id, "facing") ?? "right";
-        const name = `${result?.type ?? entityType}_${facing}`;
-        const [, height] = world.entities.get(id, "bounds");
+        const name = result?.type ?? entityType;
+        const bounds = world.entities.get(id, "bounds");
+        const [, height] = bounds;
         const { foot } = stanceOf(entityType, pos, height, painter.textured);
         const process = world.entities.optGet(id, "process");
         // A building is all there, a site as far as it has been raised, and
@@ -306,13 +308,23 @@ export const renderAboveGround: ClientSystem = ({
           // Its top edge, so everything standing on it is drawn after it.
           depth: pos[1] - height / 2,
           paint: () => {
-            if (
+            const filling =
               (result != null || process?.type === "dismantling") &&
-              painter.textured
-            ) {
-              paintFilling(painter, name, footOf(foot), pxPerTile, share);
-            } else {
-              paintSprite(painter, name, footOf(foot), pxPerTile);
+              painter.textured;
+            const draw = (sprite: string, at: Pos) => {
+              if (filling) {
+                paintFilling(painter, sprite, footOf(at), pxPerTile, share);
+              } else {
+                paintSprite(painter, sprite, footOf(at), pxPerTile);
+              }
+            };
+
+            draw(name, foot);
+            // Zoomed out, a building is one flat square.
+            if (!painter.textured) return;
+            for (const port of portSpritesOf(pos, bounds, facing)) {
+              // Each covers one tile, standing on its bottom edge.
+              draw(port.name, vector.add(port.centre, [0, 0.5]));
             }
           },
         });

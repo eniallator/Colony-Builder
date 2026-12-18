@@ -37,6 +37,13 @@ export const placedName = ({ domain, type }: PlacedKind): string => {
     : localisation.structures[type];
 };
 
+/** The building which placing `placeable` raises a site of, if it does. */
+export const buildingOf = (placeable: Placeable): EntityType | undefined =>
+  placeable.domain === "entity" &&
+  getDataConfig().processing.construction.has(placeable.type)
+    ? placeable.type
+    : undefined;
+
 type Creator = (world: World, position: Pos, facing: Facing) => unknown;
 
 /** What puts each kind of thing into the world. */

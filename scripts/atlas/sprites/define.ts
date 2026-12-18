@@ -16,6 +16,7 @@
 //   terrain tile `x`        -> sprite `x`
 //   item id `x`             -> sprite `item_x`
 //   entity type `x`         -> sprites `x_up|down|left|right`
+//   building type `x`       -> sprite `x`, with ports `port_<kind>_<facing>`
 //   structure type `x`      -> the sprites `structureSprites[x]` lists
 
 import { typedRange } from "niall-utils/data";

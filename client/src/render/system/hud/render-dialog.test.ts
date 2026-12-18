@@ -6,13 +6,18 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Dialog } from "../../../ui/dialog/dialog.ts";
+import { updateTabs, type Dialog } from "../../../ui/dialog/dialog.ts";
 import { createStateful } from "../../../ui/types.ts";
 import { renderDialog } from "./render-dialog.ts";
 import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
+
+vi.mock(import("../../../ui/dialog/dialog.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  updateTabs: vi.fn(),
+}));
 
 describe("renderDialog", () => {
   let element: HTMLDialogElement;
@@ -42,6 +47,23 @@ describe("renderDialog", () => {
     run();
 
     expect(filled()).toEqual([]);
+    expect(updateTabs).not.toHaveBeenCalled();
+  });
+
+  it("updates which tabs of the dialog are shown", () => {
+    const world = new World();
+    const playerId = createRobot(world);
+    const shown: Dialog = { type: "inventory", entityId: playerId };
+
+    renderDialog(
+      createSystemArgs({
+        world,
+        playerId,
+        dialog: createStateful<Dialog | null>(shown),
+      })
+    );
+
+    expect(updateTabs).toHaveBeenCalledExactlyOnceWith(shown, world, playerId);
   });
 
   it.each([

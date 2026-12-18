@@ -371,6 +371,25 @@ dialog {
 }
 
 #dialog {
+  /* An item's sprite, wherever it is shown. */
+  .icon {
+    display: flex;
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    --icon-size: 1.5rem;
+    image-rendering: pixelated;
+
+    /* The atlas sheet, scaled so one tile fills the icon, then offset to the item's cell. */
+    &[data-painted] {
+      background: var(--atlas-url) no-repeat;
+      background-size: calc(var(--sheet-cols) * 100%)
+        calc(var(--sheet-rows) * 100%);
+      background-position: calc(var(--cell-x) * var(--icon-size) * -1)
+        calc(var(--cell-y) * var(--icon-size) * -1);
+    }
+  }
+
   /* The tabs across the top, in place of a title. The selected one runs into
      the body below; the rest are darker, and set back behind a line. */
   .tabs {
@@ -378,6 +397,7 @@ dialog {
 
     button {
       flex: 1;
+      column-gap: 0.5rem;
       padding: 0.75rem 1.5rem;
       border: 0 solid var(--px-outline);
       border-bottom-width: var(--art-px);
@@ -535,24 +555,6 @@ dialog {
         );
       }
 
-      .icon {
-        display: flex;
-        flex: none;
-        width: 1.5rem;
-        height: 1.5rem;
-        --icon-size: 1.5rem;
-        image-rendering: pixelated;
-
-        /* The atlas sheet, scaled so one tile fills the icon, then offset to the item's cell. */
-        &[data-painted] {
-          background: var(--atlas-url) no-repeat;
-          background-size: calc(var(--sheet-cols) * 100%)
-            calc(var(--sheet-rows) * 100%);
-          background-position: calc(var(--cell-x) * var(--icon-size) * -1)
-            calc(var(--cell-y) * var(--icon-size) * -1);
-        }
-      }
-
       .label {
         flex: 1;
       }
@@ -661,6 +663,27 @@ dialog {
           &:disabled {
             border-style: dashed;
             cursor: default;
+          }
+        }
+
+        /* A building is picked by its row, which lightens under the pointer
+           and is pushed in as it is pressed. Its chips only show the cost, so
+           a click on one goes to the row. */
+        &.building {
+          .chip {
+            pointer-events: none;
+          }
+
+          .item-body:has(.choose:hover) {
+            --grey: #5c5c5c;
+          }
+
+          .item-body:has(.choose:active) {
+            --grey: #8a8a8a;
+            box-shadow:
+              inset var(--bevel) var(--bevel) 0 var(--highlight),
+              inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0
+                var(--shadow);
           }
         }
       }

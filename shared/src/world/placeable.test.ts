@@ -14,7 +14,13 @@ import { itemTypes } from "../item/types.ts";
 import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
 import { createSite } from "./entity/create/site.ts";
-import { place, placeableAt, placedAt, placedName } from "./placeable.ts";
+import {
+  buildingOf,
+  place,
+  placeableAt,
+  placedAt,
+  placedName,
+} from "./placeable.ts";
 import { worldPosToRegionIds } from "./space/region.ts";
 import { structureTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
@@ -321,6 +327,29 @@ describe("place", () => {
     expect(createRobot).not.toHaveBeenCalled();
     expect(createPile).not.toHaveBeenCalled();
     expect(createSite).not.toHaveBeenCalled();
+  });
+});
+
+describe("buildingOf", () => {
+  it("names the building a placeable raises a site of", () => {
+    expect(
+      buildingOf({ domain: "entity", type: "carpenter", cost: 1, rules: [] })
+    ).toBe("carpenter");
+  });
+
+  it("gives nothing for an entity which is not built", () => {
+    expect(buildingOf(placing())).toBeUndefined();
+  });
+
+  it("gives nothing for a structure", () => {
+    expect(
+      buildingOf({
+        domain: "structure",
+        type: structureTypes[0],
+        cost: 1,
+        rules: [],
+      })
+    ).toBeUndefined();
   });
 });
 

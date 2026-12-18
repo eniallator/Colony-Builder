@@ -1,4 +1,4 @@
-import { unsafeEntityId } from "@colony-builder/shared";
+import { unsafeEntityId, World } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import { createStateful } from "../types.ts";
 import {
   openDialog,
   setupDialog,
+  updateTabs,
   type Dialog,
   type DialogConfig,
   type DialogTab,
@@ -25,7 +26,10 @@ const fake = vi.hoisted(() => {
     setup: vi.fn(),
   });
   const shared = tab("shared");
+  // One which is only visible at times.
+  const sometimes = { ...tab("sometimes"), visible: vi.fn(() => true) };
   return {
+    sometimes,
     // The first dialog's tabs, then the second's, which also has `shared`.
     first: {
       tabs: [shared, tab("only-first")],
@@ -33,7 +37,9 @@ const fake = vi.hoisted(() => {
         return undefined;
       }),
     },
-    second: { tabs: [tab("only-second"), shared, tab("also-second")] },
+    second: {
+      tabs: [tab("only-second"), shared, sometimes, tab("also-second")],
+    },
     third: { tabs: [shared] },
   };
 });
@@ -168,6 +174,66 @@ describe("openDialog", () => {
 
     expect(searches.length).toBeGreaterThan(0);
     expect(searches.map(({ value }) => value)).toEqual(searches.map(() => ""));
+  });
+});
+
+describe("updateTabs", () => {
+  const { sometimes } = fake;
+  // The dialog which has the tab which is sometimes visible.
+  const withIt: Dialog = { type: "robot", entityId };
+  const playerId = unsafeEntityId(2);
+  const world = new World();
+  const ids = fake.second.tabs.map(({ id }) => id);
+
+  /** Opens the dialog, with its tabs ready to be switched between. */
+  const open = () => {
+    const state = createSystemArgs();
+    setupDialog(state);
+    openDialog(state.dialog, withIt);
+  };
+
+  it("asks each tab whether it is visible, of the entity and the player", () => {
+    open();
+
+    updateTabs(withIt, world, playerId);
+
+    expect(sometimes.visible).toHaveBeenCalledExactlyOnceWith(
+      world,
+      entityId,
+      playerId
+    );
+  });
+
+  it("shows only the tabs which are visible, the rest being always so", () => {
+    open();
+
+    sometimes.visible.mockReturnValue(false);
+    updateTabs(withIt, world, playerId);
+    expect(offered()).toEqual(ids.filter(id => id !== sometimes.id));
+
+    sometimes.visible.mockReturnValue(true);
+    updateTabs(withIt, world, playerId);
+    expect(offered()).toEqual(ids);
+  });
+
+  it("stays on the tab showing while it is visible", () => {
+    open();
+    tabButton(sometimes.id).click();
+
+    updateTabs(withIt, world, playerId);
+
+    expect(selected()).toEqual([sometimes.id]);
+  });
+
+  it("moves to the first tab once the one showing is not visible", () => {
+    open();
+    tabButton(sometimes.id).click();
+    sometimes.visible.mockReturnValue(false);
+
+    updateTabs(withIt, world, playerId);
+
+    expect(selected()).toEqual([ids[0]]);
+    expect(visible()).toEqual([ids[0]]);
   });
 });
 

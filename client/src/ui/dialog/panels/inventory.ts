@@ -1,4 +1,5 @@
 import {
+  buildingOf,
   getDataConfig,
   itemTypes,
   placedName,
@@ -14,6 +15,7 @@ import type { State } from "../../../state.ts";
 import { paintItemIcon } from "../../widgets/item.ts";
 import { reconcileRows, setText } from "../../widgets/rows.ts";
 import type { DialogConfig, DialogTab } from "../dialog.ts";
+import { buildTab } from "./build.ts";
 
 /**
  * Sets up a row's button for placing its item, `count` of which are held. It is
@@ -27,18 +29,23 @@ const updatePlaceButton = (
   readOnly: boolean
 ) => {
   const { placing, localisation } = getDataConfig();
-  const offered = readOnly ? undefined : placing.placeables.get(type);
+  const placeable = readOnly ? undefined : placing.placeables.get(type);
+  // A building is placed from the Build tab, not from the item which founds it.
+  const founded = placeable != null ? buildingOf(placeable) : undefined;
+  const offered = founded == null ? placeable : undefined;
   const item = localisation.items[type];
   const missing = offered != null ? Math.max(0, offered.cost - count) : 0;
 
   button.disabled = offered == null || missing > 0;
   button.classList.toggle("short", missing > 0);
   button.dataset["tip"] =
-    offered == null
-      ? "Place"
-      : missing > 0
-        ? `Need ${missing} more ${item} to place a ${placedName(offered)}`
-        : `Place ${placedName(offered)}`;
+    founded != null
+      ? `Build a ${localisation.entities[founded]} from the Build tab`
+      : offered == null
+        ? "Place"
+        : missing > 0
+          ? `Need ${missing} more ${item} to place a ${placedName(offered)}`
+          : `Place ${placedName(offered)}`;
 };
 
 /**
@@ -258,9 +265,9 @@ export const inventoryTab: DialogTab = {
   },
 };
 
-/** The player's own inventory, opened from the page. */
+/** The player's own inventory, opened from the page, and what they can build. */
 export const inventoryDialog: DialogConfig = {
-  tabs: [inventoryTab],
+  tabs: [inventoryTab, buildTab],
   setup: (state, open) => {
     addListener(getElement("#inventory-btn"), "click", () => {
       const { playerId: entityId } = state;
