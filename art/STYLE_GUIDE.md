@@ -285,10 +285,13 @@ A tile is built in three layers, in this order:
 
 ### Buildings
 
-- Two tiles each way (32×32, `cols: 2`), resting on the bottom edge of their
+- Three tiles each way (48×48, `cols: 3`), resting on the bottom edge of their
   tiles, with one sprite, `<type>`. A building doesn't turn.
 - Drawn as the workplace they are, seen from above: a floor with what is worked
   with on it.
+- **The bay** is the middle tile: a floor of 16×16 in a 1px rim of the tier's
+  material, with an outline round it. It is left empty. The client draws what the
+  building is making there, filling in as a pile's does.
 - **Ports** are hoods over the edge which items pass under, 4px deep and in the
   tier's material (wood's are lashed with twine). A band tells them apart:
   **green going in, amber coming out**. They are **drawn apart from the
@@ -304,7 +307,9 @@ A tile is built in three layers, in this order:
 - The floor fills the building's tiles to every edge, so belts meet it.
 - **The outer 4px** (a belt beam's width) on every side hold only floor and
   ports. Benches, tools, walls, posts, mechanisms and markings stay in the middle
-  24×24.
+  40×40, round the bay.
+- Every loom's warp threads are 2px wide with a light edge, running towards the
+  bay.
 
 #### Tiers
 
@@ -312,13 +317,14 @@ Each tier is told apart by its floor and its edge first, then by what is on it.
 
 | Tier  | Character                          | Floor                            | Edge                                           | On it                                      |
 | ----- | ---------------------------------- | -------------------------------- | ---------------------------------------------- | ------------------------------------------ |
-| Wood  | Not pretty, but it works           | Upright planks                   | Straight, notched 1px where two planks meet    | Planks, twine lashings and hand tools      |
+| Wood  | Not pretty, but it works           | Upright planks, joints staggered | Straight, notched 1px where planks meet        | Planks, twine lashings and hand tools      |
 | Stone | Wonky and textured, with structure | Large tinted gravel set in grout | As uneven as the stones, rounded by them       | Hand tools, with wood for contrast         |
 | Steel | Sharp and precise                  | A flat, jointed cement slab      | Straight, sharp corners, a thick edge in front | Metal mechanisms, with small status lights |
 
-- **Gravel** is stones about 8px across, chipped rather than smooth, each
-  apart from the next by grout. Tint them only slightly: the colours should be
-  noticed second, after the stones.
+- **Gravel** is stones 6 to 8px across, chipped rather than smooth, each whole
+  and rounded by its shading, and tinted unlike the ones beside it. Tint them
+  only slightly: the colours should be noticed second, after the stones. The
+  grout stops short of the edge, so the stones' curves make the outline.
 - A building is its tier's floor with props on it (`workshop` in
   `buildings.ts`), so a new building is drawn as a set of props for each tier,
   and the floors and ports come with them. Keep the props few and large: a stone

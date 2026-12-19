@@ -11,7 +11,10 @@ import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import type { ClickableTarget } from "../../../input/clickable.ts";
+import type {
+  ClickableTarget,
+  EntityTarget,
+} from "../../../input/clickable.ts";
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
@@ -98,6 +101,27 @@ export const renderAboveGround: ClientSystem = ({
     }
   };
 
+  // Draws what `target` is making, at `at`: the first of its recipe's outputs,
+  // filling in as the work is done, not as materials are added. It is part of
+  // what makes it, so it is clicked as that is.
+  const showMaking = (target: EntityTarget, at: Pos, depth: number) => {
+    const process = world.entities.optGet(target.id, "process");
+    if (process?.type !== "queued" && process?.type !== "active") return;
+    const [output] = getRecipe(process.recipe).outputs;
+    if (output == null) return;
+
+    const made = `item_${output.type}`;
+    const share =
+      process.type === "active" ? progressOf(process, serverNow) : 0;
+    considerTarget(target, made, at, pxPerTile);
+    aboveGround.push({
+      depth,
+      paint: () => {
+        paintFilling(painter, made, footOf(at), pxPerTile, share);
+      },
+    });
+  };
+
   const viewSide = Math.max(canvas.width, canvas.height) / pxPerTile;
   for (const structure of world.structures.structuresAround(
     camera.center,
@@ -162,15 +186,12 @@ export const renderAboveGround: ClientSystem = ({
           ? 1 - progressOf(process, serverNow)
           : raised;
 
-      considerTarget(
-        { domain: "entity", type: entityType, id },
-        name,
-        foot,
-        pxPerTile
-      );
+      const target: EntityTarget = { domain: "entity", type: entityType, id };
+      // Its top edge, so everything standing on it is drawn after it.
+      const depth = pos[1] - height / 2;
+      considerTarget(target, name, foot, pxPerTile);
       aboveGround.push({
-        // Its top edge, so everything standing on it is drawn after it.
-        depth: pos[1] - height / 2,
+        depth,
         paint: () => {
           const filling =
             (result != null || process?.type === "dismantling") &&
@@ -192,6 +213,8 @@ export const renderAboveGround: ClientSystem = ({
           }
         },
       });
+      // In the bay on its middle tile. A site makes nothing until it is built.
+      if (result == null) showMaking(target, vector.add(pos, [0, 0.5]), depth);
       continue;
     }
 
@@ -275,10 +298,6 @@ export const renderAboveGround: ClientSystem = ({
       }
 
       case "pile": {
-        const process = world.entities.optGet(id, "process");
-        const making =
-          process != null &&
-          (process.type === "queued" || process.type === "active");
         const name = PILE_SPRITE;
         const [, height] = world.entities.get(id, "bounds");
         const { foot, tiles } = stanceOf(
@@ -287,7 +306,7 @@ export const renderAboveGround: ClientSystem = ({
           height,
           painter.textured
         );
-        const target: ClickableTarget = {
+        const target: EntityTarget = {
           domain: "entity",
           type: entityType,
           id,
@@ -304,27 +323,11 @@ export const renderAboveGround: ClientSystem = ({
           },
         });
 
-        // The first of what it makes is the one shown.
-        const [output] = making ? getRecipe(process.recipe).outputs : [];
-        if (making && output != null) {
-          const made = `item_${output.type}`;
-          const raised = vector.sub(foot, [
-            0,
-            (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize,
-          ]);
-          // It fills in as the work is done: not as materials are added.
-          const share =
-            process.type === "active" ? progressOf(process, serverNow) : 0;
-
-          // Part of the pile, so it is clicked as the pile is.
-          considerTarget(target, made, raised, pxPerTile);
-          aboveGround.push({
-            depth,
-            paint: () => {
-              paintFilling(painter, made, footOf(raised), pxPerTile, share);
-            },
-          });
-        }
+        const raised = vector.sub(foot, [
+          0,
+          (atlas.sprites.get(name)?.raise ?? 0) / atlas.tileSize,
+        ]);
+        showMaking(target, raised, depth);
         break;
       }
 

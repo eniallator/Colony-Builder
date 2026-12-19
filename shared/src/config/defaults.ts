@@ -45,9 +45,9 @@ export const defaultDataConfig: DataConfig = {
       robot: unsafeBounds([0.625, 0.625]),
       item: unsafeBounds([0.5, 0.5]),
       pile: unsafeBounds([1, 1]),
-      carpenter: unsafeBounds([2, 2]),
-      loom: unsafeBounds([2, 2]),
-      machinist: unsafeBounds([2, 2]),
+      carpenter: unsafeBounds([3, 3]),
+      loom: unsafeBounds([3, 3]),
+      machinist: unsafeBounds([3, 3]),
     },
   },
   tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },
@@ -173,6 +173,14 @@ export const defaultDataConfig: DataConfig = {
           rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
         },
       ],
+      [
+        "input_port",
+        { kind: { domain: "port", type: "input" }, cost: 1, rules: [] },
+      ],
+      [
+        "output_port",
+        { kind: { domain: "port", type: "output" }, cost: 1, rules: [] },
+      ],
     ]),
     tool: "mallet",
   },
@@ -239,6 +247,10 @@ export const defaultDataConfig: DataConfig = {
       loom: "Loom",
       machinist: "Machinist",
       site: "Site",
+    },
+    ports: {
+      input: "Input Port",
+      output: "Output Port",
     },
   },
   generation: {

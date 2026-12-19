@@ -1,13 +1,12 @@
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { unsafeBounds } from "../geometry/bounds/types.ts";
-import { facingToVec, type Facing } from "../geometry/facing.ts";
+import { unsafeBounds, type Bounds } from "../geometry/bounds/types.ts";
+import { facingOf, facingToVec, type Facing } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
-
-export type PortKind = "input" | "output";
+import type { PortKind, PortSpot } from "./types.ts";
 
 // A port of a building, as the world has it.
 export interface Port {
@@ -22,25 +21,65 @@ export interface Port {
 export const outsideOf = ({ inside, side }: Port): Pos =>
   vector.add(inside, facingToVec[side]);
 
+// The port of `kind` at `spot` of a building standing at `position`.
+export const portAtSpot = (
+  position: Pos,
+  bounds: Bounds,
+  { tile, side }: PortSpot,
+  kind: PortKind
+): Port => ({
+  kind,
+  side,
+  inside: pipe(
+    tile,
+    vector.add(0.5),
+    // The corner of the building's top left tile.
+    vector.add(vector.sub(position, vector.divide(bounds, 2)))
+  ),
+});
+
 // The ports of the building `id`, wherever it stands.
 export const portsOfEntity = (world: World, id: EntityId): Port[] => {
   const ports = world.entities.optGet(id, "ports");
   if (ports == null) return [];
 
-  // The corner of the building's top left tile.
-  const corner = vector.sub(
-    world.entities.get(id, "position"),
-    vector.divide(world.entities.get(id, "bounds"), 2)
-  );
+  const position = world.entities.get(id, "position");
+  const bounds = world.entities.get(id, "bounds");
   const { inputs, output } = ports;
   return [
-    ...inputs.map(spot => ({ spot, kind: "input" as const })),
-    ...(output != null ? [{ spot: output, kind: "output" as const }] : []),
-  ].map(({ spot: { tile, side }, kind }) => ({
-    kind,
-    side,
-    inside: pipe(tile, vector.add(0.5), vector.add(corner)),
-  }));
+    ...inputs.map(spot => portAtSpot(position, bounds, spot, "input")),
+    ...(output != null ? [portAtSpot(position, bounds, output, "output")] : []),
+  ];
+};
+
+/**
+ * The spot on the edge of a building which is nearest `point`, or nothing if
+ * that is the building's centre, where no edge is nearer.
+ */
+export const portSpotNear = (
+  position: Pos,
+  bounds: Bounds,
+  point: Pos
+): PortSpot | undefined => {
+  const half = vector.divide(bounds, 2);
+  const offset = vector.sub(point, position);
+  // Scaled so that every edge is as far from the centre.
+  const side = facingOf(vector.divide(offset, half));
+  if (side == null) return undefined;
+
+  const direction = facingToVec[side];
+  const last = vector.sub(bounds, 1);
+  // Along the axis the edge faces, the tile is pinned to that edge.
+  const tile = pipe(
+    offset,
+    vector.add(half),
+    vector.floor,
+    vector.clamp(
+      vector.multiply(vector.max(direction, 0), last),
+      vector.add(last, vector.multiply(vector.min(direction, 0), last))
+    )
+  );
+  return { tile, side };
 };
 
 // Every port whose working tile `point` is on, and the building it belongs to:

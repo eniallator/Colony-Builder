@@ -82,6 +82,9 @@ export const PALETTE = {
     brown: ["#6d6861", "#8b857c", "#a7a197"],
   },
 
+  // The floor of a steel building's bay, darker than any casing.
+  bay: "#2b2a2e",
+
   // --- Machines ---
   // Dark steel, much darker than stone so belts show up when zoomed out, with
   // amber arrows.

@@ -12,7 +12,9 @@ import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { takeFromInventory } from "../item/inventory.ts";
 import { itemTypes, type Inventory } from "../item/types.ts";
+import { portSpotNear } from "../process/ports.ts";
 import { getRecipe } from "../process/recipes.ts";
+import type { BuildingPorts, PortSpot } from "../process/types.ts";
 import { buildingTypes } from "./entity/buildings.ts";
 import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
@@ -35,6 +37,10 @@ import { World } from "./world.ts";
 vi.mock("./entity/create/pile.ts", () => ({ createPile: vi.fn() }));
 vi.mock("./entity/create/robot.ts", () => ({ createRobot: vi.fn() }));
 vi.mock("./entity/create/site.ts", () => ({ createSite: vi.fn() }));
+vi.mock(import("../process/ports.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  portSpotNear: vi.fn(),
+}));
 vi.mock(import("../item/inventory.ts"), async importOriginal => ({
   ...(await importOriginal()),
   takeFromInventory: vi.fn(),
@@ -56,6 +62,8 @@ const robotKind: PlacedKind = { domain: "entity", type: "robot" };
 const pileKind: PlacedKind = { domain: "entity", type: "pile" };
 const buildingKind: PlacedKind = { domain: "entity", type: building };
 const beltKind: PlacedKind = { domain: "structure", type: "conveyor" };
+const inputKind: PlacedKind = { domain: "port", type: "input" };
+const outputKind: PlacedKind = { domain: "port", type: "output" };
 
 // A point part way across a tile.
 const spot: Pos = [20.75, 6.25];
@@ -419,6 +427,92 @@ describe("placementAt for a run of belt", () => {
   });
 });
 
+describe("placementAt for a port", () => {
+  const edge: PortSpot = { tile: [0, 0], side: "left" };
+  const elsewhere: PortSpot = { tile: [1, 1], side: "right" };
+
+  // A world with a building at `centre`, holding `ports`.
+  const withBuilding = (ports?: BuildingPorts) => {
+    const world = worldOf();
+    const bounds = defaultDataConfig.entities.bounds[building];
+    const id = world.entities.spawn({
+      type: building,
+      position: centre,
+      bounds,
+      ...(ports != null && { ports }),
+    });
+    world.indexEntities();
+    return { world, id, bounds };
+  };
+
+  beforeEach(() => {
+    vi.mocked(portSpotNear).mockReset().mockReturnValue(edge);
+  });
+
+  it("puts the port on the spot of the building nearest the point, and takes what it needs", () => {
+    const { world, id, bounds } = withBuilding();
+
+    expect(placementAt(world, inputKind, spot)).toEqual({
+      kind: inputKind,
+      building: id,
+      spot: edge,
+      needs: termsOf(inputKind)?.needs,
+    });
+    expect(portSpotNear).toHaveBeenCalledExactlyOnceWith(centre, bounds, spot);
+  });
+
+  it("gives nothing where no building stands", () => {
+    const world = worldOf();
+    // A structure and an entity which isn't a building are under the point.
+    world.structures.addStructureAt(spot, { type: "tree" });
+    world.entities.spawn({
+      type: "pile",
+      position: centre,
+      bounds: defaultDataConfig.entities.bounds.pile,
+    });
+    world.indexEntities();
+
+    expect(placementAt(world, inputKind, spot)).toBeNull();
+    expect(portSpotNear).not.toHaveBeenCalled();
+  });
+
+  it("gives nothing where the building has no nearer edge", () => {
+    const { world } = withBuilding();
+    vi.mocked(portSpotNear).mockReturnValue(undefined);
+
+    expect(placementAt(world, inputKind, spot)).toBeNull();
+  });
+
+  it("gives nothing for a spot which holds a port already, whichever kind it is", () => {
+    const input = withBuilding({ inputs: [edge] });
+    const output = withBuilding({ inputs: [], output: edge });
+
+    expect(placementAt(input.world, inputKind, spot)).toBeNull();
+    expect(placementAt(output.world, inputKind, spot)).toBeNull();
+  });
+
+  it("gives a port on another side of the tile, or on another tile of the side", () => {
+    const aside = withBuilding({ inputs: [{ ...edge, side: "up" }] });
+    const along = withBuilding({ inputs: [{ ...edge, tile: [0, 1] }] });
+
+    expect(placementAt(aside.world, inputKind, spot)).not.toBeNull();
+    expect(placementAt(along.world, inputKind, spot)).not.toBeNull();
+  });
+
+  it("gives nothing for a second output, but does for another input", () => {
+    const { world } = withBuilding({ inputs: [], output: elsewhere });
+
+    expect(placementAt(world, outputKind, spot)).toBeNull();
+    expect(placementAt(world, inputKind, spot)).not.toBeNull();
+  });
+
+  it("gives an output to a building which has none", () => {
+    const { world } = withBuilding({ inputs: [elsewhere] });
+
+    expect(placementAt(world, outputKind, spot)).not.toBeNull();
+  });
+});
+
 describe("canAfford", () => {
   const needs = [{ type: itemType, count: 3 }];
 
@@ -537,6 +631,60 @@ describe("place", () => {
       data
     );
   });
+
+  describe("a port", () => {
+    const spotA: PortSpot = { tile: [0, 0], side: "left" };
+    const spotB: PortSpot = { tile: [1, 1], side: "right" };
+
+    // A building holding `ports`, and a port placed on it.
+    const placed = (
+      kind: Extract<PlacedKind, { domain: "port" }>,
+      ports?: BuildingPorts
+    ) => {
+      const world = new World();
+      const id = world.entities.spawn({
+        position: centre,
+        bounds: TILE_BOUNDS,
+        ...(ports != null && { ports }),
+      });
+      place(world, { kind, building: id, spot: spotB, needs }, inventory);
+      return world.entities.optGet(id, "ports");
+    };
+
+    it("takes what is needed, and gives a building its first input", () => {
+      expect(placed({ domain: "port", type: "input" })).toEqual({
+        inputs: [spotB],
+      });
+      expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
+        inventory,
+        itemType,
+        3
+      );
+    });
+
+    it("adds an input to those it has, and keeps its output", () => {
+      expect(
+        placed(
+          { domain: "port", type: "input" },
+          { inputs: [spotA], output: spotA }
+        )
+      ).toEqual({ inputs: [spotA, spotB], output: spotA });
+    });
+
+    it("sets the output, and keeps the inputs", () => {
+      expect(
+        placed({ domain: "port", type: "output" }, { inputs: [spotA] })
+      ).toEqual({ inputs: [spotA], output: spotB });
+    });
+
+    it("creates no entity", () => {
+      placed({ domain: "port", type: "input" });
+
+      expect(createSite).not.toHaveBeenCalled();
+      expect(createRobot).not.toHaveBeenCalled();
+      expect(createPile).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("placedName", () => {
@@ -548,5 +696,17 @@ describe("placedName", () => {
 
   it("names a structure from the structure names", () => {
     expect(placedName(beltKind)).toBe(localisation.structures.conveyor);
+  });
+
+  it("names a port from the port names", () => {
+    expect(placedName(inputKind)).toBe(localisation.ports.input);
+    expect(placedName(outputKind)).toBe(localisation.ports.output);
+  });
+
+  it("throws on a kind it does not know", () => {
+    // as-never-needed: it has to be outside `PlacedKind`, so no typed value fits.
+    const unknownKind = { domain: "unknown" } as never;
+
+    expect(() => placedName(unknownKind)).toThrow("Value not exhausted");
   });
 });

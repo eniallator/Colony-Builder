@@ -4,6 +4,7 @@ import {
   conveyorLegsBetween,
   placedAt,
   placementAt,
+  portAtSpot,
   termsOf,
   type PlacedKind,
   type Pos,
@@ -25,6 +26,7 @@ import { setText } from "../../../ui/widgets/rows.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
+import { portSpriteOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
 import {
   paintConveyor,
@@ -42,7 +44,7 @@ export const REFUSED_ALPHA = 0.2;
 
 // The sprites which preview something of this kind: its shadow, then itself.
 export const previewSpritesOf = (
-  kind: PlacedKind
+  kind: Exclude<PlacedKind, { domain: "port" }>
 ): [shadow: "shadow" | "shadow_small", sprite: string] => {
   switch (kind.domain) {
     case "entity":
@@ -197,6 +199,27 @@ export const renderPickingHud = (
         );
       }
     }
+  } else if (kind.domain === "port") {
+    // On the building's edge, or by the pointer where none will take it.
+    const port =
+      placement != null && "spot" in placement
+        ? portAtSpot(
+            world.entities.get(placement.building, "position"),
+            world.entities.get(placement.building, "bounds"),
+            placement.spot,
+            kind.type
+          )
+        : {
+            kind: kind.type,
+            side: "right" as const,
+            inside: pipe(worldPos, vector.floor, vector.add(0.5)),
+          };
+    paintSprite(
+      painter,
+      portSpriteOf(port),
+      footOf(vector.add(port.inside, [0, 0.5])),
+      pxPerTile
+    );
   } else if (kind.type !== "robot") {
     // A pile or building covers whole tiles under the pointer, casting no
     // shadow.

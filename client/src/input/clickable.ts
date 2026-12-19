@@ -5,9 +5,13 @@ import type {
   StructureType,
 } from "@colony-builder/shared";
 
-export type ClickableTarget =
-  | (Extract<Occupant, { domain: "entity" }> & { type: EntityType })
-  | (Extract<Occupant, { domain: "structure" }> & { type: StructureType });
+export type EntityTarget = Extract<Occupant, { domain: "entity" }> & {
+  type: EntityType;
+};
+export type StructureTarget = Extract<Occupant, { domain: "structure" }> & {
+  type: StructureType;
+};
+export type ClickableTarget = EntityTarget | StructureTarget;
 
 export interface PointerDetails {
   target: ClickableTarget | null;

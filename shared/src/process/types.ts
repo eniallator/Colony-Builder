@@ -1,8 +1,11 @@
+import { tuple } from "niall-utils/core";
+
 import {
   encArrayOf,
   encExact,
   encNumber,
   encObjectOf,
+  encOneOf,
   encOptional,
   encSetOf,
   encTupleOf,
@@ -75,6 +78,10 @@ export const encProcess = encUnionOf(
   encDismantlingProcess
 );
 export type Process = EncodableType<typeof encProcess>;
+
+// Whether a port takes items in, or puts them out.
+export const encPortKind = encOneOf(tuple("input", "output"));
+export type PortKind = EncodableType<typeof encPortKind>;
 
 // Where a port is on a building.
 export const encPortSpot = encObjectOf({

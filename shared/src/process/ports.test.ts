@@ -6,7 +6,14 @@ import { unsafeBounds } from "../geometry/bounds/index.ts";
 import { FACINGS, facingToVec } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { World } from "../world/index.ts";
-import { outsideOf, portsAt, portsOfEntity, type Port } from "./ports.ts";
+import {
+  outsideOf,
+  portAtSpot,
+  portsAt,
+  portsOfEntity,
+  portSpotNear,
+  type Port,
+} from "./ports.ts";
 import type { BuildingPorts, PortSpot } from "./types.ts";
 
 const bounds = unsafeBounds([2, 2]);
@@ -85,6 +92,48 @@ describe("portsOfEntity", () => {
         { ...input, inside: vector.add(input.inside, [4, 2]) },
       ])
     );
+  });
+});
+
+describe("portSpotNear", () => {
+  it.each([
+    ["right", [10.9, 9.2], [1, 0]],
+    ["left", [9.1, 10.8], [0, 1]],
+    ["up", [9.3, 9.1], [0, 0]],
+    ["down", [10.6, 10.9], [1, 1]],
+  ] satisfies [PortSpot["side"], Pos, PortSpot["tile"]][])(
+    "puts a point nearest its %s edge on that edge, at the tile it is level with",
+    (side, point, tile) => {
+      expect(portSpotNear(centre, bounds, point)).toEqual({ tile, side });
+    }
+  );
+
+  it("measures each edge from the centre as a share of the way out to it", () => {
+    // Nearer the long side by tiles, but nearer the end by the share of the way.
+    expect(portSpotNear(centre, unsafeBounds([4, 2]), [11, 10.8])).toEqual({
+      tile: [3, 1],
+      side: "down",
+    });
+  });
+
+  it("keeps a point outside the building to the tiles of its edge", () => {
+    expect(portSpotNear(centre, bounds, [30, 10])).toEqual({
+      tile: [1, 1],
+      side: "right",
+    });
+  });
+
+  it("gives nothing at the centre, where no edge is nearer", () => {
+    expect(portSpotNear(centre, bounds, centre)).toBeUndefined();
+  });
+});
+
+describe("portAtSpot", () => {
+  it("puts a port on the tile named, counted from the building's top left", () => {
+    expect(portAtSpot(centre, bounds, inputSpot, "input")).toEqual(input);
+    expect(
+      portAtSpot(centre, bounds, { tile: [1, 0], side: "right" }, "output")
+    ).toEqual(output);
   });
 });
 

@@ -122,7 +122,7 @@ export const pickedTask = (
 
       const { target, end } = placingSpot(picking, worldPos, world);
       // A run which hasn't been started can only be started, not sent.
-      const ready = kind.domain === "entity" || start != null;
+      const ready = kind.domain !== "structure" || start != null;
       return ready && placementAt(world, kind, target, end) != null
         ? { type: "place", kind, target, end }
         : null;

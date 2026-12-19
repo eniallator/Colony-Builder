@@ -80,6 +80,8 @@ const spriteNames = [
 ];
 const FRAMES = 2;
 
+const [across, down] = defaultDataConfig.entities.bounds.carpenter;
+
 const atlas = atlasOf(
   Object.fromEntries(
     spriteNames.map((name, i) => [
@@ -101,9 +103,9 @@ const atlas = atlasOf(
           : {}),
         ...(name === conveyorSpriteName(facing) ? { raise: RAISE } : {}),
         ...(name === PILE_SPRITE ? { raise: PILE_RAISE } : {}),
-        // Buildings are two tiles each way.
+        // A building's art covers its tiles.
         ...(name === "carpenter"
-          ? { ground: 2 * TILE_SIZE, rows: 2, cols: 2 }
+          ? { ground: down * TILE_SIZE, rows: down, cols: across }
           : {}),
         ...(portSpriteNames.includes(name) ? { ground: TILE_SIZE } : {}),
       }),
@@ -174,7 +176,65 @@ describe("renderAboveGround", () => {
 
       // Each is drawn faint, so it may be drawn more than once.
       expect([...new Set(drawnNames(context))]).toEqual(["carpenter"]);
-      expect(sizeDrawn(context)).toEqual([2 * PX_PER_TILE, 2 * PX_PER_TILE]);
+      expect(sizeDrawn(context)).toEqual([
+        across * PX_PER_TILE,
+        down * PX_PER_TILE,
+      ]);
+    });
+
+    describe("making something", () => {
+      const recipe = findRecipeId();
+      const outputName = `item_${getRecipe(recipe).outputs[0]?.type}`;
+      const CHUNKS = (TILE_SIZE / 2) ** 2;
+
+      const making = (process: Process) => {
+        const { world, id } = withCarpenter();
+        world.entities.add(id, "process", process);
+        return { world, id };
+      };
+
+      it("shows the output on its middle tile, before any work", () => {
+        const { world } = making({ type: "queued", recipe });
+
+        const { context } = run(world, here);
+
+        expect(drawnNames(context)).toEqual(["carpenter", outputName]);
+        expect(context.drawImage.mock.calls[1]?.slice(5)).toEqual([
+          middleX - PX_PER_TILE / 2,
+          middleY - PX_PER_TILE / 2,
+          PX_PER_TILE,
+          PX_PER_TILE,
+        ]);
+      });
+
+      it("fills the output in as the work is done", () => {
+        const { world } = making({ type: "active", recipe, progress: 1 });
+
+        const { context } = run(world, here);
+
+        // The building, the faint whole item, then every filled chunk.
+        expect(context.drawImage).toHaveBeenCalledTimes(2 + CHUNKS);
+      });
+
+      it("shows nothing for work which makes no item", () => {
+        const { recipe: construction } =
+          defaultDataConfig.processing.construction.get("carpenter") ??
+          raise(new Error("A carpenter can't be built"));
+        const { world } = making({ type: "queued", recipe: construction });
+
+        const { context } = run(world, here);
+
+        expect(drawnNames(context)).toEqual(["carpenter"]);
+      });
+
+      it("shows nothing on a site, which isn't making anything yet", () => {
+        const { world, id } = withSite();
+        world.entities.add(id, "process", { type: "queued", recipe });
+
+        const { context } = run(world, here);
+
+        expect([...new Set(drawnNames(context))]).toEqual(["carpenter"]);
+      });
     });
 
     it("fills a site in as it is worked", () => {
@@ -265,7 +325,7 @@ describe("renderAboveGround", () => {
       // One square, with no ports over it.
       expect(context.fillRect).toHaveBeenCalledOnce();
       const [, , width, height] = context.fillRect.mock.calls[0] ?? [];
-      expect([width, height]).toEqual([2 * 2 ** 2, 2 * 2 ** 2]);
+      expect([width, height]).toEqual([across * 2 ** 2, down * 2 ** 2]);
     });
   });
 

@@ -4,6 +4,7 @@ import {
   createRobot,
   defaultDataConfig,
   itemTypes,
+  placedAt,
   regionPosToId,
   termsOf,
   tiles,
@@ -16,6 +17,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
+import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import {
@@ -55,11 +57,19 @@ const { placeables } = defaultDataConfig.placing;
 const itemType =
   itemTypes.find(tpe => {
     const found = placeables.get(tpe);
-    return found?.rules.length === 0 && found.kind.type !== "pile";
+    return (
+      found?.rules.length === 0 &&
+      found.kind.domain !== "port" &&
+      found.kind.type !== "pile"
+    );
   }) ?? raise(new Error("Nothing can be placed anywhere"));
 const placeable = placeables.get(itemType) ?? raise(new Error("Not placeable"));
-const [, sprite] = previewSpritesOf(placeable.kind);
-const placing: PickedTask = { type: "place", kind: placeable.kind };
+const placedKind =
+  placeable.kind.domain !== "port"
+    ? placeable.kind
+    : raise(new Error("A port is not previewed under the pointer"));
+const [, sprite] = previewSpritesOf(placedKind);
+const placing: PickedTask = { type: "place", kind: placedKind };
 
 // The item which goes down as a pile, and what placing it takes.
 const pileItem =
@@ -392,12 +402,13 @@ describe("renderPickingHud", () => {
       picked: PickedTask = { type: "place", kind },
       overrides: Partial<ClientSystemContext> = {}
     ) => {
+      const [across, down] = defaultDataConfig.entities.bounds[building];
       vi.mocked(getAtlas).mockReturnValue(
         atlasOf({
           [building]: spriteOf({
-            ground: 2 * TILE_SIZE,
-            rows: 2,
-            cols: 2,
+            ground: down * TILE_SIZE,
+            rows: down,
+            cols: across,
           }),
           ...Object.fromEntries(
             portSpriteNames.map(name => [name, spriteOf({ ground: TILE_SIZE })])
@@ -462,11 +473,13 @@ describe("renderPickingHud", () => {
 
       const [, , , , , x, y, width, height] =
         context.drawImage.mock.calls[0] ?? [];
+      const { position, bounds } = placedAt(kind, worldPos);
+      const [left, top] = vector.sub(position, vector.divide(bounds, 2));
       expect([x, y, width, height]).toEqual([
-        CANVAS_SIZE[0] / 2 - TILE_SIZE,
-        CANVAS_SIZE[1] / 2 - TILE_SIZE,
-        2 * TILE_SIZE,
-        2 * TILE_SIZE,
+        CANVAS_SIZE[0] / 2 + left * TILE_SIZE,
+        CANVAS_SIZE[1] / 2 + top * TILE_SIZE,
+        bounds[0] * TILE_SIZE,
+        bounds[1] * TILE_SIZE,
       ]);
     });
 
@@ -487,6 +500,120 @@ describe("renderPickingHud", () => {
 
       expect(context.fillRect).toHaveBeenCalledOnce();
       expect(context.drawImage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("placing a port", () => {
+    const [building] = buildingTypes;
+    const portItem =
+      itemTypes.find(tpe => {
+        const found = placeables.get(tpe);
+        return found?.kind.domain === "port" && found.kind.type === "input";
+      }) ?? raise(new Error("Nothing places a port"));
+    const portKind =
+      placeables.get(portItem)?.kind ?? raise(new Error("Not placeable"));
+    const portPlacing: PickedTask = { type: "place", kind: portKind };
+    const bounds = defaultDataConfig.entities.bounds[building];
+    // The corner of a building, and a point just inside its right edge, level
+    // with its top tile.
+    const corner: Pos = [6, 6];
+    const byBuilding = vector.add(corner, [bounds[0] - 0.1, 0.4]);
+
+    // The player picking where to put a port, holding one, with a building
+    // standing if `built`, and the pointer at `pointer`.
+    const placingPort = (pointer: Pos, built = true) => {
+      vi.mocked(getAtlas).mockReturnValue(
+        atlasOf(
+          Object.fromEntries(
+            portSpriteNames.map(name => [name, spriteOf({ ground: TILE_SIZE })])
+          )
+        )
+      );
+      const picking = setup(portPlacing);
+      const { args, playerId } = picking;
+      args.world.entities.add(playerId, "inventory", {
+        items: { [portItem]: { count: 1 } },
+      });
+      if (built) {
+        args.world.entities.spawn({
+          type: building,
+          position: vector.add(corner, vector.divide(bounds, 2)),
+          bounds,
+        });
+        args.world.indexEntities();
+      }
+      args.pointerDetails.setValue({
+        target: null,
+        worldPos: pointer,
+        clicked: false,
+      });
+      return picking;
+    };
+
+    it("previews it on the edge of the building nearest the pointer", () => {
+      const { run, context, alphas } = placingPort(byBuilding);
+
+      run();
+
+      // Standing on the bottom edge of the building's top right tile.
+      const [right, bottom] = vector.add(corner, [bounds[0] - 0.5, 1]);
+      const [, , , , , x, y, width] = context.drawImage.mock.calls[0] ?? [];
+      expect([x, y, width]).toEqual([
+        CANVAS_SIZE[0] / 2 + right * TILE_SIZE - TILE_SIZE / 2,
+        CANVAS_SIZE[1] / 2 + bottom * TILE_SIZE - TILE_SIZE,
+        TILE_SIZE,
+      ]);
+      expect(alphas[0]).toBeGreaterThan(REFUSED_ALPHA);
+    });
+
+    it("previews it faintly by the pointer where no building will take it", () => {
+      const { run, context, alphas } = placingPort([0, 0], false);
+
+      run();
+
+      const [, , , , , x, y, width] = context.drawImage.mock.calls[0] ?? [];
+      expect([x, y, width]).toEqual([
+        CANVAS_SIZE[0] / 2 + 0.5 * TILE_SIZE - TILE_SIZE / 2,
+        CANVAS_SIZE[1] / 2 + TILE_SIZE - TILE_SIZE,
+        TILE_SIZE,
+      ]);
+      expect(alphas).toEqual([REFUSED_ALPHA]);
+    });
+
+    it("orders the port on the spot clicked, then stops", () => {
+      const { args, run, playerId, send } = placingPort(byBuilding);
+      click(args);
+
+      run();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "taskAction",
+        id: playerId,
+        action: {
+          type: "add",
+          tasks: [{ type: "place", kind: portKind, target: byBuilding }],
+        },
+      });
+      expect(args.picking.value).toBeNull();
+    });
+
+    it("keeps picking after a click where no building will take it", () => {
+      const { args, picking, run, send } = placingPort([0, 0], false);
+      click(args);
+
+      run();
+
+      expect(send).not.toHaveBeenCalled();
+      expect(args.picking.value).toEqual(picking);
+    });
+
+    it("stops once the player no longer holds one", () => {
+      const picking = placingPort(byBuilding);
+      picking.args.world.entities.add(picking.playerId, "inventory", {
+        items: {},
+      });
+
+      expectStopped(picking);
     });
   });
 

@@ -286,6 +286,35 @@ describe("pickedTask", () => {
     });
   });
 
+  describe("placing a port", () => {
+    const [building] = buildingTypes;
+    const kind: PlacedKind = { domain: "port", type: "input" };
+
+    // A world with a building under `worldPos`.
+    const withBuilding = () => {
+      const world = new World();
+      world.entities.spawn({
+        type: building,
+        position: [5, 6],
+        bounds: defaultDataConfig.entities.bounds[building],
+      });
+      world.indexEntities();
+      return world;
+    };
+
+    it("places it on the spot picked, in one pick", () => {
+      expect(picked({ type: "place", kind }, at(), withBuilding())).toEqual({
+        type: "place",
+        kind,
+        target: worldPos,
+      });
+    });
+
+    it("places nothing where no building stands", () => {
+      expect(picked({ type: "place", kind }, at(), new World())).toBeNull();
+    });
+  });
+
   describe("placing a run of belt", () => {
     const ground =
       tiles.find(tile => tile !== "water") ??
