@@ -10,6 +10,7 @@
   "dependencies": {
     "@colony-builder/server-core": "workspace:*",
     "@colony-builder/shared": "workspace:*",
+    "alea": "1.0.1",
     "deep-guards": "^2.0.0",
     "method-monitor": "^1.0.0",
     "niall-utils": "^4.2.0",

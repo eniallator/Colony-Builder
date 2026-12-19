@@ -7,16 +7,16 @@ import {
 } from "@colony-builder/shared";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AtlasSprite } from "../atlas.ts";
+import { CHUNK_PX, spriteFillOrder } from "../sprites/fill-order.ts";
 import { variantIndex } from "../sprites/sprite.ts";
 import {
   conveyorSpriteName,
   type ConveyorBend,
 } from "../sprites/structure-sprites.ts";
 import {
-  CHUNK_PX,
   GHOST_ALPHA,
   paintConveyor,
   paintFilling,
@@ -34,6 +34,12 @@ import {
   spriteOf,
   TILE_SIZE,
 } from "#test/render";
+
+// The order chunks fill in is not under test here.
+vi.mock(import("../sprites/fill-order.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  spriteFillOrder: vi.fn(),
+}));
 
 // The geometry below is worked out for a belt going right.
 const facing: Facing = "right";
@@ -101,6 +107,17 @@ describe("spriteRect", () => {
 describe("paintFilling", () => {
   const name = "item";
   const foot: Pos = [50, 40];
+  const seed = 7;
+  const across = TILE_SIZE / CHUNK_PX;
+  // Every chunk of a tile, last first.
+  const order = Array.from({ length: across ** 2 }, (_, i): Pos => [
+    i % across,
+    Math.floor(i / across),
+  ]).reverse();
+
+  beforeEach(() => {
+    vi.mocked(spriteFillOrder).mockReset().mockReturnValue(order);
+  });
 
   // Paints, and says what each draw covered and the alpha it was drawn at.
   const paint = (share: number, options: { textured?: boolean } = {}) => {
@@ -113,7 +130,7 @@ describe("paintFilling", () => {
       alphas.push(context.globalAlpha);
     });
 
-    paintFilling(painter, name, foot, TILE_SIZE, share);
+    paintFilling(painter, name, foot, TILE_SIZE, share, seed);
 
     const draws = context.drawImage.mock.calls.map(
       ([, sx, sy, sw, sh, dx, dy, dw, dh], i) => ({
@@ -173,35 +190,28 @@ describe("paintFilling", () => {
     expect(chunks).toHaveLength((TILE_SIZE / CHUNK_PX) ** 2 / 2);
   });
 
-  it("fills in each chunk once", () => {
-    const [, ...chunks] = paint(1).draws;
+  it("fills in the sprite's chunks in the order for the seed", () => {
+    const {
+      painter,
+      draws: [, ...chunks],
+    } = paint(1);
 
-    expect(new Set(chunks.map(({ sx, sy }) => `${sx},${sy}`)).size).toBe(
-      chunks.length
+    expect(spriteFillOrder).toHaveBeenCalledExactlyOnceWith(
+      painter.atlas,
+      painter.atlas.sprites.get(name),
+      [0, 0],
+      seed
     );
-  });
-
-  it("grows outwards from the bottom centre", () => {
-    const [, first, ...rest] = paint(1).draws;
-    const dist = ({ sx, sy }: { sx: number; sy: number }) =>
-      vector.distTo(vector.add([sx, sy], CHUNK_PX / 2), [
-        TILE_SIZE / 2,
-        TILE_SIZE,
-      ]);
-
-    expect(first && first.sy + CHUNK_PX).toBe(TILE_SIZE);
-    expect(
-      Math.abs((first?.sx ?? 0) + CHUNK_PX / 2 - TILE_SIZE / 2)
-    ).toBeLessThan(CHUNK_PX);
-    const dists = [first, ...rest].map(draw => (draw ? dist(draw) : 0));
-    expect(dists).toEqual([...dists].sort((a, b) => a - b));
+    expect(chunks.map(({ sx, sy }) => [sx, sy])).toEqual(
+      order.map(chunk => vector.multiply(chunk, CHUNK_PX))
+    );
   });
 
   it("leaves the alpha as it found it", () => {
     const { painter, context } = painterFor({ [name]: spriteOf() });
     context.globalAlpha = 0.8;
 
-    paintFilling(painter, name, foot, TILE_SIZE, 1);
+    paintFilling(painter, name, foot, TILE_SIZE, 1, seed);
 
     expect(context.globalAlpha).toBe(0.8);
   });
@@ -213,7 +223,7 @@ describe("paintFilling", () => {
   it("draws nothing for a sprite which is missing", () => {
     const { painter, context } = painterFor({});
 
-    paintFilling(painter, name, foot, TILE_SIZE, 1);
+    paintFilling(painter, name, foot, TILE_SIZE, 1, seed);
 
     expect(context.drawImage).not.toHaveBeenCalled();
   });
@@ -223,7 +233,7 @@ describe("paintFilling", () => {
       [name]: spriteOf({ cells: [] }),
     });
 
-    paintFilling(painter, name, foot, TILE_SIZE, 1);
+    paintFilling(painter, name, foot, TILE_SIZE, 1, seed);
 
     expect(context.drawImage).not.toHaveBeenCalled();
   });

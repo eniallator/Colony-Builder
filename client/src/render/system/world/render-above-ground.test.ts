@@ -45,6 +45,18 @@ import {
 } from "#test/render";
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
+// Which chunks fill first is not under test here, only how many are drawn.
+vi.mock(import("../../sprites/fill-order.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  spriteFillOrder: Object.assign(
+    () =>
+      Array.from({ length: 64 }, (_, i): [number, number] => [
+        i % 8,
+        Math.floor(i / 8),
+      ]),
+    { cache: new Map() }
+  ),
+}));
 
 const structure: StructureData = { type: "tree" };
 const otherStructure: StructureData = { type: "cactus" };

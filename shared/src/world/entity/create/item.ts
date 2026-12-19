@@ -13,13 +13,16 @@ export const createItem = (
   { type, ...value }: Item,
   position: Pos,
   droppedBy?: EntityId
-): EntityId =>
-  world.entities.spawn({
+): EntityId => {
+  const { entities } = getDataConfig();
+
+  return world.entities.spawn({
     type: "item",
     position,
-    bounds: getDataConfig().entities.bounds.item,
+    bounds: entities.bounds.item,
     canPickup: true,
     pickupDenied: droppedBy,
     conveyable: true,
     inventory: { items: { [type]: value } },
   });
+};

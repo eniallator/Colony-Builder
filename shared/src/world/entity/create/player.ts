@@ -4,17 +4,19 @@ import { unsafeTaskId } from "../../../task/types.ts";
 import type { World } from "../../index.ts";
 import type { EntityId } from "../types.ts";
 
-export const createPlayer = (world: World, position: Pos = [0, 0]): EntityId =>
-  world.entities.spawn({
+export const createPlayer = (
+  world: World,
+  position: Pos = [0, 0]
+): EntityId => {
+  const { entities, player } = getDataConfig();
+
+  return world.entities.spawn({
     type: "player",
     position,
-    bounds: getDataConfig().entities.bounds.player,
+    bounds: entities.bounds.player,
     facing: "down",
-    speed: getDataConfig().player.speed,
+    speed: player.speed,
     inventory: { items: {} },
-    taskList: {
-      tasks: new Map(),
-      nextId: unsafeTaskId(0),
-      mode: "loop",
-    },
+    taskList: { tasks: new Map(), nextId: unsafeTaskId(0), mode: "loop" },
   });
+};

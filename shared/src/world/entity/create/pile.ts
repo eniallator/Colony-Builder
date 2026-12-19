@@ -8,11 +8,14 @@ import type { EntityId } from "../types.ts";
  * Puts an empty pile at `position`. It stays where it is: players don't collect
  * it in passing, and belts don't carry it off.
  */
-export const createPile = (world: World, position: Pos): EntityId =>
-  world.entities.spawn({
+export const createPile = (world: World, position: Pos): EntityId => {
+  const { entities } = getDataConfig();
+
+  return world.entities.spawn({
     type: "pile",
     position,
-    bounds: getDataConfig().entities.bounds.pile,
+    bounds: entities.bounds.pile,
     inventory: { items: {} },
     process: IDLE_PROCESS,
   });
+};

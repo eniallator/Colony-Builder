@@ -299,7 +299,8 @@ A tile is built in three layers, in this order:
   turned to the way items pass through it and then lit, so the light stays
   top-left.
 - A site has no art of its own: it is the building's sprite drawn faint, filling
-  in as it is worked, as what a pile makes does.
+  in as it is worked, as what a pile makes does. Anything filling in does so in
+  2×2 chunks creeping in from its outline, with broad, soft tendrils running ahead.
 
 #### Layout
 

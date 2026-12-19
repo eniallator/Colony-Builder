@@ -3,7 +3,6 @@ import {
   conveyorLengthToTiles,
   conveyorSpan,
   getDataConfig,
-  idxToPos,
   posToCornerPos,
   type ConveyorData,
   type Pos,
@@ -13,6 +12,7 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { Atlas, AtlasSprite } from "../atlas.ts";
+import { CHUNK_PX, spriteFillOrder } from "../sprites/fill-order.ts";
 import { patternFor, variantIndex } from "../sprites/sprite.ts";
 import {
   conveyorSpriteName,
@@ -114,41 +114,19 @@ export const paintSprite = (
 // How faint the unfilled part of an item being made is.
 export const GHOST_ALPHA = 0.3;
 
-// How many art pixels wide and tall each chunk of fill is.
-export const CHUNK_PX = 2;
-
-const chunkOrders = new Map<string, Pos[]>();
-
-// Every chunk of art of this size, nearest to its bottom centre first.
-const chunksFromBottomCentre = (width: number, height: number) => {
-  const key = `${width}x${height}`;
-  const cached = chunkOrders.get(key);
-  if (cached != null) return cached;
-
-  const across = width / CHUNK_PX;
-  const down = height / CHUNK_PX;
-  const bottomCentre: Pos = [across / 2, down];
-  const distFromBottomCentre = (chunk: Pos) =>
-    pipe(chunk, vector.add(0.5), vector.sqrDistTo(bottomCentre));
-  const chunks = Array.from({ length: across * down }, (_, i) =>
-    idxToPos(i, across)
-  ).sort((a, b) => distFromBottomCentre(a) - distFromBottomCentre(b));
-  chunkOrders.set(key, chunks);
-  return chunks;
-};
-
 /**
  * Draws the first frame of the sprite `name` standing on `foot` the way an item
  * being made is: all of it faint, and `share` of it (from 0 to 1) at full
- * alpha, in chunks growing out from its bottom centre. Nothing is drawn zoomed
- * out.
+ * alpha, in chunks creeping in from its outline, in the order `seed` picks.
+ * Nothing is drawn zoomed out.
  */
 export const paintFilling = (
   painter: Painter,
   name: string,
   foot: Pos,
   size: number,
-  share: number
+  share: number,
+  seed: number
 ) => {
   const { ctx, atlas, textured } = painter;
   const sprite = atlas.sprites.get(name);
@@ -181,7 +159,7 @@ export const paintFilling = (
   drawArea(0, 0, artWidth, artHeight);
   ctx.globalAlpha = alpha;
 
-  const chunks = chunksFromBottomCentre(artWidth, artHeight);
+  const chunks = spriteFillOrder(atlas, sprite, cell, seed);
   for (const chunk of chunks.slice(0, Math.round(share * chunks.length))) {
     drawArea(...vector.multiply(chunk, CHUNK_PX), CHUNK_PX, CHUNK_PX);
   }

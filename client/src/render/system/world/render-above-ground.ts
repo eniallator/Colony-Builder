@@ -121,7 +121,7 @@ export const renderAboveGround: ClientSystem = ({
     aboveGround.push({
       depth,
       paint: () => {
-        paintFilling(painter, made, footOf(at), pxPerTile, share);
+        paintFilling(painter, made, footOf(at), pxPerTile, share, target.id);
       },
     });
   };
@@ -215,7 +215,7 @@ export const renderAboveGround: ClientSystem = ({
             painter.textured;
           const draw = (sprite: string, at: Pos) => {
             if (filling) {
-              paintFilling(painter, sprite, footOf(at), pxPerTile, share);
+              paintFilling(painter, sprite, footOf(at), pxPerTile, share, id);
             } else {
               paintSprite(painter, sprite, footOf(at), pxPerTile);
             }
