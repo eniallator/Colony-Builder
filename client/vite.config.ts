@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => ({
           ],
           notify: false,
           open: false,
+          // Each browser is a player of its own, so nothing is mirrored.
+          ghostMode: false,
         });
       },
     },

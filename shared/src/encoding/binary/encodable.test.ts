@@ -49,6 +49,14 @@ describe("encodable", () => {
     expect(byte.decode(Uint8Array.of(42))).toBe(42);
   });
 
+  it("encodes each value into a buffer of its own", () => {
+    const first = byte.encode(1);
+    const second = byte.encode(2);
+
+    expect(first.buffer).not.toBe(second.buffer);
+    expect(first).toEqual(Uint8Array.of(1));
+  });
+
   it("decodes from a view with a byte offset", () => {
     expect(byte.decode(Uint8Array.of(1, 2, 3).subarray(1, 2))).toBe(2);
   });

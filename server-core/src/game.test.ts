@@ -224,6 +224,103 @@ describe("createGame", () => {
     });
   });
 
+  describe("between players", () => {
+    // Two players in one game, each with a connection of their own.
+    const pair = () => {
+      const game = createGame(flatGenerator);
+      const join = () => {
+        const { received, send } = connection();
+        const session = game.connect(send);
+        return { received, session, id: playerIdOf(received) };
+      };
+      const players = [join(), join()] as const;
+      game.tick(timeStep(0));
+      return { game, join, players, state: stateOf() };
+    };
+
+    it("sends a new player's welcome to them alone", () => {
+      const {
+        players: [first, second],
+      } = pair();
+
+      expect(first.received).toHaveLength(1);
+      expect(second.received).toHaveLength(1);
+    });
+
+    it("sends what is streamed to a player down their connection alone", () => {
+      const {
+        players: [first, second],
+        state,
+      } = pair();
+      const message: ServerMessage = {
+        type: "entities",
+        snapshot: new Map(),
+        despawned: new Set([first.id]),
+      };
+
+      state.players.get(first.id)?.send(message);
+
+      expect(first.received.slice(1)).toEqual([message]);
+      expect(second.received).toHaveLength(1);
+    });
+
+    it("handles each message as the player whose session received it", () => {
+      const {
+        players: [first, second],
+        state,
+      } = pair();
+      const messages = [3, 4, 5].map((x): ClientMessage => ({
+        type: "move",
+        position: [x, x],
+      }));
+      const [a, b, c] = messages;
+      const receive = (
+        { session }: typeof first,
+        message: ClientMessage | undefined
+      ) => {
+        session.receive(
+          encClientMessage.encode(message ?? raise(new Error("No message")))
+        );
+      };
+
+      receive(second, a);
+      receive(first, b);
+      receive(second, c);
+
+      expect(vi.mocked(messageHandler).mock.calls).toEqual([
+        [state, second.id, a],
+        [state, first.id, b],
+        [state, second.id, c],
+      ]);
+    });
+
+    it("sends each message in bytes which no other message shares", () => {
+      const game = createGame(flatGenerator);
+      const sent: Uint8Array[] = [];
+      game.connect(bytes => sent.push(bytes));
+      const [welcome] = sent;
+      const asSent = welcome?.slice();
+
+      game.connect(bytes => sent.push(bytes));
+
+      expect(sent).toHaveLength(2);
+      expect(new Set(sent.map(({ buffer }) => buffer)).size).toBe(2);
+      expect(welcome).toEqual(asSent);
+    });
+
+    it("does not hand a new player the id of one who has gone or stayed", () => {
+      const {
+        join,
+        players: [leaver, stayer],
+      } = pair();
+
+      leaver.session.disconnect();
+      const joiner = join();
+
+      expect([leaver.id, stayer.id]).not.toContain(joiner.id);
+    });
+  });
+
   describe("tick", () => {
     it("sets the time, and runs each system on the state in order", () => {
       const game = createGame(flatGenerator);

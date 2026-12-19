@@ -199,6 +199,58 @@ describe("streamToPlayers", () => {
     });
   });
 
+  describe("between players", () => {
+    it("sends the regions one player moves into to that player alone", () => {
+      const { world, connect, stream } = setup();
+      const [mover, stayer] = [connect(), connect()];
+      stream();
+
+      world.entities.add(mover.id, "position", [regionSideLength, 0]);
+      stream([mover.id]);
+
+      expect(mover.of("load")).toHaveLength(2);
+      expect(stayer.of("load")).toHaveLength(1);
+    });
+
+    it("sends again only what the player who dropped it no longer has", () => {
+      const { connect, stream } = setup();
+      const [dropper, other] = [connect(), connect()];
+      stream();
+
+      dropper.playerState.loadedRegions.clear();
+      dropper.playerState.cameraRegion = undefined;
+      dropper.playerState.loadedEntities.clear();
+      stream();
+
+      expect(dropper.messageTypes()).toEqual([
+        "load",
+        "entities",
+        "load",
+        "entities",
+      ]);
+      expect(other.messageTypes()).toEqual(["load", "entities"]);
+    });
+
+    it("sends each player's inventory under their own id", () => {
+      const { world, connect, stream } = setup();
+      const players = [connect(), connect()];
+      const inventories = players.map(({ id }, idx) => {
+        const inventory = { items: {}, readonly: idx === 0 };
+        world.entities.add(id, "inventory", inventory);
+        return [id, inventory] as const;
+      });
+
+      stream();
+
+      for (const player of players) {
+        const [sent] = player.of("entities");
+        for (const [id, inventory] of inventories) {
+          expect(sent?.snapshot.get(id)?.inventory).toBe(inventory);
+        }
+      }
+    });
+  });
+
   describe("entities", () => {
     it("sends the entities near a player on the first go, themselves included", () => {
       const { world, connect, stream } = setup();

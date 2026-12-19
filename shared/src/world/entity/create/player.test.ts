@@ -17,6 +17,23 @@ describe("createPlayer", () => {
     expect(world.entities.optGet(id, "conveyable")).toBeUndefined();
   });
 
+  it("gives each player an inventory and task list of their own", () => {
+    const world = new World();
+    const [first, second] = [createPlayer(world), createPlayer(world)];
+    const inventory = world.entities.get(first, "inventory");
+    const other = world.entities.get(second, "inventory");
+    const asSpawned = structuredClone(other);
+
+    expect(inventory).not.toBe(other);
+    expect(inventory.items).not.toBe(other.items);
+    expect(world.entities.get(first, "taskList").tasks).not.toBe(
+      world.entities.get(second, "taskList").tasks
+    );
+    // Neither does any stack in one change along with the other.
+    for (const stack of Object.values(inventory.items)) stack.count += 1;
+    expect(other).toEqual(asSpawned);
+  });
+
   it("spawns at the given position", () => {
     const world = new World();
     const id = createPlayer(world, [4, 5]);

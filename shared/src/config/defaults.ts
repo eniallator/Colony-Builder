@@ -298,7 +298,7 @@ export const defaultDataConfig: DataConfig = {
         ["tree", new Set(["grass", "marsh", "moss"])],
         ["cactus", new Set(["sand"])],
         ["mushroom", new Set(["marsh"])],
-        ["fern", new Set(["moss"])],
+        ["fern", new Set(["grass", "marsh", "moss"])],
       ]),
     },
     stone: {

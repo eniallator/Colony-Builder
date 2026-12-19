@@ -197,6 +197,16 @@ describe("dropInventoryRunner.run", () => {
     }
   });
 
+  it("drops from the dropper's inventory alone", () => {
+    const world = new World();
+    const dropper = spawnHolder(world, tileMiddle);
+    const bystander = spawnHolder(world, tileMiddle);
+
+    dropInventoryRunner.run(taskContext(world, dropper, dropOnTile));
+
+    expect(countOf(world.entities.get(bystander, "inventory"))).toBe(2);
+  });
+
   describe("on the spot", () => {
     const quickDrop: DropInventory = {
       type: "dropInventory",
@@ -266,6 +276,21 @@ describe("transferInventoryRunner.run", () => {
     expect(held(id)).toBe(1);
     expect(held(targetId)).toBe(2);
   });
+
+  it.each(["give", "take"] as const)(
+    "leaves everyone else's inventory alone on a %s",
+    direction => {
+      const { world, id, task, held } = beside(direction);
+      const bystander = world.entities.spawn({
+        position: tileMiddle,
+        inventory: holding(5),
+      });
+
+      transferInventoryRunner.run(taskContext(world, id, task));
+
+      expect(held(bystander)).toBe(5);
+    }
+  );
 
   it("walks to within the placing radius first", () => {
     const outOfReach = vector.add(tileMiddle, [placing.radius + 1, 0]);
