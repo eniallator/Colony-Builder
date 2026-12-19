@@ -698,9 +698,9 @@ describe("placedName", () => {
     expect(placedName(beltKind)).toBe(localisation.structures.conveyor);
   });
 
-  it("names a port from the port names", () => {
-    expect(placedName(inputKind)).toBe(localisation.ports.input);
-    expect(placedName(outputKind)).toBe(localisation.ports.output);
+  it("names a port from the item names", () => {
+    expect(placedName(inputKind)).toBe(localisation.items.input_port);
+    expect(placedName(outputKind)).toBe(localisation.items.output_port);
   });
 
   it("throws on a kind it does not know", () => {

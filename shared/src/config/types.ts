@@ -18,7 +18,6 @@ import {
 import { encBounds } from "../geometry/bounds/types.ts";
 import { encItemType, itemTypes } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
-import { encPortKind } from "../process/types.ts";
 import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
 import { encPlacedKind } from "../world/placed-kind.ts";
 import { encCropType } from "../world/structure/crops.ts";
@@ -286,7 +285,6 @@ export const encDataConfig = encObjectOf({
     tiles: encRecordOf(encOneOf(tiles), encName),
     structures: encRecordOf(encOneOf(structureTypes), encName),
     entities: encRecordOf(encOneOf(allEntityTypes), encName),
-    ports: encRecordOf(encPortKind, encName),
   }),
 
   textures: encObjectOf({

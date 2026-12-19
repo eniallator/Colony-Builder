@@ -271,10 +271,6 @@ export const defaultDataConfig: DataConfig = {
       farm: "Farm",
       site: "Site",
     },
-    ports: {
-      input: "Input Port",
-      output: "Output Port",
-    },
   },
   generation: {
     water: {

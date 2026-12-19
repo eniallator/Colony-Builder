@@ -45,7 +45,7 @@ export const placedName = (kind: PlacedKind): string => {
       return localisation.structures[kind.type];
 
     case "port":
-      return localisation.ports[kind.type];
+      return localisation.items[`${kind.type}_port`];
 
     default:
       return checkExhausted(kind);
