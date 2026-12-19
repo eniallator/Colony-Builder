@@ -286,7 +286,7 @@ A tile is built in three layers, in this order:
 ### Buildings
 
 - Three tiles each way (48×48, `cols: 3`), resting on the bottom edge of their
-  tiles, with one sprite, `<type>`. A building doesn't turn.
+  tiles, with one sprite a tier, `<type>_<tier>`. A building doesn't turn.
 - Drawn as the workplace they are, seen from above: a floor with what is worked
   with on it.
 - **The bay** is the middle tile: a floor of 16×16 in a 1px rim of the tier's
@@ -315,12 +315,17 @@ A tile is built in three layers, in this order:
 
 Each tier is told apart by its floor and its edge first, then by what is on it.
 
-| Tier  | Character                          | Floor                            | Edge                                           | On it                                      |
-| ----- | ---------------------------------- | -------------------------------- | ---------------------------------------------- | ------------------------------------------ |
-| Wood  | Not pretty, but it works           | Upright planks, joints staggered | Straight, notched 1px where planks meet        | Planks, twine lashings and hand tools      |
-| Stone | Wonky and textured, with structure | Large tinted gravel set in grout | As uneven as the stones, rounded by them       | Hand tools, with wood for contrast         |
-| Steel | Sharp and precise                  | A flat, jointed cement slab      | Straight, sharp corners, a thick edge in front | Metal mechanisms, with small status lights |
+| Tier       | Character                          | Floor                            | Edge                                           | On it                                      |
+| ---------- | ---------------------------------- | -------------------------------- | ---------------------------------------------- | ------------------------------------------ |
+| Wood       | Not pretty, but it works           | Upright planks, joints staggered | Straight, notched 1px where planks meet        | Planks, twine lashings and hand tools      |
+| Stone      | Wonky and textured, with structure | Large tinted gravel set in grout | As uneven as the stones, rounded by them       | Hand tools, with wood for contrast         |
+| Steel      | Sharp and precise                  | A flat, jointed cement slab      | Straight, sharp corners, a thick edge in front | Metal mechanisms, with small status lights |
+| Futuristic | Neon, and entirely automated       | A black deck with a dark hull    | A gutter of light all round                    | Jointed robot arms and lit mechanisms      |
 
+- The tiers, lowest first, are `buildingTiers` in the shared package.
+- **Steel casings** use the `casing` ramp, softer than a belt's steel.
+- **Futuristic** art uses the `future` ramps. Arms are never set out turning
+  the same way round the bay, which reads as a pinwheel.
 - **Gravel** is stones 6 to 8px across, chipped rather than smooth, each whole
   and rounded by its shading, and tinted unlike the ones beside it. Tint them
   only slightly: the colours should be noticed second, after the stones. The
@@ -329,9 +334,9 @@ Each tier is told apart by its floor and its edge first, then by what is on it.
   `buildings.ts`), so a new building is drawn as a set of props for each tier,
   and the floors and ports come with them. Keep the props few and large: a stone
   floor is already busy, so give it only a few shapes, set in timber.
-- A tier is `<type>_<tier>` (the first, wood, is `<type>`), with its ports
-  `port_<tier>_<input|output>_<facing>` (`port_<input|output>_<facing>`). It sets
-  its own zoomed-out `colour` where its mean is too close to a neighbour's.
+- A tier is `<type>_<tier>`, with its ports
+  `port_<tier>_<input|output>_<facing>`. It sets its own zoomed-out `colour`
+  for each building, as their means are too close to their neighbours'.
 
 ### Piles
 
@@ -427,7 +432,7 @@ Each tier is told apart by its floor and its edge first, then by what is on it.
 | `ItemId` `x`               | `item_x`                                                                                                                                                                                                    |
 | Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; workers (robot, player) also `x_gather_<facing>` and `x_process_<facing>`                                                                                            |
 | Entity type `pile`         | `pile`, as `client/src/render/sprites/pile-sprites.ts` names it                                                                                                                                             |
-| A building's type `x`      | `x`, and the ports drawn over it, as `client/src/render/sprites/port-sprites.ts` names them                                                                                                                 |
+| A building's type `x`      | `x_<tier>` for every tier, and the ports drawn over it, as `client/src/render/sprites/port-sprites.ts` names them                                                                                           |
 | Entity type `site`         | none of its own: it draws as what it will be                                                                                                                                                                |
 | Structure id `x`           | the sprites `structureSprites[x]` lists: `tree`, `cactus`, `mushroom` and `fern` one named after them, `conveyor` the `conveyor_<facing>` and `conveyor_<facing>_turning_<clockwise\|anticlockwise>` family |
 | Renderer helper            | `shadow`, `shadow_small`                                                                                                                                                                                    |
@@ -463,17 +468,17 @@ Set it with the sprite (`sprites/conveyors.ts`), never in `client/src`.
 
 Each recipe touches **one file** (plus the palette if you need a new colour).
 
-| I want to add…   | Do this                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| A colour         | Add it to `scripts/atlas/palette.ts` (inside an existing ramp if possible).                  |
-| A terrain tile   | Add patch tones; in `sprites/terrain.ts` draw details, lay out variants, `scattered()`.      |
-| An animated tile | Same file, `animated("id", frameCount, draw)`, moving a `scatter` layout each frame.         |
-| An item          | In `sprites/items.ts`: add `item("id", [16 ascii rows], { legend })`.                        |
-| An item pile     | Same file: `still("item_id", compose([[chunk, x, y], …], legend, outline))`.                 |
-| A conveyor tier  | In `sprites/conveyors.ts`: recolour with `PALETTE.conveyor`, or draw another look beside it. |
-| A walking entity | In `sprites/entities.ts`: write `draw(dir, frame)`, add `directional(...)`.                  |
-| A building tier  | In `sprites/buildings.ts`: draw its floor and fittings, add `still(...)` and `ports()`.      |
-| A new category   | New file in `sprites/` exporting a list; spread it into `sprites/index.ts`.                  |
+| I want to add…   | Do this                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| A colour         | Add it to `scripts/atlas/palette.ts` (inside an existing ramp if possible).                   |
+| A terrain tile   | Add patch tones; in `sprites/terrain.ts` draw details, lay out variants, `scattered()`.       |
+| An animated tile | Same file, `animated("id", frameCount, draw)`, moving a `scatter` layout each frame.          |
+| An item          | In `sprites/items.ts`: add `item("id", [16 ascii rows], { legend })`.                         |
+| An item pile     | Same file: `still("item_id", compose([[chunk, x, y], …], legend, outline))`.                  |
+| A conveyor tier  | In `sprites/conveyors.ts`: recolour with `PALETTE.conveyor`, or draw another look beside it.  |
+| A walking entity | In `sprites/entities.ts`: write `draw(dir, frame)`, add `directional(...)`.                   |
+| A building tier  | Add it to `buildingTiers`, then draw its floor and props in `TIERS` (`sprites/buildings.ts`). |
+| A new category   | New file in `sprites/` exporting a list; spread it into `sprites/index.ts`.                   |
 
 Then run `pnpm atlas`. Seeds derive from sprite names, so adding or reordering
 sprites never changes the look of existing ones.

@@ -1,4 +1,5 @@
 import {
+  buildingTiers,
   createItem,
   createPile,
   createPlayer,
@@ -75,9 +76,10 @@ const spriteNames = [
   ...entitySprites,
   ...itemTypes.map(tpe => `item_${tpe}`),
   PILE_SPRITE,
-  "carpenter",
+  `carpenter_${buildingTiers[0]}`,
   ...portSpriteNames,
 ];
+const CARPENTER_SPRITE = `carpenter_${buildingTiers[0]}`;
 const FRAMES = 2;
 
 const [across, down] = defaultDataConfig.entities.bounds.carpenter;
@@ -104,7 +106,7 @@ const atlas = atlasOf(
         ...(name === conveyorSpriteName(facing) ? { raise: RAISE } : {}),
         ...(name === PILE_SPRITE ? { raise: PILE_RAISE } : {}),
         // A building's art covers its tiles.
-        ...(name === "carpenter"
+        ...(name === `carpenter_${buildingTiers[0]}`
           ? { ground: down * TILE_SIZE, rows: down, cols: across }
           : {}),
         ...(portSpriteNames.includes(name) ? { ground: TILE_SIZE } : {}),
@@ -175,7 +177,7 @@ describe("renderAboveGround", () => {
       const { context } = run(world, here);
 
       // Each is drawn faint, so it may be drawn more than once.
-      expect([...new Set(drawnNames(context))]).toEqual(["carpenter"]);
+      expect([...new Set(drawnNames(context))]).toEqual([CARPENTER_SPRITE]);
       expect(sizeDrawn(context)).toEqual([
         across * PX_PER_TILE,
         down * PX_PER_TILE,
@@ -198,7 +200,7 @@ describe("renderAboveGround", () => {
 
         const { context } = run(world, here);
 
-        expect(drawnNames(context)).toEqual(["carpenter", outputName]);
+        expect(drawnNames(context)).toEqual([CARPENTER_SPRITE, outputName]);
         expect(context.drawImage.mock.calls[1]?.slice(5)).toEqual([
           middleX - PX_PER_TILE / 2,
           middleY - PX_PER_TILE / 2,
@@ -224,7 +226,7 @@ describe("renderAboveGround", () => {
 
         const { context } = run(world, here);
 
-        expect(drawnNames(context)).toEqual(["carpenter"]);
+        expect(drawnNames(context)).toEqual([CARPENTER_SPRITE]);
       });
 
       it("shows nothing on a site, which isn't making anything yet", () => {
@@ -233,7 +235,7 @@ describe("renderAboveGround", () => {
 
         const { context } = run(world, here);
 
-        expect([...new Set(drawnNames(context))]).toEqual(["carpenter"]);
+        expect([...new Set(drawnNames(context))]).toEqual([CARPENTER_SPRITE]);
       });
     });
 
@@ -296,7 +298,7 @@ describe("renderAboveGround", () => {
 
       const { context } = run(world, here);
 
-      expect(drawnNames(context)).toEqual(["carpenter"]);
+      expect(drawnNames(context)).toEqual([CARPENTER_SPRITE]);
     });
 
     it("draws each port of a building, over the tile it is on", () => {
@@ -309,9 +311,9 @@ describe("renderAboveGround", () => {
       const { context } = run(world, here);
 
       expect(drawnNames(context)).toEqual([
-        "carpenter",
-        portSpriteName("input", "right"),
-        portSpriteName("output", "right"),
+        CARPENTER_SPRITE,
+        portSpriteName(buildingTiers[0], "input", "right"),
+        portSpriteName(buildingTiers[0], "output", "right"),
       ]);
     });
 

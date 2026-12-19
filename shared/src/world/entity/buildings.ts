@@ -6,3 +6,8 @@ import { encOneOf, type EncodableType } from "../../encoding/index.ts";
 export const buildingTypes = tuple("carpenter", "loom", "machinist");
 export const encBuildingType = encOneOf(buildingTypes);
 export type BuildingType = EncodableType<typeof encBuildingType>;
+
+// The tiers a building comes in, lowest first: each is above those before it.
+export const buildingTiers = tuple("wood", "stone", "steel", "futuristic");
+export const encBuildingTier = encOneOf(buildingTiers);
+export type BuildingTier = EncodableType<typeof encBuildingTier>;

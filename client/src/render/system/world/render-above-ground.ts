@@ -1,4 +1,5 @@
 import {
+  buildingTiers,
   getDataConfig,
   getRecipe,
   isBuilding,
@@ -168,7 +169,8 @@ export const renderAboveGround: ClientSystem = ({
     if (entityType === "site" || isBuilding(entityType)) {
       // A site draws as what it will be.
       const result = world.entities.optGet(id, "result");
-      const name = result?.type ?? entityType;
+      const tier = buildingTiers[0];
+      const name = `${result?.type ?? entityType}_${tier}`;
       const bounds = world.entities.get(id, "bounds");
       const [, height] = bounds;
       const { foot } = stanceOf(entityType, pos, height, painter.textured);
@@ -209,7 +211,7 @@ export const renderAboveGround: ClientSystem = ({
           if (!painter.textured) return;
           for (const port of portsOfEntity(world, id)) {
             // Each covers one tile, standing on its bottom edge.
-            draw(portSpriteOf(port), vector.add(port.inside, [0, 0.5]));
+            draw(portSpriteOf(tier, port), vector.add(port.inside, [0, 0.5]));
           }
         },
       });

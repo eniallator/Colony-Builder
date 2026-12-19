@@ -10,6 +10,7 @@ import { portSpriteNames } from "../../client/src/render/sprites/port-sprites.ts
 import { structureSprites } from "../../client/src/render/sprites/structure-sprites.ts";
 import {
   allEntityTypes,
+  buildingTiers,
   defaultDataConfig,
   itemRegistry,
   tiles,
@@ -37,16 +38,13 @@ const REQUIRED_SPRITES: Requirement[] = [
   // whose ports are drawn apart.
   ...allEntityTypes
     .filter(type => type !== "item" && type !== "site")
-    .map(type => ({
-      kind: "entity" as const,
-      id: type,
-      sprite:
-        type === "pile"
-          ? PILE_SPRITE
-          : construction.has(type)
-            ? type
-            : `${type}_down`,
-    })),
+    .flatMap(type =>
+      // A building needs a sprite for each tier.
+      (construction.has(type)
+        ? buildingTiers.map(tier => `${type}_${tier}`)
+        : [type === "pile" ? PILE_SPRITE : `${type}_down`]
+      ).map(sprite => ({ kind: "entity" as const, id: type, sprite }))
+    ),
   ...portSpriteNames.map(sprite => ({
     kind: "port" as const,
     id: sprite,

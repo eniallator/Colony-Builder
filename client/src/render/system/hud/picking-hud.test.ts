@@ -1,4 +1,5 @@
 import {
+  buildingTiers,
   buildingTypes,
   createPlayer,
   createRobot,
@@ -465,7 +466,7 @@ describe("renderPickingHud", () => {
       const [across, down] = defaultDataConfig.entities.bounds[building];
       vi.mocked(getAtlas).mockReturnValue(
         atlasOf({
-          [building]: spriteOf({
+          [`${building}_${buildingTiers[0]}`]: spriteOf({
             ground: down * TILE_SIZE,
             rows: down,
             cols: across,

@@ -1,4 +1,5 @@
 import {
+  buildingTiers,
   canAfford,
   conveyorHead,
   getDataConfig,
@@ -78,14 +79,18 @@ const heldSprite = (
   if (kind.domain === "structure")
     return [conveyorSpriteName("right"), under, 1];
   if (kind.domain === "port")
-    return [portSpriteName(kind.type, "right"), under, 1];
+    return [portSpriteName(buildingTiers[0], kind.type, "right"), under, 1];
 
   const { type } = kind;
   if (type === "robot") return [previewSpritesOf(kind)[1], point, 1];
 
   const [, height] = getDataConfig().entities.bounds[type];
   const { foot, tiles } = stanceOf(type, point, height, textured);
-  return [type === "pile" ? PILE_SPRITE : type, foot, tiles];
+  return [
+    type === "pile" ? PILE_SPRITE : `${type}_${buildingTiers[0]}`,
+    foot,
+    tiles,
+  ];
 };
 
 export const hidePickingHud = (): void => {
@@ -254,7 +259,7 @@ export const renderPickingHud = (
     );
     paintSprite(
       painter,
-      portSpriteOf(port),
+      portSpriteOf(buildingTiers[0], port),
       footOf(vector.add(port.inside, [0, 0.5])),
       pxPerTile
     );
@@ -271,7 +276,7 @@ export const renderPickingHud = (
     );
     paintSprite(
       painter,
-      type === "pile" ? PILE_SPRITE : type,
+      type === "pile" ? PILE_SPRITE : `${type}_${buildingTiers[0]}`,
       footOf(foot),
       tiles * pxPerTile
     );

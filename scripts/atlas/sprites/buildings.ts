@@ -1,5 +1,5 @@
-// Buildings, three tiles each way, as `<type>` and `<type>_<tier>`, and the ports
-// drawn over them, as `port_<kind>_<facing>` and `port_<tier>_<kind>_<facing>`.
+// Buildings, three tiles each way, as `<type>_<tier>`, and the ports drawn over
+// them, as `port_<tier>_<kind>_<facing>`.
 // The middle tile of a building is left clear, as a bay for what it is making.
 
 import { raise } from "niall-utils/core";
@@ -8,6 +8,12 @@ import { vector } from "vectyped/functional";
 
 import { turnsOf, type Facing } from "../../../shared/src/geometry/facing.ts";
 import { idxToPos, type Pos } from "../../../shared/src/geometry/pos.ts";
+import {
+  buildingTiers,
+  buildingTypes,
+  type BuildingTier,
+  type BuildingType,
+} from "../../../shared/src/world/entity/buildings.ts";
 import {
   blank,
   hex,
@@ -127,6 +133,10 @@ interface Tier {
   hood: Ramp;
   // The colour of the ties round its hoods, if they have any.
   lashing?: string;
+  // What stands on the floor of each building.
+  props: Record<BuildingType, (s: Pixels) => void>;
+  // Zoomed-out colours, as each building's mean is too close to another's.
+  colours: Record<BuildingType, string>;
 }
 
 // How far a port reaches in: a belt beam's width.
@@ -444,21 +454,23 @@ const disc = (s: Pixels, centre: Pos, radius: number, ramp: Ramp): void => {
   });
 };
 
+const STEEL: Ramp = PALETTE.casing;
+
 // A saw table between casings, with its gearing and stacked planks.
 const steelCarpenter = (s: Pixels): void => {
   const { outline, robot } = PALETTE;
-  slab(s, [6, 4], [36, 9], CASING);
+  slab(s, [6, 4], [36, 9], STEEL);
   disc(s, [24, 8.5], 3.6, IRON);
   rect(s, [23, 7], [2, 3], outline);
   rect(s, [9, 7], [3, 1], robot.glow);
   rect(s, [14, 7], [1, 1], robot.led);
   stamp(s, [4, 18], GEAR, METAL);
   stamp(s, [4, 28], GEAR, METAL);
-  slab(s, [6, 35], [36, 7], CASING);
+  slab(s, [6, 35], [36, 7], STEEL);
   rect(s, [9, 38], [3, 1], robot.glow);
   rect(s, [14, 38], [1, 1], robot.led);
   plankStack(s, [SAWN, SAWN, SAWN]);
-  bay(s, CASING, PALETTE.bay);
+  bay(s, STEEL, PALETTE.bay);
 };
 
 // A warp thread, two pixels wide with a light edge.
@@ -496,19 +508,19 @@ const stoneLoom = (s: Pixels): void => {
 // Threads drawn from a casing into cloth, with bobbins and gearing.
 const steelLoom = (s: Pixels): void => {
   const { robot } = PALETTE;
-  slab(s, [5, 4], [38, 9], CASING);
+  slab(s, [5, 4], [38, 9], STEEL);
   for (const i of typedRange(7)) warp(s, [10 + i * 4, 9], 4);
   rect(s, [8, 6], [3, 1], robot.glow);
   rect(s, [13, 6], [1, 1], robot.led);
-  slab(s, [5, 35], [38, 8], CASING);
+  slab(s, [5, 35], [38, 8], STEEL);
   slab(s, [10, 36], [28, 4], LINEN);
   for (const y of [17, 25]) {
-    slab(s, [5, y], [8, 6], CASING);
+    slab(s, [5, y], [8, 6], STEEL);
     rect(s, [7, y + 2], [4, 1], twine);
   }
   stamp(s, [34, 18], GEAR, METAL);
   stamp(s, [34, 28], GEAR, METAL);
-  bay(s, CASING, PALETTE.bay);
+  bay(s, STEEL, PALETTE.bay);
 };
 
 // A bench with a vice, a hammer and a block for beating metal, over a mat with
@@ -553,98 +565,333 @@ const stoneMachinist = (s: Pixels): void => {
 // running on the floor.
 const steelMachinist = (s: Pixels): void => {
   const { outline, robot, belt } = PALETTE;
-  slab(s, [4, 12], [10, 24], CASING);
+  slab(s, [4, 12], [10, 24], STEEL);
   disc(s, [9, 24], 4.2, IRON);
   rect(s, [8, 23], [2, 2], outline);
   slab(s, [14, 5], [29, 3], IRON);
-  slab(s, [24, 7], [10, 6], CASING);
+  slab(s, [24, 7], [10, 6], STEEL);
   rect(s, [26, 9], [2, 1], robot.glow);
   rect(s, [30, 9], [1, 1], robot.led);
-  slab(s, [6, 36], [36, 6], CASING);
+  slab(s, [6, 36], [36, 6], STEEL);
   for (const i of typedRange(5)) {
     const x = 10 + i * 6;
     rect(s, [x, 38], [1, 1], belt.arrow);
     rect(s, [x + 1, 39], [1, 1], belt.arrow);
   }
-  slab(s, [36, 14], [7, 20], CASING);
+  slab(s, [36, 14], [7, 20], STEEL);
   rect(s, [38, 17], [3, 1], robot.glow);
   rect(s, [38, 21], [3, 1], robot.led);
   rect(s, [38, 25], [3, 1], robot.glow);
-  bay(s, CASING, PALETTE.bay);
+  bay(s, STEEL, PALETTE.bay);
 };
 
-// A building on `tier`'s floor, with `props` standing on it.
-const workshop = (tier: Tier, props: (s: Pixels) => void): Pixels => {
+const { future } = PALETTE;
+const DECK: Ramp = future.deck;
+const HULL: Ramp = future.hull;
+const ALLOY: Ramp = future.alloy;
+const GUNMETAL: Ramp = future.gunmetal;
+const NEON: Ramp = future.neon;
+const [neonDim, neon, neonHot] = NEON;
+
+// A raised deck with a gutter of light all round, and rivets along it.
+const futureFloor = (s: Pixels): void => {
+  slab(s, [0, 0], [SIDE, SIDE], DECK);
+  rect(s, [2, 2], [SIDE - 4, SIDE - 4], neon);
+  rect(s, [3, 3], [SIDE - 6, SIDE - 6], neonDim);
+  slab(s, [4, 4], [SIDE - 8, SIDE - 8], HULL);
+  for (const i of typedRange(8)) {
+    for (const y of [7, 39]) rect(s, [8 + i * 4, y], [2, 2], DECK[1]);
+  }
+};
+
+// The item's bay, in a black rim ringed with light.
+const neonBay = (s: Pixels): void => {
+  rect(s, [13, 13], [22, 22], PALETTE.outline);
+  rect(s, [14, 14], [20, 20], neonDim);
+  rect(s, [15, 15], [18, 18], PALETTE.outline);
+  rect(s, [TILE, TILE], [TILE, TILE], PALETTE.bay);
+  for (const x of [14, 32]) {
+    for (const y of [14, 32]) rect(s, [x, y], [2, 2], neonHot);
+  }
+};
+
+// A round-ended bar, outlined and lit from the top left. From a point to itself
+// it is a disc.
+const limb = (
+  s: Pixels,
+  from: Pos,
+  to: Pos,
+  radius: number,
+  [lo, fill, hi]: Ramp
+): void => {
+  const along = vector.sub(to, from);
+  const length = vector.dot(along, along);
+  eachPixel(at => {
+    const offset = vector.sub(vector.add(at, 0.5), from);
+    const share =
+      length === 0
+        ? 0
+        : Math.max(0, Math.min(1, vector.dot(offset, along) / length));
+    const across = vector.sub(offset, vector.multiply(along, share));
+    const dist = vector.getMagnitude(across);
+    if (dist > radius) return;
+    const lit = vector.dot(across, [1, 1]);
+    rect(
+      s,
+      at,
+      [1, 1],
+      dist > radius - 1
+        ? PALETTE.outline
+        : lit < -0.6
+          ? hi
+          : lit > 0.9
+            ? lo
+            : fill
+    );
+  });
+};
+
+// What an arm holds, drawn at its tip.
+type Tool = (s: Pixels, tip: Pos, ramp: Ramp) => void;
+
+const claw: Tool = (s, tip, [, , hi]) => {
+  const at = (x: number, y: number) => vector.add(tip, [x, y]);
+  rect(s, at(-3, -1), [7, 3], PALETTE.outline);
+  rect(s, at(-2, 0), [5, 1], hi);
+  for (const x of [-3, 2]) rect(s, at(x, 2), [2, 3], PALETTE.outline);
+};
+
+const blade: Tool = (s, tip) => {
+  limb(s, tip, tip, 3.8, DECK);
+  limb(s, tip, tip, 2.6, NEON);
+  rect(s, tip, [1, 1], PALETTE.outline);
+};
+
+const welder: Tool = (s, tip) => {
+  limb(s, tip, tip, 2.2, HULL);
+  rect(s, tip, [1, 1], neonHot);
+  for (const spark of [
+    [2, 1],
+    [-2, 1],
+    [1, 3],
+    [-1, -2],
+  ] as const) {
+    rect(s, vector.add(tip, spark), [1, 1], neon);
+  }
+};
+
+// A jointed arm on a bolted base, with a tool on its end.
+const arm = (
+  s: Pixels,
+  [base, elbow, tip]: readonly [base: Pos, elbow: Pos, tip: Pos],
+  ramp: Ramp,
+  tool: Tool
+): void => {
+  limb(s, base, base, 4.5, HULL);
+  limb(s, base, elbow, 3, ramp);
+  limb(s, elbow, tip, 2.4, ramp);
+  limb(s, base, base, 2.4, ramp);
+  limb(s, elbow, elbow, 2.6, HULL);
+  for (const joint of [base, elbow]) rect(s, joint, [1, 1], neon);
+  tool(s, tip, ramp);
+};
+
+// Two arms, holding a log and a blade to it, over planks coming off.
+const futureCarpenter = (s: Pixels): void => {
+  slab(s, [14, 6], [20, 5], WOOD);
+  rect(s, [31, 7], [2, 3], skin);
+  slab(s, [14, 37], [20, 6], HULL);
+  slab(s, [17, 38], [14, 4], SAWN);
+  arm(
+    s,
+    [
+      [8, 39],
+      [7, 20],
+      [14, 9],
+    ],
+    ALLOY,
+    claw
+  );
+  arm(
+    s,
+    [
+      [40, 39],
+      [41, 20],
+      [34, 9],
+    ],
+    ALLOY,
+    blade
+  );
+  neonBay(s);
+};
+
+// Threads of light off an emitter and into cloth, tended by two arms.
+const futureLoom = (s: Pixels): void => {
+  slab(s, [8, 5], [32, 4], HULL);
+  for (const i of typedRange(9)) {
+    const thread = i % 2 === 0 ? neon : neonHot;
+    rect(s, [12 + i * 3, 9], [1, 4], thread);
+    rect(s, [12 + i * 3, 35], [1, 3], thread);
+  }
+  slab(s, [9, 37], [30, 6], LINEN);
+  arm(
+    s,
+    [
+      [8, 39],
+      [6, 26],
+      [9, 14],
+    ],
+    ALLOY,
+    claw
+  );
+  arm(
+    s,
+    [
+      [40, 39],
+      [42, 26],
+      [39, 14],
+    ],
+    ALLOY,
+    claw
+  );
+  neonBay(s);
+};
+
+// A lathe along the top and a cog below it, tended by two heavy arms.
+const futureMachinist = (s: Pixels): void => {
+  slab(s, [6, 5], [36, 7], HULL);
+  for (const x of [8, 34]) slab(s, [x, 4], [6, 9], ALLOY);
+  rect(s, [15, 7], [18, 3], neonDim);
+  rect(s, [15, 8], [18, 1], neon);
+  const cog: Pos = [24, 38];
+  for (const tooth of [
+    [0, -4],
+    [0, 4],
+    [-4, 0],
+    [4, 0],
+  ] as const) {
+    rect(s, vector.add(cog, vector.sub(tooth, 1)), [3, 3], ALLOY[0]);
+  }
+  limb(s, vector.add(cog, 0.5), vector.add(cog, 0.5), 4, ALLOY);
+  rect(s, cog, [1, 1], PALETTE.outline);
+  arm(
+    s,
+    [
+      [8, 39],
+      [7, 27],
+      [11, 17],
+    ],
+    GUNMETAL,
+    welder
+  );
+  arm(
+    s,
+    [
+      [40, 39],
+      [41, 27],
+      [37, 17],
+    ],
+    GUNMETAL,
+    claw
+  );
+  neonBay(s);
+};
+
+const TIERS: Record<BuildingTier, Tier> = {
+  wood: {
+    floor: woodFloor,
+    hood: WOOD,
+    lashing: PALETTE.twine[1],
+    props: {
+      carpenter: woodCarpenter,
+      loom: woodLoom,
+      machinist: woodMachinist,
+    },
+    colours: {
+      carpenter: PALETTE.flat.carpenter,
+      loom: PALETTE.flat.loom,
+      machinist: PALETTE.flat.machinist,
+    },
+  },
+  stone: {
+    floor: stoneFloor,
+    hood: GREY,
+    props: {
+      carpenter: stoneCarpenter,
+      loom: stoneLoom,
+      machinist: stoneMachinist,
+    },
+    colours: {
+      carpenter: PALETTE.flat.carpenterStone,
+      loom: PALETTE.flat.loomStone,
+      machinist: PALETTE.flat.machinistStone,
+    },
+  },
+  steel: {
+    floor: steelFloor,
+    hood: IRON,
+    props: {
+      carpenter: steelCarpenter,
+      loom: steelLoom,
+      machinist: steelMachinist,
+    },
+    colours: {
+      carpenter: PALETTE.flat.carpenterSteel,
+      loom: PALETTE.flat.loomSteel,
+      machinist: PALETTE.flat.machinistSteel,
+    },
+  },
+  futuristic: {
+    floor: futureFloor,
+    hood: HULL,
+    lashing: neon,
+    props: {
+      carpenter: futureCarpenter,
+      loom: futureLoom,
+      machinist: futureMachinist,
+    },
+    colours: {
+      carpenter: PALETTE.flat.carpenterFuturistic,
+      loom: PALETTE.flat.loomFuturistic,
+      machinist: PALETTE.flat.machinistFuturistic,
+    },
+  },
+};
+
+// The art fills its tiles, so it rests on their bottom edge.
+const META = { cols: 3, ground: SIDE };
+
+// A building on its tier's floor, with its props standing on it.
+const workshop = (tier: BuildingTier, type: BuildingType): Sprite => {
+  const { floor, props, colours } = TIERS[tier];
   const s = new Uint8Array(SIDE * SIDE * 4);
-  tier.floor(s);
-  props(s);
-  return s;
+  floor(s);
+  props[type](s);
+  return still(`${type}_${tier}`, s, { ...META, colour: colours[type] });
 };
 
-// A tier's ports in and out, named with `prefix`.
-const ports = (prefix: string, tier: Tier): Sprite[] => {
+// A tier's ports in and out.
+const ports = (tier: BuildingTier): Sprite[] => {
   // Each stands on the bottom edge of its tile.
   const meta = { ground: TILE };
+  const look = TIERS[tier];
   return [
-    ...directional(`${prefix}_input`, 1, port(0, PALETTE.fern[2], tier), meta),
     ...directional(
-      `${prefix}_output`,
+      `port_${tier}_input`,
       1,
-      port(TILE - PORT_DEPTH, PALETTE.belt.arrow, tier),
+      port(0, PALETTE.fern[2], look),
+      meta
+    ),
+    ...directional(
+      `port_${tier}_output`,
+      1,
+      port(TILE - PORT_DEPTH, PALETTE.belt.arrow, look),
       meta
     ),
   ];
 };
 
-const WOOD_TIER: Tier = {
-  floor: woodFloor,
-  hood: WOOD,
-  lashing: PALETTE.twine[1],
-};
-const STONE_TIER: Tier = { floor: stoneFloor, hood: GREY };
-const STEEL_TIER: Tier = { floor: steelFloor, hood: IRON };
-
-// The art fills its tiles, so it rests on their bottom edge.
-const META = { cols: 3, ground: SIDE };
-
-export const buildings: Sprite[] = [
-  still("carpenter", workshop(WOOD_TIER, woodCarpenter), {
-    ...META,
-    colour: PALETTE.flat.carpenter,
-  }),
-  still("carpenter_stone", workshop(STONE_TIER, stoneCarpenter), {
-    ...META,
-    colour: PALETTE.flat.carpenterStone,
-  }),
-  still("carpenter_steel", workshop(STEEL_TIER, steelCarpenter), {
-    ...META,
-    colour: PALETTE.flat.carpenterSteel,
-  }),
-  still("loom", workshop(WOOD_TIER, woodLoom), {
-    ...META,
-    colour: PALETTE.flat.loom,
-  }),
-  still("loom_stone", workshop(STONE_TIER, stoneLoom), {
-    ...META,
-    colour: PALETTE.flat.loomStone,
-  }),
-  still("loom_steel", workshop(STEEL_TIER, steelLoom), {
-    ...META,
-    colour: PALETTE.flat.loomSteel,
-  }),
-  still("machinist", workshop(WOOD_TIER, woodMachinist), {
-    ...META,
-    colour: PALETTE.flat.machinist,
-  }),
-  still("machinist_stone", workshop(STONE_TIER, stoneMachinist), {
-    ...META,
-    colour: PALETTE.flat.machinistStone,
-  }),
-  still("machinist_steel", workshop(STEEL_TIER, steelMachinist), {
-    ...META,
-    colour: PALETTE.flat.machinistSteel,
-  }),
-  ...ports("port", WOOD_TIER),
-  ...ports("port_stone", STONE_TIER),
-  ...ports("port_steel", STEEL_TIER),
-];
+export const buildings: Sprite[] = buildingTiers.flatMap(tier => [
+  ...buildingTypes.map(type => workshop(tier, type)),
+  ...ports(tier),
+]);

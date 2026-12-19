@@ -84,6 +84,17 @@ export const PALETTE = {
 
   // The floor of a steel building's bay, darker than any casing.
   bay: "#2b2a2e",
+  // A steel building's casings, soft enough to sit on its floor.
+  casing: ["#4a4d54", "#5d616a", "#7f848f"],
+  // A futuristic building: black deck, dark hull, pale and gunmetal arms, and
+  // the light of its energy.
+  future: {
+    deck: ["#0c0e15", "#151824", "#242a3b"],
+    hull: ["#20242f", "#303646", "#4a5266"],
+    alloy: ["#8791a3", "#b4bfce", "#e2ebf5"],
+    gunmetal: ["#4d566a", "#727d93", "#a9b4c8"],
+    neon: ["#1d5f9e", "#3fc4f5", "#c9f6ff"],
+  },
 
   // --- Machines ---
   // Dark steel, much darker than stone so belts show up when zoomed out, with
@@ -161,6 +172,9 @@ export const PALETTE = {
     machinist: "#4a3215",
     machinistStone: "#314e58",
     machinistSteel: "#8a7181",
+    carpenterFuturistic: "#2c4a86",
+    loomFuturistic: "#2b7c96",
+    machinistFuturistic: "#2a2440",
     item: {
       robot: "#765d4c",
       log: "#604631",
