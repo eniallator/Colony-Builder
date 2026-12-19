@@ -9,6 +9,7 @@ import {
   World,
   type DataConfig,
   type RegionTiles,
+  type ServerMessage,
   type Tile,
 } from "@colony-builder/shared";
 import { describe, expect, it, vi } from "vitest";
@@ -183,6 +184,47 @@ describe("messageHandler", () => {
     expect(
       state.world.terrain.get(regionPosToId(unsafeRegionPos([1, 0])))
     ).toBe(second);
+  });
+
+  const messages: ServerMessage[] = [
+    {
+      type: "init",
+      id: unsafeEntityId(3),
+      time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
+      config: defaultDataConfig,
+    },
+    { type: "entities", snapshot: new Map(), despawned: new Set() },
+    { type: "load", snapshot: new Map() },
+  ];
+
+  it.each(messages)(
+    "neither opens nor closes a dialog, or picks, on a $type message",
+    message => {
+      const state = createState();
+      const setDialog = vi.spyOn(state.dialog, "setValue");
+      const setPicking = vi.spyOn(state.picking, "setValue");
+
+      messageHandler(state, message);
+
+      expect(setDialog).not.toHaveBeenCalled();
+      expect(setPicking).not.toHaveBeenCalled();
+    }
+  );
+
+  it("keeps its own player id when another player arrives", () => {
+    const server = new World();
+    const own = unsafeEntityId(3);
+    const other = server.entities.spawn({ type: "player", position: [0, 0] });
+    const state = createState();
+    state.playerId = own;
+
+    messageHandler(state, {
+      type: "entities",
+      snapshot: server.entities.takeSnapshot([other]),
+      despawned: new Set(),
+    });
+
+    expect(state.playerId).toBe(own);
   });
 
   it("throws on a message it does not know", () => {

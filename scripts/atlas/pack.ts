@@ -5,7 +5,11 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { Cell, isAtlasJson } from "../../client/src/render/atlas.ts";
-import { defaultDataConfig } from "../../shared/src/index.ts";
+import {
+  defaultDataConfig,
+  idxToPos,
+  posToIdx,
+} from "../../shared/src/index.ts";
 import { byteAt, pixelAt, TILE, tilesTall, type Pixels } from "./core.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
@@ -35,43 +39,50 @@ const heightOf = ({ name, frames, cols = 1 }: Sprite): number => {
 };
 
 /**
- * Packs sprites left to right, top to bottom. A sprite's frames never wrap
- * across rows, and the atlas grows downwards as needed - there is no fixed cap.
- * Single-tile sprites come first, in order, then larger ones in bands of rows
- * that fit the tallest sprite in the band. A cell is the top left of a frame, so
- * a large sprite's cell is followed by the rest of its cells.
+ * Packs each frame into the first free space, tallest then widest first, so that
+ * smaller ones fill the gaps. The atlas grows downwards as needed - there is no
+ * fixed cap. A cell is the top left of a frame, so a large frame's cell is
+ * followed by the rest of its cells.
  * Returns `{ name: [[col, row], ...] }` (one cell per frame/variant).
  */
 export const layout = (
   sprites: readonly Sprite[]
 ): { cells: Record<string, Cell[]>; rows: number } => {
-  let col = 0;
-  let row = 0;
-  let bandRows = 1;
+  const taken = new Set<number>();
   const cells: Record<string, Cell[]> = {};
-  const place = (sprite: Sprite) => {
-    const { name, frames, cols = 1 } = sprite;
-    const tall = heightOf(sprite);
-    const wide = frames.length * cols;
-    if (wide > COLUMNS)
-      throw new Error(`"${name}" is ${wide} cells wide; max is ${COLUMNS}`);
-    if (col + wide > COLUMNS) {
-      col = 0;
-      row += bandRows;
-      bandRows = 1;
-    }
-    cells[name] = frames.map((_, i): Cell => [col + i * cols, row]);
-    col += wide;
-    bandRows = Math.max(bandRows, tall);
-  };
+  let rows = 0;
+  const sized = sprites
+    .map(sprite => ({
+      ...sprite,
+      tall: heightOf(sprite),
+    }))
+    .sort((a, b) => b.tall - a.tall || (b.cols ?? 1) - (a.cols ?? 1));
 
-  const isLarge = (sprite: Sprite) =>
-    heightOf(sprite) > 1 || (sprite.cols ?? 1) > 1;
-  sprites.filter(sprite => !isLarge(sprite)).forEach(place);
-  // Larger sprites start a fresh band so they never overlap the rows above.
-  col = COLUMNS;
-  sprites.filter(isLarge).forEach(place);
-  return { cells, rows: row + bandRows };
+  for (const { name, frames, cols = 1, tall } of sized) {
+    if (cols > COLUMNS) {
+      throw new Error(`"${name}" is ${cols} cells wide; max is ${COLUMNS}`);
+    }
+
+    cells[name] = frames.map((): Cell => {
+      let start = -1;
+      let covered: number[];
+      do {
+        start++;
+        covered = Array.from(
+          { length: cols * tall },
+          (_, i) => start + posToIdx(idxToPos(i, cols), COLUMNS)
+        );
+      } while (
+        idxToPos(start, COLUMNS)[0] + cols > COLUMNS ||
+        covered.some(idx => taken.has(idx))
+      );
+      covered.forEach(idx => taken.add(idx));
+      const [col, row] = idxToPos(start, COLUMNS);
+      rows = Math.max(rows, row + tall);
+      return [col, row];
+    });
+  }
+  return { cells, rows };
 };
 
 /**

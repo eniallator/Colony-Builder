@@ -143,6 +143,32 @@ describe("connections", () => {
     expect(socket.send).toHaveBeenCalledExactlyOnceWith(bytes);
   });
 
+  it("sends what is meant for one socket to that socket alone", async () => {
+    const server = await load();
+    const [first, second] = [connect(server), connect(server)];
+    const [forFirst, forSecond] = [1, 2].map(value => {
+      const bytes = new Uint8Array(new ArrayBuffer(1));
+      bytes[0] = value;
+      return bytes;
+    });
+
+    second.session?.send(forSecond ?? raise(new Error("No bytes")));
+    first.session?.send(forFirst ?? raise(new Error("No bytes")));
+
+    expect(first.socket.send.mock.calls).toEqual([[forFirst]]);
+    expect(second.socket.send.mock.calls).toEqual([[forSecond]]);
+  });
+
+  it("passes each socket's message to that socket's session alone", async () => {
+    const server = await load();
+    const [first, second] = [connect(server), connect(server)];
+
+    second.socket.emit("message", Uint8Array.of(2));
+
+    expect(first.session?.receive).not.toHaveBeenCalled();
+    expect(second.session?.receive).toHaveBeenCalledOnce();
+  });
+
   it("skips sockets that are not open", async () => {
     const { socket, session } = connect(await load());
     socket.readyState = 3;
