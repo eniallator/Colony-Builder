@@ -11,6 +11,7 @@ import {
   addItemToInventory,
   dropInventory,
   dropItem,
+  heldIn,
   moveItems,
   takeFromInventory,
   takeItems,
@@ -184,7 +185,7 @@ describe("moveItems", () => {
     const from = holdingBoth();
     const to: Inventory = {
       items: { [typeA]: { count: 1 } },
-      max: new Map([[typeA, 2]]),
+      limits: { type: "perItem", maxPerItem: new Map([[typeA, 2]]) },
     };
 
     // Asked for twice, the room is only filled once.
@@ -197,11 +198,43 @@ describe("moveItems", () => {
   it("moves none into an inventory already over its limit", () => {
     const to: Inventory = {
       items: { [typeA]: { count: 5 } },
-      max: new Map([[typeA, 2]]),
+      limits: { type: "perItem", maxPerItem: new Map([[typeA, 2]]) },
     };
 
     expect(moveItems(holdingBoth(), to, [itemOf(typeA, 1)])).toEqual([]);
     expect(to.items[typeA]).toEqual({ count: 5 });
+  });
+
+  it("moves no more than the total leaves room for, whatever the type", () => {
+    const to: Inventory = {
+      items: { [typeA]: { count: 1 } },
+      limits: { type: "total", total: 3 },
+    };
+
+    moveItems(holdingBoth(), to);
+
+    expect(heldIn(to)).toBe(3);
+  });
+
+  it("leaves a type a per item limit doesn't name unlimited", () => {
+    const from = holdingBoth();
+    const held = heldIn(from);
+    const to: Inventory = {
+      items: {},
+      limits: { type: "perItem", maxPerItem: new Map() },
+    };
+
+    moveItems(from, to);
+
+    expect(heldIn(to)).toBe(held);
+  });
+});
+
+describe("heldIn", () => {
+  it("counts every type together, and nothing for what has run out", () => {
+    expect(
+      heldIn({ items: { [typeA]: { count: 2 }, [typeB]: undefined } })
+    ).toBe(2);
   });
 });
 

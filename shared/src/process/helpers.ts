@@ -1,3 +1,5 @@
+import { isOneOf, type TypeFromGuard } from "deep-guards";
+
 import { getDataConfig } from "../config/holder.ts";
 import type { BuildingType } from "../world/entity/buildings.ts";
 import type { EntityId, EntityType } from "../world/entity/types.ts";
@@ -20,12 +22,24 @@ export const holdsMaterials = (
   );
 };
 
+const isActiveType = isOneOf("crafting", "farming");
+
+// Work under way, of either kind.
+export type ActiveProcess = Extract<
+  Process,
+  { type: TypeFromGuard<typeof isActiveType> }
+>;
+
+export const isActiveProcess = (
+  process: Process | undefined
+): process is ActiveProcess => isActiveType(process?.type);
+
 /**
  * How much of the work of `process` is done at `now`, in server time, from 0
  * to 1. Work no one is doing is as far on as it was left.
  */
 export const progressOf = (process: Process, now: number): number => {
-  if (process.type !== "active" && process.type !== "dismantling") return 0;
+  if (process.type === "idle" || process.type === "queued") return 0;
   const { progress, pace } = process;
   if (pace == null) return progress;
   if (now >= pace.endsAt) return 1;

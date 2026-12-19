@@ -1,6 +1,8 @@
 import {
+  cropTypes,
   getDataConfig,
   getRecipe,
+  isActiveProcess,
   itemTypes,
   progressOf,
   type EntityId,
@@ -52,7 +54,7 @@ const renderRecipes = (
   const dismantling = process.type === "dismantling";
   const working = process.type === "dismantling" ? process.previous : process;
   const worked =
-    process.type === "dismantling" || process.type === "active"
+    process.type === "dismantling" || isActiveProcess(process)
       ? progressOf(process, now)
       : undefined;
   progress.classList.toggle("idle", worked == null);
@@ -66,9 +68,50 @@ const renderRecipes = (
   // A site has the one thing to make: itself.
   const result = world.entities.optGet(id, "result");
   const built = result != null ? localisation.entities[result.type] : undefined;
+  end.hidden = result != null;
+  end.disabled = working.type === "idle" || dismantling;
+  setText(end, isActiveProcess(working) ? "Stop" : "Clear");
+
+  // A farm offers its crops in place of recipes.
+  if (type === "farm") {
+    const grown = working.type === "farming" ? working.crop : undefined;
+    reconcileRows(
+      list,
+      cropTypes.flatMap(crop => {
+        const drop = getDataConfig().drops.structures.get(crop);
+        return drop != null ? [tuple(crop, drop)] : [];
+      }),
+      "No crops",
+      crop =>
+        toElement(
+          `<li class="item recipe">
+            <div class="item-body">
+              <button type="button" class="choose">
+                <span class="made">
+                  <span class="icon"></span>
+                  <span class="label">${localisation.structures[crop]}</span>
+                </span>
+              </button>
+            </div>
+          </li>`
+        ),
+      (row, crop, drop) => {
+        paintItemIcon(row, drop.type);
+        const button = getElement<HTMLButtonElement>(".choose", row);
+        button.setAttribute("aria-pressed", `${grown === crop}`);
+        button.disabled = dismantling;
+      }
+    );
+    return;
+  }
+
+  const chosen =
+    working.type === "queued" || working.type === "crafting"
+      ? working.recipe
+      : undefined;
   const offered =
-    result != null && working.type !== "idle"
-      ? [working.recipe]
+    result != null && chosen != null
+      ? [chosen]
       : [...(processing.processors.get(type)?.recipes ?? [])];
   const isReady = ({ inputs }: Recipe) =>
     inputs.every(
@@ -105,12 +148,9 @@ const renderRecipes = (
       // The row is tinted by what it makes, which its first icon shows.
       if (output != null) paintItemIcon(row, output.type);
       const button = getElement<HTMLButtonElement>(".choose", row);
-      button.setAttribute(
-        "aria-pressed",
-        `${working.type !== "idle" && working.recipe === recipe}`
-      );
+      button.setAttribute("aria-pressed", `${chosen === recipe}`);
       button.disabled =
-        working.type === "active" || result != null || dismantling;
+        working.type === "crafting" || result != null || dismantling;
 
       for (const input of inputs) {
         const chip = getElement<HTMLButtonElement>(
@@ -123,7 +163,7 @@ const renderRecipes = (
         const wanted =
           result == null
             ? input.count
-            : working.type === "active"
+            : working.type === "crafting"
               ? 0
               : Math.max(0, input.count - inside);
         const missing = Math.max(0, wanted - (own[input.type]?.count ?? 0));
@@ -143,9 +183,6 @@ const renderRecipes = (
       }
     }
   );
-  end.hidden = result != null;
-  end.disabled = working.type === "idle" || dismantling;
-  setText(end, working.type === "active" ? "Stop" : "Clear");
 };
 
 // Sends the recipe chosen, materials moved in, and the ending of work.
@@ -180,11 +217,15 @@ const setupRecipes = (state: State): void => {
     const { playerId } = state;
     if (itemType == null) {
       const key = button.closest("li")?.dataset["key"];
+      const crop = cropTypes.find(type => type === key);
       const recipe = getDataConfig()
         .processing.processors.values()
         .flatMap(({ recipes }) => recipes)
         .find(id => `${id}` === key);
-      if (recipe != null) sendAction(processor, { type: "choose", recipe });
+      if (crop != null) sendAction(processor, { type: "sow", crop });
+      else if (recipe != null) {
+        sendAction(processor, { type: "choose", recipe });
+      }
     } else if (playerId != null) {
       const count = Number(button.dataset["count"]);
       send({

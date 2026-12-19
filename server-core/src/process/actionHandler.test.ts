@@ -1,10 +1,11 @@
 import {
   allEntityTypes,
-  dropItem,
+  cropTypes,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
   isDismantlable,
+  setDataConfig,
   unsafeEntityId,
   World,
   type ActiveProcess,
@@ -19,13 +20,14 @@ import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleProcessAction } from "./actionHandler.ts";
+import { yieldItems } from "./yield.ts";
 
-// What dropping and dismantling allow is not under test here.
+// What giving out and dismantling allow is not under test here.
 vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   ...(await importOriginal()),
-  dropItem: vi.fn(),
   isDismantlable: vi.fn(),
 }));
+vi.mock("./yield.ts", () => ({ yieldItems: vi.fn() }));
 
 const { processing } = getDataConfig();
 const position: Pos = [5, 5];
@@ -45,7 +47,7 @@ const builtType =
   ) ?? raise(new Error("Nothing can be built"));
 
 beforeEach(() => {
-  vi.mocked(dropItem).mockReset();
+  vi.mocked(yieldItems).mockReset();
   vi.mocked(isDismantlable).mockReset().mockReturnValue(true);
 });
 
@@ -77,6 +79,63 @@ const processOf = (world: World, id: EntityId) =>
   world.entities.get(id, "process");
 
 describe("handleProcessAction", () => {
+  describe("sow", () => {
+    const [crop] = cropTypes;
+    const sow = (world: World, id: EntityId) => {
+      act(world, id, { type: "sow", crop });
+    };
+    const spawnFarm = (world: World) =>
+      world.entities.spawn({ type: "farm", position, process: IDLE_PROCESS });
+
+    it("sets a farm to farming the crop", () => {
+      const world = new World();
+      const id = spawnFarm(world);
+
+      sow(world, id);
+
+      expect(processOf(world, id)).toEqual({
+        type: "farming",
+        crop,
+        progress: 0,
+      });
+    });
+
+    it("leaves what isn't a farm alone", () => {
+      const world = new World();
+      const id = spawnProcessor(world);
+
+      sow(world, id);
+
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
+    });
+
+    it("leaves a farm being taken apart alone", () => {
+      const world = new World();
+      const id = spawnFarm(world);
+      act(world, id, { type: "dismantle" });
+      const before = processOf(world, id);
+
+      sow(world, id);
+
+      expect(processOf(world, id)).toBe(before);
+    });
+
+    it("refuses a crop with nothing to harvest", () => {
+      const config = getDataConfig();
+      setDataConfig({
+        ...config,
+        drops: { ...config.drops, structures: new Map() },
+      });
+      const world = new World();
+      const id = spawnFarm(world);
+
+      sow(world, id);
+
+      expect(processOf(world, id)).toBe(IDLE_PROCESS);
+      setDataConfig(config);
+    });
+  });
+
   describe("choose", () => {
     const choose = (world: World, id: EntityId, chosen: RecipeId = recipe) => {
       act(world, id, { type: "choose", recipe: chosen });
@@ -106,7 +165,7 @@ describe("handleProcessAction", () => {
 
     it("leaves work under way alone", () => {
       const world = new World();
-      const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
+      const active: ActiveProcess = { type: "crafting", recipe, progress: 0.5 };
       const id = spawnProcessor(world, active);
 
       choose(world, id, otherRecipe);
@@ -152,23 +211,23 @@ describe("handleProcessAction", () => {
     const end = (world: World, id: EntityId) => {
       act(world, id, { type: "end" });
     };
-    const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
+    const active: ActiveProcess = { type: "crafting", recipe, progress: 0.5 };
 
-    it("drops the materials of work under way, going idle", () => {
+    it("gives back the materials of work under way, going idle", () => {
       const world = new World();
       const id = spawnProcessor(world, active);
 
       end(world, id);
 
       expect(processOf(world, id)).toBe(IDLE_PROCESS);
-      const { inputs } = getRecipe(recipe);
-      expect(dropItem).toHaveBeenCalledTimes(inputs.length);
-      for (const item of inputs) {
-        expect(dropItem).toHaveBeenCalledWith(item, position, world, id);
-      }
+      expect(yieldItems).toHaveBeenCalledExactlyOnceWith(
+        world,
+        id,
+        getRecipe(recipe).inputs
+      );
     });
 
-    it("clears a queued recipe, dropping nothing", () => {
+    it("clears a queued recipe, giving nothing back", () => {
       const world = new World();
       const id = spawnProcessor(world);
       world.entities.add(id, "process", { type: "queued", recipe });
@@ -176,7 +235,7 @@ describe("handleProcessAction", () => {
       end(world, id);
 
       expect(processOf(world, id)).toBe(IDLE_PROCESS);
-      expect(dropItem).not.toHaveBeenCalled();
+      expect(yieldItems).not.toHaveBeenCalled();
     });
 
     it("does nothing for an idle processor or something which can't process", () => {
@@ -190,7 +249,7 @@ describe("handleProcessAction", () => {
 
       expect(processOf(world, id)).toBe(IDLE_PROCESS);
       expect(world.entities.optGet(typeless, "process")).toBeUndefined();
-      expect(dropItem).not.toHaveBeenCalled();
+      expect(yieldItems).not.toHaveBeenCalled();
     });
 
     it("leaves a site waiting, as it only has the one thing to do", () => {
@@ -215,8 +274,8 @@ describe("handleProcessAction", () => {
       end(world, id);
 
       const after = processOf(world, id);
-      expect(after).toMatchObject({ type: "active", recipe });
-      expect(after.type === "active" ? after.progress : NaN).toBeCloseTo(0.4);
+      expect(after).toMatchObject({ type: "crafting", recipe });
+      expect(after.type === "crafting" ? after.progress : NaN).toBeCloseTo(0.4);
     });
 
     it("puts a site which was never worked back as it was", () => {
@@ -257,7 +316,7 @@ describe("handleProcessAction", () => {
     it("puts work under way on hold where it has got to", () => {
       const world = new World();
       const id = spawnProcessor(world, {
-        type: "active",
+        type: "crafting",
         recipe,
         progress: 0,
         pace: { at: 10, endsAt: 20, workers: new Set([unsafeEntityId(1)]) },
@@ -268,7 +327,7 @@ describe("handleProcessAction", () => {
       expect(processOf(world, id)).toEqual({
         type: "dismantling",
         progress: 0,
-        previous: { type: "active", recipe, progress: 0.5 },
+        previous: { type: "crafting", recipe, progress: 0.5 },
       });
     });
 
@@ -277,7 +336,7 @@ describe("handleProcessAction", () => {
       const id = spawnSite(world);
       const built = 0.75;
       world.entities.add(id, "process", {
-        type: "active",
+        type: "crafting",
         recipe,
         progress: built,
       });
@@ -287,7 +346,7 @@ describe("handleProcessAction", () => {
       expect(processOf(world, id)).toEqual({
         type: "dismantling",
         progress: 1 - built,
-        previous: { type: "active", recipe, progress: built },
+        previous: { type: "crafting", recipe, progress: built },
       });
     });
 

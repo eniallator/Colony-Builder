@@ -55,8 +55,11 @@ describe("createSite", () => {
         inputs.map(({ type, count }) => [type, { count }])
       ),
       types: inputs.map(input => input.type),
-      max: new Map(inputs.map(input => [input.type, input.count])),
-      showEmpty: true,
+      limits: {
+        type: "perItem",
+        maxPerItem: new Map(inputs.map(input => [input.type, input.count])),
+        showEmpty: true,
+      },
       readonly: true,
     });
     expect(world.entities.get(id, "result")).toEqual(result);

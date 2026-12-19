@@ -5,6 +5,7 @@ import {
   createPlayer,
   createRobot,
   createSite,
+  cropTypes,
   defaultDataConfig,
   FACINGS,
   getRecipe,
@@ -210,7 +211,7 @@ describe("renderAboveGround", () => {
       });
 
       it("fills the output in as the work is done", () => {
-        const { world } = making({ type: "active", recipe, progress: 1 });
+        const { world } = making({ type: "crafting", recipe, progress: 1 });
 
         const { context } = run(world, here);
 
@@ -246,7 +247,7 @@ describe("renderAboveGround", () => {
       const process = world.entities.get(id, "process");
       if (process.type === "queued") {
         world.entities.add(id, "process", {
-          type: "active",
+          type: "crafting",
           recipe: process.recipe,
           progress: 0.5,
         });
@@ -328,6 +329,49 @@ describe("renderAboveGround", () => {
       expect(context.fillRect).toHaveBeenCalledOnce();
       const [, , width, height] = context.fillRect.mock.calls[0] ?? [];
       expect([width, height]).toEqual([across * 2 ** 2, down * 2 ** 2]);
+    });
+  });
+
+  describe("sown plants", () => {
+    const here: Pos = [10.5, 10.5];
+    const { sproutSize, grownSize } = defaultDataConfig.farming.crops.tree;
+
+    // How wide the plant itself is drawn, over its shadow.
+    const widthDrawn = (growthEndsAt: number) => {
+      const world = new World();
+      world.structures.addStructureAt(here, {
+        type: "tree",
+        data: { growthEndsAt },
+      });
+      return run(world, here).context.drawImage.mock.calls.at(-1)?.[7];
+    };
+
+    it.each([
+      ["just sown", 1e9, sproutSize],
+      ["grown", 0, grownSize],
+    ])("draws one which is %s at its size", (_name, growthEndsAt, size) => {
+      expect(widthDrawn(growthEndsAt)).toBeCloseTo(PX_PER_TILE * size);
+    });
+  });
+
+  describe("a farm", () => {
+    const here: Pos = [10, 10];
+    const [crop] = cropTypes;
+
+    it("shows what its crop gives in its bay", () => {
+      const world = new World();
+      world.entities.spawn({
+        type: "farm",
+        position: here,
+        bounds: defaultDataConfig.entities.bounds.farm,
+        process: { type: "farming", crop, progress: 0 },
+      });
+
+      const { context } = run(world, here);
+
+      expect(drawnNames(context)).toEqual([
+        `item_${defaultDataConfig.drops.structures.get(crop)?.type}`,
+      ]);
     });
   });
 
@@ -555,7 +599,7 @@ describe("renderAboveGround", () => {
         const processor = createPile(world, here);
         const recipe = findRecipeId();
         world.entities.add(processor, "process", {
-          type: "active",
+          type: "crafting",
           recipe,
           progress: 0.5,
         });
@@ -819,7 +863,7 @@ describe("renderAboveGround", () => {
       it.each([0, 0.25, 0.5, 1])(
         "fills in as many chunks as the work is done: %s",
         progress => {
-          const { world } = making({ type: "active", recipe, progress });
+          const { world } = making({ type: "crafting", recipe, progress });
 
           const { context } = run(world, middle);
 
@@ -850,7 +894,7 @@ describe("renderAboveGround", () => {
       });
 
       it("draws nothing of the output when zoomed out", () => {
-        const { world } = making({ type: "active", recipe, progress: 0 });
+        const { world } = making({ type: "crafting", recipe, progress: 0 });
 
         const { context } = run(world, middle, {
           camera: { center: middle, zoom: 2 },

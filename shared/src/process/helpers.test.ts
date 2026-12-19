@@ -54,7 +54,7 @@ describe("progressOf", () => {
     progress: number,
     pace?: { at: number; endsAt: number }
   ): Process => ({
-    type: "active",
+    type: "crafting",
     recipe: recipeId,
     progress,
     pace: pace != null ? { ...pace, workers: new Set() } : undefined,
@@ -265,7 +265,7 @@ describe("isWorkable", () => {
     const world = new World();
     const site = siteIn(world);
     world.entities.add(site, "process", {
-      type: "active",
+      type: "crafting",
       recipe: recipeId,
       progress: 0.5,
     });

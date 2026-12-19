@@ -57,6 +57,10 @@ export const takeItems = (
     takeFromInventory(inventory, type, count)
   );
 
+// How many items are held, of all types together.
+export const heldIn = ({ items }: Inventory): number =>
+  typedKeys(items).reduce((sum, type) => sum + (items[type]?.count ?? 0), 0);
+
 /**
  * Moves `items` from one inventory to another, up to the count of each, or else
  * all of it. What the limits leave no room for stays where it was.
@@ -70,10 +74,14 @@ export const moveItems = (
   }))
 ): Item[] =>
   mapFilter(items, ({ type, count }) => {
+    const { limits } = to;
     const room =
       to.types?.includes(type) === false
         ? 0
-        : (to.max?.get(type) ?? Infinity) - (to.items[type]?.count ?? 0);
+        : limits?.type === "total"
+          ? limits.total - heldIn(to)
+          : (limits?.maxPerItem.get(type) ?? Infinity) -
+            (to.items[type]?.count ?? 0);
     const moved = takeFromInventory(
       from,
       type,

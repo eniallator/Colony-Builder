@@ -2,6 +2,7 @@ import {
   buildingTiers,
   getDataConfig,
   getRecipe,
+  isActiveProcess,
   isBuilding,
   portsOfEntity,
   progressOf,
@@ -103,17 +104,19 @@ export const renderAboveGround: ClientSystem = ({
   };
 
   // Draws what `target` is making, at `at`: the first of its recipe's outputs,
-  // filling in as the work is done, not as materials are added. It is part of
-  // what makes it, so it is clicked as that is.
+  // or what its crop gives, filling in as the work is done, not as materials are
+  // added. It is part of what makes it, so it is clicked as that is.
   const showMaking = (target: EntityTarget, at: Pos, depth: number) => {
     const process = world.entities.optGet(target.id, "process");
-    if (process?.type !== "queued" && process?.type !== "active") return;
-    const [output] = getRecipe(process.recipe).outputs;
+    if (process?.type !== "queued" && !isActiveProcess(process)) return;
+    const output =
+      process.type === "farming"
+        ? getDataConfig().drops.structures.get(process.crop)
+        : getRecipe(process.recipe).outputs[0];
     if (output == null) return;
 
     const made = `item_${output.type}`;
-    const share =
-      process.type === "active" ? progressOf(process, serverNow) : 0;
+    const share = progressOf(process, serverNow);
     considerTarget(target, made, at, pxPerTile);
     aboveGround.push({
       depth,
@@ -142,13 +145,25 @@ export const renderAboveGround: ClientSystem = ({
     }
 
     const { regionId, subTileId, type, worldPos: pos } = structure;
+    // A sown plant is drawn small, growing from its foot until it is grown.
+    const growthEndsAt = structure.data?.growthEndsAt;
+    let size = pxPerTile;
+    if (growthEndsAt != null) {
+      const { duration, sproutSize, grownSize } =
+        getDataConfig().farming.crops[type];
+      const left = Math.min(
+        1,
+        Math.max(0, (growthEndsAt - serverNow) / duration)
+      );
+      size *= grownSize - (grownSize - sproutSize) * left;
+    }
     // The tile it stands on picks which look it has, the same way for every
     // player and every frame.
     const variantTile = vector.floor(pos);
     aboveGround.push({
       depth: pos[1],
       paint: () => {
-        paintWithShadow(painter, "shadow_small", type, footOf(pos), pxPerTile, {
+        paintWithShadow(painter, "shadow_small", type, footOf(pos), size, {
           variantTile,
         });
       },
@@ -158,7 +173,7 @@ export const renderAboveGround: ClientSystem = ({
       { domain: "structure", type, regionId, subTileId },
       type,
       pos,
-      pxPerTile
+      size
     );
   }
 
@@ -180,7 +195,7 @@ export const renderAboveGround: ClientSystem = ({
       const raised =
         result == null
           ? 1
-          : process?.type === "active"
+          : process?.type === "crafting"
             ? progressOf(process, serverNow)
             : 0;
       const share =

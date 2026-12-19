@@ -50,12 +50,15 @@ const updatePlaceButton = (
 export const renderInventoryList = (
   list: HTMLUListElement,
   search: string,
-  { items, types, showEmpty }: Inventory = { items: {} },
+  { items, types, limits }: Inventory = { items: {} },
   readOnly: boolean = false
 ) => {
   const names = getDataConfig().localisation.items;
   const query = search.trim().toLowerCase();
-  const empty = showEmpty === true ? { count: 0 } : null;
+  const empty =
+    limits?.type === "perItem" && limits.showEmpty === true
+      ? { count: 0 }
+      : null;
   const listed = empty != null ? types : undefined;
   const held = mapFilter(listed ?? typedKeys(items), type => {
     const value = items[type] ?? empty;

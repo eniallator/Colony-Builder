@@ -34,7 +34,7 @@ export const finishDismantling = (
   // A site's were taken by its work, which is that under way.
   const building = result == null ? construction.get(type) : undefined;
   const materials = [
-    ...(previous.type === "active" ? getRecipe(previous.recipe).inputs : []),
+    ...(previous.type === "crafting" ? getRecipe(previous.recipe).inputs : []),
     ...(building != null ? getRecipe(building.recipe).inputs : []),
   ];
   for (const item of materials) addItemToInventory(returned, item);

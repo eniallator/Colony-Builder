@@ -1,4 +1,4 @@
-import type { ReadonlyNonEmptyArray } from "niall-utils/core";
+import { tuple } from "niall-utils/core";
 
 import { encWithConfig } from "../../config/index.ts";
 import {
@@ -7,8 +7,8 @@ import {
   encNumber,
   encObjectOf,
   encOneOf,
+  encOptional,
   encTransform,
-  encUndefined,
   encUnionOf,
   isIntegerIn,
   type BinaryEncodable,
@@ -19,6 +19,9 @@ import { encFacing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { encRegionId } from "../space/region.ts";
 import { encSubTileId } from "../space/sub-tile.ts";
+import { cropTypes } from "./crops.ts";
+
+export * from "./crops.ts";
 
 export const structureRefShape = {
   regionId: encRegionId,
@@ -49,26 +52,27 @@ export const encConveyor = encObjectOf({
 });
 export type ConveyorData = EncodableType<typeof encConveyor>;
 
+// A sown plant has when it is grown. A wild one has none, being grown already.
+export const encPlant = encOptional(
+  encObjectOf({ growthEndsAt: encNumber("f64") })
+);
+
+export const structureTypes = tuple(...cropTypes, "conveyor");
+export const encStructureType = encOneOf(structureTypes);
+export type StructureType = EncodableType<typeof encStructureType>;
+
+// What each type of structure holds.
 export const structureRegistry = {
-  cactus: encUndefined,
-  tree: encUndefined,
-  mushroom: encUndefined,
-  fern: encUndefined,
+  cactus: encPlant,
+  tree: encPlant,
+  mushroom: encPlant,
+  fern: encPlant,
   conveyor: encConveyor,
-} as const satisfies Record<string, BinaryEncodable>;
+} as const satisfies Record<StructureType, BinaryEncodable>;
 
 type StructureRegistry = typeof structureRegistry;
 export type StructureTypeData<T extends keyof StructureRegistry> =
   EncodableType<StructureRegistry[T]>;
-
-type RegistryStructureType = keyof typeof structureRegistry;
-
-export const structureTypes = Object.keys(
-  structureRegistry
-) as unknown as ReadonlyNonEmptyArray<RegistryStructureType>;
-
-export const encStructureType = encOneOf(structureTypes);
-export type StructureType = EncodableType<typeof encStructureType>;
 
 const encStructureOf = <const T extends StructureType>(type: T) =>
   encObjectOf({ type: encExact(type), data: structureRegistry[type] });

@@ -100,6 +100,13 @@ export const gatherStructureRunner: TaskRunner<GatherStructure> = {
     const { regionId, subTileId } = task;
     const structure = world.structures.optGetStructure(regionId, subTileId);
     if (structure == null) return { done: true };
+    // What is still growing gives nothing yet.
+    if (
+      structure.type !== "conveyor" &&
+      (structure.data?.growthEndsAt ?? 0) > time.now
+    ) {
+      return { done: true };
+    }
 
     const position = structure.worldPos;
     const inRange = approach(world, entity, position);
@@ -186,7 +193,7 @@ export const gatherEntityRunner: TaskRunner<GatherEntity> = {
         }
         // So does the work under way on it.
         const process = world.entities.optGet(task.id, "process");
-        if (process?.type === "active") {
+        if (process?.type === "crafting") {
           for (const item of getRecipe(process.recipe).inputs) {
             addItemToInventory(into, item);
           }

@@ -1,6 +1,7 @@
 import {
   canWork,
   getRecipe,
+  heldIn,
   holdsMaterials,
   isBuilding,
   isWorkable,
@@ -54,11 +55,16 @@ export const workProcessRunner: TaskRunner<WorkProcess> = {
     const duration = workDurationOf(world, processor);
     if (duration == null || process == null) return { done: true };
 
-    // With nothing to make yet, a building's worker waits for something to be
-    // chosen or delivered, and a pile's is done, as is one that was there to
-    // change it.
+    const inventory = world.entities.optGet(processor, "inventory");
+    const isFull =
+      inventory?.limits?.type === "total" &&
+      heldIn(inventory) >= inventory.limits.total;
+
+    // With nothing to make yet, or no room for it, a building's worker waits, and
+    // a pile's is done, as is one that was there to change it.
     if (
       process.type === "idle" ||
+      (process.type !== "dismantling" && isFull) ||
       (process.type === "queued" &&
         !holdsMaterials(world, processor, process.recipe))
     ) {
@@ -93,7 +99,7 @@ export const workProcessRunner: TaskRunner<WorkProcess> = {
         "inventory",
         result != null ? { items: inventory.items, types: [] } : inventory
       );
-      working = { type: "active", recipe: process.recipe, progress: 0 };
+      working = { type: "crafting", recipe: process.recipe, progress: 0 };
     }
 
     // Joining the work changes its pace.

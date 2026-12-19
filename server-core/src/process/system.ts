@@ -1,8 +1,10 @@
 import {
-  dropItem,
+  cropTypes,
+  dropInventory,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
+  isActiveProcess,
   moveItems,
   outsideOf,
   portsOfEntity,
@@ -10,21 +12,24 @@ import {
   TILE_BOUNDS,
 } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
+import { mapFilter } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { ServerSystem } from "../system/types.ts";
+import { tendField } from "./farm.ts";
 import { pacedBy, workDurationOf } from "./pace.ts";
+import { yieldItems } from "./yield.ts";
 
 /**
  * Finishes each process whose work is done. A site becomes what it was building,
- * with nothing to make yet. Otherwise what the recipe makes is put in the world,
- * outside the output port of a building, and it stays queued, to be made again.
+ * with nothing to make yet. Otherwise what is made goes into a building, or else
+ * on the ground, and it stays queued, to be made again.
  */
 export const processSystem: ServerSystem = ({ world, time }) => {
   const { radius } = getDataConfig().tasks;
   for (const id of world.entities.query("process", "position")) {
     let process = world.entities.get(id, "process");
-    if (process.type !== "active" && process.type !== "dismantling") continue;
+    if (!isActiveProcess(process) && process.type !== "dismantling") continue;
 
     // Those who have gone from the work, or on to other tasks, leave it.
     const { workers } = process.pace ?? {};
@@ -51,7 +56,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
       }
     }
 
-    if (process.type !== "active" || progressOf(process, time.now) < 1) {
+    if (!isActiveProcess(process) || progressOf(process, time.now) < 1) {
       continue;
     }
 
@@ -60,24 +65,80 @@ export const processSystem: ServerSystem = ({ world, time }) => {
       world.entities.add(id, "type", result.type);
       world.entities.delete(id, "result");
       world.entities.add(id, "process", IDLE_PROCESS);
-      // The limits were the site's.
+      // The site's limits give way to the building's.
       const { items } = world.entities.get(id, "inventory");
-      world.entities.add(id, "inventory", { items });
+      world.entities.add(id, "inventory", {
+        items,
+        limits: {
+          type: "total",
+          total: getDataConfig().items.buildingCapacity,
+        },
+      });
       continue;
     }
 
+    const made =
+      process.type === "farming"
+        ? tendField(world, id, process.crop, time.now)
+        : getRecipe(process.recipe).outputs;
+    yieldItems(world, id, made);
+    // Ready to be worked again.
+    world.entities.add(
+      id,
+      "process",
+      process.type === "farming"
+        ? { type: "farming", crop: process.crop, progress: 0 }
+        : { type: "queued", recipe: process.recipe }
+    );
+  }
+};
+
+/**
+ * Puts what a building has made out of its output port, a type at a time, while
+ * no item lies there. What its recipe takes in stays.
+ */
+export const outputSystem: ServerSystem = ({ world }) => {
+  const { drops, processing } = getDataConfig();
+
+  for (const id of world.entities.query("ports", "process", "inventory")) {
     const output = portsOfEntity(world, id).find(
       port => port.kind === "output"
     );
-    const dropAt =
-      output != null ? outsideOf(output) : world.entities.get(id, "position");
-    for (const item of getRecipe(process.recipe).outputs) {
-      dropItem(item, dropAt, world, id);
-    }
-    world.entities.add(id, "process", {
-      type: "queued",
-      recipe: process.recipe,
-    });
+    if (output == null) continue;
+
+    const at = outsideOf(output);
+    const isBlocked = world.lookup
+      .overlapping(at, TILE_BOUNDS)
+      .some(
+        occupant =>
+          occupant.domain === "entity" &&
+          world.entities.optGet(occupant.id, "type") === "item"
+      );
+    if (isBlocked) continue;
+
+    const type = world.entities.get(id, "type");
+    const process = world.entities.get(id, "process");
+    const taken = new Set(
+      process.type === "queued" || process.type === "crafting"
+        ? getRecipe(process.recipe).inputs.map(input => input.type)
+        : []
+    );
+    const made = [
+      ...[...(processing.processors.get(type)?.recipes ?? [])].flatMap(recipe =>
+        getRecipe(recipe).outputs.map(item => item.type)
+      ),
+      ...(type === "farm"
+        ? mapFilter(cropTypes, crop => drops.structures.get(crop)?.type)
+        : []),
+    ];
+    const inventory = world.entities.get(id, "inventory");
+    const next = made.find(
+      item => !taken.has(item) && inventory.items[item] != null
+    );
+    if (next == null) continue;
+
+    dropInventory(inventory, at, world, id, [{ type: next, count: Infinity }]);
+    world.entities.add(id, "inventory", inventory);
   }
 };
 
@@ -90,7 +151,8 @@ export const portSystem: ServerSystem = ({ world }) => {
 
   for (const id of world.entities.query("process", "inventory")) {
     const process = world.entities.get(id, "process");
-    if (process.type === "idle" || process.type === "dismantling") continue;
+    // Only a recipe takes anything in.
+    if (process.type !== "queued" && process.type !== "crafting") continue;
 
     const { inputs } = getRecipe(process.recipe);
     const inventory = world.entities.get(id, "inventory");

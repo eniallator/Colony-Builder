@@ -28,8 +28,8 @@ export const pickupSystem: ServerSystem = ({ world }) => {
     }
   }
 
-  // A player takes what's near them, except what lies on a belt or at a port,
-  // which is the belt's to carry in.
+  // A player takes what's near them, except what lies on a belt or at an input
+  // port, which is the belt's to carry in.
   const players = world.entities
     .query("taskList", "inventory", "type", "position")
     .filter(id => world.entities.get(id, "type") === "player")
@@ -41,7 +41,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
         reaches: (at: Pos) =>
           vector.sqrDistTo(position, at) <= pickupSqrRadius &&
           world.structures.structureAt(at, "conveyor") == null &&
-          portsAt(world, at).length === 0,
+          !portsAt(world, at).some(({ port }) => port.kind === "input"),
       };
     });
 

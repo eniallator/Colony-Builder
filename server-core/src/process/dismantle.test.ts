@@ -107,7 +107,7 @@ describe("finishDismantling", () => {
 
   it("gives back the materials of a recipe under way", () => {
     const { worker, finish, held } = scene({
-      type: "active",
+      type: "crafting",
       recipe: makeRecipe,
       progress: 0.5,
     });
@@ -125,7 +125,7 @@ describe("finishDismantling", () => {
 
   it("gives back a site's materials just once, from the work which used them", () => {
     const { worker, finish, held } = scene(
-      { type: "active", recipe: buildRecipe, progress: 0.5 },
+      { type: "crafting", recipe: buildRecipe, progress: 0.5 },
       { items: {} },
       true
     );

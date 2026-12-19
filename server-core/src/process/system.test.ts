@@ -1,16 +1,20 @@
 import {
-  dropItem,
+  createProcessingConfig,
+  cropTypes,
+  dropInventory,
   facingToVec,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
   itemTypes,
   portsOfEntity,
+  setDataConfig,
   structureTypes,
   TILE_BOUNDS,
   unsafeEntityId,
   World,
   type ActiveProcess,
+  type Components,
   type EntityId,
   type EntityType,
   type Inventory,
@@ -27,19 +31,23 @@ import {
 } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ServerSystem } from "../system/types.ts";
+import { tendField } from "./farm.ts";
 import { pacedBy, workDurationOf } from "./pace.ts";
-import { portSystem, processSystem } from "./system.ts";
+import { outputSystem, portSystem, processSystem } from "./system.ts";
+import { yieldItems } from "./yield.ts";
 
 // Where things are dropped and put is not under test here, nor the pace.
 vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   ...(await importOriginal()),
-  dropItem: vi.fn(),
+  dropInventory: vi.fn(),
   portsOfEntity: vi.fn(),
 }));
+vi.mock("./farm.ts", () => ({ tendField: vi.fn() }));
 vi.mock("./pace.ts", () => ({ pacedBy: vi.fn(), workDurationOf: vi.fn() }));
+vi.mock("./yield.ts", () => ({ yieldItems: vi.fn() }));
 
 const { conveyor, processing, tasks } = getDataConfig();
 const recipe = findRecipeId();
@@ -64,7 +72,8 @@ const builtType =
 const time = timeStep(1);
 
 beforeEach(() => {
-  vi.mocked(dropItem).mockReset();
+  vi.mocked(dropInventory).mockReset();
+  vi.mocked(yieldItems).mockReset();
   vi.mocked(portsOfEntity).mockReset().mockReturnValue([]);
   vi.mocked(workDurationOf).mockReset().mockReturnValue(duration);
   vi.mocked(pacedBy)
@@ -86,34 +95,20 @@ describe("processSystem", () => {
   const spawnProcessing = (world: World, process: ActiveProcess) =>
     world.entities.spawn({ position, process });
 
-  const finished: ActiveProcess = { type: "active", recipe, progress: 1 };
+  const finished: ActiveProcess = { type: "crafting", recipe, progress: 1 };
 
-  it("queues the recipe again once it's made, dropping its outputs where it stands", () => {
+  it("queues the recipe again once it's made, giving out its outputs", () => {
     const world = new World();
     const id = spawnProcessing(world, finished);
 
     run(world);
 
     expect(processOf(world, id)).toEqual({ type: "queued", recipe });
-    const { outputs } = getRecipe(recipe);
-    expect(dropItem).toHaveBeenCalledTimes(outputs.length);
-    for (const item of outputs) {
-      expect(dropItem).toHaveBeenCalledWith(item, position, world, id);
-    }
-  });
-
-  it("drops the outputs of a building at its output port", () => {
-    const world = new World();
-    const id = spawnProcessing(world, finished);
-    vi.mocked(portsOfEntity).mockReturnValue(ports);
-
-    run(world);
-
-    for (const call of vi.mocked(dropItem).mock.calls) {
-      expect(call[1]).toEqual(portOut);
-    }
-    expect(dropItem).toHaveBeenCalled();
-    expect(processOf(world, id)).toEqual({ type: "queued", recipe });
+    expect(yieldItems).toHaveBeenCalledExactlyOnceWith(
+      world,
+      id,
+      getRecipe(recipe).outputs
+    );
   });
 
   it("leaves a process which isn't finished", () => {
@@ -124,7 +119,7 @@ describe("processSystem", () => {
     run(world);
 
     expect(processOf(world, id)).toEqual(process);
-    expect(dropItem).not.toHaveBeenCalled();
+    expect(yieldItems).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -137,7 +132,7 @@ describe("processSystem", () => {
     run(world);
 
     expect(processOf(world, id)).toBe(process);
-    expect(dropItem).not.toHaveBeenCalled();
+    expect(yieldItems).not.toHaveBeenCalled();
   });
 
   it("finishes no recipe while being taken apart", () => {
@@ -149,7 +144,7 @@ describe("processSystem", () => {
 
     run(world);
 
-    expect(dropItem).not.toHaveBeenCalled();
+    expect(yieldItems).not.toHaveBeenCalled();
     expect(processOf(world, id).type).toBe("dismantling");
   });
 
@@ -169,18 +164,49 @@ describe("processSystem", () => {
     expect(world.entities.get(id, "type")).toBe(builtType);
     expect(world.entities.optGet(id, "result")).toBeUndefined();
     expect(processOf(world, id)).toBe(IDLE_PROCESS);
-    // What it held stays with it, free of the site's limits.
+    // What it held stays with it, under the building's limits.
     expect(world.entities.get(id, "inventory")).toEqual({
       items: { [kept]: { count: 1 } },
+      limits: {
+        type: "total",
+        total: getDataConfig().items.buildingCapacity,
+      },
     });
-    expect(dropItem).not.toHaveBeenCalled();
+    expect(yieldItems).not.toHaveBeenCalled();
+  });
+
+  it("tends a field once a farm's work is done, giving out what it gets", () => {
+    const world = new World();
+    const [crop] = cropTypes;
+    const [type] = itemTypes;
+    const picked = { type, count: 2 };
+    vi.mocked(tendField).mockReturnValue([picked]);
+    const id = world.entities.spawn({
+      position,
+      process: { type: "farming", crop, progress: 1 },
+    });
+
+    run(world);
+
+    expect(tendField).toHaveBeenCalledExactlyOnceWith(
+      world,
+      id,
+      crop,
+      time.now
+    );
+    expect(yieldItems).toHaveBeenCalledExactlyOnceWith(world, id, [picked]);
+    expect(processOf(world, id)).toEqual({
+      type: "farming",
+      crop,
+      progress: 0,
+    });
   });
 
   describe("pace", () => {
     const paced = (workers: EntityId[], endsAt: number) => {
       const world = new World();
       const process: ActiveProcess = {
-        type: "active",
+        type: "crafting",
         recipe,
         progress: 0,
         pace: { at: time.now - 1, endsAt, workers: new Set(workers) },
@@ -216,7 +242,7 @@ describe("processSystem", () => {
       const { world, id } = paced([], time.now + 10);
       const worker = workerAt(world, position, working(id));
       world.entities.add(id, "process", {
-        type: "active",
+        type: "crafting",
         recipe,
         progress: 0,
         pace: {
@@ -261,7 +287,7 @@ describe("processSystem", () => {
       const worker = workerAt(world, position, listFor(id));
       const stay = workerAt(world, position, working(id));
       world.entities.add(id, "process", {
-        type: "active",
+        type: "crafting",
         recipe,
         progress: 0,
         pace: {
@@ -284,7 +310,7 @@ describe("processSystem", () => {
         working(id)
       );
       world.entities.add(id, "process", {
-        type: "active",
+        type: "crafting",
         recipe,
         progress: 0,
         pace: {
@@ -307,6 +333,157 @@ describe("processSystem", () => {
 
       expect(pacedBy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("outputSystem", () => {
+  const config = getDataConfig();
+  const [
+    raw,
+    part = raise(new Error("Too few items")),
+    product = raise(new Error("Too few items")),
+  ] = itemTypes;
+  const [crop] = cropTypes;
+  const harvest =
+    config.drops.structures.get(crop)?.type ??
+    raise(new Error("The crop gives nothing"));
+
+  // A carpenter which makes `part` from `raw`, and `product` from `part`.
+  beforeEach(() => {
+    const one = (type: ItemType) => [{ type, count: 1 }];
+    setDataConfig({
+      ...config,
+      processing: createProcessingConfig({
+        recipes: {
+          first: { inputs: one(raw), outputs: one(part) },
+          second: { inputs: one(part), outputs: one(product) },
+        },
+        processors: {
+          carpenter: { duration, recipes: ["first", "second"] },
+          farm: { duration, recipes: [] },
+        },
+        construction: {},
+      }),
+    });
+    vi.mocked(portsOfEntity).mockReturnValue(ports);
+  });
+
+  afterEach(() => {
+    setDataConfig(config);
+  });
+
+  const holding = (
+    types: ItemType[],
+    process: Components["process"] = IDLE_PROCESS,
+    type: EntityType = "carpenter"
+  ) => {
+    const world = new World();
+    const inventory: Inventory = { items: {} };
+    for (const item of types) inventory.items[item] = { count: 2 };
+    const id = world.entities.spawn({
+      type,
+      process,
+      inventory,
+      ports: { inputs: [], output: { tile: [0, 0], side: "right" } },
+    });
+    return { world, id };
+  };
+
+  const fed = () =>
+    vi.mocked(dropInventory).mock.calls.map(call => call[4]?.[0]?.type);
+
+  it("puts all of one thing it has made outside its output port", () => {
+    const { world, id } = holding([part]);
+
+    run(world, outputSystem);
+
+    expect(dropInventory).toHaveBeenCalledExactlyOnceWith(
+      world.entities.get(id, "inventory"),
+      portOut,
+      world,
+      id,
+      [{ type: part, count: Infinity }]
+    );
+  });
+
+  it("puts out what a farm harvests", () => {
+    const { world } = holding([harvest], IDLE_PROCESS, "farm");
+
+    run(world, outputSystem);
+
+    expect(fed()).toEqual([harvest]);
+  });
+
+  it("keeps what it doesn't make", () => {
+    const { world } = holding([raw]);
+
+    run(world, outputSystem);
+
+    expect(dropInventory).not.toHaveBeenCalled();
+  });
+
+  it.each(["queued", "crafting"] as const)(
+    "keeps what its recipe takes in while %s",
+    type => {
+      const [, second] = [
+        ...(getDataConfig().processing.processors.get("carpenter")?.recipes ??
+          []),
+      ];
+      const recipeId = second ?? raise(new Error("No second recipe"));
+      const { world } = holding(
+        [part, product],
+        type === "queued"
+          ? { type, recipe: recipeId }
+          : { type, recipe: recipeId, progress: 0 }
+      );
+
+      run(world, outputSystem);
+
+      expect(fed()).toEqual([product]);
+    }
+  );
+
+  it("keeps everything in a building which processes nothing", () => {
+    const { world } = holding([part], IDLE_PROCESS, "loom");
+
+    run(world, outputSystem);
+
+    expect(dropInventory).not.toHaveBeenCalled();
+  });
+
+  it("waits while an item lies there", () => {
+    const { world } = holding([part]);
+    world.entities.spawn({
+      type: "item",
+      position: portOut,
+      bounds: TILE_BOUNDS,
+    });
+
+    run(world, outputSystem);
+
+    expect(dropInventory).not.toHaveBeenCalled();
+  });
+
+  it("doesn't wait for anything else standing there", () => {
+    const { world } = holding([part]);
+    world.entities.spawn({
+      type: "player",
+      position: portOut,
+      bounds: TILE_BOUNDS,
+    });
+
+    run(world, outputSystem);
+
+    expect(dropInventory).toHaveBeenCalledOnce();
+  });
+
+  it("holds everything without an output port", () => {
+    vi.mocked(portsOfEntity).mockReturnValue([]);
+    const { world } = holding([part]);
+
+    run(world, outputSystem);
+
+    expect(dropInventory).not.toHaveBeenCalled();
   });
 });
 

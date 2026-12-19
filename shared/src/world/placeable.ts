@@ -142,7 +142,7 @@ export const placedAt = (
  * entity, and has every tile under it within every one of `rules`. A tile
  * which isn't loaded is within none.
  */
-const isClearAt = (
+export const isClearAt = (
   world: World,
   centre: Pos,
   bounds: Bounds,

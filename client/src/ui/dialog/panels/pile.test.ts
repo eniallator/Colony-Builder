@@ -1,7 +1,9 @@
 import {
+  cropTypes,
   defaultDataConfig,
   getRecipe,
   IDLE_PROCESS,
+  setDataConfig,
   unsafeEntityId,
   World,
   type ClientMessage,
@@ -120,7 +122,7 @@ describe("recipesTab render", () => {
 
   it.each([
     ["queued", { type: "queued", recipe }],
-    ["active", { type: "active", recipe, progress: 0.5 }],
+    ["crafting", { type: "crafting", recipe, progress: 0.5 }],
   ] as const)("marks only the recipe which is %s", (_state, process) => {
     shown(process);
 
@@ -157,7 +159,7 @@ describe("recipesTab render", () => {
   it.each([
     ["idle", IDLE_PROCESS, false],
     ["queued", { type: "queued", recipe }, false],
-    ["active", { type: "active", recipe, progress: 0 }, true],
+    ["crafting", { type: "crafting", recipe, progress: 0 }, true],
   ] as const)(
     "lets a recipe be chosen unless work is under way: %s",
     (_state, process, locked) => {
@@ -170,7 +172,7 @@ describe("recipesTab render", () => {
   it.each([
     ["idle", IDLE_PROCESS, true, "Clear"],
     ["queued", { type: "queued", recipe }, false, "Clear"],
-    ["active", { type: "active", recipe, progress: 0 }, false, "Stop"],
+    ["crafting", { type: "crafting", recipe, progress: 0 }, false, "Stop"],
   ] as const)(
     "has an end button for a %s process",
     (_state, process, disabled, label) => {
@@ -308,7 +310,7 @@ describe("recipesTab on a site", () => {
     const world = new World();
     const id = spawnSite(world);
     world.entities.add(id, "process", {
-      type: "active",
+      type: "crafting",
       recipe: building,
       progress: 0,
     });
@@ -371,7 +373,7 @@ describe("recipesTab while being taken apart", () => {
   });
 
   it("locks the end button of the work which was under way", () => {
-    shown(dismantling({ type: "active", recipe, progress: 0.5 }));
+    shown(dismantling({ type: "crafting", recipe, progress: 0.5 }));
 
     expect(endButton().disabled).toBe(true);
     expect(endButton().textContent).toBe("Stop");
@@ -493,7 +495,7 @@ describe("recipesTab setup", () => {
 
   it("sends nothing for a recipe which can't be chosen now", () => {
     const send = setup();
-    shown({ type: "active", recipe, progress: 0 });
+    shown({ type: "crafting", recipe, progress: 0 });
 
     click(getElement(".made", rowOf(other)));
 
@@ -526,6 +528,90 @@ describe("recipesTab setup", () => {
         index: 0,
         tasks: [{ type: "workProcess", processor, action: { type: "end" } }],
       },
+    });
+  });
+
+  describe("on a farm", () => {
+    const [crop] = cropTypes;
+    const farming: Process = { type: "farming", crop, progress: 0 };
+
+    // A farm in the process, which the dialog shows.
+    const shownFarm = (process: Process) => {
+      const world = new World();
+      const id = world.entities.spawn({
+        type: "farm",
+        position: [0, 0],
+        process,
+      });
+      recipesTab.render(world, id, undefined, 0);
+    };
+    const cropButton = () =>
+      getElement<HTMLButtonElement>(
+        `section[data-tab=recipes] li[data-key="${crop}"] .choose`,
+        element
+      );
+
+    it("offers each crop which gives something", () => {
+      setup();
+
+      shownFarm(IDLE_PROCESS);
+
+      expect(rows().map(row => row.dataset["key"])).toEqual(
+        cropTypes.filter(type => defaultDataConfig.drops.structures.has(type))
+      );
+    });
+
+    it("leaves out a crop which gives nothing", () => {
+      setup();
+      setDataConfig({
+        ...defaultDataConfig,
+        drops: { ...defaultDataConfig.drops, structures: new Map() },
+      });
+
+      shownFarm(IDLE_PROCESS);
+
+      expect(rows().filter(row => row.dataset["key"] === crop)).toEqual([]);
+      setDataConfig(defaultDataConfig);
+    });
+
+    it("marks the crop being grown, which can be stopped", () => {
+      setup();
+
+      shownFarm(farming);
+
+      expect(cropButton().getAttribute("aria-pressed")).toBe("true");
+      expect(endButton().textContent).toBe("Stop");
+    });
+
+    it("can't be sown while being taken apart", () => {
+      setup();
+
+      shownFarm({ type: "dismantling", progress: 0, previous: farming });
+
+      expect(cropButton().disabled).toBe(true);
+    });
+
+    it("sends the crop whose row is clicked", () => {
+      const send = setup();
+      shownFarm(IDLE_PROCESS);
+
+      click(cropButton());
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "taskAction",
+        id: player,
+        action: {
+          type: "add",
+          index: 0,
+          tasks: [
+            {
+              type: "workProcess",
+              processor,
+              action: { type: "sow", crop },
+            },
+          ],
+        },
+      });
     });
   });
 

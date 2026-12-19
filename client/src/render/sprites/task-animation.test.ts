@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import { currentTask, taskAnimation } from "./task-animation.ts";
 
 const recipe = findRecipeId();
-const active: Process = { type: "active", recipe, progress: 0.5 };
+const active: Process = { type: "crafting", recipe, progress: 0.5 };
 const [regionId, subTileId] = worldPosToRegionIds([3, 4]);
 const here: Pos = [0, 0];
 

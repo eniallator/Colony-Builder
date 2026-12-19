@@ -385,7 +385,7 @@ describe("renderHUD", () => {
       const process = world.entities.get(id, "process");
       if (process.type === "queued") {
         world.entities.add(id, "process", {
-          type: "active",
+          type: "crafting",
           recipe: process.recipe,
           progress: 0,
         });

@@ -21,6 +21,7 @@ import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import { encPortKind } from "../process/types.ts";
 import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
 import { encPlacedKind } from "../world/placed-kind.ts";
+import { encCropType } from "../world/structure/crops.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
 
@@ -145,6 +146,8 @@ export const encDataConfig = encObjectOf({
     pickupSqrRadius: encFloat,
     // How far, in tiles along each axis, a dropped item may scatter.
     dropJitterRadius: encFloat,
+    // How many items, of all types, a building holds before its work stops.
+    buildingCapacity: encCount,
   }),
 
   entities: encObjectOf({
@@ -198,6 +201,22 @@ export const encDataConfig = encObjectOf({
       mushroom: encBounds,
       fern: encBounds,
     }),
+  }),
+
+  farming: encObjectOf({
+    // How far, in tiles, a farm's field reaches round it.
+    reach: encNumber("u8"),
+    // How each crop grows once sown.
+    crops: encRecordOf(
+      encCropType,
+      encObjectOf({
+        // Seconds it takes to grow.
+        duration: encFloat,
+        // The size it is drawn at as it is sown, and once grown.
+        sproutSize: encFloat,
+        grownSize: encFloat,
+      })
+    ),
   }),
 
   placing: encObjectOf({

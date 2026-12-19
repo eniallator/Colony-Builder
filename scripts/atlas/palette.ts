@@ -71,6 +71,9 @@ export const PALETTE = {
     stalk: ["#9c8672", "#c9b497", "#ebdcc0"],
   },
 
+  // Turned earth in a farm's beds.
+  soil: "#6e4a2c",
+
   // --- Building floors ---
   cement: ["#77756f", "#97958d", "#aeaca3"],
   cementJoint: "#86847d",
@@ -162,18 +165,22 @@ export const PALETTE = {
     conveyor: "#9c8265",
     mushroom: "#7f595f",
     pile: "#889090",
-    carpenter: "#8c4a36",
+    carpenterWood: "#8c4a36",
     carpenterStone: "#887e75",
     carpenterSteel: "#a9a8a8",
-    loom: "#744723",
+    loomWood: "#744723",
     loomStone: "#647f7a",
     loomSteel: "#5f7e7b",
-    machinist: "#4a3215",
+    machinistWood: "#4a3215",
     machinistStone: "#314e58",
     machinistSteel: "#8a7181",
     carpenterFuturistic: "#2c4a86",
     loomFuturistic: "#2b7c96",
     machinistFuturistic: "#2a2440",
+    farmWood: "#a0703c",
+    farmStone: "#6f8a5a",
+    farmSteel: "#7c9a72",
+    farmFuturistic: "#3c8470",
     item: {
       robot: "#765d4c",
       log: "#604631",

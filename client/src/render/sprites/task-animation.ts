@@ -1,5 +1,6 @@
 import {
   getDataConfig,
+  isActiveProcess,
   type Pos,
   type Task,
   type TaskList,
@@ -46,7 +47,7 @@ export const taskAnimation = (
         return undefined;
       }
       // Taking something apart is swung at like gathering.
-      return process?.type === "active"
+      return isActiveProcess(process)
         ? "process"
         : process?.type === "dismantling"
           ? "gather"

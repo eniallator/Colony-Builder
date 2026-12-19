@@ -797,6 +797,129 @@ const futureMachinist = (s: Pixels): void => {
   neonBay(s);
 };
 
+const { water, fern, cactus, mushroom } = PALETTE;
+const WATER: Ramp = [water[0], water[2], water[3]];
+
+const sack = (s: Pixels, pos: Pos): void => {
+  block(s, pos, [7, 8], LINEN);
+  rect(s, vector.add(pos, [2, 0]), [3, 2], twineLo);
+};
+
+// A crate of what has been picked, in the colour of it.
+const crate = (s: Pixels, pos: Pos, fill: string, glint: string): void => {
+  slab(s, pos, [9, 8], WOOD);
+  for (const at of [
+    [2, 2],
+    [5, 2],
+    [3, 4],
+    [6, 4],
+  ] as const) {
+    rect(s, vector.add(pos, at), [2, 2], fill);
+    rect(s, vector.add(pos, at), [1, 1], glint);
+  }
+};
+
+// A round tub of water.
+const tub = (s: Pixels, centre: Pos, radius: number, rim: Ramp): void => {
+  disc(s, centre, radius, rim);
+  disc(s, centre, radius - 1.6, WATER);
+};
+
+// A raised bed of seedlings.
+const bed = (s: Pixels, pos: Pos, size: Pos, edge: Ramp): void => {
+  const [left, top] = pos;
+  const [width, height] = size;
+  const middle = top + Math.floor(height / 2);
+  slab(s, pos, size, edge);
+  rect(s, vector.add(pos, 2), vector.sub(size, 4), PALETTE.soil);
+  for (let x = left + 3; x < left + width - 4; x += 4) {
+    rect(s, [x, middle - 1], [1, 2], fern[2]);
+    rect(s, [x + 1, middle], [1, 2], fern[1]);
+  }
+};
+
+// Sacks and tools, crates of the harvest and a water barrel.
+const woodFarm = (s: Pixels): void => {
+  for (const x of [6, 14]) sack(s, [x, 5]);
+  tub(s, [36, 10], 6, WOOD);
+  // A hoe and a rake lying down.
+  slab(s, [6, 38], [16, 3], WOOD);
+  slab(s, [19, 36], [4, 5], IRON);
+  slab(s, [25, 39], [13, 3], WOOD);
+  slab(s, [35, 37], [4, 7], IRON);
+  for (const y of [37, 39, 41]) rect(s, [39, y], [2, 1], PALETTE.outline);
+  crate(s, [5, 18], mushroom.cap[1], mushroom.cap[2]);
+  crate(s, [5, 27], cactus[2], cactus[3]);
+  sack(s, [36, 19]);
+  sack(s, [36, 28]);
+  bay(s, WOOD, barkDark);
+};
+
+// Herbs drying on a rack, a tub, sacks and crates.
+const stoneFarm = (s: Pixels): void => {
+  slab(s, [5, 5], [38, 7], WOOD);
+  for (let x = 8; x < 40; x += 5) {
+    rect(s, [x, 6], [1, 3], twine);
+    rect(s, [x - 1, 9], [3, 4], x % 2 === 0 ? fern[1] : fern[2]);
+  }
+  tub(s, [10, 24], 6, GREY);
+  sack(s, [6, 33]);
+  crate(s, [36, 18], mushroom.cap[1], mushroom.cap[2]);
+  crate(s, [36, 27], fern[2], fern[3]);
+  slab(s, [16, 36], [26, 7], WOOD);
+  for (const x of [19, 27, 35]) sack(s, [x, 35]);
+  bay(s, GREY, rockDark);
+};
+
+// Beds under sprinkler booms, with their pumps at the sides.
+const steelFarm = (s: Pixels): void => {
+  const { robot } = PALETTE;
+  bed(s, [5, 5], [38, 9], STEEL);
+  slab(s, [5, 8], [38, 3], IRON);
+  for (const x of [12, 24, 36]) disc(s, [x, 9.5], 2.6, IRON);
+  bed(s, [5, 35], [38, 8], STEEL);
+  for (const x of [5, 35]) {
+    slab(s, [x, 17], [8, 16], STEEL);
+    disc(s, [x + 4, 22], 2.6, WATER);
+    rect(s, [x + 1, 29], [3, 1], robot.glow);
+    rect(s, [x + 6, 29], [1, 1], robot.led);
+  }
+  bay(s, STEEL, PALETTE.bay);
+};
+
+// Beds under strips of light, tended by two cutting arms.
+const futureFarm = (s: Pixels): void => {
+  for (const [top, height, strip] of [
+    [5, 9, 7],
+    [35, 8, 37],
+  ] as const) {
+    bed(s, [6, top], [36, height], HULL);
+    rect(s, [8, strip - 1], [32, 3], neonDim);
+    rect(s, [9, strip], [30, 1], neon);
+  }
+  arm(
+    s,
+    [
+      [8, 24],
+      [6, 16],
+      [12, 10],
+    ],
+    GUNMETAL,
+    blade
+  );
+  arm(
+    s,
+    [
+      [40, 24],
+      [42, 16],
+      [36, 10],
+    ],
+    GUNMETAL,
+    blade
+  );
+  neonBay(s);
+};
+
 const TIERS: Record<BuildingTier, Tier> = {
   wood: {
     floor: woodFloor,
@@ -806,11 +929,13 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: woodCarpenter,
       loom: woodLoom,
       machinist: woodMachinist,
+      farm: woodFarm,
     },
     colours: {
-      carpenter: PALETTE.flat.carpenter,
-      loom: PALETTE.flat.loom,
-      machinist: PALETTE.flat.machinist,
+      carpenter: PALETTE.flat.carpenterWood,
+      loom: PALETTE.flat.loomWood,
+      machinist: PALETTE.flat.machinistWood,
+      farm: PALETTE.flat.farmWood,
     },
   },
   stone: {
@@ -820,11 +945,13 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: stoneCarpenter,
       loom: stoneLoom,
       machinist: stoneMachinist,
+      farm: stoneFarm,
     },
     colours: {
       carpenter: PALETTE.flat.carpenterStone,
       loom: PALETTE.flat.loomStone,
       machinist: PALETTE.flat.machinistStone,
+      farm: PALETTE.flat.farmStone,
     },
   },
   steel: {
@@ -834,11 +961,13 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: steelCarpenter,
       loom: steelLoom,
       machinist: steelMachinist,
+      farm: steelFarm,
     },
     colours: {
       carpenter: PALETTE.flat.carpenterSteel,
       loom: PALETTE.flat.loomSteel,
       machinist: PALETTE.flat.machinistSteel,
+      farm: PALETTE.flat.farmSteel,
     },
   },
   futuristic: {
@@ -849,11 +978,13 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: futureCarpenter,
       loom: futureLoom,
       machinist: futureMachinist,
+      farm: futureFarm,
     },
     colours: {
       carpenter: PALETTE.flat.carpenterFuturistic,
       loom: PALETTE.flat.loomFuturistic,
       machinist: PALETTE.flat.machinistFuturistic,
+      farm: PALETTE.flat.farmFuturistic,
     },
   },
 };

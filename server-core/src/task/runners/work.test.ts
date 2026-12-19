@@ -6,6 +6,7 @@ import {
   IDLE_PROCESS,
   isBuilding,
   isWorkable,
+  itemTypes,
   unsafeEntityId,
   World,
   type ActiveProcess,
@@ -73,7 +74,7 @@ beforeEach(() => {
   vi.mocked(isWorkable).mockReset().mockReturnValue(true);
 });
 
-const active: ActiveProcess = { type: "active", recipe, progress: 0.5 };
+const active: ActiveProcess = { type: "crafting", recipe, progress: 0.5 };
 
 // A processor holding `process`, and a worker beside it, at `from`.
 const scene = (
@@ -243,7 +244,7 @@ describe("workProcessRunner.run", () => {
 
       expect(result).toEqual({ done: false });
       expect(pacedBy).toHaveBeenCalledWith(
-        { type: "active", recipe, progress: 0 },
+        { type: "crafting", recipe, progress: 0 },
         expect.any(Set),
         duration,
         now
@@ -285,6 +286,52 @@ describe("workProcessRunner.run", () => {
       const { run } = stocked();
 
       expect(run()).toEqual({ done: false });
+    });
+  });
+
+  describe("with a full inventory", () => {
+    const total = 3;
+    const [type] = itemTypes;
+    const holding = (count: number): Partial<Components> => ({
+      inventory: {
+        items: { [type]: { count } },
+        limits: { type: "total", total },
+      },
+    });
+    const full = holding(total);
+
+    it("waits, starting nothing, at a building", () => {
+      vi.mocked(isBuilding).mockReturnValue(true);
+      const { run } = scene(active, { processor: full });
+
+      expect(run()).toEqual({ done: false });
+      expect(pacedBy).not.toHaveBeenCalled();
+    });
+
+    it("carries on with room left", () => {
+      const { run } = scene(active, { processor: holding(total - 1) });
+
+      run();
+
+      expect(pacedBy).toHaveBeenCalledOnce();
+    });
+
+    it("is done for anything but a building", () => {
+      const { run } = scene(active, { processor: full });
+
+      expect(run()).toEqual({ done: true });
+    });
+
+    it("still takes a building apart", () => {
+      vi.mocked(isBuilding).mockReturnValue(true);
+      const { run } = scene(
+        { type: "dismantling", progress: 0, previous: { type: "idle" } },
+        { processor: full }
+      );
+
+      run();
+
+      expect(pacedBy).toHaveBeenCalledOnce();
     });
   });
 

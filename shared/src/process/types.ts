@@ -14,6 +14,7 @@ import {
 } from "../encoding/index.ts";
 import { encFacing } from "../geometry/facing.ts";
 import { encEntityId } from "../world/entity/id.ts";
+import { encCropType } from "../world/structure/crops.ts";
 import { encRecipeId } from "./recipes.ts";
 
 const encIdleProcess = encObjectOf({ type: encExact("idle") });
@@ -39,42 +40,54 @@ const encPace = encObjectOf({
 });
 export type Pace = EncodableType<typeof encPace>;
 
-const encActiveProcess = encObjectOf({
-  type: encExact("active"),
-  recipe: encRecipeId,
+// How far some work under way has got.
+const workShape = {
   // How much of the work was done, from 0 to 1, when the pace was set.
   progress: encNumber("f32"),
   // Absent while no one works it.
   pace: encOptional(encPace),
+};
+
+const encCraftingProcess = encObjectOf({
+  type: encExact("crafting"),
+  recipe: encRecipeId,
+  ...workShape,
 });
-export type ActiveProcess = EncodableType<typeof encActiveProcess>;
+export type CraftingProcess = EncodableType<typeof encCraftingProcess>;
+
+// A farm seeing to its field, a plot with each run of the work.
+const encFarmingProcess = encObjectOf({
+  type: encExact("farming"),
+  crop: encCropType,
+  ...workShape,
+});
+export type FarmingProcess = EncodableType<typeof encFarmingProcess>;
 
 // What a processor was doing before it was put to being taken apart.
 const encInterruptedProcess = encUnionOf(
   encIdleProcess,
   encQueuedProcess,
-  encActiveProcess
+  encCraftingProcess,
+  encFarmingProcess
 );
 
 const encDismantlingProcess = encObjectOf({
   type: encExact("dismantling"),
-  // How much of the work was done, from 0 to 1, when the pace was set.
-  progress: encNumber("f32"),
-  // Absent while no one works it.
-  pace: encOptional(encPace),
+  ...workShape,
   // What is put back if the dismantling is called off.
   previous: encInterruptedProcess,
 });
 export type DismantlingProcess = EncodableType<typeof encDismantlingProcess>;
 
 /**
- * What a processor is doing: nothing, a recipe waiting for its materials, some
- * work, or being taken apart, with everything else on hold.
+ * What a processor is doing: nothing, a recipe waiting for its materials, making
+ * it, farming, or being taken apart, with everything else on hold.
  */
 export const encProcess = encUnionOf(
   encIdleProcess,
   encQueuedProcess,
-  encActiveProcess,
+  encCraftingProcess,
+  encFarmingProcess,
   encDismantlingProcess
 );
 export type Process = EncodableType<typeof encProcess>;
@@ -107,6 +120,8 @@ export const encProcessAction = encUnionOf(
   // it calls that off.
   encObjectOf({ type: encExact("end") }),
   // Puts a site or building to being taken apart, for players to work.
-  encObjectOf({ type: encExact("dismantle") })
+  encObjectOf({ type: encExact("dismantle") }),
+  // Sets which crop a farm grows.
+  encObjectOf({ type: encExact("sow"), crop: encCropType })
 );
 export type ProcessAction = EncodableType<typeof encProcessAction>;

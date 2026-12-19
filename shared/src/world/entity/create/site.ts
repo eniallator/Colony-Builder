@@ -29,8 +29,11 @@ export const createSite = (
   const inventory: Inventory = {
     items: {},
     types: inputs.map(input => input.type),
-    max: new Map(inputs.map(input => [input.type, input.count])),
-    showEmpty: true,
+    limits: {
+      type: "perItem",
+      maxPerItem: new Map(inputs.map(input => [input.type, input.count])),
+      showEmpty: true,
+    },
     readonly: true,
   };
   if (inputs.length > 0) {

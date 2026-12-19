@@ -74,7 +74,7 @@ describe("pacedBy", () => {
   const duration = 10;
   const now = 4;
   const recipe = findRecipeId();
-  const process: ActiveProcess = { type: "active", recipe, progress: 0.5 };
+  const process: ActiveProcess = { type: "crafting", recipe, progress: 0.5 };
   const workerSet = (count: number) =>
     new Set(Array.from({ length: count }, (_, i) => unsafeEntityId(i)));
 

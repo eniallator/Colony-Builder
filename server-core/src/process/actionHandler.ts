@@ -1,8 +1,8 @@
 import {
-  dropItem,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
+  isActiveProcess,
   isDismantlable,
   progressOf,
   type EntityId,
@@ -10,6 +10,8 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
+
+import { yieldItems } from "./yield.ts";
 
 // Does `action` to the process of `processor`, if it can be done.
 export const handleProcessAction = (
@@ -29,7 +31,7 @@ export const handleProcessAction = (
     case "choose": {
       const { recipe } = action;
       if (
-        process.type !== "active" &&
+        !isActiveProcess(process) &&
         process.type !== "dismantling" &&
         getDataConfig().processing.processors.get(type)?.recipes.has(recipe) ===
           true
@@ -40,14 +42,14 @@ export const handleProcessAction = (
     }
 
     // A dismantle called off puts back what was there, a site as far on as it
-    // was left. What work was under way gives back its materials, on the ground.
+    // was left. What work was under way gives back its materials.
     case "end": {
       if (process.type === "dismantling") {
         const { previous } = process;
         world.entities.add(
           processor,
           "process",
-          isSite && previous.type === "active"
+          isSite && previous.type === "crafting"
             ? { ...previous, progress: 1 - progressOf(process, now) }
             : previous
         );
@@ -57,32 +59,44 @@ export const handleProcessAction = (
       // A site only has the one thing to do.
       if (process.type === "idle" || isSite) break;
 
-      if (process.type === "active") {
-        const position = world.entities.get(processor, "position");
-        for (const item of getRecipe(process.recipe).inputs) {
-          dropItem(item, position, world, processor);
-        }
+      if (process.type === "crafting") {
+        yieldItems(world, processor, getRecipe(process.recipe).inputs);
       }
       world.entities.add(processor, "process", IDLE_PROCESS);
+      break;
+    }
+
+    case "sow": {
+      const { crop } = action;
+      if (
+        type === "farm" &&
+        process.type !== "dismantling" &&
+        getDataConfig().drops.structures.has(crop)
+      ) {
+        world.entities.add(processor, "process", {
+          type: "farming",
+          crop,
+          progress: 0,
+        });
+      }
       break;
     }
 
     case "dismantle": {
       if (process.type !== "dismantling" && isDismantlable(world, processor)) {
         // Work under way is put on hold where it is.
-        const previous =
-          process.type === "active"
-            ? {
-                ...process,
-                progress: progressOf(process, now),
-                pace: undefined,
-              }
-            : process;
+        const previous = isActiveProcess(process)
+          ? {
+              ...process,
+              progress: progressOf(process, now),
+              pace: undefined,
+            }
+          : process;
         world.entities.add(processor, "process", {
           type: "dismantling",
           // A site is taken apart from as far as it was built, back to nothing.
           progress: isSite
-            ? 1 - (previous.type === "active" ? previous.progress : 0)
+            ? 1 - (previous.type === "crafting" ? previous.progress : 0)
             : 0,
           previous,
         });

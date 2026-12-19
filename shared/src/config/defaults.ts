@@ -38,7 +38,7 @@ export const defaultDataConfig: DataConfig = {
     portRuns: 3,
     snapDistance: 1,
   },
-  items: { pickupSqrRadius: 1, dropJitterRadius: 0.4 },
+  items: { pickupSqrRadius: 1, dropJitterRadius: 0.4, buildingCapacity: 50 },
   entities: {
     bounds: {
       player: unsafeBounds([0.5, 0.5]),
@@ -48,6 +48,7 @@ export const defaultDataConfig: DataConfig = {
       carpenter: unsafeBounds([3, 3]),
       loom: unsafeBounds([3, 3]),
       machinist: unsafeBounds([3, 3]),
+      farm: unsafeBounds([3, 3]),
     },
   },
   tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },
@@ -110,6 +111,8 @@ export const defaultDataConfig: DataConfig = {
         duration: 5,
         recipes: ["make_conveyor", "make_input_port", "make_output_port"],
       },
+      // It makes no recipe. Its duration is what tending one plot takes.
+      farm: { duration: 2, recipes: [] },
     },
     construction: {
       carpenter: {
@@ -140,6 +143,15 @@ export const defaultDataConfig: DataConfig = {
         ],
         rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
       },
+      farm: {
+        duration: 20,
+        inputs: [
+          { type: "split_logs", count: 6 },
+          { type: "rock", count: 4 },
+          { type: "twine", count: 4 },
+        ],
+        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+      },
     },
   }),
   structures: {
@@ -148,6 +160,16 @@ export const defaultDataConfig: DataConfig = {
       tree: unsafeBounds([0.5, 0.5]),
       mushroom: unsafeBounds([0.25, 0.25]),
       fern: unsafeBounds([0.5, 0.5]),
+    },
+  },
+  farming: {
+    reach: 2,
+    crops: {
+      // A farmed tree stays small enough not to hide its farm.
+      tree: { duration: 60, sproutSize: 0.2, grownSize: 0.5 },
+      cactus: { duration: 45, sproutSize: 0.3, grownSize: 1 },
+      mushroom: { duration: 30, sproutSize: 0.3, grownSize: 1 },
+      fern: { duration: 30, sproutSize: 0.3, grownSize: 1 },
     },
   },
   placing: {
@@ -246,6 +268,7 @@ export const defaultDataConfig: DataConfig = {
       carpenter: "Carpenter",
       loom: "Loom",
       machinist: "Machinist",
+      farm: "Farm",
       site: "Site",
     },
     ports: {

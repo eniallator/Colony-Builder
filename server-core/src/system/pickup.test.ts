@@ -211,7 +211,7 @@ describe("pickupSystem", () => {
     world.entities.add(player, "inventory", {
       items: {},
       types: [itemType],
-      max: new Map([[itemType, 1]]),
+      limits: { type: "perItem", maxPerItem: new Map([[itemType, 1]]) },
     });
     const item = spawnPickup(world, itemOf(3));
 
@@ -251,24 +251,28 @@ describe("pickupSystem", () => {
       expect(world.entities.optGet(item, "position")).toBeDefined();
     });
 
-    it.each(["input", "output"] as const)(
-      "leaves what lies at a building's %s port",
-      kind => {
-        vi.mocked(portsAt).mockReturnValue([
-          {
-            id: unsafeEntityId(0),
-            port: { kind, side: "left", inside: here },
-          },
-        ]);
-        const world = new World();
-        const player = spawnPlayer(world);
-        const item = spawnPickup(world, itemOf(1));
+    const atPort = (kind: "input" | "output") => {
+      vi.mocked(portsAt).mockReturnValue([
+        { id: unsafeEntityId(0), port: { kind, side: "left", inside: here } },
+      ]);
+      const world = new World();
+      const player = spawnPlayer(world);
+      const item = spawnPickup(world, itemOf(1));
+      runPickup(world);
+      return { world, player, item };
+    };
 
-        runPickup(world);
+    it("leaves what lies at a building's input port", () => {
+      const { world, player, item } = atPort("input");
 
-        expect(heldBy(world, player)).toBeUndefined();
-        expect(world.entities.optGet(item, "position")).toBeDefined();
-      }
-    );
+      expect(heldBy(world, player)).toBeUndefined();
+      expect(world.entities.optGet(item, "position")).toBeDefined();
+    });
+
+    it("takes what lies at an output port with no belt", () => {
+      const { world, player } = atPort("output");
+
+      expect(heldBy(world, player)).toEqual(contentsOf(1));
+    });
   });
 });

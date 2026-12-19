@@ -41,12 +41,18 @@ describe("encItem", () => {
 });
 
 describe("encInventory", () => {
-  it("round-trips", () => {
+  it.each([
+    {
+      type: "perItem",
+      maxPerItem: new Map([[typeA, 3]]),
+      showEmpty: true,
+    },
+    { type: "total", total: 3 },
+  ] as const)("round-trips with $type limits", limits => {
     const inventory: Inventory = {
       items: { [typeA]: { count: 1 }, [typeB]: { count: 2 } },
       types: [typeA, typeB],
-      max: new Map([[typeA, 3]]),
-      showEmpty: true,
+      limits,
     };
 
     expect(encInventory.decode(encInventory.encode(inventory))).toEqual(

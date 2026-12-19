@@ -41,6 +41,33 @@ const { drops, tasks } = getDataConfig();
 const target: Pos = [5.5, 5.5];
 const far: Pos = [0, 0];
 
+describe("gathering a sown plant", () => {
+  it("is over at once, leaving it, while it is still growing", () => {
+    const world = new World();
+    const now = 1;
+    world.structures.addStructureAt(target, {
+      type: "tree",
+      data: { growthEndsAt: now + 1 },
+    });
+    const [regionId, subTileId] = worldPosToRegionIds(target);
+    const gatherer = world.entities.spawn({ position: target });
+    const task: GatherStructure = {
+      type: "gatherStructure",
+      regionId,
+      subTileId,
+    };
+
+    const result = gatherStructureRunner.run(
+      taskContext(world, gatherer, task, now)
+    );
+
+    expect(result).toEqual({ done: true });
+    expect(
+      world.structures.optGetStructure(regionId, subTileId)
+    ).not.toBeNull();
+  });
+});
+
 // What is gathered from, and what each gives.
 const [dropTile, tileDrop] =
   [...drops.tiles][0] ?? raise(new Error("No tile drops anything"));
@@ -713,7 +740,7 @@ describe("gatherEntityRunner.run", () => {
     const { world, gatherer, gathered, task } = pair(target);
     const recipe = findRecipeId();
     world.entities.add(gathered, "process", {
-      type: "active",
+      type: "crafting",
       recipe,
       progress: 0.5,
     });
