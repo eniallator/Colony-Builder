@@ -404,7 +404,7 @@ const stoneCarpenter = (s: Pixels): void => {
   saw(s, [9, 35]);
   block(s, [26, 37], [12, 4], SAWN);
   plankStack(s, [SAWN, SAWN, SAWN]);
-  bay(s, WOOD, rockDark);
+  bay(s, GREY, rockDark);
 };
 
 // A cog.
@@ -546,7 +546,7 @@ const stoneMachinist = (s: Pixels): void => {
   stamp(s, [30, 34], GEAR, METAL);
   block(s, [5, 17], [7, 16], WOOD);
   block(s, [36, 17], [7, 16], WOOD);
-  bay(s, WOOD, rockDark);
+  bay(s, GREY, rockDark);
 };
 
 // A lathe, with a chuck on the headstock and a carriage on the bed, and a belt

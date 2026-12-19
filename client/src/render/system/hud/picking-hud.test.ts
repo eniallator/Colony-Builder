@@ -29,14 +29,16 @@ import type { PickedTask, Picking } from "../../../input/picking.ts";
 import type { ClientSystemContext } from "../../../system.ts";
 import type { Dialog } from "../../../ui/dialog/dialog.ts";
 import { createStateful } from "../../../ui/types.ts";
-import { getAtlas } from "../../atlas.ts";
+import { getAtlas, type Atlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
 import { portSpriteNames } from "../../sprites/port-sprites.ts";
+import { refusedAtlas } from "../../sprites/refused-atlas.ts";
 import { conveyorSpriteNames } from "../../sprites/structure-sprites.ts";
 import {
   FADE_SEC,
   previewSpritesOf,
   REFUSED_ALPHA,
+  REFUSED_LIGHTEST,
   renderPickingHud,
 } from "./picking-hud.ts";
 import { addTestDialog } from "#test/dialog";
@@ -50,6 +52,10 @@ import {
 } from "#test/render";
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
+// Turning the art red is not under test here, only that it is asked for.
+vi.mock("../../sprites/refused-atlas.ts", () => ({
+  refusedAtlas: vi.fn((atlas: Atlas) => atlas),
+}));
 
 const { placeables } = defaultDataConfig.placing;
 
@@ -211,18 +217,54 @@ describe("renderPickingHud", () => {
     expect(most).toBeGreaterThan(middle ?? 1);
     expect(least).toBeLessThan(middle ?? 0);
     expect(most).toBeLessThan(1);
-    expect(least).toBeGreaterThan(REFUSED_ALPHA);
+    expect(least).toBeGreaterThan(0);
     expect(ctx.globalAlpha).toBe(1);
   });
 
-  it("keeps the preview faint where the item is refused", () => {
-    const { run, alphas } = setup();
+  it("lays red over a refused preview, stronger and then lighter", () => {
+    const { args, run, alphas } = setup();
+    const allow = refuseEverywhere();
+
+    for (const quarter of [1, 3]) {
+      args.time.now = (quarter * FADE_SEC) / 4;
+      run();
+    }
+    allow();
+
+    expect(refusedAtlas).toHaveBeenCalled();
+    // Each time: the preview, steady, then the red over it.
+    const [under, strongest, stillUnder, lightest] = alphas;
+    expect([under, stillUnder]).toEqual([REFUSED_ALPHA, REFUSED_ALPHA]);
+    expect(strongest).toBeCloseTo(REFUSED_ALPHA);
+    expect(lightest).toBeCloseTo(REFUSED_ALPHA * REFUSED_LIGHTEST);
+  });
+
+  it("holds a refused preview by the pointer, not lined up with any tile", () => {
+    const { args, run, context } = setup();
+    args.pointerDetails.setValue({
+      target: null,
+      worldPos: [0.3, 0.2],
+      clicked: false,
+    });
     const allow = refuseEverywhere();
 
     run();
     allow();
 
-    expect(alphas).toEqual([REFUSED_ALPHA]);
+    const [, , , , , x, y] = context.drawImage.mock.calls[0] ?? [];
+    expect([x, y]).toEqual([
+      Math.round(CANVAS_SIZE[0] / 2 + 0.3 * TILE_SIZE - TILE_SIZE / 2),
+      Math.round(CANVAS_SIZE[1] / 2 + 0.2 * TILE_SIZE - TILE_SIZE),
+    ]);
+  });
+
+  it("leaves a preview which is allowed its own colours", () => {
+    vi.mocked(refusedAtlas).mockClear();
+    const { run } = setup();
+
+    run();
+
+    expect(refusedAtlas).not.toHaveBeenCalled();
   });
 
   it("previews nothing for a task which places nothing", () => {
@@ -373,6 +415,24 @@ describe("renderPickingHud", () => {
       ]);
     });
 
+    it("holds it by the pointer where it can't go", () => {
+      const { args, run, context } = holding(pileCost);
+      // Ground which isn't loaded, so nothing can go on it.
+      args.pointerDetails.setValue({
+        target: null,
+        worldPos: [1000.25, 1000.5],
+        clicked: false,
+      });
+
+      run();
+
+      const [, , , , , x, y] = context.drawImage.mock.calls[0] ?? [];
+      expect([x, y]).toEqual([
+        CANVAS_SIZE[0] / 2 + (1000.25 - 0.5) * TILE_SIZE,
+        CANVAS_SIZE[1] / 2 + (1000.5 - 0.5) * TILE_SIZE,
+      ]);
+    });
+
     it("previews the smaller square it draws as, zoomed out", () => {
       const { run, context } = holding(pileCost, 2);
 
@@ -419,22 +479,26 @@ describe("renderPickingHud", () => {
       picking.args.world.entities.add(picking.playerId, "inventory", {
         items: needed,
       });
+      // Ground which can take it, all round the pointer.
+      const ground =
+        tiles.find(tile => tile !== "water") ??
+        raise(new Error("Every tile is water"));
+      for (const region of [-1, 0].flatMap(x =>
+        [-1, 0].map(y => unsafeRegionPos([x, y]))
+      )) {
+        picking.args.world.terrain.add(
+          regionPosToId(region),
+          Array.from(
+            { length: defaultDataConfig.world.regionSideLength ** 2 },
+            () => tileToId(ground)
+          )
+        );
+      }
       return picking;
     };
 
     it("orders the building on the target clicked, then stops", () => {
       const { args, run, playerId, send } = placingIt();
-      // Ground which can take it, under the pointer.
-      const ground =
-        tiles.find(tile => tile !== "water") ??
-        raise(new Error("Every tile is water"));
-      args.world.terrain.add(
-        regionPosToId(unsafeRegionPos([0, 0])),
-        Array.from(
-          { length: defaultDataConfig.world.regionSideLength ** 2 },
-          () => tileToId(ground)
-        )
-      );
       // Well inside the region, as a building covers tiles round the pointer.
       const inside: Pos = [8, 8];
       args.pointerDetails.setValue({
@@ -480,6 +544,25 @@ describe("renderPickingHud", () => {
         CANVAS_SIZE[1] / 2 + top * TILE_SIZE,
         bounds[0] * TILE_SIZE,
         bounds[1] * TILE_SIZE,
+      ]);
+    });
+
+    it("holds it centred on the pointer where it can't go", () => {
+      const { args, run, context } = placingIt();
+      // Ground which isn't loaded, so nothing can go on it.
+      args.pointerDetails.setValue({
+        target: null,
+        worldPos: [1000.25, 1000.5],
+        clicked: false,
+      });
+
+      run();
+
+      const [across, down] = defaultDataConfig.entities.bounds[building];
+      const [, , , , , x, y] = context.drawImage.mock.calls[0] ?? [];
+      expect([x, y]).toEqual([
+        CANVAS_SIZE[0] / 2 + (1000.25 - across / 2) * TILE_SIZE,
+        CANVAS_SIZE[1] / 2 + (1000.5 - down / 2) * TILE_SIZE,
       ]);
     });
 
@@ -563,7 +646,7 @@ describe("renderPickingHud", () => {
         CANVAS_SIZE[1] / 2 + bottom * TILE_SIZE - TILE_SIZE,
         TILE_SIZE,
       ]);
-      expect(alphas[0]).toBeGreaterThan(REFUSED_ALPHA);
+      expect(alphas[0]).not.toBe(REFUSED_ALPHA);
     });
 
     it("previews it faintly by the pointer where no building will take it", () => {
@@ -571,13 +654,14 @@ describe("renderPickingHud", () => {
 
       run();
 
+      // Centred on the pointer, which is in the middle of the canvas.
       const [, , , , , x, y, width] = context.drawImage.mock.calls[0] ?? [];
       expect([x, y, width]).toEqual([
-        CANVAS_SIZE[0] / 2 + 0.5 * TILE_SIZE - TILE_SIZE / 2,
-        CANVAS_SIZE[1] / 2 + TILE_SIZE - TILE_SIZE,
+        CANVAS_SIZE[0] / 2 - TILE_SIZE / 2,
+        CANVAS_SIZE[1] / 2 + 0.5 * TILE_SIZE - TILE_SIZE,
         TILE_SIZE,
       ]);
-      expect(alphas).toEqual([REFUSED_ALPHA]);
+      expect(alphas[0]).toBe(REFUSED_ALPHA);
     });
 
     it("orders the port on the spot clicked, then stops", () => {

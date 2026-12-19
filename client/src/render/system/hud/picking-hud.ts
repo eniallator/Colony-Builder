@@ -1,7 +1,7 @@
 import {
   canAfford,
   conveyorHead,
-  conveyorLegsBetween,
+  getDataConfig,
   placedAt,
   placementAt,
   portAtSpot,
@@ -26,8 +26,10 @@ import { setText } from "../../../ui/widgets/rows.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
-import { portSpriteOf } from "../../sprites/port-sprites.ts";
+import { portSpriteName, portSpriteOf } from "../../sprites/port-sprites.ts";
+import { refusedAtlas } from "../../sprites/refused-atlas.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
+import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
 import {
   paintConveyor,
   paintSprite,
@@ -40,7 +42,10 @@ import { bendOf } from "../world/conveyor-bend.ts";
 export const FADE_SEC = 1.2;
 
 // How see-through the preview is where the item can't go.
-export const REFUSED_ALPHA = 0.2;
+export const REFUSED_ALPHA = 0.8;
+
+// How much of the red shows at its lightest, as it pulses up to all of it.
+export const REFUSED_LIGHTEST = 0.4;
 
 // The sprites which preview something of this kind: its shadow, then itself.
 export const previewSpritesOf = (
@@ -56,6 +61,31 @@ export const previewSpritesOf = (
     default:
       return checkExhausted(kind);
   }
+};
+
+/**
+ * The sprite which shows something of `kind` held at `point`, not lined up with
+ * anything: its name, where it stands, and how many tiles wide each tile of its
+ * art is drawn.
+ */
+const heldSprite = (
+  kind: PlacedKind,
+  point: Pos,
+  textured: boolean
+): [name: string, foot: Pos, size: number] => {
+  // What takes a tile is centred on the point.
+  const under = vector.add(point, [0, 0.5]);
+  if (kind.domain === "structure")
+    return [conveyorSpriteName("right"), under, 1];
+  if (kind.domain === "port")
+    return [portSpriteName(kind.type, "right"), under, 1];
+
+  const { type } = kind;
+  if (type === "robot") return [previewSpritesOf(kind)[1], point, 1];
+
+  const [, height] = getDataConfig().entities.bounds[type];
+  const { foot, tiles } = stanceOf(type, point, height, textured);
+  return [type === "pile" ? PILE_SPRITE : type, foot, tiles];
 };
 
 export const hidePickingHud = (): void => {
@@ -178,12 +208,27 @@ export const renderPickingHud = (
   };
   const wave = Math.sin((2 * Math.PI * time.now) / FADE_SEC);
 
-  // Where it can't go, or can't be paid for, it is shown refused.
+  // Where it can't go, or can't be paid for, it is shown red, held by the
+  // pointer rather than lined up with anything.
   ctx.globalAlpha = allowed ? 0.55 + 0.25 * wave : REFUSED_ALPHA;
-  if (kind.domain === "structure") {
+  if (!allowed || placement == null) {
+    const [name, foot, size] = heldSprite(kind, worldPos, painter.textured);
+    const at = footOf(foot);
+    paintSprite(painter, name, at, size * pxPerTile);
+    // The red is laid over it, growing stronger and lighter again.
+    ctx.globalAlpha =
+      REFUSED_ALPHA *
+      (REFUSED_LIGHTEST + ((1 - REFUSED_LIGHTEST) * (1 + wave)) / 2);
+    paintSprite(
+      { ...painter, atlas: refusedAtlas(atlas) },
+      name,
+      at,
+      size * pxPerTile
+    );
+  } else if ("legs" in placement) {
     // The run laid so far, bending where it turns.
     const origin = screenOrigin(canvas, camera);
-    const legs = conveyorLegsBetween(spot.target, spot.end ?? spot.target);
+    const { legs } = placement;
     for (const [idx, leg] of legs.entries()) {
       const feeder = legs[idx - 1]?.facing;
       for (const belt of leg.belts) {
@@ -199,32 +244,25 @@ export const renderPickingHud = (
         );
       }
     }
-  } else if (kind.domain === "port") {
-    // On the building's edge, or by the pointer where none will take it.
-    const port =
-      placement != null && "spot" in placement
-        ? portAtSpot(
-            world.entities.get(placement.building, "position"),
-            world.entities.get(placement.building, "bounds"),
-            placement.spot,
-            kind.type
-          )
-        : {
-            kind: kind.type,
-            side: "right" as const,
-            inside: pipe(worldPos, vector.floor, vector.add(0.5)),
-          };
+  } else if ("spot" in placement) {
+    // On the building's edge.
+    const port = portAtSpot(
+      world.entities.get(placement.building, "position"),
+      world.entities.get(placement.building, "bounds"),
+      placement.spot,
+      placement.kind.type
+    );
     paintSprite(
       painter,
       portSpriteOf(port),
       footOf(vector.add(port.inside, [0, 0.5])),
       pxPerTile
     );
-  } else if (kind.type !== "robot") {
+  } else if (placement.kind.type !== "robot") {
     // A pile or building covers whole tiles under the pointer, casting no
     // shadow.
-    const { type } = kind;
-    const { position, bounds } = placedAt(kind, worldPos);
+    const { type } = placement.kind;
+    const { position, bounds } = placedAt(placement.kind, worldPos);
     const { foot, tiles } = stanceOf(
       type,
       position,
@@ -240,7 +278,7 @@ export const renderPickingHud = (
   } else {
     paintWithShadow(
       painter,
-      ...previewSpritesOf(kind),
+      ...previewSpritesOf(placement.kind),
       footOf(worldPos),
       pxPerTile
     );
