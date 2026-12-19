@@ -15,7 +15,6 @@ export const PALETTE = {
   sand: ["#b39656", "#cdb374", "#e0cc92", "#efe1b0"],
   stone: ["#4f5560", "#6b727c", "#868d96", "#a6adb4"],
   marsh: ["#44391f", "#63532d", "#7b6a3e", "#a0905c"],
-  puddle: ["#2d4338", "#3d5a4b", "#6f8f7c"],
   moss: ["#08241b", "#103a2c", "#1b543d", "#317a54"],
   water: ["#2a4f8a", "#3a68a8", "#4d82bf", "#9cc8e6"],
   // Broad patches that break up a terrain's base: [darker, lighter], each only
@@ -65,8 +64,8 @@ export const PALETTE = {
   fern: ["#173f1a", "#3d8030", "#68ae42", "#a9da66"],
   // Cooler and bluer than grass, so cacti read as desert plants on sand.
   cactus: ["#2f5f45", "#437c52", "#5f9c62", "#8fc281"],
-  // Rose caps on pale stalks: warm against the cool marsh pools and lighter
-  // than its ground, and clear of the robot orange and the red LED.
+  // Rose caps on pale stalks: lighter than the marsh's ground, and clear of the
+  // robot orange and the red LED.
   mushroom: {
     cap: ["#9a4a66", "#d4728a", "#f2a0a8", "#ffd0c8"],
     stalk: ["#9c8672", "#c9b497", "#ebdcc0"],

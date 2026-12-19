@@ -174,44 +174,35 @@ const STONE_LAYOUTS: readonly Layout[] = [
   ],
 ];
 
-// Marsh: murky patches, with an occasional pool or clump of reeds.
-const PUDDLE = [
-  "...aaaa...",
-  ".appaaaaa.",
-  "aaaaaaaaaa",
-  ".aaaaaaaa.",
-  "..bbbbbb..",
-];
-const REED = ["l...l", "l.l.l", ".lll.", "..d.."];
+// Marsh: murky patches, with an occasional tussock or wet hollow, both in tones
+// near the ground's so they stay quiet.
+const TUSSOCK = ["..h.h..", ".hlhlhlh", "llllllll", ".dlddld.", "..qqqq.."];
+const CLUMP = [".h.h.", "hlhlh", "dllld", ".qqq."];
+const HOLLOW = ["..qqqq..", ".qqqqqq.", "..rrrr.."];
+// Mostly bare, so what stands on it doesn't crowd the ground.
 const MARSH_LAYOUTS: readonly Layout[] = [
   [
-    [PUDDLE, [2, 3]],
-    [SMALL, [7, 11]],
+    [TUSSOCK, [2, 3]],
+    [SMALL, [7, 10]],
   ],
   [
-    [BROAD, [2, 9]],
-    [SMALL_LIGHT, [7, 2]],
+    [HOLLOW, [6, 11]],
+    [CLUMP, [3, 8]],
   ],
-  [
-    [REED, [9, 3]],
-    [SMALL, [2, 9]],
-  ],
+  [[BROAD, [2, 9]]],
   [[BROAD, [1, 2]]],
   [
-    [SMALL_LIGHT, [1, 2]],
-    [PUDDLE, [5, 9]],
-  ],
-  [
-    [REED, [3, 9]],
-    [SMALL, [7, 2]],
+    [SMALL, [8, 9]],
+    [SMALL_LIGHT, [2, 4]],
   ],
   [
     [BROAD_LIGHT, [3, 8]],
     [SMALL, [1, 1]],
   ],
+  [[SMALL, [2, 3]]],
   [
-    [SMALL, [8, 9]],
-    [SMALL_LIGHT, [2, 4]],
+    [SMALL_LIGHT, [8, 2]],
+    [SMALL, [1, 9]],
   ],
 ];
 
@@ -356,12 +347,12 @@ export const terrain = [
     STONE_LAYOUTS,
     patches(PALETTE.patch.stone)
   ),
-  scattered("marsh", PALETTE.marsh, MARSH_LAYOUTS, {
-    ...patches(PALETTE.patch.marsh),
-    p: PALETTE.puddle[2],
-    a: PALETTE.puddle[1],
-    b: PALETTE.puddle[0],
-  }),
+  scattered(
+    "marsh",
+    PALETTE.marsh,
+    MARSH_LAYOUTS,
+    patches(PALETTE.patch.marsh)
+  ),
   scattered("moss", PALETTE.moss, MOSS_LAYOUTS, patches(PALETTE.patch.moss)),
   deposit("iron_deposit", { ore: PALETTE.ore, stain: PALETTE.rust }),
   deposit("copper_deposit", { ore: PALETTE.copper, stain: PALETTE.verdigris }),

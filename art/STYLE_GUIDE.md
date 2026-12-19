@@ -62,7 +62,6 @@ Ramps run **dark → light** (index 0 → 3).
 | marsh     | `#44391f` `#63532d` `#7b6a3e` `#a0905c`               | Marsh                      |
 | moss      | `#08241b` `#103a2c` `#1b543d` `#317a54`               | Moss                       |
 | water     | `#2a4f8a` `#3a68a8` `#4d82bf` `#9cc8e6`               | Water, wave highlights     |
-| puddle    | `#2d4338` `#3d5a4b` `#6f8f7c`                         | Marsh pools                |
 | patch     | a darker and a lighter tone close to each base        | All terrain                |
 | ore       | `#6c7f93` `#9fb4c8` `#cbd9e5` (+ deep `#46556a`)      | Iron: deposits and items   |
 | rust      | `#a8654a` (+ dark stain `#6e3f2e`)                    | Staining on iron           |
@@ -188,7 +187,7 @@ A tile is built in three layers, in this order:
 | Grass    | Tufts, sprigs, a rare flower       |
 | Sand     | Wind ripples, a rare shell         |
 | Stone    | Boulders, pebbles, cracks          |
-| Marsh    | Pools, reeds                       |
+| Marsh    | Faint tussocks and wet hollows     |
 | Moss     | Fronds, leaves                     |
 | Water    | One wave and its glint, drifting   |
 | Deposits | Rocks carrying the ore (see below) |

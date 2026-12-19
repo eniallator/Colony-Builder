@@ -28,7 +28,7 @@ export const defaultDataConfig: DataConfig = {
     loadedSideLength: 16,
     unloadedSideLength: 20,
   },
-  camera: { initialZoom: 6, minZoom: 1, maxZoom: 6 },
+  camera: { initialZoom: 6, minZoom: 2, maxZoom: 6 },
   player: { speed: 7 },
   robot: { speed: 5 },
   conveyor: {
