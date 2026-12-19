@@ -23,8 +23,9 @@ import type { TaskRunner } from "../types.ts";
 
 export const workProcessRunner: TaskRunner<WorkProcess> = {
   // Robots can't work a pile. What is to be done to the process may be what
-  // makes it workable.
-  validate: ({ world, id, task }) =>
+  // makes it workable. Ending the work is never repeated.
+  validate: ({ world, id, task, repeat }) =>
+    !(repeat && task.action?.type === "end") &&
     (task.action != null || isWorkable(world, task.processor)) &&
     canWork(world, id, task.processor),
 
@@ -37,6 +38,8 @@ export const workProcessRunner: TaskRunner<WorkProcess> = {
       if (position == null) return { done: true };
       if (!approach(world, entity, position)) return { done: false };
       handleProcessAction(world, processor, action, time.now);
+      // Ending it leaves the worker with nothing to carry on with.
+      if (action.type === "end") return { done: true };
       delete task.action;
       // Marks the task list as changed, as the action is spent.
       world.entities.add(

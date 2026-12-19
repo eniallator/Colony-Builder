@@ -108,7 +108,7 @@ describe("workProcessRunner.validate", () => {
   // An id no entity in these worlds is given.
   const nobody = unsafeEntityId(1000);
 
-  const validate = (action?: ProcessAction) =>
+  const validate = (action?: ProcessAction, repeat = false) =>
     workProcessRunner.validate({
       world: new World(),
       id: nobody,
@@ -117,8 +117,13 @@ describe("workProcessRunner.validate", () => {
         processor: nobody,
         ...(action != null && { action }),
       },
-      repeat: false,
+      repeat,
     });
+
+  it("repeats plain work, but never the ending of it", () => {
+    expect(validate(undefined, true)).toBe(true);
+    expect(validate({ type: "end" }, true)).toBe(false);
+  });
 
   it("is allowed for a processor which the entity can work", () => {
     expect(validate()).toBe(true);
@@ -346,7 +351,7 @@ describe("workProcessRunner.run", () => {
   });
 
   describe("with an action", () => {
-    const action: ProcessAction = { type: "end" };
+    const action: ProcessAction = { type: "choose", recipe };
 
     const acting = (from?: Pos) => {
       const scenery = scene(IDLE_PROCESS, from == null ? {} : { from });
@@ -374,6 +379,36 @@ describe("workProcessRunner.run", () => {
       // The action is spent, and the list marked changed for it.
       expect(task.action).toBeUndefined();
       expect(world.entities.flushDirtyEntities()).toContain(worker);
+    });
+
+    it("does none of the work under way once it has ended it", () => {
+      const { processor, run } = scene(active);
+
+      const task: WorkProcess = {
+        type: "workProcess",
+        processor,
+        action: { type: "end" },
+      };
+
+      const result = run(task);
+
+      expect(result).toEqual({ done: true });
+      expect(pacedBy).not.toHaveBeenCalled();
+      // Kept, so that it isn't looped.
+      expect(task.action).toBeDefined();
+    });
+
+    it("carries on to the work after any other action", () => {
+      const { processor, run } = scene(active);
+
+      const result = run({
+        type: "workProcess",
+        processor,
+        action: { type: "dismantle" },
+      });
+
+      expect(result).toEqual({ done: false });
+      expect(pacedBy).toHaveBeenCalledOnce();
     });
 
     it("leaves the process as it is while the worker is on its way", () => {

@@ -17,6 +17,7 @@ import {
   type Pos,
   type StructureData,
 } from "@colony-builder/shared";
+import { taskListOf } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
@@ -436,31 +437,34 @@ describe("renderHUD", () => {
           ?.click();
       };
 
-      it("offers to carry on dismantling instead of working, and to cancel", () => {
+      it("offers to work it or to cancel, not to dismantle it", () => {
         spawnDismantling();
 
-        expect(labels()).toEqual(["Dismantle", "Cancel dismantle"]);
+        expect(labels()).toEqual(["Work", "Cancel"]);
       });
 
-      it("has the player carry on dismantling by working it", () => {
+      it("has the player end the dismantle, then work it, on Work", () => {
         const id = spawnDismantling();
 
-        choose("Dismantle");
+        choose("Work");
 
         expect(send).toHaveBeenCalledExactlyOnceWith({
           type: "taskAction",
           id: playerId,
           action: {
             type: "add",
-            tasks: [{ type: "workProcess", processor: id }],
+            tasks: [
+              { type: "workProcess", processor: id, action: { type: "end" } },
+              { type: "workProcess", processor: id },
+            ],
           },
         });
       });
 
-      it("has the player end the dismantle, once there, on Cancel dismantle", () => {
+      it("has the player only end the dismantle, once there, on Cancel", () => {
         const id = spawnDismantling();
 
-        choose("Cancel dismantle");
+        choose("Cancel");
 
         expect(send).toHaveBeenCalledExactlyOnceWith({
           type: "taskAction",
@@ -471,6 +475,69 @@ describe("renderHUD", () => {
               { type: "workProcess", processor: id, action: { type: "end" } },
             ],
           },
+        });
+      });
+    });
+
+    describe("being worked by the player", () => {
+      // The player, with an order to work `processor`.
+      const spawnWorking = (processor: EntityId) =>
+        world.entities.spawn({
+          taskList: taskListOf([{ type: "workProcess", processor }], "loop"),
+        });
+
+      it("offers to cancel instead of working", () => {
+        const id = spawnSite();
+        const worker = spawnWorking(id);
+
+        pointerDetails.setValue({
+          target: { domain: "entity", type: "site", id },
+          worldPos: targetPos,
+          clicked: true,
+        });
+        run({ playerId: worker });
+
+        expect(labels()).toEqual(["Cancel", "Dismantle"]);
+      });
+
+      it.each([
+        ["there is no player", () => undefined],
+        [
+          "the player is working something else",
+          () => spawnWorking(unsafeEntityId(1000)),
+        ],
+      ])("offers no Cancel when %s", (_, worker) => {
+        const id = spawnSite();
+        pointerDetails.setValue({
+          target: { domain: "entity", type: "site", id },
+          worldPos: targetPos,
+          clicked: true,
+        });
+
+        run({ playerId: worker() });
+
+        expect(labels()).toEqual(["Dismantle"]);
+      });
+
+      it("has the player only drop the work on Cancel", () => {
+        const id = spawnSite();
+        const worker = spawnWorking(id);
+        pointerDetails.setValue({
+          target: { domain: "entity", type: "site", id },
+          worldPos: targetPos,
+          clicked: true,
+        });
+        run({ playerId: worker });
+
+        buttons()
+          .find(button => button.textContent === "Cancel")
+          ?.click();
+
+        const taskList = world.entities.get(worker, "taskList");
+        expect(send).toHaveBeenCalledExactlyOnceWith({
+          type: "taskAction",
+          id: worker,
+          action: { type: "remove", ids: [...taskList.tasks.keys()] },
         });
       });
     });

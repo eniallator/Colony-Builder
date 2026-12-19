@@ -6,7 +6,7 @@ import {
   type Task,
   type World,
 } from "@colony-builder/shared";
-import { checkExhausted } from "niall-utils/core";
+import { checkExhausted, type NonEmptyArray } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { addListener, toElement } from "niall-utils/ui";
@@ -22,8 +22,7 @@ import {
 } from "../../../input/clickable.ts";
 import { gatherableAt } from "../../../input/picking.ts";
 import type { ClientSystem, ClientSystemContext } from "../../../system.ts";
-import { openDialog, type Dialog } from "../../../ui/dialog/dialog.ts";
-import type { Stateful } from "../../../ui/types.ts";
+import { openDialog } from "../../../ui/dialog/dialog.ts";
 import { paintUiTextures } from "../../../ui/ui-textures.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, toCanvasCoords, type Camera } from "../../camera.ts";
@@ -163,9 +162,8 @@ const popoverPosOf = (foot: Pos, size: Pos, canvas: HTMLCanvasElement): Pos => {
 
 const entityRunFor = (
   target: Extract<ClickableTarget, { domain: "entity" }>,
-  world: World,
-  order: (task: Task) => void,
-  dialog: Stateful<Dialog | null>
+  { world, dialog, playerId, send }: ClientSystemContext,
+  order: (...tasks: NonEmptyArray<Task>) => void
 ) => {
   const { type, id } = target;
   // Players and items have nothing to click for.
@@ -180,22 +178,49 @@ const entityRunFor = (
       },
     });
   }
-  const dismantling =
-    world.entities.optGet(id, "process")?.type === "dismantling";
-  if (isWorkable(world, id)) {
-    // Working what is being taken apart is the dismantling.
+  const work: Task = { type: "workProcess", processor: id };
+  const tasks =
+    playerId != null
+      ? world.entities.optGet(playerId, "taskList")?.tasks
+      : undefined;
+  // The player's own orders to work it.
+  const [working, ...alsoWorking] = [...(tasks ?? [])].flatMap(
+    ([taskId, task]) =>
+      task.type === "workProcess" && task.processor === id ? [taskId] : []
+  );
+  // Either choice for what is being taken apart calls that off.
+  if (world.entities.optGet(id, "process")?.type === "dismantling") {
+    const callOff: Task = { ...work, action: { type: "end" } };
+    options.push(
+      {
+        label: "Work",
+        value: () => {
+          order(callOff, work);
+        },
+      },
+      {
+        label: "Cancel",
+        value: () => {
+          order(callOff);
+        },
+      }
+    );
+  } else if (playerId != null && working != null) {
     options.push({
-      label: dismantling ? "Dismantle" : "Work",
+      label: "Cancel",
       value: () => {
-        order({ type: "workProcess", processor: target.id });
+        send({
+          type: "taskAction",
+          id: playerId,
+          action: { type: "remove", ids: [working, ...alsoWorking] },
+        });
       },
     });
-  }
-  if (dismantling) {
+  } else if (isWorkable(world, id)) {
     options.push({
-      label: "Cancel dismantle",
+      label: "Work",
       value: () => {
-        order({ type: "workProcess", processor: id, action: { type: "end" } });
+        order(work);
       },
     });
   }
@@ -235,14 +260,13 @@ const entityRunFor = (
 // What a click does: offers options, acts straight away, or nothing.
 const runFor = (
   details: PointerDetails,
-  world: World,
-  order: (task: Task) => void,
-  dialog: Stateful<Dialog | null>
+  context: ClientSystemContext,
+  order: (...tasks: NonEmptyArray<Task>) => void
 ): AnyClickableSelect | ClickableCallback | null => {
   if (details.target?.domain === "entity") {
-    return entityRunFor(details.target, world, order, dialog);
+    return entityRunFor(details.target, context, order);
   }
-  const gatherable = gatherableAt(details, world);
+  const gatherable = gatherableAt(details, context.world);
   return gatherable != null
     ? clickableSelect(
         gatherable.title,
@@ -253,21 +277,14 @@ const runFor = (
 };
 
 // Acts on what was clicked, showing a popover where there are options.
-const renderClickHud = ({
-  canvas,
-  camera,
-  pointerDetails,
-  world,
-  playerId,
-  dialog,
-  send,
-}: ClientSystemContext): void => {
-  const order = (task: Task) => {
+const renderClickHud = (context: ClientSystemContext): void => {
+  const { canvas, camera, pointerDetails, world, playerId, send } = context;
+  const order = (...tasks: NonEmptyArray<Task>) => {
     if (playerId != null) {
       send({
         type: "taskAction",
         id: playerId,
-        action: { type: "add", tasks: [task] },
+        action: { type: "add", tasks },
       });
     }
   };
@@ -276,7 +293,7 @@ const renderClickHud = ({
   const details = pointerDetails.value.clicked
     ? pointerDetails.value
     : shown?.details;
-  const run = details != null ? runFor(details, world, order, dialog) : null;
+  const run = details != null ? runFor(details, context, order) : null;
 
   if (details == null || run == null) {
     dismiss();
