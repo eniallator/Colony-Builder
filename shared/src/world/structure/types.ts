@@ -18,9 +18,9 @@ import type { Bounds } from "../../geometry/bounds/index.ts";
 import { encFacing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { encSubTileId } from "../space/sub-tile.ts";
-import { cropTypes } from "./crops.ts";
+import { plantTypes } from "./plants.ts";
 
-export * from "./crops.ts";
+export * from "./plants.ts";
 
 // Belt lengths count sub-tile steps. A belt is at least one step long, so it
 // is stored as its length minus one.
@@ -47,7 +47,7 @@ export const encPlant = encOptional(
   encObjectOf({ growthEndsAt: encNumber("f64") })
 );
 
-export const structureTypes = tuple(...cropTypes, "conveyor");
+export const structureTypes = tuple(...plantTypes, "conveyor");
 export const encStructureType = encOneOf(structureTypes);
 export type StructureType = EncodableType<typeof encStructureType>;
 

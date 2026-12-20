@@ -1,9 +1,9 @@
 import {
   canWork,
+  encBuildingType,
   getRecipe,
   heldIn,
   holdsMaterials,
-  isBuilding,
   isWorkable,
   progressOf,
   takeFromInventory,
@@ -71,7 +71,7 @@ export const workProcessRunner: TaskRunner<WorkProcess> = {
       return {
         done:
           action != null ||
-          !isBuilding(world.entities.optGet(processor, "type")),
+          !encBuildingType.guard(world.entities.optGet(processor, "type")),
       };
     }
 

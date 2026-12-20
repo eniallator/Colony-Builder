@@ -13,14 +13,16 @@ import {
 import type { Pos } from "../geometry/pos.ts";
 import { takeFromInventory } from "../item/inventory.ts";
 import type { Inventory, Item } from "../item/types.ts";
-import { isBuilding } from "../process/helpers.ts";
 import { portSpotNear } from "../process/ports.ts";
 import { getRecipe } from "../process/recipes.ts";
 import type { BuildingPorts, PortSpot } from "../process/types.ts";
+import { runRoutes } from "./conveyor-route.ts";
+import { encBuildingType } from "./entity/buildings.ts";
 import { createPile } from "./entity/create/pile.ts";
 import { createRobot } from "./entity/create/robot.ts";
 import { createSite } from "./entity/create/site.ts";
 import type { EntityId, EntityType } from "./entity/types.ts";
+import type { StructureRef } from "./game-ref.ts";
 import type { World } from "./index.ts";
 import type { PlacedKind } from "./placed-kind.ts";
 import {
@@ -28,7 +30,9 @@ import {
   conveyorLengthToTiles,
   structureBoundsOf,
   type ConveyorLeg,
+  type RunFacings,
 } from "./structure/helpers.ts";
+import { encPlantType } from "./structure/plants.ts";
 import type { Tile } from "./terrain/types.ts";
 
 type PlacedEntity = Extract<PlacedKind, { domain: "entity" }>;
@@ -138,23 +142,33 @@ export const placedAt = (
   };
 };
 
+const holdsPlant = (
+  world: World,
+  { regionId, subTileId }: StructureRef
+): boolean =>
+  encPlantType.guard(
+    world.structures.optGetStructure(regionId, subTileId)?.type
+  );
+
 /**
  * Whether something of `bounds` at `centre` overlaps no structure or blocking
  * entity, and has every tile under it within every one of `rules`. A tile
- * which isn't loaded is within none.
+ * which isn't loaded is within none. Plants may be overlapped if they are to
+ * be cleared.
  */
 export const isClearAt = (
   world: World,
   centre: Pos,
   bounds: Bounds,
-  rules: readonly PlacementRule[]
+  rules: readonly PlacementRule[],
+  clearsPlants: boolean = false
 ): boolean => {
   const free = world.lookup
     .overlapping(centre, bounds)
-    .every(
-      occupant =>
-        occupant.domain === "entity" &&
-        passable.has(world.entities.get(occupant.id, "type"))
+    .every(occupant =>
+      occupant.domain === "entity"
+        ? passable.has(world.entities.get(occupant.id, "type"))
+        : clearsPlants && holdsPlant(world, occupant)
     );
   const allowed = tilesCovered(centre, bounds).every(spot => {
     const tile = world.terrain.optTileAt(spot);
@@ -167,21 +181,23 @@ export const isClearAt = (
 export type Placement = Pick<PlacingTerms, "needs"> &
   (
     | { kind: PlacedEntity; position: Pos }
-    | { kind: PlacedStructure; legs: ConveyorLeg[] }
+    | { kind: PlacedStructure; legs: ConveyorLeg[]; facings: RunFacings }
     | { kind: PlacedPort; building: EntityId; spot: PortSpot }
   );
 
 /**
  * What placing `kind` would do, if that's allowed. Something placed at a point
  * goes there; a belt runs from the tile at `start` to the tile at `end`, and
- * takes what it needs for every tile of it. A port goes on the edge of the
- * building at `start`, nearest to it.
+ * takes what it needs for every tile of it. It faces as `facings` says, if
+ * that is one of its routes, or else the most natural way. A port goes on the
+ * edge of the building at `start`, nearest to it.
  */
 export const placementAt = (
   world: World,
   kind: PlacedKind,
   start: Pos,
-  end: Pos = start
+  end: Pos = start,
+  facings?: RunFacings
 ): Placement | null => {
   const terms = termsOf(kind);
   if (terms == null) return null;
@@ -192,7 +208,7 @@ export const placementAt = (
       .overlapping(start, TILE_BOUNDS)
       .flatMap(occupant =>
         occupant.domain === "entity" &&
-        isBuilding(world.entities.get(occupant.id, "type"))
+        encBuildingType.guard(world.entities.get(occupant.id, "type"))
           ? [occupant.id]
           : []
       )[0];
@@ -230,18 +246,29 @@ export const placementAt = (
   // Belts are the only structures which are laid.
   if (kind.type !== "conveyor") return null;
 
-  const legs = conveyorLegsBetween(start, end);
+  const routes = runRoutes(world, start, end);
+  const route =
+    facings == null
+      ? routes[0]
+      : routes.find(
+          ({ from, to }) => from === facings.from && to === facings.to
+        );
+  const legs =
+    route != null ? conveyorLegsBetween(start, end, route) : undefined;
+  if (route == null || legs == null) return null;
+
   const belts = legs.flatMap(leg => leg.belts);
   const tiles = belts.reduce(
     (total, { data }) => total + conveyorLengthToTiles(data.length),
     0
   );
   return belts.every(({ worldPos, data }) =>
-    isClearAt(world, worldPos, structureBoundsOf("conveyor", data), rules)
+    isClearAt(world, worldPos, structureBoundsOf("conveyor", data), rules, true)
   )
     ? {
         kind,
         legs,
+        facings: route,
         needs: needs.map(({ type, count }) => ({
           type,
           count: count * tiles,
@@ -278,6 +305,15 @@ export const place = (
   if ("legs" in placement) {
     pay();
     for (const { worldPos, data } of placement.legs.flatMap(leg => leg.belts)) {
+      const bounds = structureBoundsOf("conveyor", data);
+      for (const occupant of world.lookup.overlapping(worldPos, bounds)) {
+        if (occupant.domain === "structure" && holdsPlant(world, occupant)) {
+          world.structures.deleteStructure(
+            occupant.regionId,
+            occupant.subTileId
+          );
+        }
+      }
       world.structures.addStructureAt(worldPos, { type: "conveyor", data });
     }
     return;

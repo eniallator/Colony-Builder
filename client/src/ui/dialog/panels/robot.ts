@@ -1,6 +1,6 @@
 import {
+  encBuildingType,
   getDataConfig,
-  isBuilding,
   placedName,
   regionIdsToWorldPos,
   TASK_MODES,
@@ -110,7 +110,9 @@ export const describeTask = (
       const { kind, target } = task;
       // A building is raised, and the rest are put down.
       return [
-        kind.domain === "entity" && isBuilding(kind.type) ? "Build" : "Place",
+        kind.domain === "entity" && encBuildingType.guard(kind.type)
+          ? "Build"
+          : "Place",
         placed(kind.type, target),
       ];
     }

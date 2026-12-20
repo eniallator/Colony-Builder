@@ -19,6 +19,8 @@ import {
   describePicking,
   pickedTask,
   placingSpot,
+  runFacingsAt,
+  turnedChoice,
   type Picking,
 } from "../../../input/picking.ts";
 import type { ClientSystemContext } from "../../../system.ts";
@@ -151,27 +153,48 @@ export const renderPickingHud = (
     picked.type === "place" && worldPos != null
       ? placingSpot(picked, worldPos, world)
       : undefined;
+
+  // What is being picked, as of any turn made this frame.
+  let current = picked;
+  if (
+    picked.type === "place" &&
+    picked.kind.domain === "structure" &&
+    spot != null &&
+    keyboard.wasPressed("KeyR")
+  ) {
+    current = { ...picked, chosen: turnedChoice(picked, spot, world) };
+    picking.setValue(current);
+  }
+
   const placement =
-    kind != null && spot != null
-      ? placementAt(world, kind, spot.target, spot.end)
+    current.type === "place" && spot != null
+      ? placementAt(
+          world,
+          current.kind,
+          spot.target,
+          spot.end,
+          runFacingsAt(current, spot, world)
+        )
       : null;
   // Anything placed has to be allowed there, and held by the player in full.
   const allowed =
     kind == null ||
     (placement != null &&
       (entityId !== playerId || canAfford(held, placement.needs)));
-  const task = allowed ? pickedTask(picked, pointerDetails.value, world) : null;
+  const task = allowed
+    ? pickedTask(current, pointerDetails.value, world)
+    : null;
 
   // The first click of a run only sets where it starts.
   if (
     clicked &&
     allowed &&
-    picked.type === "place" &&
-    picked.kind.domain === "structure" &&
-    picked.start == null &&
+    current.type === "place" &&
+    current.kind.domain === "structure" &&
+    current.start == null &&
     spot != null
   ) {
-    picking.setValue({ ...picked, start: spot.target });
+    picking.setValue({ ...current, start: spot.target });
     return;
   }
 

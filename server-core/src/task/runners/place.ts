@@ -11,13 +11,13 @@ import type { TaskRunner } from "../types.ts";
 
 export const placeRunner: TaskRunner<Place> = {
   // Placing uses up its spot.
-  validate: ({ world, task, repeat }) =>
-    !repeat && placementAt(world, task.kind, task.target, task.end) != null,
+  validate: ({ world, task: { kind, target, end, facings }, repeat }) =>
+    !repeat && placementAt(world, kind, target, end, facings) != null,
 
   run: ({ entity, task, world }) => {
-    const { kind, target, end } = task;
+    const { kind, target, end, facings } = task;
     const { inventory } = entity;
-    const placement = placementAt(world, kind, target, end);
+    const placement = placementAt(world, kind, target, end, facings);
     // Without what it takes, or with the spot no longer allowing it.
     if (
       inventory == null ||

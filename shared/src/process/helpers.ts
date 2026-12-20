@@ -1,8 +1,7 @@
 import { isOneOf, type TypeFromGuard } from "deep-guards";
 
-import { getDataConfig } from "../config/holder.ts";
-import type { BuildingType } from "../world/entity/buildings.ts";
-import type { EntityId, EntityType } from "../world/entity/types.ts";
+import { encBuildingType } from "../world/entity/buildings.ts";
+import type { EntityId } from "../world/entity/types.ts";
 import type { World } from "../world/index.ts";
 import { getRecipe, type RecipeId } from "./recipes.ts";
 import type { Process } from "./types.ts";
@@ -47,12 +46,6 @@ export const progressOf = (process: Process, now: number): number => {
   return progress + (elapsed / (pace.endsAt - pace.at)) * (1 - progress);
 };
 
-// Whether `type` is a finished building, as against a pile or a site.
-export const isBuilding = (
-  type: EntityType | undefined
-): type is BuildingType =>
-  type != null && getDataConfig().processing.construction[type] != null;
-
 // Whether `processor` is a site or building, not yet being taken apart.
 export const isDismantlable = (world: World, processor: EntityId): boolean => {
   const process = world.entities.optGet(processor, "process");
@@ -60,7 +53,7 @@ export const isDismantlable = (world: World, processor: EntityId): boolean => {
     process != null &&
     process.type !== "dismantling" &&
     (world.entities.optGet(processor, "result") != null ||
-      isBuilding(world.entities.optGet(processor, "type")))
+      encBuildingType.guard(world.entities.optGet(processor, "type")))
   );
 };
 

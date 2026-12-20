@@ -9,7 +9,6 @@ import { World } from "../world/index.ts";
 import {
   canWork,
   holdsMaterials,
-  isBuilding,
   isDismantlable,
   isWorkable,
   progressOf,
@@ -124,28 +123,6 @@ describe("holdsMaterials", () => {
     const world = new World();
 
     expect(holdsMaterials(world, unsafeEntityId(99), recipeId)).toBe(false);
-  });
-});
-
-describe("isBuilding", () => {
-  const buildable =
-    typedKeys(defaultDataConfig.processing.construction)[0] ??
-    raise(new Error("Nothing can be built"));
-
-  it("is true of what a site becomes", () => {
-    expect(isBuilding(buildable)).toBe(true);
-  });
-
-  it("is false of a site, which is not yet one", () => {
-    expect(isBuilding("site")).toBe(false);
-  });
-
-  it("is false of a pile, which no site becomes", () => {
-    expect(isBuilding("pile")).toBe(false);
-  });
-
-  it("is false of what has no type", () => {
-    expect(isBuilding(undefined)).toBe(false);
   });
 });
 

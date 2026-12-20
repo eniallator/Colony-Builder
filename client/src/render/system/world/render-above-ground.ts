@@ -1,9 +1,9 @@
 import {
   buildingTiers,
+  encBuildingType,
   getDataConfig,
   getRecipe,
   isActiveProcess,
-  isBuilding,
   portsOfEntity,
   progressOf,
   type Pos,
@@ -104,14 +104,14 @@ export const renderAboveGround: ClientSystem = ({
   };
 
   // Draws what `target` is making, at `at`: the first of its recipe's outputs,
-  // or what its crop gives, filling in as the work is done, not as materials are
+  // or what its plant gives, filling in as the work is done, not as materials are
   // added. It is part of what makes it, so it is clicked as that is.
   const showMaking = (target: EntityTarget, at: Pos, depth: number) => {
     const process = world.entities.optGet(target.id, "process");
     if (process?.type !== "queued" && !isActiveProcess(process)) return;
     const output =
       process.type === "farming"
-        ? getDataConfig().drops.structures[process.crop]
+        ? getDataConfig().drops.structures[process.plant]
         : getRecipe(process.recipe).outputs[0];
     if (output == null) return;
 
@@ -150,7 +150,7 @@ export const renderAboveGround: ClientSystem = ({
     let size = pxPerTile;
     if (growthEndsAt != null) {
       const { duration, sproutSize, grownSize } =
-        getDataConfig().farming.crops[type];
+        getDataConfig().farming.plants[type];
       const left = Math.min(
         1,
         Math.max(0, (growthEndsAt - serverNow) / duration)
@@ -181,7 +181,7 @@ export const renderAboveGround: ClientSystem = ({
     const entityType = world.entities.get(id, "type");
     const pos = world.entities.get(id, "position");
 
-    if (entityType === "site" || isBuilding(entityType)) {
+    if (entityType === "site" || encBuildingType.guard(entityType)) {
       // A site draws as what it will be.
       const result = world.entities.optGet(id, "result");
       const tier = buildingTiers[0];

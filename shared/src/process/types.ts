@@ -14,7 +14,7 @@ import {
 } from "../encoding/index.ts";
 import { encFacing } from "../geometry/facing.ts";
 import { encEntityId } from "../world/entity/id.ts";
-import { encCropType } from "../world/structure/crops.ts";
+import { encPlantType } from "../world/structure/plants.ts";
 import { encRecipeId } from "./recipes.ts";
 
 const encIdleProcess = encObjectOf({ type: encExact("idle") });
@@ -58,7 +58,7 @@ export type CraftingProcess = EncodableType<typeof encCraftingProcess>;
 // A farm seeing to its field, a plot with each run of the work.
 const encFarmingProcess = encObjectOf({
   type: encExact("farming"),
-  crop: encCropType,
+  plant: encPlantType,
   ...workShape,
 });
 export type FarmingProcess = EncodableType<typeof encFarmingProcess>;
@@ -121,7 +121,7 @@ export const encProcessAction = encUnionOf(
   encObjectOf({ type: encExact("end") }),
   // Puts a site or building to being taken apart, for players to work.
   encObjectOf({ type: encExact("dismantle") }),
-  // Sets which crop a farm grows.
-  encObjectOf({ type: encExact("sow"), crop: encCropType })
+  // Sets which plant a farm grows.
+  encObjectOf({ type: encExact("sow"), plant: encPlantType })
 );
 export type ProcessAction = EncodableType<typeof encProcessAction>;

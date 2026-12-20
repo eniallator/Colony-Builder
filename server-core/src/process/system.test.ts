@@ -1,12 +1,12 @@
 import {
   allEntityTypes,
-  cropTypes,
   dropInventory,
   facingToVec,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
   itemTypes,
+  plantTypes,
   portsOfEntity,
   setDataConfig,
   structureTypes,
@@ -179,13 +179,13 @@ describe("processSystem", () => {
 
   it("tends a field once a farm's work is done, giving out what it gets", () => {
     const world = new World();
-    const [crop] = cropTypes;
+    const [plant] = plantTypes;
     const [type] = itemTypes;
     const picked = { type, count: 2 };
     vi.mocked(tendField).mockReturnValue([picked]);
     const id = world.entities.spawn({
       position,
-      process: { type: "farming", crop, progress: 1 },
+      process: { type: "farming", plant, progress: 1 },
     });
 
     run(world);
@@ -193,13 +193,13 @@ describe("processSystem", () => {
     expect(tendField).toHaveBeenCalledExactlyOnceWith(
       world,
       id,
-      crop,
+      plant,
       time.now
     );
     expect(yieldItems).toHaveBeenCalledExactlyOnceWith(world, id, [picked]);
     expect(processOf(world, id)).toEqual({
       type: "farming",
-      crop,
+      plant,
       progress: 0,
     });
   });
@@ -345,10 +345,10 @@ describe("outputSystem", () => {
     part = raise(new Error("Too few items")),
     product = raise(new Error("Too few items")),
   ] = itemTypes;
-  const [crop] = cropTypes;
+  const [plant] = plantTypes;
   const harvest =
-    config.drops.structures[crop]?.type ??
-    raise(new Error("The crop gives nothing"));
+    config.drops.structures[plant]?.type ??
+    raise(new Error("The plant gives nothing"));
 
   // Types other than a farm's: one which processes, and one which doesn't.
   const [

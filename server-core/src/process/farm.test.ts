@@ -1,6 +1,6 @@
 import {
-  cropTypes,
   getDataConfig,
+  plantTypes,
   regionPosToId,
   setDataConfig,
   TILE_BOUNDS,
@@ -23,10 +23,10 @@ import { tendField } from "./farm.ts";
 vi.mock("../task/helpers.ts", () => ({ rollDrop: vi.fn() }));
 
 const config = getDataConfig();
-const [crop] = cropTypes;
-const [ground = raise(new Error("The crop grows nowhere"))] =
-  config.structures.placeableOn[crop] ?? [];
-const { reach, crops } = config.farming;
+const [plant] = plantTypes;
+const [ground = raise(new Error("The plant grows nowhere"))] =
+  config.structures.placeableOn[plant] ?? [];
+const { reach, plants } = config.farming;
 const now = 100;
 const harvest: Item = { type: "log", count: 2 };
 
@@ -46,8 +46,8 @@ const scene = (tile: Tile = ground) => {
     typedRange(regionSideLength ** 2).map(() => tileToId(tile))
   );
   const farm = world.entities.spawn({ position, bounds });
-  const tend = () => tendField(world, farm, crop, now);
-  const at = (plot: Pos) => world.structures.structureAt(plot, crop);
+  const tend = () => tendField(world, farm, plant, now);
+  const at = (plot: Pos) => world.structures.structureAt(plot, plant);
   return { world, tend, at };
 };
 
@@ -57,13 +57,13 @@ beforeEach(() => {
 });
 
 describe("tendField", () => {
-  it("sows the first plot, to be grown after the crop's time", () => {
+  it("sows the first plot, to be grown after the plant's time", () => {
     const { tend, at } = scene();
 
     expect(tend()).toEqual([]);
 
     expect(at(first)?.data).toEqual({
-      growthEndsAt: now + crops[crop].duration,
+      growthEndsAt: now + plants[plant].duration,
     });
     expect(at(second)).toBeNull();
   });
@@ -92,7 +92,7 @@ describe("tendField", () => {
     expect(at(second)).not.toBeNull();
   });
 
-  it("sows nothing on ground the crop doesn't grow on", () => {
+  it("sows nothing on ground the plant doesn't grow on", () => {
     const { tend, at } = scene("water");
 
     tend();
@@ -100,7 +100,7 @@ describe("tendField", () => {
     expect(at(first)).toBeNull();
   });
 
-  it("sows nothing of a crop which grows nowhere", () => {
+  it("sows nothing of a plant which grows nowhere", () => {
     setDataConfig({
       ...config,
       structures: { ...config.structures, placeableOn: {} },
@@ -114,7 +114,7 @@ describe("tendField", () => {
 
   it("sows a free plot before harvesting a grown one", () => {
     const { world, tend, at } = scene();
-    world.structures.addStructureAt(first, { type: crop, data: undefined });
+    world.structures.addStructureAt(first, { type: plant, data: undefined });
 
     expect(tend()).toEqual([]);
 
@@ -128,10 +128,10 @@ describe("tendField", () => {
     const planted = scene();
     for (const _ of typedRange(plotCount)) planted.tend();
     planted.world.structures.deleteStructure(...worldPosToRegionIds(second));
-    planted.world.structures.addStructureAt(second, { type: crop, data });
+    planted.world.structures.addStructureAt(second, { type: plant, data });
     return planted;
   };
-  const sownNow = { growthEndsAt: now + crops[crop].duration };
+  const sownNow = { growthEndsAt: now + plants[plant].duration };
 
   it.each([
     ["sown and now grown", { growthEndsAt: now }],
@@ -142,7 +142,7 @@ describe("tendField", () => {
     expect(tend()).toEqual([harvest]);
 
     expect(rollDrop).toHaveBeenCalledExactlyOnceWith(
-      config.drops.structures[crop]
+      config.drops.structures[plant]
     );
     expect(at(second)?.data).toEqual(sownNow);
   });
@@ -155,7 +155,7 @@ describe("tendField", () => {
     expect(at(second)?.data).toEqual({ growthEndsAt: now + 1 });
   });
 
-  it("gets nothing from a crop with nothing to give", () => {
+  it("gets nothing from a plant with nothing to give", () => {
     const { tend, at } = full();
     setDataConfig({
       ...config,

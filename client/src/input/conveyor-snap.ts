@@ -1,4 +1,5 @@
 import {
+  endsOn,
   FACINGS,
   facingToVec,
   getDataConfig,
@@ -11,7 +12,6 @@ import {
 } from "@colony-builder/shared";
 import { vector } from "vectyped/functional";
 
-import { endsOn } from "../render/system/world/conveyor-bend.ts";
 import { snapped, tilesNear, type SnapSource } from "./snap.ts";
 
 // Which end of a run of belt a spot is for.

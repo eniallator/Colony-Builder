@@ -4,10 +4,10 @@ import {
   isClearAt,
   TILE_BOUNDS,
   worldPosToRegionIds,
-  type CropType,
   type EntityId,
   type Item,
   type PlacementRule,
+  type PlantType,
   type Pos,
   type World,
 } from "@colony-builder/shared";
@@ -35,28 +35,28 @@ const plotsOf = (world: World, farm: EntityId): Pos[] => {
 
 /**
  * Sees to one plot of the field round `farm`: sows a free plot whose ground
- * `crop` grows on, or with none, harvests a grown plant of it and sows its plot
- * again. Gives back what was harvested.
+ * `plant` grows on, or with none, harvests a grown one and sows its plot again.
+ * Gives back what was harvested.
  */
 export const tendField = (
   world: World,
   farm: EntityId,
-  crop: CropType,
+  plant: PlantType,
   now: number
 ): Item[] => {
   const { drops, farming, structures } = getDataConfig();
   const plots = plotsOf(world, farm);
   const sow = (plot: Pos) => {
     world.structures.addStructureAt(plot, {
-      type: crop,
-      data: { growthEndsAt: now + farming.crops[crop].duration },
+      type: plant,
+      data: { growthEndsAt: now + farming.plants[plant].duration },
     });
   };
 
   const rules: PlacementRule[] = [
     {
       type: "allowedTiles",
-      tiles: structures.placeableOn[crop] ?? [],
+      tiles: structures.placeableOn[plant] ?? [],
     },
   ];
   const free = plots.find(plot => isClearAt(world, plot, TILE_BOUNDS, rules));
@@ -66,12 +66,12 @@ export const tendField = (
   }
 
   for (const plot of plots) {
-    const plant = world.structures.structureAt(plot, crop);
-    if (plant == null || (plant.data?.growthEndsAt ?? 0) > now) continue;
+    const sown = world.structures.structureAt(plot, plant);
+    if (sown == null || (sown.data?.growthEndsAt ?? 0) > now) continue;
 
-    world.structures.deleteStructure(...worldPosToRegionIds(plant.worldPos));
+    world.structures.deleteStructure(...worldPosToRegionIds(sown.worldPos));
     sow(plot);
-    const drop = drops.structures[crop];
+    const drop = drops.structures[plant];
     return drop != null ? [rollDrop(drop)] : [];
   }
   return [];

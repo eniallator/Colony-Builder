@@ -1,5 +1,4 @@
 import {
-  cropTypes,
   dropInventory,
   getDataConfig,
   getRecipe,
@@ -7,6 +6,7 @@ import {
   isActiveProcess,
   moveItems,
   outsideOf,
+  plantTypes,
   portsOfEntity,
   progressOf,
   TILE_BOUNDS,
@@ -79,7 +79,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
 
     const made =
       process.type === "farming"
-        ? tendField(world, id, process.crop, time.now)
+        ? tendField(world, id, process.plant, time.now)
         : getRecipe(process.recipe).outputs;
     yieldItems(world, id, made);
     // Ready to be worked again.
@@ -87,7 +87,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
       id,
       "process",
       process.type === "farming"
-        ? { type: "farming", crop: process.crop, progress: 0 }
+        ? { type: "farming", plant: process.plant, progress: 0 }
         : { type: "queued", recipe: process.recipe }
     );
   }
@@ -128,7 +128,7 @@ export const outputSystem: ServerSystem = ({ world }) => {
         getRecipe(recipe).outputs.map(item => item.type)
       ),
       ...(type === "farm"
-        ? mapFilter(cropTypes, crop => drops.structures[crop]?.type)
+        ? mapFilter(plantTypes, plant => drops.structures[plant]?.type)
         : []),
     ];
     const inventory = world.entities.get(id, "inventory");

@@ -39,11 +39,13 @@ beforeEach(() => {
   vi.mocked(place).mockReset();
 });
 
+const facings = { from: "right", to: "right" } as const;
+
 const placing = (runEnd?: Pos): Place => ({
   type: "place",
   kind: placement.kind,
   target,
-  ...(runEnd != null && { end: runEnd }),
+  ...(runEnd != null && { end: runEnd, facings }),
 });
 
 // An entity at `at`, with an inventory.
@@ -73,7 +75,8 @@ describe("placeRunner.validate", () => {
       world,
       placement.kind,
       target,
-      end
+      end,
+      facings
     );
   });
 
@@ -137,7 +140,8 @@ describe("placeRunner.run", () => {
       world,
       placement.kind,
       target,
-      end
+      end,
+      facings
     );
   });
 

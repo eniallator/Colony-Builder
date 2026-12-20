@@ -68,15 +68,15 @@ export const handleProcessAction = (
     }
 
     case "sow": {
-      const { crop } = action;
+      const { plant } = action;
       if (
         type === "farm" &&
         process.type !== "dismantling" &&
-        getDataConfig().drops.structures[crop] != null
+        getDataConfig().drops.structures[plant] != null
       ) {
         world.entities.add(processor, "process", {
           type: "farming",
-          crop,
+          plant,
           progress: 0,
         });
       }

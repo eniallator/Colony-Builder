@@ -5,11 +5,11 @@ import {
   createPlayer,
   createRobot,
   createSite,
-  cropTypes,
   defaultDataConfig,
   FACINGS,
   getRecipe,
   itemTypes,
+  plantTypes,
   unsafeTilePos,
   World,
   worldPosToRegionIds,
@@ -347,7 +347,7 @@ describe("renderAboveGround", () => {
 
   describe("sown plants", () => {
     const here: Pos = [10.5, 10.5];
-    const { sproutSize, grownSize } = defaultDataConfig.farming.crops.tree;
+    const { sproutSize, grownSize } = defaultDataConfig.farming.plants.tree;
 
     // How wide the plant itself is drawn, over its shadow.
     const widthDrawn = (growthEndsAt: number) => {
@@ -369,21 +369,21 @@ describe("renderAboveGround", () => {
 
   describe("a farm", () => {
     const here: Pos = [10, 10];
-    const [crop] = cropTypes;
+    const [plant] = plantTypes;
 
-    it("shows what its crop gives in its bay", () => {
+    it("shows what its plant gives in its bay", () => {
       const world = new World();
       world.entities.spawn({
         type: "farm",
         position: here,
         bounds: defaultDataConfig.entities.bounds.farm,
-        process: { type: "farming", crop, progress: 0 },
+        process: { type: "farming", plant, progress: 0 },
       });
 
       const { context } = run(world, here);
 
       expect(drawnNames(context)).toEqual([
-        `item_${defaultDataConfig.drops.structures[crop]?.type}`,
+        `item_${defaultDataConfig.drops.structures[plant]?.type}`,
       ]);
     });
   });

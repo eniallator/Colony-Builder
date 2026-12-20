@@ -1,10 +1,10 @@
 import {
   allEntityTypes,
-  cropTypes,
   getDataConfig,
   getRecipe,
   IDLE_PROCESS,
   isDismantlable,
+  plantTypes,
   setDataConfig,
   unsafeEntityId,
   World,
@@ -83,14 +83,14 @@ const processOf = (world: World, id: EntityId) =>
 
 describe("handleProcessAction", () => {
   describe("sow", () => {
-    const [crop] = cropTypes;
+    const [plant] = plantTypes;
     const sow = (world: World, id: EntityId) => {
-      act(world, id, { type: "sow", crop });
+      act(world, id, { type: "sow", plant });
     };
     const spawnFarm = (world: World) =>
       world.entities.spawn({ type: "farm", position, process: IDLE_PROCESS });
 
-    it("sets a farm to farming the crop", () => {
+    it("sets a farm to farming the plant", () => {
       const world = new World();
       const id = spawnFarm(world);
 
@@ -98,7 +98,7 @@ describe("handleProcessAction", () => {
 
       expect(processOf(world, id)).toEqual({
         type: "farming",
-        crop,
+        plant,
         progress: 0,
       });
     });
@@ -123,7 +123,7 @@ describe("handleProcessAction", () => {
       expect(processOf(world, id)).toBe(before);
     });
 
-    it("refuses a crop with nothing to harvest", () => {
+    it("refuses a plant with nothing to harvest", () => {
       const config = getDataConfig();
       setDataConfig({
         ...config,

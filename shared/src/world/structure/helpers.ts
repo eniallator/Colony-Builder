@@ -3,7 +3,7 @@ import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
 import { unsafeBounds, type Bounds } from "../../geometry/bounds/index.ts";
-import { facingToVec, type Facing } from "../../geometry/facing.ts";
+import { facingOf, facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
 
@@ -108,27 +108,57 @@ const legOf = (head: Pos, facing: Facing, tiles: number): ConveyorLeg => ({
   ),
 });
 
+// Which way the first and last tiles of a run face.
+export interface RunFacings {
+  from: Facing;
+  to: Facing;
+}
+
 /**
- * The stretches of belt which run from the tile at `start` to the tile at
- * `end`: along first, then up or down. A run which stays in one line is one
- * stretch, and a single tile faces right.
+ * The stretches of belt which run from the tile at `start`, facing `from`, to
+ * the tile at `end`, facing `to`, or nothing if there is no such run. Facings at
+ * a right angle turn one corner; matching ones which are out of line cross over
+ * halfway. A single tile faces `from`.
  */
-export const conveyorLegsBetween = (start: Pos, end: Pos): ConveyorLeg[] => {
+export const conveyorLegsBetween = (
+  start: Pos,
+  end: Pos,
+  { from, to }: RunFacings
+): ConveyorLeg[] | null => {
   const centreOf = (point: Pos): Pos =>
     pipe(point, vector.floor, vector.add(0.5));
   const head = centreOf(start);
-  const [dx, dy] = vector.sub(centreOf(end), head);
-  const across = Math.abs(dx);
-  const down = Math.abs(dy);
+  const delta = vector.sub(centreOf(end), head);
+  if (vector.equals(delta, [0, 0])) return [legOf(head, from, 1)];
 
-  // The stretch along stops short of the tile the one up or down starts on.
-  const horizontal =
-    across > 0 || down === 0
-      ? [legOf(head, dx < 0 ? "left" : "right", down > 0 ? across : across + 1)]
-      : [];
-  const vertical =
-    down > 0
-      ? [legOf(vector.add(head, [dx, 0]), dy < 0 ? "up" : "down", down + 1)]
-      : [];
-  return [...horizontal, ...vertical];
+  const forward = facingToVec[from];
+  const along = vector.dot(delta, forward);
+  const after = (tiles: number): Pos =>
+    pipe(forward, vector.multiply(tiles), vector.add(head));
+
+  // Each stretch stops short of the tile the next one starts on.
+  if (from !== to) {
+    const onward = vector.dot(delta, facingToVec[to]);
+    // Opposite facings have no corner between them.
+    return vector.dot(forward, facingToVec[to]) === 0 &&
+      along >= 1 &&
+      onward >= 0
+      ? [legOf(head, from, along), legOf(after(along), to, onward + 1)]
+      : null;
+  }
+
+  const aside = vector.sub(delta, vector.multiply(forward, along));
+  const across = facingOf(aside);
+  if (across == null) {
+    return along >= 0 ? [legOf(head, from, along + 1)] : null;
+  }
+  if (along < 1) return null;
+
+  const half = Math.ceil(along / 2);
+  const width = vector.getMagnitude(aside);
+  return [
+    legOf(head, from, half),
+    legOf(after(half), across, width),
+    legOf(vector.add(after(half), aside), to, along - half + 1),
+  ];
 };

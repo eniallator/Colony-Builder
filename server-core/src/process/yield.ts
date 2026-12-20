@@ -1,7 +1,7 @@
 import {
   addItemToInventory,
   dropItem,
-  isBuilding,
+  encBuildingType,
   type EntityId,
   type Item,
   type World,
@@ -13,7 +13,7 @@ export const yieldItems = (
   processor: EntityId,
   items: readonly Item[]
 ): void => {
-  if (isBuilding(world.entities.optGet(processor, "type"))) {
+  if (encBuildingType.guard(world.entities.optGet(processor, "type"))) {
     const inventory = world.entities.get(processor, "inventory");
     for (const item of items) addItemToInventory(inventory, item);
     world.entities.add(processor, "inventory", inventory);

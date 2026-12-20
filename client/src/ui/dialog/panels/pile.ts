@@ -1,9 +1,9 @@
 import {
-  cropTypes,
   getDataConfig,
   getRecipe,
   isActiveProcess,
   itemTypes,
+  plantTypes,
   progressOf,
   type EntityId,
   type ProcessAction,
@@ -72,33 +72,33 @@ const renderRecipes = (
   end.disabled = working.type === "idle" || dismantling;
   setText(end, isActiveProcess(working) ? "Stop" : "Clear");
 
-  // A farm offers its crops in place of recipes.
+  // A farm offers its plants in place of recipes.
   if (type === "farm") {
-    const grown = working.type === "farming" ? working.crop : undefined;
+    const grown = working.type === "farming" ? working.plant : undefined;
     reconcileRows(
       list,
-      cropTypes.flatMap(crop => {
-        const drop = getDataConfig().drops.structures[crop];
-        return drop != null ? [tuple(crop, drop)] : [];
+      plantTypes.flatMap(plant => {
+        const drop = getDataConfig().drops.structures[plant];
+        return drop != null ? [tuple(plant, drop)] : [];
       }),
-      "No crops",
-      crop =>
+      "No plants",
+      plant =>
         toElement(
           `<li class="item recipe">
             <div class="item-body">
               <button type="button" class="choose">
                 <span class="made">
                   <span class="icon"></span>
-                  <span class="label">${localisation.structures[crop]}</span>
+                  <span class="label">${localisation.structures[plant]}</span>
                 </span>
               </button>
             </div>
           </li>`
         ),
-      (row, crop, drop) => {
+      (row, plant, drop) => {
         paintItemIcon(row, drop.type);
         const button = getElement<HTMLButtonElement>(".choose", row);
-        button.setAttribute("aria-pressed", `${grown === crop}`);
+        button.setAttribute("aria-pressed", `${grown === plant}`);
         button.disabled = dismantling;
       }
     );
@@ -217,11 +217,11 @@ const setupRecipes = (state: State): void => {
     const { playerId } = state;
     if (itemType == null) {
       const key = button.closest("li")?.dataset["key"];
-      const crop = cropTypes.find(type => type === key);
+      const plant = plantTypes.find(type => type === key);
       const recipe = Object.values(getDataConfig().processing.processors)
         .flatMap(({ recipes }) => recipes)
         .find(id => `${id}` === key);
-      if (crop != null) sendAction(processor, { type: "sow", crop });
+      if (plant != null) sendAction(processor, { type: "sow", plant });
       else if (recipe != null) {
         sendAction(processor, { type: "choose", recipe });
       }

@@ -105,13 +105,17 @@ describe("conveyorLegsBetween", () => {
     leg.belts.reduce((sum, { data }) => sum + data.length, 0) /
     defaultDataConfig.world.subTileSideLength;
 
-  it("is one tile facing right where the run doesn't leave its tile", () => {
-    const legs = conveyorLegsBetween(start, [2.75, 3.25]);
+  const legsOf = (from: Facing, to: Facing, end: Pos) =>
+    conveyorLegsBetween(start, end, { from, to })?.map(leg => ({
+      facing: leg.facing,
+      head: leg.head,
+      tiles: tilesOf(leg),
+    }));
 
-    expect(legs).toHaveLength(1);
-    expect(legs[0]?.facing).toBe("right");
-    expect(legs[0]?.head).toEqual([2.5, 3.5]);
-    expect(tilesOf(legs[0] ?? { belts: [] })).toBe(1);
+  it.each(FACINGS)("is one tile facing %s where the run stays put", facing => {
+    expect(legsOf(facing, facing, [2.75, 3.25])).toEqual([
+      { facing, head: [2.5, 3.5], tiles: 1 },
+    ]);
   });
 
   it.each([
@@ -122,45 +126,73 @@ describe("conveyorLegsBetween", () => {
   ] satisfies [Facing, Pos, number][])(
     "is one stretch which faces %s along a line, ends included",
     (facing, end, tiles) => {
-      const legs = conveyorLegsBetween(start, end);
-
-      expect(legs.map(leg => leg.facing)).toEqual([facing]);
-      expect(legs[0]?.head).toEqual([2.5, 3.5]);
-      expect(tilesOf(legs[0] ?? { belts: [] })).toBe(tiles);
+      expect(legsOf(facing, facing, end)).toEqual([
+        { facing, head: [2.5, 3.5], tiles },
+      ]);
     }
   );
 
   it.each([
-    ["right", "down", [5.5, 6.5]],
-    ["left", "up", [0.5, 0.5]],
-  ] satisfies [Facing, Facing, Pos][])(
+    ["right", "down", [5.5, 6.5], [5.5, 3.5], 3, 4],
+    ["left", "up", [0.5, 0.5], [0.5, 3.5], 2, 4],
+    ["down", "right", [5.5, 6.5], [2.5, 6.5], 3, 4],
+    ["up", "left", [0.5, 0.5], [2.5, 0.5], 3, 3],
+  ] satisfies [Facing, Facing, Pos, Pos, number, number][])(
     "goes %s then %s, the second stretch starting at the corner",
-    (along, then, end) => {
-      const [first, second] = conveyorLegsBetween(start, end);
-
-      expect([first?.facing, second?.facing]).toEqual([along, then]);
-      expect(first?.head).toEqual([2.5, 3.5]);
-      // The corner is in the column of the end and the row of the start.
-      expect(second?.head).toEqual([pipe(end, vector.floor)[0] + 0.5, 3.5]);
+    (from, to, end, corner, before, after) => {
+      expect(legsOf(from, to, end)).toEqual([
+        { facing: from, head: [2.5, 3.5], tiles: before },
+        { facing: to, head: corner, tiles: after },
+      ]);
     }
   );
 
-  it("shares no tile between the stretches, and ends on the end's tile", () => {
-    const end: Pos = [5.5, 6.5];
-    const [first, second] = conveyorLegsBetween(start, end);
-    const tilesAlong = (leg: typeof first) => tilesOf(leg ?? { belts: [] });
-
-    // From the start across to just short of the corner, then down to the end.
-    expect(tilesAlong(first)).toBe(3);
-    expect(tilesAlong(second)).toBe(4);
+  it("turns into an end which is the corner itself", () => {
+    expect(legsOf("right", "down", [5.5, 3.5])).toEqual([
+      { facing: "right", head: [2.5, 3.5], tiles: 3 },
+      { facing: "down", head: [5.5, 3.5], tiles: 1 },
+    ]);
   });
+
+  it("crosses over halfway between ends which face the same way", () => {
+    expect(legsOf("right", "right", [6.5, 1.5])).toEqual([
+      { facing: "right", head: [2.5, 3.5], tiles: 2 },
+      { facing: "up", head: [4.5, 3.5], tiles: 2 },
+      { facing: "right", head: [4.5, 1.5], tiles: 3 },
+    ]);
+  });
+
+  it("crosses over nearer the end of an odd distance, up or down too", () => {
+    expect(legsOf("down", "down", [4.5, 6.5])).toEqual([
+      { facing: "down", head: [2.5, 3.5], tiles: 2 },
+      { facing: "right", head: [2.5, 5.5], tiles: 2 },
+      { facing: "down", head: [4.5, 5.5], tiles: 2 },
+    ]);
+  });
+
+  it.each([
+    ["the ends face opposite ways", "right", "left", [6.5, 3.5]],
+    ["a line runs backwards", "right", "right", [0.5, 3.5]],
+    ["a corner is behind the start", "right", "down", [0.5, 6.5]],
+    ["a corner is on the start", "right", "down", [2.5, 6.5]],
+    ["a corner is past the end", "right", "down", [6.5, 0.5]],
+    ["there's no room to cross over", "right", "right", [2.5, 6.5]],
+  ] satisfies [string, Facing, Facing, Pos][])(
+    "has no route where %s",
+    (_name, from, to, end) => {
+      expect(legsOf(from, to, end)).toBeUndefined();
+    }
+  );
 
   it("cuts a stretch where it crosses a region edge", () => {
     const edge = defaultDataConfig.world.regionSideLength;
-    const [leg] = conveyorLegsBetween([edge - 1.5, 3.5], [edge + 1.5, 3.5]);
+    const legs = conveyorLegsBetween([edge - 1.5, 3.5], [edge + 1.5, 3.5], {
+      from: "right",
+      to: "right",
+    });
 
-    expect(leg?.belts).toHaveLength(2);
-    expect(tilesOf(leg ?? { belts: [] })).toBe(4);
+    expect(legs?.[0]?.belts).toHaveLength(2);
+    expect(tilesOf(legs?.[0] ?? { belts: [] })).toBe(4);
   });
 });
 

@@ -168,7 +168,7 @@ export const defaultDataConfig: DataConfig = {
   },
   farming: {
     reach: 2,
-    crops: {
+    plants: {
       // A farmed tree stays small enough not to hide its farm.
       tree: { duration: 60, sproutSize: 0.2, grownSize: 0.5 },
       cactus: { duration: 45, sproutSize: 0.3, grownSize: 1 },

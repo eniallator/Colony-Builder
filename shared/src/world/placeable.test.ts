@@ -397,13 +397,42 @@ describe("placementAt for a run of belt", () => {
     });
   });
 
-  it("gives nothing where a structure stands on one of its tiles", () => {
+  it("gives nothing where a belt runs across one of its tiles", () => {
     placingOnly(laying());
     const world = worldOf();
-    world.structures.addStructureAt([22.5, 6.5], { type: "tree" });
+    world.structures.addStructureAt([22.5, 6.5], {
+      type: "conveyor",
+      data: { facing: "down", length: stepsOf(1) },
+    });
 
     expect(placementAt(world, beltKind, start, [23.5, 6.5])).toBeNull();
     expect(placementAt(world, beltKind, start, [21.5, 6.5])).not.toBeNull();
+  });
+
+  it("gives a placement over plants", () => {
+    placingOnly(laying());
+    const world = worldOf();
+    world.structures.addStructureAt([22.5, 6.5], { type: otherStructure });
+
+    expect(placementAt(world, beltKind, start, [23.5, 6.5])).not.toBeNull();
+  });
+
+  it("faces as it is asked to, where that is a route", () => {
+    placingOnly(laying());
+    const facings = { from: "down", to: "right" } as const;
+
+    expect(
+      placementAt(worldOf(), beltKind, start, [22.5, 8.5], facings)
+    ).toMatchObject({ facings, legs: [{ facing: "down" }, {}] });
+  });
+
+  it("gives nothing for facings which make no route", () => {
+    placingOnly(laying());
+    const facings = { from: "left", to: "left" } as const;
+
+    expect(
+      placementAt(worldOf(), beltKind, start, [22.5, 8.5], facings)
+    ).toBeNull();
   });
 
   it("gives nothing where a rule refuses one of its tiles", () => {
@@ -623,7 +652,9 @@ describe("place", () => {
       belts: [{ worldPos: [21, 6.5], data }],
     };
 
-    place(world, { kind: beltKind, legs: [leg], needs }, inventory);
+    const facings = { from: "right", to: "right" } as const;
+
+    place(world, { kind: beltKind, legs: [leg], facings, needs }, inventory);
 
     expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
       inventory,
@@ -633,6 +664,33 @@ describe("place", () => {
     expect(world.structures.structureAt([20.5, 6.5], "conveyor")?.data).toEqual(
       data
     );
+  });
+
+  it("clears the plants under a run, and no others", () => {
+    const world = new World();
+    world.structures.addStructureAt([20.5, 6.5], { type: otherStructure });
+    world.structures.addStructureAt([20.5, 9.5], { type: otherStructure });
+    const lying = world.entities.spawn({
+      type: "item",
+      position: [20.5, 6.5],
+      bounds: defaultDataConfig.entities.bounds.item,
+    });
+    world.indexEntities();
+    const data = { facing: "right", length: stepsOf(2) } as const;
+    const leg: ConveyorLeg = {
+      facing: "right",
+      head: [20.5, 6.5],
+      belts: [{ worldPos: [21, 6.5], data }],
+    };
+    const facings = { from: "right", to: "right" } as const;
+
+    place(world, { kind: beltKind, legs: [leg], facings, needs }, inventory);
+
+    expect(world.structures.structureAt([20.5, 6.5])?.type).toBe("conveyor");
+    expect(world.structures.structureAt([20.5, 9.5])?.type).toBe(
+      otherStructure
+    );
+    expect(world.entities.optGet(lying, "type")).toBe("item");
   });
 
   describe("a port", () => {

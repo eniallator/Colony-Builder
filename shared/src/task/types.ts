@@ -18,6 +18,7 @@ import {
   type EncodableType,
   type EncodableWritableType,
 } from "../encoding/index.ts";
+import { encFacing } from "../geometry/facing.ts";
 import { encItem } from "../item/types.ts";
 import { encProcessAction } from "../process/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
@@ -70,6 +71,8 @@ export const encPlace = encObjectOf({
   target: encTupleOf(encNumber("f64"), encNumber("f64")),
   // Where a run of belt ends: where it starts, if left out.
   end: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
+  // Which ways the ends of a run face: the most natural, if left out.
+  facings: encOptional(encObjectOf({ from: encFacing, to: encFacing })),
 });
 export type Place = EncodableWritableType<typeof encPlace>;
 

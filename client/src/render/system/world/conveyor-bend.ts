@@ -1,6 +1,6 @@
 import {
   conveyorHead,
-  conveyorLengthToTiles,
+  endsOn,
   FACINGS,
   facingToVec,
   turnedFacing,
@@ -9,7 +9,6 @@ import {
   type Pos,
   type StructureStore,
 } from "@colony-builder/shared";
-import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { ConveyorBend } from "../../sprites/structure-sprites.ts";
@@ -18,25 +17,6 @@ interface PlacedConveyor {
   worldPos: Pos;
   data: ConveyorData;
 }
-
-// Whether a belt facing `facing` covers `tile` and ends at its far side.
-export const endsOn = (
-  structures: StructureStore,
-  tile: Pos,
-  facing: Facing
-): boolean => {
-  const belt = structures.structureAt(tile, "conveyor");
-  if (belt?.data.facing !== facing) return false;
-
-  const along = facingToVec[facing];
-  const tail = pipe(
-    along,
-    vector.multiply(conveyorLengthToTiles(belt.data.length) - 0.5),
-    vector.add(conveyorHead(belt.worldPos, belt.data))
-  );
-  const farSide = pipe(along, vector.multiply(0.5), vector.add(tile));
-  return pipe(tail, vector.sub(farSide), vector.dot(along), Math.abs) < 0.5;
-};
 
 // How a belt facing `facing` bends, with a belt facing `feeder` running on to it.
 export const bendOf = (facing: Facing, feeder: Facing): ConveyorBend => {

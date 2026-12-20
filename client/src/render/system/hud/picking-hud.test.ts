@@ -789,10 +789,53 @@ describe("renderPickingHud", () => {
         id: playerId,
         action: {
           type: "add",
-          tasks: [{ type: "place", kind: belt, target: start, end: along }],
+          tasks: [
+            {
+              type: "place",
+              kind: belt,
+              target: start,
+              end: along,
+              facings: { from: "right", to: "right" },
+            },
+          ],
         },
       });
       expect(args.picking.value).toBeNull();
+    });
+
+    // A keyboard on which R has just gone down.
+    const pressingR = () => {
+      const keyboard = new Keyboard();
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "KeyR", bubbles: true })
+      );
+      return keyboard;
+    };
+
+    it("turns where the run starts with R, keeping it as it is set", () => {
+      const { args, run } = laying({ type: "place", kind: belt }, 5, start, {
+        keyboard: pressingR(),
+      });
+      click(args);
+
+      run();
+
+      expect(args.picking.value).toMatchObject({
+        start,
+        chosen: { from: "down" },
+      });
+    });
+
+    it("turns where the run ends with R, once it is started", () => {
+      const { args, run } = laying(started, 9, [4.5, 3.5], {
+        keyboard: pressingR(),
+      });
+
+      run();
+
+      expect(args.picking.value).toMatchObject({
+        chosen: { to: "right" },
+      });
     });
 
     it("sends nothing for a run the player can't pay for all of", () => {
@@ -807,7 +850,13 @@ describe("renderPickingHud", () => {
 
     it("sends nothing for a run where something is in the way", () => {
       const { args, run, send } = laying(started, 4, along);
-      args.world.structures.addStructureAt([3.5, 1.5], { type: "tree" });
+      args.world.structures.addStructureAt([3.5, 1.5], {
+        type: "conveyor",
+        data: {
+          facing: "down",
+          length: defaultDataConfig.world.subTileSideLength,
+        },
+      });
       click(args);
 
       run();

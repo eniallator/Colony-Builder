@@ -1,8 +1,8 @@
 import {
-  cropTypes,
   defaultDataConfig,
   getRecipe,
   IDLE_PROCESS,
+  plantTypes,
   setDataConfig,
   unsafeEntityId,
   World,
@@ -530,8 +530,8 @@ describe("recipesTab setup", () => {
   });
 
   describe("on a farm", () => {
-    const [crop] = cropTypes;
-    const farming: Process = { type: "farming", crop, progress: 0 };
+    const [plant] = plantTypes;
+    const farming: Process = { type: "farming", plant, progress: 0 };
 
     // A farm in the process, which the dialog shows.
     const shownFarm = (process: Process) => {
@@ -543,25 +543,25 @@ describe("recipesTab setup", () => {
       });
       recipesTab.render(world, id, undefined, 0);
     };
-    const cropButton = () =>
+    const plantButton = () =>
       getElement<HTMLButtonElement>(
-        `section[data-tab=recipes] li[data-key="${crop}"] .choose`,
+        `section[data-tab=recipes] li[data-key="${plant}"] .choose`,
         element
       );
 
-    it("offers each crop which gives something", () => {
+    it("offers each plant which gives something", () => {
       setup();
 
       shownFarm(IDLE_PROCESS);
 
       expect(rows().map(row => row.dataset["key"])).toEqual(
-        cropTypes.filter(
+        plantTypes.filter(
           type => defaultDataConfig.drops.structures[type] != null
         )
       );
     });
 
-    it("leaves out a crop which gives nothing", () => {
+    it("leaves out a plant which gives nothing", () => {
       setup();
       setDataConfig({
         ...defaultDataConfig,
@@ -570,16 +570,16 @@ describe("recipesTab setup", () => {
 
       shownFarm(IDLE_PROCESS);
 
-      expect(rows().filter(row => row.dataset["key"] === crop)).toEqual([]);
+      expect(rows().filter(row => row.dataset["key"] === plant)).toEqual([]);
       setDataConfig(defaultDataConfig);
     });
 
-    it("marks the crop being grown, which can be stopped", () => {
+    it("marks the plant being grown, which can be stopped", () => {
       setup();
 
       shownFarm(farming);
 
-      expect(cropButton().getAttribute("aria-pressed")).toBe("true");
+      expect(plantButton().getAttribute("aria-pressed")).toBe("true");
       expect(endButton().textContent).toBe("Stop");
     });
 
@@ -588,14 +588,14 @@ describe("recipesTab setup", () => {
 
       shownFarm({ type: "dismantling", progress: 0, previous: farming });
 
-      expect(cropButton().disabled).toBe(true);
+      expect(plantButton().disabled).toBe(true);
     });
 
-    it("sends the crop whose row is clicked", () => {
+    it("sends the plant whose row is clicked", () => {
       const send = setup();
       shownFarm(IDLE_PROCESS);
 
-      click(cropButton());
+      click(plantButton());
 
       expect(send).toHaveBeenCalledExactlyOnceWith({
         type: "taskAction",
@@ -607,7 +607,7 @@ describe("recipesTab setup", () => {
             {
               type: "workProcess",
               processor,
-              action: { type: "sow", crop },
+              action: { type: "sow", plant },
             },
           ],
         },

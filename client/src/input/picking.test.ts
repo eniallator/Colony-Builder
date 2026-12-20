@@ -15,6 +15,7 @@ import {
   worldPosToRegionIds,
   type PlacedKind,
   type Pos,
+  type RunFacings,
 } from "@colony-builder/shared";
 import { raise, tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
@@ -28,6 +29,8 @@ import {
   gatherableAt,
   pickedTask,
   placingSpot,
+  runFacingsAt,
+  turnedChoice,
   type PickedTask,
 } from "./picking.ts";
 
@@ -347,6 +350,7 @@ describe("pickedTask", () => {
         kind: belt,
         target: snappedStart,
         end: snappedEnd,
+        facings: { from: "right", to: "right" },
       });
     });
 
@@ -470,6 +474,87 @@ describe("placingSpot", () => {
   });
 });
 
+// A run being picked, with what has been turned.
+const running = (chosen?: Partial<RunFacings>) =>
+  ({
+    type: "place",
+    kind: belt,
+    entityId: self,
+    ...(chosen != null && { chosen }),
+  }) as const;
+
+describe("runFacingsAt", () => {
+  const spot = { target: snappedStart, end: snappedEnd };
+
+  it("is nothing for what has no run", () => {
+    expect(
+      runFacingsAt(
+        { type: "place", kind: anywhere, entityId: self },
+        spot,
+        new World()
+      )
+    ).toBeUndefined();
+  });
+
+  it("is the most natural way with nothing turned", () => {
+    expect(runFacingsAt(running(), spot, new World())).toEqual({
+      from: "right",
+      to: "right",
+    });
+  });
+
+  it("keeps what was turned where it can", () => {
+    const below = { target: snappedStart, end: [6.5, 9.5] as const };
+
+    expect(runFacingsAt(running({ from: "down" }), below, new World())).toEqual(
+      {
+        from: "down",
+        to: "right",
+      }
+    );
+  });
+});
+
+describe("turnedChoice", () => {
+  it("turns the start until the run is started", () => {
+    const spot = { target: snappedStart, end: undefined };
+
+    expect(turnedChoice(running(), spot, new World())).toEqual({
+      from: "down",
+    });
+    expect(turnedChoice(running({ from: "down" }), spot, new World())).toEqual({
+      from: "left",
+    });
+  });
+
+  it("turns the end after, only to what leaves a route", () => {
+    const spot = { target: snappedStart, end: snappedEnd };
+
+    // Level with the start, the end may carry on or turn aside, never back.
+    expect(turnedChoice(running({ from: "right" }), spot, new World())).toEqual(
+      { from: "right", to: "down" }
+    );
+    expect(
+      turnedChoice(running({ from: "right", to: "down" }), spot, new World())
+    ).toEqual({ from: "right", to: "up" });
+  });
+
+  it("chooses nothing new where there is no route", () => {
+    const spot = { target: snappedStart, end: [0.5, 6.5] as const };
+    const world = new World();
+    world.structures.addStructureAt([1.5, 6.5], {
+      type: "conveyor",
+      data: {
+        facing: "right",
+        length: defaultDataConfig.world.subTileSideLength,
+      },
+    });
+    const chosen = {};
+
+    expect(turnedChoice(running(chosen), spot, world)).toBe(chosen);
+  });
+});
+
 describe("describePicking", () => {
   it.each([
     [{ type: "gather" }, "Picking what to gather"],
@@ -478,11 +563,11 @@ describe("describePicking", () => {
     [{ type: "place", kind: pile }, `Placing ${localisation.entities.pile}`],
     [
       { type: "place", kind: belt },
-      `Placing ${localisation.structures.conveyor}: click where it starts`,
+      `Placing ${localisation.structures.conveyor}: click where it starts, R to turn`,
     ],
     [
       { type: "place", kind: belt, start: snappedStart },
-      `Placing ${localisation.structures.conveyor}: click where it ends`,
+      `Placing ${localisation.structures.conveyor}: click where it ends, R to turn`,
     ],
     [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {

@@ -1,13 +1,18 @@
 import {
   canWork,
+  chooseRoute,
   getDataConfig,
   isWorkable,
+  nextFacing,
   placedName,
   placementAt,
+  routesFrom,
+  runRoutes,
   worldToTilePos,
   type EntityId,
   type PlacedKind,
   type Pos,
+  type RunFacings,
   type StructureRef,
   type StructureType,
   type Task,
@@ -25,7 +30,13 @@ export type PickedTask =
   | { type: "dropInventory" }
   // A structure is laid as a run, picked in two goes: where it starts is set
   // first, then where it ends.
-  | { type: "place"; kind: PlacedKind; start?: Pos }
+  | {
+      type: "place";
+      kind: PlacedKind;
+      start?: Pos;
+      // The ways the ends of a run were turned to face.
+      chosen?: Partial<RunFacings>;
+    }
   | { type: "workProcess" };
 
 // What the player is picking a target for, and whose task list it will join.
@@ -91,18 +102,58 @@ export const gatherableAt = (
   }
 };
 
+// Where something is being placed, and where a run of it ends.
+export interface PlacingSpot {
+  target: Pos;
+  end: Pos | undefined;
+}
+
 // Where the pointer puts what is being placed: a run has its start picked
 // first, and then its end, which snap to what they can join.
 export const placingSpot = (
   { kind, start }: Extract<Picking, { type: "place" }>,
   worldPos: Pos,
   world: World
-): { target: Pos; end: Pos | undefined } => {
+): PlacingSpot => {
   if (kind.domain !== "structure") return { target: worldPos, end: undefined };
 
   return start == null
     ? { target: snappedRunEnd(world, worldPos, "start"), end: undefined }
     : { target: start, end: snappedRunEnd(world, worldPos, "end") };
+};
+
+// Which way a run being placed faces, keeping what was chosen where it can.
+export const runFacingsAt = (
+  { kind, chosen = {} }: Extract<Picking, { type: "place" }>,
+  { target, end = target }: PlacingSpot,
+  world: World
+): RunFacings | undefined =>
+  kind.domain === "structure"
+    ? chooseRoute(runRoutes(world, target, end), chosen)
+    : undefined;
+
+/**
+ * What is chosen once the end being picked is turned on to the next facing it
+ * may have.
+ */
+export const turnedChoice = (
+  { chosen = {} }: Extract<Picking, { type: "place" }>,
+  { target, end }: PlacingSpot,
+  world: World
+): Partial<RunFacings> => {
+  const routes = runRoutes(world, target, end ?? target);
+  const route = chooseRoute(routes, chosen);
+  if (route == null) return chosen;
+
+  const side = end == null ? "from" : "to";
+  const pool = end == null ? routes : routesFrom(routes, chosen.from);
+  return {
+    ...chosen,
+    [side]: nextFacing(
+      pool.map(option => option[side]),
+      route[side]
+    ),
+  };
 };
 
 // The task made by picking what's at the pointer, or null if that won't do.
@@ -133,11 +184,13 @@ export const pickedTask = (
       const { kind, start } = picking;
       if (worldPos == null) return null;
 
-      const { target, end } = placingSpot(picking, worldPos, world);
+      const spot = placingSpot(picking, worldPos, world);
+      const { target, end } = spot;
       // A run which hasn't been started can only be started, not sent.
       const ready = kind.domain !== "structure" || start != null;
-      return ready && placementAt(world, kind, target, end) != null
-        ? { type: "place", kind, target, end }
+      const facings = runFacingsAt(picking, spot, world);
+      return ready && placementAt(world, kind, target, end, facings) != null
+        ? { type: "place", kind, target, end, facings }
         : null;
     }
 
@@ -168,7 +221,7 @@ export const describePicking = (picked: PickedTask): string => {
       const { kind, start } = picked;
       const name = placedName(kind);
       return kind.domain === "structure"
-        ? `Placing ${name}: click where it ${start == null ? "starts" : "ends"}`
+        ? `Placing ${name}: click where it ${start == null ? "starts" : "ends"}, R to turn`
         : `Placing ${name}`;
     }
 

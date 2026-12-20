@@ -1,10 +1,10 @@
 import {
+  buildingTypes,
   canWork,
   getDataConfig,
   getRecipe,
   holdsMaterials,
   IDLE_PROCESS,
-  isBuilding,
   isWorkable,
   itemTypes,
   unsafeEntityId,
@@ -48,8 +48,6 @@ vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   ...(await importOriginal()),
   canWork: vi.fn(),
   holdsMaterials: vi.fn(),
-  // as-never-needed: a mock can't stand in for a type guard.
-  isBuilding: vi.fn() as never,
   isWorkable: vi.fn(),
 }));
 
@@ -70,7 +68,6 @@ beforeEach(() => {
   vi.mocked(handleProcessAction).mockReset();
   vi.mocked(finishDismantling).mockReset();
   vi.mocked(holdsMaterials).mockReset().mockReturnValue(true);
-  vi.mocked(isBuilding).mockReset().mockReturnValue(false);
   vi.mocked(canWork).mockReset().mockReturnValue(true);
   vi.mocked(isWorkable).mockReset().mockReturnValue(true);
 });
@@ -283,8 +280,7 @@ describe("workProcessRunner.run", () => {
 
     it("waits when its materials are not held, for a building", () => {
       vi.mocked(holdsMaterials).mockReturnValue(false);
-      vi.mocked(isBuilding).mockReturnValue(true);
-      const { run } = stocked();
+      const { run } = stocked({ type: buildingTypes[0] });
 
       expect(run()).toEqual({ done: false });
     });
@@ -302,8 +298,9 @@ describe("workProcessRunner.run", () => {
     const full = holding(total);
 
     it("waits, starting nothing, at a building", () => {
-      vi.mocked(isBuilding).mockReturnValue(true);
-      const { run } = scene(active, { processor: full });
+      const { run } = scene(active, {
+        processor: { ...full, type: buildingTypes[0] },
+      });
 
       expect(run()).toEqual({ done: false });
       expect(pacedBy).not.toHaveBeenCalled();
@@ -324,10 +321,9 @@ describe("workProcessRunner.run", () => {
     });
 
     it("still takes a building apart", () => {
-      vi.mocked(isBuilding).mockReturnValue(true);
       const { run } = scene(
         { type: "dismantling", progress: 0, previous: { type: "idle" } },
-        { processor: full }
+        { processor: { ...full, type: buildingTypes[0] } }
       );
 
       run();
@@ -344,8 +340,9 @@ describe("workProcessRunner.run", () => {
     });
 
     it("waits when idle, for a building", () => {
-      vi.mocked(isBuilding).mockReturnValue(true);
-      const { run } = scene(IDLE_PROCESS);
+      const { run } = scene(IDLE_PROCESS, {
+        processor: { type: buildingTypes[0] },
+      });
 
       expect(run()).toEqual({ done: false });
     });

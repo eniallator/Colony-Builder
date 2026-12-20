@@ -19,7 +19,7 @@ import { encItemType, itemTypes } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
 import { encPlacedKind } from "../world/placed-kind.ts";
-import { encCropType } from "../world/structure/crops.ts";
+import { encPlantType } from "../world/structure/plants.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
 
@@ -209,9 +209,9 @@ export const encDataConfig = encObjectOf({
   farming: encObjectOf({
     // How far, in tiles, a farm's field reaches round it.
     reach: encNumber("u8"),
-    // How each crop grows once sown.
-    crops: encRecordOf(
-      encCropType,
+    // How each plant grows once sown.
+    plants: encRecordOf(
+      encPlantType,
       encObjectOf({
         // Seconds it takes to grow.
         duration: encFloat,
