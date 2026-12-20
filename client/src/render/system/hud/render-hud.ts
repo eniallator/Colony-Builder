@@ -174,7 +174,7 @@ const entityRunFor = (
     options.push({
       label: "Pick up",
       value: () => {
-        order({ type: "gatherEntity", id });
+        order({ type: "gather", target: { domain: "entity", id } });
       },
     });
   }

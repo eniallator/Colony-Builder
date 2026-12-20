@@ -35,8 +35,7 @@ export const taskAnimation = (
 
   switch (task.type) {
     // The swing starts once it is in range, which is when it has an end time.
-    case "gatherTile":
-    case "gatherStructure":
+    case "gather":
       return task.endsAt != null ? "gather" : undefined;
 
     case "workProcess": {
@@ -54,7 +53,6 @@ export const taskAnimation = (
           : undefined;
     }
 
-    case "gatherEntity":
     case "dropInventory":
     case "transferInventory":
     case "place":

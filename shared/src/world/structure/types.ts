@@ -17,20 +17,10 @@ import {
 import type { Bounds } from "../../geometry/bounds/index.ts";
 import { encFacing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
-import { encRegionId } from "../space/region.ts";
 import { encSubTileId } from "../space/sub-tile.ts";
 import { cropTypes } from "./crops.ts";
 
 export * from "./crops.ts";
-
-export const structureRefShape = {
-  regionId: encRegionId,
-  subTileId: encSubTileId,
-};
-
-// Where a structure is stored.
-export const encStructureRef = encObjectOf(structureRefShape);
-export type StructureRef = EncodableType<typeof encStructureRef>;
 
 // Belt lengths count sub-tile steps. A belt is at least one step long, so it
 // is stored as its length minus one.

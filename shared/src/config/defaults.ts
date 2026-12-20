@@ -297,7 +297,7 @@ export const defaultDataConfig: DataConfig = {
       growsOn: new Map<StructureType, Set<Tile>>([
         ["tree", new Set(["grass", "marsh", "moss"])],
         ["cactus", new Set(["sand"])],
-        ["mushroom", new Set(["marsh"])],
+        ["mushroom", new Set(["grass", "marsh", "moss"])],
         ["fern", new Set(["grass", "marsh", "moss"])],
       ]),
     },

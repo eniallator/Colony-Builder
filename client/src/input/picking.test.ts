@@ -103,7 +103,10 @@ describe("gatherableAt", () => {
   it.each(deposits)("gathers from %s", (tile, title) => {
     expect(gatherableAt(at(), worldOf(tile))).toEqual({
       title,
-      task: { type: "gatherTile", target: worldPos, endsAt: undefined },
+      task: {
+        type: "gather",
+        target: { domain: "tile", pos: vector.floor(worldPos) },
+      },
     });
   });
 
@@ -122,7 +125,7 @@ describe("gatherableAt", () => {
 
     expect(gatherableAt(at(target), new World())).toEqual({
       title: localisation.entities[type],
-      task: { type: "gatherEntity", id: other, endsAt: undefined },
+      task: { type: "gather", target: { domain: "entity", id: other } },
     });
   });
 
@@ -144,10 +147,8 @@ describe("gatherableAt", () => {
     expect(gatherableAt(at(target), new World())).toEqual({
       title: localisation.structures[target.type],
       task: {
-        type: "gatherStructure",
-        regionId,
-        subTileId,
-        endsAt: undefined,
+        type: "gather",
+        target: { domain: "structure", regionId, subTileId },
       },
     });
   });
@@ -184,18 +185,16 @@ describe("gatherableAt", () => {
       expect(gatherableAt(at(), withBelt())).toEqual({
         title: localisation.structures.conveyor,
         task: {
-          type: "gatherStructure",
-          regionId,
-          subTileId,
-          endsAt: undefined,
+          type: "gather",
+          target: { domain: "structure", regionId, subTileId },
         },
       });
     });
 
     it("is gathered in place of the tile under it", () => {
-      expect(gatherableAt(at(), withBelt(worldOf(deposit)))?.task.type).toBe(
-        "gatherStructure"
-      );
+      expect(
+        gatherableAt(at(), withBelt(worldOf(deposit)))?.task
+      ).toMatchObject({ target: { domain: "structure" } });
     });
 
     it("is not gathered where it drops nothing", () => {
@@ -242,7 +241,9 @@ describe("pickedTask", () => {
   });
 
   it("places the kind on the spot picked", () => {
-    expect(picked({ type: "place", kind: anywhere }, at())).toEqual({
+    expect(
+      picked({ type: "place", kind: anywhere }, at(), worldOf(deposit))
+    ).toEqual({
       type: "place",
       kind: anywhere,
       target: worldPos,

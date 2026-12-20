@@ -1,6 +1,7 @@
 import {
   addTasks,
   TASK_MODES,
+  unsafeEntityId,
   unsafeTaskId,
   World,
   type EntityId,
@@ -21,7 +22,7 @@ const validate = vi.hoisted(() => vi.fn<TaskRunner["validate"]>());
 vi.mock("./runners/index.ts", () => ({
   taskRunnerRegistry: {
     dropInventory: { validate },
-    gatherTile: { validate },
+    gather: { validate },
   },
 }));
 
@@ -31,8 +32,8 @@ const drop = (x: number): Task => ({
 });
 // A task which keeps the time its work ends, to be lost on starting over.
 const timed = (endsAt?: number): Task => ({
-  type: "gatherTile",
-  target: [3, 4],
+  type: "gather",
+  target: { domain: "entity", id: unsafeEntityId(1) },
   endsAt,
 });
 // A task which can't be carried out.

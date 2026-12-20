@@ -175,6 +175,7 @@ describe("StructureStore", () => {
         ...structure,
         worldPos: near,
         bounds: defaultDataConfig.structures.bounds.tree,
+        domain: "structure",
         regionId: nearRegion,
         subTileId: nearSub,
       });
@@ -182,6 +183,7 @@ describe("StructureStore", () => {
         ...otherStructure,
         worldPos: behind,
         bounds: defaultDataConfig.structures.bounds.cactus,
+        domain: "structure",
         regionId: behindRegion,
         subTileId: behindSub,
       });
@@ -268,6 +270,7 @@ describe("StructureStore", () => {
         ...belt(length),
         worldPos: centre(1),
         bounds: unsafeBounds(horizontal ? [length, 1] : [1, length]),
+        domain: "structure",
         regionId,
         subTileId,
       });

@@ -59,23 +59,33 @@ export const describeTask = (
   task: Task
 ): [name: string, description: string] => {
   switch (task.type) {
-    case "gatherTile": {
+    case "gather": {
       const { target } = task;
-      const tile = world.terrain.optTileAt(target);
-      return ["Gather", placed(tile ?? "tile", target)];
-    }
+      switch (target.domain) {
+        case "tile": {
+          const tile = world.terrain.optTileAt(target.pos);
+          return ["Gather", placed(tile ?? "tile", target.pos)];
+        }
 
-    case "gatherEntity": {
-      const type = world.entities.optGet(task.id, "type");
-      const position = world.entities.optGet(task.id, "position");
-      return ["Pick up", placed(type ?? "entity", position)];
-    }
+        case "entity": {
+          const type = world.entities.optGet(target.id, "type");
+          const position = world.entities.optGet(target.id, "position");
+          return ["Pick up", placed(type ?? "entity", position)];
+        }
 
-    case "gatherStructure": {
-      const { regionId, subTileId } = task;
-      const structure = world.structures.optGetStructure(regionId, subTileId);
-      const position = regionIdsToWorldPos(regionId, subTileId);
-      return ["Gather", placed(structure?.type ?? "structure", position)];
+        case "structure": {
+          const { regionId, subTileId } = target;
+          const structure = world.structures.optGetStructure(
+            regionId,
+            subTileId
+          );
+          const position = regionIdsToWorldPos(regionId, subTileId);
+          return ["Gather", placed(structure?.type ?? "structure", position)];
+        }
+
+        default:
+          return checkExhausted(target);
+      }
     }
 
     case "dropInventory":

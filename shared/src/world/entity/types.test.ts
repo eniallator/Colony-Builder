@@ -32,7 +32,7 @@ const robot = entityComponents({
   inventory: { items: {} },
   taskList: {
     tasks: new Map([
-      [unsafeTaskId(0), { type: "gatherTile", target: [3, 4], endsAt: 0.5 }],
+      [unsafeTaskId(0), { type: "dropInventory", target: [3, 4] }],
       [unsafeTaskId(1), { type: "dropInventory", target: [-1, 2] }],
     ]),
     nextId: unsafeTaskId(2),

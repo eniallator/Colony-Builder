@@ -6,14 +6,16 @@ import {
   getDataConfig,
   getRecipe,
   moveItems,
-  type GatherEntity,
-  type GatherStructure,
-  type GatherTile,
+  type EntityId,
+  type EntityRef,
+  type GameRef,
+  type Gather,
+  type Pos,
   type Structure,
   type StructureRef,
+  type TileRef,
   type World,
 } from "@colony-builder/shared";
-import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import {
@@ -21,36 +23,10 @@ import {
   centreOf,
   collect,
   destinationFor,
-  isInRange,
   rollDrop,
   tickTimer,
 } from "../helpers.ts";
-import type { TaskRunner } from "../types.ts";
-
-export const gatherTileRunner: TaskRunner<GatherTile> = {
-  validate: ({ world, task }) => {
-    const tile = world.terrain.optTileAt(task.target);
-    return tile != null && getDataConfig().drops.tiles.has(tile);
-  },
-
-  run: ({ entity, task, world, time }) => {
-    // The target is wherever the tile was clicked.
-    const centre = pipe(task.target, vector.floor, centreOf);
-    const inRange = approach(world, entity, centre);
-
-    const result = tickTimer(task, inRange, time.now);
-    const targetTile = world.terrain.optTileAt(task.target);
-    const drop =
-      targetTile != null ? getDataConfig().drops.tiles.get(targetTile) : null;
-
-    if (result.done && drop != null) {
-      collect(entity, centre, world, into => {
-        addItemToInventory(into, rollDrop(drop));
-      });
-    }
-    return result;
-  },
-};
+import type { TaskRunner, TaskRunnerCtx } from "../types.ts";
 
 type Belt = Extract<Structure, { type: "conveyor" }> & StructureRef;
 
@@ -85,122 +61,187 @@ const beltRun = (world: World, belt: Belt): Belt[] => {
   return [belt, ...goingTo(-1), ...goingTo(1)];
 };
 
-export const gatherStructureRunner: TaskRunner<GatherStructure> = {
-  validate: ({ world, task }) => {
-    const structure = world.structures.optGetStructure(
-      task.regionId,
-      task.subTileId
-    );
+// A target which is there to be gathered.
+interface Gathering {
+  position: Pos;
+  // Left out, it takes the usual time.
+  duration?: number | undefined;
+  // Whether it is followed as it moves.
+  follows?: boolean;
+  // Puts what it gives in the gatherer's hands, and takes it from the world.
+  take(): void;
+}
+
+// How one kind of target is gathered. Declared as methods, so a gatherer for
+// one kind serves as one for any.
+interface Gatherer<T extends GameRef = GameRef> {
+  validate(world: World, target: T, gatherer: EntityId): boolean;
+  // Null if there is nothing to gather.
+  find(ctx: TaskRunnerCtx<Gather>, target: T): Gathering | null;
+}
+
+const tileGatherer: Gatherer<TileRef> = {
+  validate: (world, { pos }) => {
+    const tile = world.terrain.optTileAt(pos);
+    return tile != null && getDataConfig().drops.tiles.has(tile);
+  },
+
+  find: ({ entity, world }, { pos }) => {
+    const position = centreOf(pos);
+    return {
+      position,
+      take: () => {
+        const tile = world.terrain.optTileAt(pos);
+        const drop =
+          tile != null ? getDataConfig().drops.tiles.get(tile) : undefined;
+        if (drop != null) {
+          collect(entity, position, world, into => {
+            addItemToInventory(into, rollDrop(drop));
+          });
+        }
+      },
+    };
+  },
+};
+
+const structureGatherer: Gatherer<StructureRef> = {
+  validate: (world, { regionId, subTileId }) => {
+    const structure = world.structures.optGetStructure(regionId, subTileId);
     return (
       structure != null && getDataConfig().drops.structures.has(structure.type)
     );
   },
 
-  run: ({ entity, task, world, time }) => {
-    const { regionId, subTileId } = task;
-    const structure = world.structures.optGetStructure(regionId, subTileId);
-    if (structure == null) return { done: true };
+  find: ({ entity, world, time }, target) => {
+    const structure = world.structures.optGetStructure(
+      target.regionId,
+      target.subTileId
+    );
     // What is still growing gives nothing yet.
     if (
-      structure.type !== "conveyor" &&
-      (structure.data?.growthEndsAt ?? 0) > time.now
+      structure == null ||
+      (structure.type !== "conveyor" &&
+        (structure.data?.growthEndsAt ?? 0) > time.now)
     ) {
-      return { done: true };
+      return null;
     }
 
     const position = structure.worldPos;
-    const inRange = approach(world, entity, position);
+    return {
+      position,
+      // A belt comes apart at once.
+      duration: structure.type === "conveyor" ? 0 : undefined,
+      take: () => {
+        // A belt takes the ones joined to it, and gives for every tile.
+        const belts =
+          structure.type === "conveyor"
+            ? beltRun(world, { ...structure, ...target })
+            : undefined;
+        const tiles =
+          belts?.reduce(
+            (total, { data }) => total + conveyorLengthToTiles(data.length),
+            0
+          ) ?? 1;
 
-    // A belt comes apart at once.
-    const result = tickTimer(
-      task,
-      inRange,
-      time.now,
-      structure.type === "conveyor" ? 0 : undefined
-    );
-    const drop = getDataConfig().drops.structures.get(structure.type);
-
-    if (result.done) {
-      // A belt takes the ones joined to it, and gives for every tile.
-      const belts =
-        structure.type === "conveyor"
-          ? beltRun(world, { ...structure, regionId, subTileId })
-          : undefined;
-      const tiles =
-        belts?.reduce(
-          (total, { data }) => total + conveyorLengthToTiles(data.length),
-          0
-        ) ?? 1;
-
-      if (drop != null) {
-        collect(entity, position, world, into => {
-          const item = rollDrop(drop);
-          addItemToInventory(into, { ...item, count: item.count * tiles });
-        });
-      }
-      for (const part of belts ?? [task]) {
-        world.structures.deleteStructure(part.regionId, part.subTileId);
-      }
-    }
-    return result;
+        const drop = getDataConfig().drops.structures.get(structure.type);
+        if (drop != null) {
+          collect(entity, position, world, into => {
+            const item = rollDrop(drop);
+            addItemToInventory(into, { ...item, count: item.count * tiles });
+          });
+        }
+        for (const part of belts ?? [target]) {
+          world.structures.deleteStructure(part.regionId, part.subTileId);
+        }
+      },
+    };
   },
 };
 
-export const gatherEntityRunner: TaskRunner<GatherEntity> = {
-  validate: ({ world, id, task }) => {
-    const type = world.entities.optGet(task.id, "type");
+const entityGatherer: Gatherer<EntityRef> = {
+  validate: (world, { id }, gatherer) => {
+    const type = world.entities.optGet(id, "type");
     return (
-      task.id !== id && type != null && getDataConfig().drops.entities.has(type)
+      id !== gatherer &&
+      type != null &&
+      getDataConfig().drops.entities.has(type)
     );
   },
 
-  run: ({ entity, task, world, time }) => {
-    const srcDest = world.entities.optGet(entity.id, "destination");
-    const targetPos = world.entities.optGet(task.id, "position");
-    if (targetPos == null) return { done: true };
+  find: ({ entity, world }, { id }) => {
+    const position = world.entities.optGet(id, "position");
+    if (position == null) return null;
 
-    const { tasks } = getDataConfig();
-    const inRange = isInRange(entity, targetPos);
+    return {
+      position,
+      // Entities are picked up instantly.
+      duration: 0,
+      follows: true,
+      take: () => {
+        const type = world.entities.optGet(id, "type");
+        const drop =
+          type != null ? getDataConfig().drops.entities.get(type) : undefined;
+        collect(entity, position, world, into => {
+          if (drop != null) addItemToInventory(into, rollDrop(drop));
+          // Whatever it was holding comes with it.
+          const held = world.entities.optGet(id, "inventory");
+          if (held != null) {
+            moveItems(held, into);
+            // What there is no room for is left on the ground.
+            dropInventory(held, position, world, entity.id);
+          }
+          // So does the work under way on it.
+          const process = world.entities.optGet(id, "process");
+          if (process?.type === "crafting") {
+            for (const item of getRecipe(process.recipe).inputs) {
+              addItemToInventory(into, item);
+            }
+          }
+        });
+        world.entities.despawn(id);
+      },
+    };
+  },
+};
+
+// A gatherer for each kind of target, under its domain.
+const gatherers: Record<GameRef["domain"], Gatherer> = {
+  tile: tileGatherer,
+  structure: structureGatherer,
+  entity: entityGatherer,
+} satisfies {
+  [D in GameRef["domain"]]: Gatherer<Extract<GameRef, { domain: D }>>;
+};
+
+export const gatherRunner: TaskRunner<Gather> = {
+  validate: ({ world, id, task }) =>
+    gatherers[task.target.domain].validate(world, task.target, id),
+
+  run: ctx => {
+    const { entity, task, world, time } = ctx;
+    const found = gatherers[task.target.domain].find(ctx, task.target);
+    if (found == null) return { done: true };
+
+    const { position, duration, follows } = found;
+    const inRange = approach(world, entity, position);
+    // A destination which the target has moved away from is replaced.
+    const destination = world.entities.optGet(entity.id, "destination");
     if (
+      follows === true &&
       !inRange &&
-      (srcDest == null ||
-        vector.sqrDistTo(srcDest, targetPos) > tasks.radius ** 2)
+      destination != null &&
+      vector.sqrDistTo(destination, position) >
+        getDataConfig().tasks.radius ** 2
     ) {
       world.entities.add(
         entity.id,
         "destination",
-        destinationFor(entity, targetPos)
+        destinationFor(entity, position)
       );
     }
 
-    // Entities are picked up instantly.
-    const result = tickTimer(task, inRange, time.now, 0);
-    const targetType = world.entities.optGet(task.id, "type");
-    const drop =
-      targetType != null
-        ? getDataConfig().drops.entities.get(targetType)
-        : null;
-
-    if (result.done) {
-      collect(entity, targetPos, world, into => {
-        if (drop != null) addItemToInventory(into, rollDrop(drop));
-        // Whatever it was holding comes with it.
-        const held = world.entities.optGet(task.id, "inventory");
-        if (held != null) {
-          moveItems(held, into);
-          // What there is no room for is left on the ground.
-          dropInventory(held, targetPos, world, entity.id);
-        }
-        // So does the work under way on it.
-        const process = world.entities.optGet(task.id, "process");
-        if (process?.type === "crafting") {
-          for (const item of getRecipe(process.recipe).inputs) {
-            addItemToInventory(into, item);
-          }
-        }
-      });
-      world.entities.despawn(task.id);
-    }
+    const result = tickTimer(task, inRange, time.now, duration);
+    if (result.done) found.take();
     return result;
   },
 };

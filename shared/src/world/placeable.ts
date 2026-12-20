@@ -89,10 +89,7 @@ export const termsOf = (kind: PlacedKind): PlacingTerms | undefined => {
       placeable.kind.domain === kind.domain && placeable.kind.type === kind.type
   );
   return made != null
-    ? {
-        needs: [{ type: made[0], count: made[1].cost }],
-        rules: made[1].rules,
-      }
+    ? { needs: [{ type: made[0], count: made[1].cost }], rules: made[1].rules }
     : undefined;
 };
 
@@ -128,13 +125,15 @@ export const placedAt = (
     return { position: point, bounds };
   }
 
-  const half = vector.divide(bounds, 2);
-  const corner = pipe(
-    posToCornerPos(point, bounds),
-    vector.add(0.5),
-    vector.floor
-  );
-  return { position: vector.add(corner, half), bounds };
+  return {
+    position: pipe(
+      posToCornerPos(point, bounds),
+      vector.add(0.5),
+      vector.floor,
+      vector.add(vector.divide(bounds, 2))
+    ),
+    bounds,
+  };
 };
 
 /**
@@ -157,7 +156,7 @@ export const isClearAt = (
     );
   const allowed = tilesCovered(centre, bounds).every(spot => {
     const tile = world.terrain.optTileAt(spot);
-    return rules.every(rule => tile != null && ruleAllows(rule, tile));
+    return tile != null && rules.every(rule => ruleAllows(rule, tile));
   });
   return free && allowed;
 };

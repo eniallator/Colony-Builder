@@ -170,10 +170,16 @@ describe("placementAt", () => {
     expect(placementAt(new World(), robotKind, spot)).toBeNull();
   });
 
-  it("gives a placement with no rules, wherever the terrain is", () => {
+  it("gives a placement with no rules on loaded terrain", () => {
     placingOnly(placing());
 
-    expect(placementAt(new World(), robotKind, spot)).not.toBeNull();
+    expect(placementAt(worldOf(), robotKind, spot)).not.toBeNull();
+  });
+
+  it("gives nothing where the terrain is not loaded, even with no rules", () => {
+    placingOnly(placing());
+
+    expect(placementAt(new World(), robotKind, spot)).toBeNull();
   });
 
   it("gives nothing where a structure stands over it", () => {

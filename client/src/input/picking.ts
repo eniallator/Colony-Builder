@@ -4,6 +4,7 @@ import {
   isWorkable,
   placedName,
   placementAt,
+  worldToTilePos,
   type EntityId,
   type PlacedKind,
   type Pos,
@@ -38,13 +39,17 @@ export const gatherableAt = (
   const { drops, localisation } = getDataConfig();
   const ofStructure = ({
     type,
+    domain,
     regionId,
     subTileId,
   }: StructureRef & { type: StructureType }) =>
     drops.structures.has(type)
       ? {
           title: localisation.structures[type],
-          task: { type: "gatherStructure", regionId, subTileId } as const,
+          task: {
+            type: "gather",
+            target: { domain, regionId, subTileId },
+          } as const,
         }
       : null;
 
@@ -58,7 +63,10 @@ export const gatherableAt = (
     return tile != null && drops.tiles.has(tile)
       ? {
           title: localisation.tiles[tile],
-          task: { type: "gatherTile", target: worldPos },
+          task: {
+            type: "gather",
+            target: { domain: "tile", pos: worldToTilePos(worldPos) },
+          },
         }
       : null;
   }
@@ -68,7 +76,10 @@ export const gatherableAt = (
       return drops.entities.has(target.type)
         ? {
             title: localisation.entities[target.type],
-            task: { type: "gatherEntity", id: target.id },
+            task: {
+              type: "gather",
+              target: { domain: "entity", id: target.id },
+            },
           }
         : null;
 
@@ -105,7 +116,9 @@ export const pickedTask = (
     case "gather": {
       const task = gatherableAt(details, world)?.task ?? null;
       // Nothing can gather itself.
-      return task?.type === "gatherEntity" && task.id === picking.entityId
+      return task?.type === "gather" &&
+        task.target.domain === "entity" &&
+        task.target.id === picking.entityId
         ? null
         : task;
     }

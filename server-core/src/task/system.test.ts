@@ -2,7 +2,7 @@ import {
   cleanTask,
   World,
   type EntityId,
-  type GatherEntity,
+  type Gather,
   type Pos,
   type Task,
   type TaskList,
@@ -13,17 +13,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { taskSystem } from "./system.ts";
 import type { TaskRunner } from "./types.ts";
 
-const {
-  dropInventoryRun,
-  dropInventoryValidate,
-  gatherEntityRun,
-  gatherEntityValidate,
-} = vi.hoisted(() => ({
-  dropInventoryRun: vi.fn<TaskRunner["run"]>(),
-  dropInventoryValidate: vi.fn<TaskRunner["validate"]>(),
-  gatherEntityRun: vi.fn<TaskRunner["run"]>(),
-  gatherEntityValidate: vi.fn<TaskRunner["validate"]>(),
-}));
+const { dropInventoryRun, dropInventoryValidate, gatherRun, gatherValidate } =
+  vi.hoisted(() => ({
+    dropInventoryRun: vi.fn<TaskRunner["run"]>(),
+    dropInventoryValidate: vi.fn<TaskRunner["validate"]>(),
+    gatherRun: vi.fn<TaskRunner["run"]>(),
+    gatherValidate: vi.fn<TaskRunner["validate"]>(),
+  }));
 
 // What the tasks do is not under test here, only how they are run and listed.
 vi.mock("./runners/index.ts", () => ({
@@ -32,9 +28,9 @@ vi.mock("./runners/index.ts", () => ({
       run: dropInventoryRun,
       validate: dropInventoryValidate,
     },
-    gatherEntity: {
-      run: gatherEntityRun,
-      validate: gatherEntityValidate,
+    gather: {
+      run: gatherRun,
+      validate: gatherValidate,
     },
   },
 }));
@@ -42,10 +38,10 @@ vi.mock("./runners/index.ts", () => ({
 const position: Pos = [5, 5];
 
 beforeEach(() => {
-  for (const run of [dropInventoryRun, gatherEntityRun]) {
+  for (const run of [dropInventoryRun, gatherRun]) {
     run.mockReset().mockReturnValue({ done: true });
   }
-  for (const validate of [dropInventoryValidate, gatherEntityValidate]) {
+  for (const validate of [dropInventoryValidate, gatherValidate]) {
     validate.mockReset().mockReturnValue(true);
   }
 });
@@ -212,9 +208,9 @@ describe("taskSystem", () => {
     it("queues a finished task again without the state of its last go", () => {
       const world = new World();
       const target = world.entities.spawn({ position });
-      const task: GatherEntity = {
-        type: "gatherEntity",
-        id: target,
+      const task: Gather = {
+        type: "gather",
+        target: { domain: "entity", id: target },
         endsAt: 5,
       };
       const id = listed(world, [task]);

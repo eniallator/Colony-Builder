@@ -3,12 +3,15 @@ import {
   createRobot,
   defaultDataConfig,
   unsafeEntityId,
+  unsafeTilePos,
   World,
   worldPosToRegionIds,
   type Pos,
   type Process,
+  type StructureRef,
   type Task,
   type TaskList,
+  type TileRef,
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { vector } from "vectyped/functional";
@@ -21,11 +24,9 @@ const active: Process = { type: "crafting", recipe, progress: 0.5 };
 const [regionId, subTileId] = worldPosToRegionIds([3, 4]);
 const here: Pos = [0, 0];
 
-const swing: Task = {
-  type: "gatherTile",
-  target: [3, 4],
-  endsAt: 10,
-};
+const tile: TileRef = { domain: "tile", pos: unsafeTilePos([3, 4]) };
+const structure: StructureRef = { domain: "structure", regionId, subTileId };
+const swing: Task = { type: "gather", target: tile, endsAt: 10 };
 const drop: Task = { type: "dropInventory", target: [0, 0] };
 
 // The task list of a new robot with `tasks`.
@@ -50,27 +51,28 @@ describe("currentTask", () => {
 });
 
 describe("taskAnimation on gathering", () => {
-  const started: Task[] = [
-    swing,
-    { type: "gatherStructure", regionId, subTileId, endsAt: 10 },
-  ];
-  const notStarted: Task[] = [
-    { type: "gatherTile", target: [3, 4] },
-    { type: "gatherStructure", regionId, subTileId },
-  ];
+  it.each([tile, structure])(
+    "gathers once the swing at a $domain has started",
+    target => {
+      const task: Task = { type: "gather", target, endsAt: 10 };
 
-  it.each(started)("gathers once a $type's swing has started", task => {
-    expect(taskAnimation(new World(), here, task)).toBe("gather");
-  });
+      expect(taskAnimation(new World(), here, task)).toBe("gather");
+    }
+  );
 
-  it.each(notStarted)("does nothing before a $type's swing starts", task => {
-    expect(taskAnimation(new World(), here, task)).toBeUndefined();
-  });
+  it.each([tile, structure])(
+    "does nothing before the swing at a $domain starts",
+    target => {
+      const task: Task = { type: "gather", target };
+
+      expect(taskAnimation(new World(), here, task)).toBeUndefined();
+    }
+  );
 });
 
 describe("taskAnimation on tasks which play none", () => {
   it.each<Task>([
-    { type: "gatherEntity", id: unsafeEntityId(1) },
+    { type: "gather", target: { domain: "entity", id: unsafeEntityId(1) } },
     drop,
     {
       type: "place",

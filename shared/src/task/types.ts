@@ -21,8 +21,8 @@ import {
 import { encItem } from "../item/types.ts";
 import { encProcessAction } from "../process/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
+import { encGameRef } from "../world/game-ref.ts";
 import { encPlacedKind } from "../world/placed-kind.ts";
-import { structureRefShape } from "../world/structure/types.ts";
 
 const encEndsAt = encOptional(
   binaryEncodable(
@@ -32,26 +32,12 @@ const encEndsAt = encOptional(
   )
 );
 
-export const encGatherTile = encObjectOf({
-  type: encExact("gatherTile"),
-  target: encTupleOf(encNumber("f64"), encNumber("f64")),
+export const encGather = encObjectOf({
+  type: encExact("gather"),
+  target: encGameRef,
   endsAt: encEndsAt,
 });
-export type GatherTile = EncodableWritableType<typeof encGatherTile>;
-
-export const encGatherEntity = encObjectOf({
-  type: encExact("gatherEntity"),
-  id: encEntityId,
-  endsAt: encEndsAt,
-});
-export type GatherEntity = EncodableWritableType<typeof encGatherEntity>;
-
-export const encGatherStructure = encObjectOf({
-  type: encExact("gatherStructure"),
-  ...structureRefShape,
-  endsAt: encEndsAt,
-});
-export type GatherStructure = EncodableWritableType<typeof encGatherStructure>;
+export type Gather = EncodableWritableType<typeof encGather>;
 
 export const encDropInventory = encObjectOf({
   type: encExact("dropInventory"),
@@ -97,9 +83,7 @@ export const encWorkProcess = encObjectOf({
 export type WorkProcess = EncodableWritableType<typeof encWorkProcess>;
 
 export const encTask = encUnionOf(
-  encGatherTile,
-  encGatherEntity,
-  encGatherStructure,
+  encGather,
   encDropInventory,
   encTransferInventory,
   encPlace,

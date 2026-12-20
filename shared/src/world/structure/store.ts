@@ -5,6 +5,7 @@ import { vector } from "vectyped/functional";
 import { getDataConfig } from "../../config/index.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { DirtyTracker } from "../../lib/dirty.ts";
+import type { StructureRef } from "../game-ref.ts";
 import {
   regionIdsToWorldPos,
   regionIdToPos,
@@ -21,7 +22,6 @@ import type {
   Structure,
   StructureData,
   StructureOf,
-  StructureRef,
   StructureType,
 } from "./types.ts";
 
@@ -114,11 +114,8 @@ export class StructureStore {
   }
 
   private located(ref: StructureRef): LocatedStructure | undefined {
-    const { regionId, subTileId } = ref;
-    const structure = this.optGetStructure(regionId, subTileId);
-    return structure != null
-      ? { ...structure, regionId, subTileId }
-      : undefined;
+    const structure = this.optGetStructure(ref.regionId, ref.subTileId);
+    return structure != null ? { ...structure, ...ref } : undefined;
   }
 
   structuresAround(pos: Pos, sideLength: number): LocatedStructure[] {
@@ -130,7 +127,7 @@ export class StructureStore {
       Math.ceil(sideLength / regionSideLength)
     ).flatMap(regionId =>
       mapFilter(this.regions.get(regionId)?.keys().toArray() ?? [], subTileId =>
-        this.located({ regionId, subTileId })
+        this.located({ domain: "structure", regionId, subTileId })
       )
     );
   }

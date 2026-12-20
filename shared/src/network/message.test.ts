@@ -137,7 +137,11 @@ describe("encClientMessage", () => {
       type: "add",
       tasks: [
         { type: "dropInventory", target: [1, 2] },
-        { type: "gatherEntity", id: unsafeEntityId(4), endsAt: undefined },
+        {
+          type: "gather",
+          target: { domain: "entity", id: unsafeEntityId(4) },
+          endsAt: undefined,
+        },
       ],
     },
     // Where in the list they go.

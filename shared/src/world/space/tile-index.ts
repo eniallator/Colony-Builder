@@ -8,14 +8,13 @@ import {
 } from "../../geometry/bounds/index.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import type { EntityId } from "../entity/id.ts";
-import type { StructureRef } from "../structure/types.ts";
+import type { EntityRef, StructureRef } from "../game-ref.ts";
 import { regionPosToId, worldToRegionPos, type RegionId } from "./region.ts";
 import type { SubTileId } from "./sub-tile.ts";
 import { tilePosToKey, worldToTilePos, type TileKey } from "./tile.ts";
 
 // Anything which takes up room in the world.
-export type Occupant =
-  ({ domain: "structure" } & StructureRef) | { domain: "entity"; id: EntityId };
+export type Occupant = StructureRef | EntityRef;
 
 interface Entry {
   occupant: Occupant;

@@ -6,32 +6,39 @@ import { buildingTypes } from "../world/entity/buildings.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
 import { regionPosToId, unsafeRegionPos } from "../world/space/region.ts";
 import { subTilePosToId, unsafeSubTilePos } from "../world/space/sub-tile.ts";
+import { unsafeTilePos } from "../world/space/tile.ts";
 import { structureTypes } from "../world/structure/types.ts";
 import {
-  encGatherStructure,
-  encGatherTile,
+  encGather,
   encTask,
   encTaskList,
   TASK_MODES,
   unsafeTaskId,
-  type GatherStructure,
-  type GatherTile,
+  type Gather,
   type Task,
   type TaskId,
   type TaskList,
 } from "./types.ts";
 
-const gatherTile: GatherTile = {
-  type: "gatherTile",
-  target: [1.5, 2.5],
+const gatherTile: Gather = {
+  type: "gather",
+  target: { domain: "tile", pos: unsafeTilePos([1, -2]) },
   endsAt: 0.5,
 };
 
-const gatherStructure: GatherStructure = {
-  type: "gatherStructure",
-  regionId: regionPosToId(unsafeRegionPos([-2, 3])),
-  subTileId: subTilePosToId(unsafeSubTilePos([4, 5])),
+const gatherStructure: Gather = {
+  type: "gather",
+  target: {
+    domain: "structure",
+    regionId: regionPosToId(unsafeRegionPos([-2, 3])),
+    subTileId: subTilePosToId(unsafeSubTilePos([4, 5])),
+  },
   endsAt: undefined,
+};
+
+const gatherEntity: Gather = {
+  type: "gather",
+  target: { domain: "entity", id: unsafeEntityId(2) },
 };
 
 const dropInventory: Task = {
@@ -67,8 +74,9 @@ const roundTrip = (task: Task) => encTask.decode(encTask.encode(task));
 
 describe("encTask", () => {
   it.each([
-    ["gatherTile", gatherTile],
-    ["gatherStructure", gatherStructure],
+    ["gather of a tile", gatherTile],
+    ["gather of a structure", gatherStructure],
+    ["gather of an entity", gatherEntity],
     ["dropInventory", dropInventory],
     ["targetless dropInventory", quickDrop],
     ["transferInventory", transferInventory],
@@ -91,21 +99,12 @@ describe("encTask place", () => {
 });
 
 // The union refuses to encode a value no variant accepts, so the end time
-// guard is checked on each variant's own encoding, which does decode it.
+// guard is checked on a variant's own encoding, which does decode it.
 describe("task end time", () => {
-  it("is rejected when negative on a gatherTile task", () => {
-    const bytes = encGatherTile.encode({ ...gatherTile, endsAt: -1 });
+  it("is rejected when negative on a gather task", () => {
+    const bytes = encGather.encode({ ...gatherTile, endsAt: -1 });
 
-    expect(encGatherTile.decode(bytes)).toBeUndefined();
-  });
-
-  it("is rejected when negative on a gatherStructure task", () => {
-    const bytes = encGatherStructure.encode({
-      ...gatherStructure,
-      endsAt: -1,
-    });
-
-    expect(encGatherStructure.decode(bytes)).toBeUndefined();
+    expect(encGather.decode(bytes)).toBeUndefined();
   });
 });
 

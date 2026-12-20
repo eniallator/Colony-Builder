@@ -9,9 +9,11 @@ import {
   unsafeEntityId,
   unsafeRegionPos,
   unsafeTaskId,
+  unsafeTilePos,
   World,
   worldPosToRegionIds,
   type ClientMessage,
+  type EntityId,
   type Task,
   type TaskMode,
 } from "@colony-builder/shared";
@@ -61,10 +63,15 @@ describe("describeTask", () => {
     return world;
   };
   const gatherTile: Task = {
-    type: "gatherTile",
-    target: [3.5, 4.5],
+    type: "gather",
+    target: { domain: "tile", pos: unsafeTilePos([3, 4]) },
     endsAt: undefined,
   };
+  const gatherEntity = (id: EntityId): Task => ({
+    type: "gather",
+    target: { domain: "entity", id },
+    endsAt: undefined,
+  });
 
   it("names the tile to gather and where it is", () => {
     expect(describeTask(loaded(), gatherTile)).toEqual([
@@ -84,21 +91,19 @@ describe("describeTask", () => {
     const world = new World();
     const id = world.entities.spawn({ type: "robot", position: [-1.5, 2] });
 
-    expect(
-      describeTask(world, { type: "gatherEntity", id, endsAt: undefined })
-    ).toEqual(["Pick up", "robot at -2, 2"]);
+    expect(describeTask(world, gatherEntity(id))).toEqual([
+      "Pick up",
+      "robot at -2, 2",
+    ]);
   });
 
   it("does without an entity which is not there", () => {
     const id = unsafeEntityId(1);
 
-    expect(
-      describeTask(new World(), {
-        type: "gatherEntity",
-        id,
-        endsAt: undefined,
-      })
-    ).toEqual(["Pick up", "entity"]);
+    expect(describeTask(new World(), gatherEntity(id))).toEqual([
+      "Pick up",
+      "entity",
+    ]);
   });
 
   it("says when only some items are dropped, where the entity stands", () => {
@@ -142,9 +147,8 @@ describe("describeTask", () => {
 
   const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
   const gatherStructure: Task = {
-    type: "gatherStructure",
-    regionId,
-    subTileId,
+    type: "gather",
+    target: { domain: "structure", regionId, subTileId },
     endsAt: undefined,
   };
 
@@ -231,6 +235,15 @@ describe("describeTask", () => {
     const unknownTask = { type: "unknown" } as never;
 
     expect(() => describeTask(new World(), unknownTask)).toThrow(
+      "Value not exhausted"
+    );
+  });
+
+  it("throws on a gather target it does not know", () => {
+    // as-never-needed: it has to be outside `GameRef`, so no typed value fits.
+    const target = { domain: "unknown" } as never;
+
+    expect(() => describeTask(new World(), { type: "gather", target })).toThrow(
       "Value not exhausted"
     );
   });

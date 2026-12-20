@@ -301,7 +301,7 @@ describe("renderHUD", () => {
         id: playerId,
         action: {
           type: "add",
-          tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+          tasks: [{ type: "gather", target: { domain: "entity", id } }],
         },
       });
       expect(popovers()).toHaveLength(0);
@@ -353,7 +353,7 @@ describe("renderHUD", () => {
         id: playerId,
         action: {
           type: "add",
-          tasks: [{ type: "gatherEntity", id, endsAt: undefined }],
+          tasks: [{ type: "gather", target: { domain: "entity", id } }],
         },
       });
       expect(popovers()).toHaveLength(0);
@@ -605,10 +605,12 @@ describe("renderHUD", () => {
           type: "add",
           tasks: [
             {
-              type: "gatherStructure",
-              regionId: target.regionId,
-              subTileId: target.subTileId,
-              endsAt: undefined,
+              type: "gather",
+              target: {
+                domain: "structure",
+                regionId: target.regionId,
+                subTileId: target.subTileId,
+              },
             },
           ],
         },
@@ -670,7 +672,7 @@ describe("renderHUD", () => {
         id: playerId,
         action: {
           type: "add",
-          tasks: [{ type: "gatherTile", target: orePos, endsAt: undefined }],
+          tasks: [{ type: "gather", target: { domain: "tile", pos: orePos } }],
         },
       });
       expect(popovers()).toHaveLength(0);
@@ -839,10 +841,12 @@ describe("renderHUD", () => {
           type: "add",
           tasks: [
             {
-              type: "gatherStructure",
-              regionId: target.regionId,
-              subTileId: target.subTileId,
-              endsAt: undefined,
+              type: "gather",
+              target: {
+                domain: "structure",
+                regionId: target.regionId,
+                subTileId: target.subTileId,
+              },
             },
           ],
         },

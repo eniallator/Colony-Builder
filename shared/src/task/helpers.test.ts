@@ -7,14 +7,14 @@ import { unsafeTaskId, type Task, type TaskList } from "./types.ts";
 
 describe("cleanTask", () => {
   const started: Task = {
-    type: "gatherEntity",
-    id: unsafeEntityId(1),
+    type: "gather",
+    target: { domain: "entity", id: unsafeEntityId(1) },
     endsAt: 5,
   };
 
   it("clears the end time of a started task, leaving the original", () => {
     expect(cleanTask(started)).toEqual({ ...started, endsAt: undefined });
-    expect(started.endsAt).toBe(5);
+    expect(started).toHaveProperty("endsAt", 5);
   });
 
   it("returns a task which has no end time as it is", () => {

@@ -144,6 +144,21 @@ describe("renderPickingHud", () => {
     }: Partial<ClientSystemContext> & { forRobot?: boolean } = {}
   ) => {
     const world = new World();
+    // Ground which can take what is placed, all round the pointer.
+    const ground =
+      tiles.find(tile => tile !== "water") ??
+      raise(new Error("Every tile is water"));
+    for (const region of [-1, 0].flatMap(x =>
+      [-1, 0].map(y => unsafeRegionPos([x, y]))
+    )) {
+      world.terrain.add(
+        regionPosToId(region),
+        Array.from(
+          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          () => tileToId(ground)
+        )
+      );
+    }
     const playerId = createPlayer(world);
     world.entities.add(playerId, "inventory", {
       items: { [itemType]: { count: placeable.cost } },
@@ -379,19 +394,7 @@ describe("renderPickingHud", () => {
         atlasOf({ [PILE_SPRITE]: spriteOf({ ground: TILE_SIZE }) })
       );
       const picking = setup(pile, { camera: { center: [0, 0], zoom } });
-      const { world } = picking.args;
-      // Ground which can take it, under the pointer.
-      const ground =
-        tiles.find(tile => tile !== "water") ??
-        raise(new Error("Every tile is water"));
-      world.terrain.add(
-        regionPosToId(unsafeRegionPos([0, 0])),
-        Array.from(
-          { length: defaultDataConfig.world.regionSideLength ** 2 },
-          () => tileToId(ground)
-        )
-      );
-      world.entities.add(picking.playerId, "inventory", {
+      picking.args.world.entities.add(picking.playerId, "inventory", {
         items: { [pileItem]: { count } },
       });
       return picking;
@@ -480,21 +483,6 @@ describe("renderPickingHud", () => {
       picking.args.world.entities.add(picking.playerId, "inventory", {
         items: needed,
       });
-      // Ground which can take it, all round the pointer.
-      const ground =
-        tiles.find(tile => tile !== "water") ??
-        raise(new Error("Every tile is water"));
-      for (const region of [-1, 0].flatMap(x =>
-        [-1, 0].map(y => unsafeRegionPos([x, y]))
-      )) {
-        picking.args.world.terrain.add(
-          regionPosToId(region),
-          Array.from(
-            { length: defaultDataConfig.world.regionSideLength ** 2 },
-            () => tileToId(ground)
-          )
-        );
-      }
       return picking;
     };
 

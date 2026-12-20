@@ -10,6 +10,7 @@ import {
   FACINGS,
   getRecipe,
   itemTypes,
+  unsafeTilePos,
   World,
   worldPosToRegionIds,
   type EntityId,
@@ -587,8 +588,8 @@ describe("renderAboveGround", () => {
 
       it("swings its tool while gathering a tile", () => {
         const { name } = spriteOfTask({
-          type: "gatherTile",
-          target: target,
+          type: "gather",
+          target: { domain: "tile", pos: unsafeTilePos(target) },
           endsAt: 1,
         });
 
@@ -597,9 +598,8 @@ describe("renderAboveGround", () => {
 
       it("swings its tool while gathering a structure", () => {
         const { name } = spriteOfTask({
-          type: "gatherStructure",
-          regionId,
-          subTileId,
+          type: "gather",
+          target: { domain: "structure", regionId, subTileId },
           endsAt: 1,
         });
 
@@ -641,8 +641,8 @@ describe("renderAboveGround", () => {
 
       it("does not swing before the gather has started", () => {
         const { name } = spriteOfTask({
-          type: "gatherTile",
-          target: target,
+          type: "gather",
+          target: { domain: "tile", pos: unsafeTilePos(target) },
           endsAt: undefined,
         });
 
