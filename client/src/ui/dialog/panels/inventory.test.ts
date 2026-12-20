@@ -62,12 +62,11 @@ const fullList = [
 const { placeables } = defaultDataConfig.placing;
 
 const itemWhich = (placeable: boolean): ItemType =>
-  itemTypes.find(id => placeables.has(id) === placeable) ??
+  itemTypes.find(id => (placeables[id] != null) === placeable) ??
   raise(new Error(`No item with placeable: ${placeable}`));
 
 // A stack of `id` big enough to place one, if it can be placed.
-const enoughOf = (id: ItemType) =>
-  stackOf(placeables.get(id)?.cost ?? smallCount);
+const enoughOf = (id: ItemType) => stackOf(placeables[id]?.cost ?? smallCount);
 
 const atlasWith = (sprites: Atlas["sprites"]): Atlas => ({
   tileSize: 16,
@@ -165,9 +164,9 @@ describe("renderInventoryList place buttons", () => {
 
   // An item which takes more than one to place.
   const costly =
-    itemTypes.find(id => (placeables.get(id)?.cost ?? 0) > 1) ??
+    itemTypes.find(id => (placeables[id]?.cost ?? 0) > 1) ??
     raise(new Error("Nothing takes more than one to place"));
-  const placeable = placeables.get(costly) ?? raise(new Error("Not placeable"));
+  const placeable = placeables[costly] ?? raise(new Error("Not placeable"));
   const { cost } = placeable;
   const placed = placedName(placeable.kind);
 
@@ -633,7 +632,7 @@ describe("inventory dialog setup", () => {
 
     expect(state.picking.value).toEqual({
       type: "place",
-      kind: placeables.get(itemType)?.kind,
+      kind: placeables[itemType]?.kind,
       entityId,
     });
     expect(element.open).toBe(false);

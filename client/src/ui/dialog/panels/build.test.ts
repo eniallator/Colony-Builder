@@ -166,7 +166,7 @@ describe("buildTab render", () => {
   it("leaves out what can't be built", () => {
     setDataConfig({
       ...defaultDataConfig,
-      processing: { ...defaultDataConfig.processing, construction: new Map() },
+      processing: { ...defaultDataConfig.processing, construction: {} },
     });
 
     shownTo(tools());

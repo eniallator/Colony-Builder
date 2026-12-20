@@ -63,14 +63,14 @@ const { placeables } = defaultDataConfig.placing;
 // One which goes anywhere, and is previewed where the pointer is.
 const itemType =
   itemTypes.find(tpe => {
-    const found = placeables.get(tpe);
+    const found = placeables[tpe];
     return (
       found?.rules.length === 0 &&
       found.kind.domain !== "port" &&
       found.kind.type !== "pile"
     );
   }) ?? raise(new Error("Nothing can be placed anywhere"));
-const placeable = placeables.get(itemType) ?? raise(new Error("Not placeable"));
+const placeable = placeables[itemType] ?? raise(new Error("Not placeable"));
 const placedKind =
   placeable.kind.domain !== "port"
     ? placeable.kind
@@ -80,15 +80,14 @@ const placing: PickedTask = { type: "place", kind: placedKind };
 
 // The item which goes down as a pile, and what placing it takes.
 const pileItem =
-  itemTypes.find(tpe => placeables.get(tpe)?.kind.type === "pile") ??
+  itemTypes.find(tpe => placeables[tpe]?.kind.type === "pile") ??
   raise(new Error("Nothing places a pile"));
-const pilePlaceable =
-  placeables.get(pileItem) ?? raise(new Error("Not placeable"));
+const pilePlaceable = placeables[pileItem] ?? raise(new Error("Not placeable"));
 const pileCost = pilePlaceable.cost;
 
 // The item which lays belts, and the kind of thing it lays.
 const beltItem =
-  itemTypes.find(tpe => placeables.get(tpe)?.kind.type === "conveyor") ??
+  itemTypes.find(tpe => placeables[tpe]?.kind.type === "conveyor") ??
   raise(new Error("Nothing lays belts"));
 const belt: PlacedKind = { domain: "structure", type: "conveyor" };
 
@@ -195,7 +194,7 @@ describe("renderPickingHud", () => {
     pointerDetails.setValue({ ...pointerDetails.value, clicked: true });
   };
   const refuseEverywhere = () => {
-    placeable.rules.push({ type: "allowedTiles", tiles: new Set() });
+    placeable.rules.push({ type: "allowedTiles", tiles: [] });
     return () => placeable.rules.pop();
   };
 
@@ -579,11 +578,11 @@ describe("renderPickingHud", () => {
     const [building] = buildingTypes;
     const portItem =
       itemTypes.find(tpe => {
-        const found = placeables.get(tpe);
+        const found = placeables[tpe];
         return found?.kind.domain === "port" && found.kind.type === "input";
       }) ?? raise(new Error("Nothing places a port"));
     const portKind =
-      placeables.get(portItem)?.kind ?? raise(new Error("Not placeable"));
+      placeables[portItem]?.kind ?? raise(new Error("Not placeable"));
     const portPlacing: PickedTask = { type: "place", kind: portKind };
     const bounds = defaultDataConfig.entities.bounds[building];
     // The corner of a building, and a point just inside its right edge, level

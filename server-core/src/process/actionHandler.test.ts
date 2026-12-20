@@ -17,6 +17,7 @@ import {
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
+import { typedKeys, typedToEntries } from "niall-utils/data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleProcessAction } from "./actionHandler.ts";
@@ -34,15 +35,17 @@ const position: Pos = [5, 5];
 
 // A type which processes, and a recipe it makes besides another.
 const [processorType, { recipes }] =
-  [...processing.processors][0] ?? raise(new Error("Nothing processes"));
+  typedToEntries(
+    processing.processors as Required<typeof processing.processors>
+  )[0] ?? raise(new Error("Nothing processes"));
 const [recipe = raise(new Error("No recipe")), other] = recipes;
 const otherRecipe = other ?? raise(new Error("Only one recipe"));
 const noProcessorType =
-  allEntityTypes.find(type => !processing.processors.has(type)) ??
+  allEntityTypes.find(type => processing.processors[type] == null) ??
   raise(new Error("Every type processes"));
-const unmadeRecipe = findRecipeId(id => !recipes.has(id));
+const unmadeRecipe = findRecipeId(id => !recipes.includes(id));
 const builtType =
-  [...processing.construction.keys()].find(
+  typedKeys(processing.construction).find(
     (type): type is Exclude<EntityType, "site"> => type !== "site"
   ) ?? raise(new Error("Nothing can be built"));
 
@@ -124,7 +127,7 @@ describe("handleProcessAction", () => {
       const config = getDataConfig();
       setDataConfig({
         ...config,
-        drops: { ...config.drops, structures: new Map() },
+        drops: { ...config.drops, structures: {} },
       });
       const world = new World();
       const id = spawnFarm(world);

@@ -28,9 +28,7 @@ vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 const { items: itemLabels, entities: entityLabels } =
   defaultDataConfig.localisation;
 
-const offered = [
-  ...(defaultDataConfig.processing.processors.get("pile")?.recipes ?? []),
-];
+const offered = defaultDataConfig.processing.processors.pile?.recipes ?? [];
 const recipe = offered[0] ?? raise(new Error("A pile has no recipes"));
 const other = offered[1] ?? raise(new Error("A pile has only one recipe"));
 const [made = raise(new Error("A recipe makes nothing"))] =
@@ -70,7 +68,7 @@ const shown = (process: Process, held: Inventory["items"] = {}) => {
 };
 
 const { recipe: siteRecipe } =
-  defaultDataConfig.processing.construction.get("carpenter") ??
+  defaultDataConfig.processing.construction.carpenter ??
   raise(new Error("A carpenter can't be built"));
 
 // A site waiting for what it is built from, holding nothing yet.
@@ -265,7 +263,7 @@ describe("recipesTab chips", () => {
 
 describe("recipesTab on a site", () => {
   const { recipe: building } =
-    defaultDataConfig.processing.construction.get("carpenter") ??
+    defaultDataConfig.processing.construction.carpenter ??
     raise(new Error("A carpenter can't be built"));
   const [needed = raise(new Error("Building takes nothing"))] =
     getRecipe(building).inputs;
@@ -557,7 +555,9 @@ describe("recipesTab setup", () => {
       shownFarm(IDLE_PROCESS);
 
       expect(rows().map(row => row.dataset["key"])).toEqual(
-        cropTypes.filter(type => defaultDataConfig.drops.structures.has(type))
+        cropTypes.filter(
+          type => defaultDataConfig.drops.structures[type] != null
+        )
       );
     });
 
@@ -565,7 +565,7 @@ describe("recipesTab setup", () => {
       setup();
       setDataConfig({
         ...defaultDataConfig,
-        drops: { ...defaultDataConfig.drops, structures: new Map() },
+        drops: { ...defaultDataConfig.drops, structures: {} },
       });
 
       shownFarm(IDLE_PROCESS);

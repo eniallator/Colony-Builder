@@ -111,7 +111,7 @@ export const renderAboveGround: ClientSystem = ({
     if (process?.type !== "queued" && !isActiveProcess(process)) return;
     const output =
       process.type === "farming"
-        ? getDataConfig().drops.structures.get(process.crop)
+        ? getDataConfig().drops.structures[process.crop]
         : getRecipe(process.recipe).outputs[0];
     if (output == null) return;
 

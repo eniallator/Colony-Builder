@@ -40,7 +40,7 @@ const REQUIRED_SPRITES: Requirement[] = [
     .filter(type => type !== "item" && type !== "site")
     .flatMap(type =>
       // A building needs a sprite for each tier.
-      (construction.has(type)
+      (construction[type] != null
         ? buildingTiers.map(tier => `${type}_${tier}`)
         : [type === "pile" ? PILE_SPRITE : `${type}_down`]
       ).map(sprite => ({ kind: "entity" as const, id: type, sprite }))

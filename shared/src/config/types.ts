@@ -3,12 +3,11 @@ import {
   codNumber,
   encArrayOf,
   encExact,
-  encMapOf,
   encNumber,
   encObjectOf,
   encOneOf,
+  encPartialRecordOf,
   encRecordOf,
-  encSetOf,
   encString,
   encTupleOf,
   encUnionOf,
@@ -66,12 +65,12 @@ const encPlacementRule = encUnionOf(
   // The spot must be one of these tiles.
   encObjectOf({
     type: encExact("allowedTiles"),
-    tiles: encSetOf(encOneOf(tiles)),
+    tiles: encArrayOf(encOneOf(tiles)),
   }),
   // The spot must be none of these tiles.
   encObjectOf({
     type: encExact("deniedTiles"),
-    tiles: encSetOf(encOneOf(tiles)),
+    tiles: encArrayOf(encOneOf(tiles)),
   })
 );
 export type PlacementRule = EncodableType<typeof encPlacementRule>;
@@ -169,17 +168,17 @@ export const encDataConfig = encObjectOf({
     // Every recipe, each at the index which is its id.
     recipes: encArrayOf(encRecipe),
     // How each type of processor works.
-    processors: encMapOf(
+    processors: encPartialRecordOf(
       encOneOf(allEntityTypes),
       encObjectOf({
         // Seconds a recipe takes it.
         duration: encFloat,
         // The recipes it can make.
-        recipes: encSetOf(encConfigRecipeId),
+        recipes: encArrayOf(encConfigRecipeId),
       })
     ),
     // How the site of each type of building is worked.
-    construction: encMapOf(
+    construction: encPartialRecordOf(
       encOneOf(allEntityTypes),
       encObjectOf({
         // Seconds raising it takes.
@@ -200,6 +199,11 @@ export const encDataConfig = encObjectOf({
       mushroom: encBounds,
       fern: encBounds,
     }),
+    // The tiles each kind of structure can be placed on.
+    placeableOn: encPartialRecordOf(
+      encOneOf(structureTypes),
+      encArrayOf(encOneOf(tiles))
+    ),
   }),
 
   farming: encObjectOf({
@@ -221,17 +225,17 @@ export const encDataConfig = encObjectOf({
   placing: encObjectOf({
     // How near, in tiles, an entity must be to a spot to place an item there.
     radius: encFloat,
-    placeables: encMapOf(encItemType, encPlaceable),
+    placeables: encPartialRecordOf(encItemType, encPlaceable),
     // The item which must be held to place a building: it isn't used up.
     tool: encItemType,
   }),
 
   drops: encObjectOf({
-    tiles: encMapOf(encOneOf(tiles), encDrop),
+    tiles: encPartialRecordOf(encOneOf(tiles), encDrop),
     // For a belt, what it gives is for each tile of it.
-    structures: encMapOf(encOneOf(structureTypes), encDrop),
+    structures: encPartialRecordOf(encOneOf(structureTypes), encDrop),
     // What picking an entity up gives, besides whatever it holds.
-    entities: encMapOf(encOneOf(allEntityTypes), encDrop),
+    entities: encPartialRecordOf(encOneOf(allEntityTypes), encDrop),
   }),
 
   generation: encObjectOf({
@@ -255,12 +259,10 @@ export const encDataConfig = encObjectOf({
         })
       ),
       // What a biome grows, and the chance per land tile that it does.
-      structures: encMapOf(
+      structures: encPartialRecordOf(
         encOneOf(biomes),
         encObjectOf({ structure: encStructureData, chance: encFloat })
       ),
-      // The tiles each kind of structure can grow on.
-      growsOn: encMapOf(encOneOf(structureTypes), encSetOf(encOneOf(tiles))),
     }),
     stone: encObjectOf({
       vein: encFbm,

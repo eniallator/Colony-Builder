@@ -4,6 +4,7 @@ import { itemTypes } from "../item/types.ts";
 import type { Recipe } from "../process/recipes.ts";
 import { allEntityTypes } from "../world/entity/types.ts";
 import { createProcessingConfig } from "./processing.ts";
+import type { PlacementRule } from "./types.ts";
 
 const [itemType] = itemTypes;
 const [processorType] = allEntityTypes;
@@ -24,7 +25,7 @@ describe("createProcessingConfig", () => {
       construction: {},
     });
 
-    const offered = [...(processors.get(processorType)?.recipes ?? [])];
+    const offered = processors[processorType]?.recipes ?? [];
 
     expect(offered.map(id => recipes[id])).toEqual([second]);
   });
@@ -37,7 +38,7 @@ describe("createProcessingConfig", () => {
       construction: { [processorType]: { duration, inputs, rules: [] } },
     });
 
-    const site = construction.get(processorType);
+    const site = construction[processorType];
 
     expect(site?.duration).toBe(duration);
     expect(site != null && recipes[site.recipe]).toEqual({
@@ -55,11 +56,11 @@ describe("createProcessingConfig", () => {
       },
     });
 
-    expect(construction.get(processorType)?.recipe).toBe(recipes.length - 1);
+    expect(construction[processorType]?.recipe).toBe(recipes.length - 1);
   });
 
   it("keeps where each building can be placed", () => {
-    const rules = [{ type: "deniedTiles", tiles: new Set<never>() }] as const;
+    const rules: PlacementRule[] = [{ type: "deniedTiles", tiles: [] }];
     const { construction } = createProcessingConfig({
       recipes: {},
       processors: {},
@@ -68,7 +69,7 @@ describe("createProcessingConfig", () => {
       },
     });
 
-    expect(construction.get(processorType)?.rules).toEqual(rules);
+    expect(construction[processorType]?.rules).toEqual(rules);
   });
 
   it("keeps how long each processor takes", () => {
@@ -78,7 +79,7 @@ describe("createProcessingConfig", () => {
       construction: {},
     });
 
-    expect(processors.get(processorType)?.duration).toBe(duration);
+    expect(processors[processorType]?.duration).toBe(duration);
   });
 
   it("keeps every recipe, named by a processor or not", () => {

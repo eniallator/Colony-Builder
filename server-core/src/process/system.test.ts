@@ -1,5 +1,5 @@
 import {
-  createProcessingConfig,
+  allEntityTypes,
   cropTypes,
   dropInventory,
   facingToVec,
@@ -21,6 +21,7 @@ import {
   type ItemType,
   type Port,
   type Pos,
+  type RecipeId,
   type StructureType,
   type TaskList,
 } from "@colony-builder/shared";
@@ -30,6 +31,7 @@ import {
   timeStep,
 } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
+import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -65,7 +67,7 @@ const ports: Port[] = [
   },
 ];
 const builtType =
-  [...processing.construction.keys()].find(
+  typedKeys(processing.construction).find(
     (type): type is Exclude<EntityType, "site"> => type !== "site"
   ) ?? raise(new Error("Nothing can be built"));
 
@@ -345,25 +347,29 @@ describe("outputSystem", () => {
   ] = itemTypes;
   const [crop] = cropTypes;
   const harvest =
-    config.drops.structures.get(crop)?.type ??
+    config.drops.structures[crop]?.type ??
     raise(new Error("The crop gives nothing"));
 
-  // A carpenter which makes `part` from `raw`, and `product` from `part`.
+  // Types other than a farm's: one which processes, and one which doesn't.
+  const [
+    maker = raise(new Error("No types")),
+    idle = raise(new Error("Too few types")),
+  ] = allEntityTypes.filter(type => type !== "farm");
+  const [first, second] = [0 as RecipeId, 1 as RecipeId];
+
+  // The maker makes `part` from `raw`, and `product` from `part`.
   beforeEach(() => {
     const one = (type: ItemType) => [{ type, count: 1 }];
     setDataConfig({
       ...config,
-      processing: createProcessingConfig({
-        recipes: {
-          first: { inputs: one(raw), outputs: one(part) },
-          second: { inputs: one(part), outputs: one(product) },
-        },
-        processors: {
-          carpenter: { duration, recipes: ["first", "second"] },
-          farm: { duration, recipes: [] },
-        },
+      processing: {
+        recipes: [
+          { inputs: one(raw), outputs: one(part) },
+          { inputs: one(part), outputs: one(product) },
+        ],
+        processors: { [maker]: { duration, recipes: [first, second] } },
         construction: {},
-      }),
+      },
     });
     vi.mocked(portsOfEntity).mockReturnValue(ports);
   });
@@ -375,7 +381,7 @@ describe("outputSystem", () => {
   const holding = (
     types: ItemType[],
     process: Components["process"] = IDLE_PROCESS,
-    type: EntityType = "carpenter"
+    type: EntityType = maker
   ) => {
     const world = new World();
     const inventory: Inventory = { items: {} };
@@ -425,16 +431,11 @@ describe("outputSystem", () => {
   it.each(["queued", "crafting"] as const)(
     "keeps what its recipe takes in while %s",
     type => {
-      const [, second] = [
-        ...(getDataConfig().processing.processors.get("carpenter")?.recipes ??
-          []),
-      ];
-      const recipeId = second ?? raise(new Error("No second recipe"));
       const { world } = holding(
         [part, product],
         type === "queued"
-          ? { type, recipe: recipeId }
-          : { type, recipe: recipeId, progress: 0 }
+          ? { type, recipe: second }
+          : { type, recipe: second, progress: 0 }
       );
 
       run(world, outputSystem);
@@ -444,7 +445,7 @@ describe("outputSystem", () => {
   );
 
   it("keeps everything in a building which processes nothing", () => {
-    const { world } = holding([part], IDLE_PROCESS, "loom");
+    const { world } = holding([part], IDLE_PROCESS, idle);
 
     run(world, outputSystem);
 

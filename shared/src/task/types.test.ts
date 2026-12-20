@@ -88,7 +88,7 @@ describe("encTask", () => {
 });
 
 describe("encTask place", () => {
-  it.each([...defaultDataConfig.placing.placeables])(
+  it.each(Object.entries(defaultDataConfig.placing.placeables))(
     "round-trips the kind which an item places, as a place task (%s)",
     (_, { kind }) => {
       const task: Task = { type: "place", kind, target: [1.5, 2.5] };

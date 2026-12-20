@@ -1,4 +1,5 @@
 import { raise } from "niall-utils/core";
+import { typedKeys } from "niall-utils/data";
 import { describe, expect, it } from "vitest";
 
 import { findRecipeId } from "../../testing/recipe.ts";
@@ -36,7 +37,7 @@ const pileHolding = (held: number) => {
 };
 
 const builtType =
-  [...defaultDataConfig.processing.construction.keys()].find(
+  typedKeys(defaultDataConfig.processing.construction).find(
     (type): type is Exclude<EntityType, "site"> => type !== "site"
   ) ?? raise(new Error("Nothing can be built"));
 
@@ -128,7 +129,7 @@ describe("holdsMaterials", () => {
 
 describe("isBuilding", () => {
   const buildable =
-    [...defaultDataConfig.processing.construction.keys()][0] ??
+    typedKeys(defaultDataConfig.processing.construction)[0] ??
     raise(new Error("Nothing can be built"));
 
   it("is true of what a site becomes", () => {
@@ -150,7 +151,7 @@ describe("isBuilding", () => {
 
 describe("isDismantlable", () => {
   const buildable =
-    [...defaultDataConfig.processing.construction.keys()][0] ??
+    typedKeys(defaultDataConfig.processing.construction)[0] ??
     raise(new Error("Nothing can be built"));
 
   const building = () => {

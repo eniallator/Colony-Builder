@@ -8,6 +8,7 @@ import {
 } from "@colony-builder/shared";
 import { findRecipeId } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
+import { typedKeys, typedToEntries } from "niall-utils/data";
 import { describe, expect, it } from "vitest";
 
 import { pacedBy, workDurationOf } from "./pace.ts";
@@ -30,7 +31,7 @@ describe("workDurationOf", () => {
 
   it("is the building duration of what a site will be", () => {
     const built =
-      [...processing.construction.keys()].find(
+      typedKeys(processing.construction).find(
         (type): type is Exclude<EntityType, "site"> => type !== "site"
       ) ?? raise(new Error("Nothing can be built"));
     const world = new World();
@@ -40,13 +41,15 @@ describe("workDurationOf", () => {
     });
 
     expect(workDurationOf(world, id)).toBe(
-      processing.construction.get(built)?.duration
+      processing.construction[built]?.duration
     );
   });
 
   it("is the processor's duration for what processes", () => {
     const [type, { duration }] =
-      [...processing.processors][0] ?? raise(new Error("Nothing processes"));
+      typedToEntries(
+        processing.processors as Required<typeof processing.processors>
+      )[0] ?? raise(new Error("Nothing processes"));
     const world = new World();
     const id = world.entities.spawn({ type });
 
@@ -55,7 +58,7 @@ describe("workDurationOf", () => {
 
   it("is nothing for what processes nothing", () => {
     const type =
-      allEntityTypes.find(tpe => !processing.processors.has(tpe)) ??
+      allEntityTypes.find(tpe => processing.processors[tpe] == null) ??
       raise(new Error("Every type processes"));
     const world = new World();
     const id = world.entities.spawn({ type });

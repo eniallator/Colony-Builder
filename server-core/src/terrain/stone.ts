@@ -84,8 +84,9 @@ export const createStoneAt = (
       (1 - Math.abs(fbm(vein, pos, veinShape)) / veinWidth) * strength;
 
     if (height >= oreHeight) {
-      const kind = oreKindAt(pos);
-      return stoneOres[cuts.reduce((n, cut) => n + (kind >= cut ? 1 : 0), 0)];
+      return stoneOres[
+        cuts.reduce((n, cut) => n + (oreKindAt(pos) >= cut ? 1 : 0), 0)
+      ];
     }
     return height >= stoneHeight ? "stone" : undefined;
   };

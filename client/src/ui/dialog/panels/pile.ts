@@ -78,7 +78,7 @@ const renderRecipes = (
     reconcileRows(
       list,
       cropTypes.flatMap(crop => {
-        const drop = getDataConfig().drops.structures.get(crop);
+        const drop = getDataConfig().drops.structures[crop];
         return drop != null ? [tuple(crop, drop)] : [];
       }),
       "No crops",
@@ -112,7 +112,7 @@ const renderRecipes = (
   const offered =
     result != null && chosen != null
       ? [chosen]
-      : [...(processing.processors.get(type)?.recipes ?? [])];
+      : (processing.processors[type]?.recipes ?? []);
   const isReady = ({ inputs }: Recipe) =>
     inputs.every(
       ({ type, count }) =>
@@ -218,8 +218,7 @@ const setupRecipes = (state: State): void => {
     if (itemType == null) {
       const key = button.closest("li")?.dataset["key"];
       const crop = cropTypes.find(type => type === key);
-      const recipe = getDataConfig()
-        .processing.processors.values()
+      const recipe = Object.values(getDataConfig().processing.processors)
         .flatMap(({ recipes }) => recipes)
         .find(id => `${id}` === key);
       if (crop != null) sendAction(processor, { type: "sow", crop });

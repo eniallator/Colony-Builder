@@ -74,9 +74,7 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
     ...typedToEntries(structureSprites).map(([id, sprites]) => ({
       id,
       sprites,
-      grounds: [
-        ...(defaultDataConfig.generation.biomes.growsOn.get(id) ?? tiles),
-      ],
+      grounds: [...(defaultDataConfig.structures.placeableOn[id] ?? tiles)],
     })),
     // "item" entities are drawn as their item, listed below.
     ...allEntityTypes

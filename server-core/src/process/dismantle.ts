@@ -32,7 +32,7 @@ export const finishDismantling = (
   moveItems(world.entities.get(processor, "inventory"), returned);
   const { previous } = process;
   // A site's were taken by its work, which is that under way.
-  const building = result == null ? construction.get(type) : undefined;
+  const building = result == null ? construction[type] : undefined;
   const materials = [
     ...(previous.type === "crafting" ? getRecipe(previous.recipe).inputs : []),
     ...(building != null ? getRecipe(building.recipe).inputs : []),

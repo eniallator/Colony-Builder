@@ -124,11 +124,11 @@ export const outputSystem: ServerSystem = ({ world }) => {
         : []
     );
     const made = [
-      ...[...(processing.processors.get(type)?.recipes ?? [])].flatMap(recipe =>
+      ...(processing.processors[type]?.recipes ?? []).flatMap(recipe =>
         getRecipe(recipe).outputs.map(item => item.type)
       ),
       ...(type === "farm"
-        ? mapFilter(cropTypes, crop => drops.structures.get(crop)?.type)
+        ? mapFilter(cropTypes, crop => drops.structures[crop]?.type)
         : []),
     ];
     const inventory = world.entities.get(id, "inventory");

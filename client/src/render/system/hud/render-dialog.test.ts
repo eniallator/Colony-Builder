@@ -82,8 +82,9 @@ describe("renderDialog", () => {
       const world = new World();
       const entityId = createRobot(world);
       const itemType =
-        itemTypes.find(tpe => defaultDataConfig.placing.placeables.has(tpe)) ??
-        raise(new Error("Nothing can be placed"));
+        itemTypes.find(
+          tpe => defaultDataConfig.placing.placeables[tpe] != null
+        ) ?? raise(new Error("Nothing can be placed"));
       world.entities.get(entityId, "inventory").items[itemType] = { count: 1 };
 
       renderDialog(

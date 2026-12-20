@@ -170,7 +170,7 @@ const entityRunFor = (
   if (type === "player" || type === "item") return null;
 
   const options: SelectOption<() => void>[] = [];
-  if (getDataConfig().drops.entities.has(type)) {
+  if (getDataConfig().drops.entities[type] != null) {
     options.push({
       label: "Pick up",
       value: () => {

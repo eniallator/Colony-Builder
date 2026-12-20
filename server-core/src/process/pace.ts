@@ -23,9 +23,9 @@ export const workDurationOf = (
   const type = world.entities.optGet(processor, "type");
   return (
     result != null
-      ? processing.construction.get(result.type)
+      ? processing.construction[result.type]
       : type != null
-        ? processing.processors.get(type)
+        ? processing.processors[type]
         : undefined
   )?.duration;
 };

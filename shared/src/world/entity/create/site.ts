@@ -21,7 +21,7 @@ export const createSite = (
 ): EntityId => {
   const { entities, processing } = getDataConfig();
   const { recipe } =
-    processing.construction.get(result.type) ??
+    processing.construction[result.type] ??
     raise(new Error(`A ${result.type} can't be built`));
 
   const { inputs } = getRecipe(recipe);

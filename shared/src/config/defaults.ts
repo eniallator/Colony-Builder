@@ -1,7 +1,5 @@
 import { unsafeBounds } from "../geometry/bounds/index.ts";
 import type { ItemType } from "../item/types.ts";
-import type { StructureType } from "../world/structure/types.ts";
-import type { Tile } from "../world/terrain/types.ts";
 import { createProcessingConfig } from "./processing.ts";
 import type { DataConfig, Drop } from "./types.ts";
 
@@ -122,7 +120,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "rock", count: 4 },
           { type: "twine", count: 6 },
         ],
-        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+        rules: [{ type: "deniedTiles", tiles: ["water"] }],
       },
       loom: {
         duration: 20,
@@ -131,7 +129,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "split_logs", count: 6 },
           { type: "rock", count: 4 },
         ],
-        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+        rules: [{ type: "deniedTiles", tiles: ["water"] }],
       },
       machinist: {
         duration: 20,
@@ -141,7 +139,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "split_logs", count: 4 },
           { type: "planks", count: 2 },
         ],
-        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+        rules: [{ type: "deniedTiles", tiles: ["water"] }],
       },
       farm: {
         duration: 20,
@@ -150,7 +148,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "rock", count: 4 },
           { type: "twine", count: 4 },
         ],
-        rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
+        rules: [{ type: "deniedTiles", tiles: ["water"] }],
       },
     },
   }),
@@ -160,6 +158,12 @@ export const defaultDataConfig: DataConfig = {
       tree: unsafeBounds([0.5, 0.5]),
       mushroom: unsafeBounds([0.25, 0.25]),
       fern: unsafeBounds([0.5, 0.5]),
+    },
+    placeableOn: {
+      tree: ["grass", "marsh", "moss"],
+      cactus: ["sand"],
+      mushroom: ["grass", "marsh", "moss"],
+      fern: ["grass", "marsh", "moss"],
     },
   },
   farming: {
@@ -174,55 +178,52 @@ export const defaultDataConfig: DataConfig = {
   },
   placing: {
     radius: 5,
-    placeables: new Map([
-      [
-        "robot",
-        { kind: { domain: "entity", type: "robot" }, cost: 1, rules: [] },
-      ],
-      [
-        "rock",
-        {
-          kind: { domain: "entity", type: "pile" },
-          cost: 4,
-          rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
-        },
-      ],
-      [
-        "conveyor",
-        {
-          kind: { domain: "structure", type: "conveyor" },
-          cost: 1,
-          rules: [{ type: "deniedTiles", tiles: new Set(["water"]) }],
-        },
-      ],
-      [
-        "input_port",
-        { kind: { domain: "port", type: "input" }, cost: 1, rules: [] },
-      ],
-      [
-        "output_port",
-        { kind: { domain: "port", type: "output" }, cost: 1, rules: [] },
-      ],
-    ]),
+    placeables: {
+      robot: {
+        kind: { domain: "entity", type: "robot" },
+        cost: 1,
+        rules: [],
+      },
+      rock: {
+        kind: { domain: "entity", type: "pile" },
+        cost: 4,
+        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+      },
+      conveyor: {
+        kind: { domain: "structure", type: "conveyor" },
+        cost: 1,
+        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+      },
+      input_port: {
+        kind: { domain: "port", type: "input" },
+        cost: 1,
+        rules: [],
+      },
+      output_port: {
+        kind: { domain: "port", type: "output" },
+        cost: 1,
+        rules: [],
+      },
+    },
     tool: "mallet",
   },
   drops: {
-    tiles: new Map([
-      ["iron_deposit", dropRange("iron_ore", 1, 3)],
-      ["copper_deposit", dropRange("copper_ore", 1, 3)],
-      ["stone", dropRange("rock", 1, 3)],
-    ]),
-    structures: new Map([
-      ["tree", dropRange("log", 1, 4, 1.5)],
-      ["cactus", dropRange("cactus", 1, 4, 1.5)],
-      ["mushroom", dropRange("mushroom", 1, 3)],
-      ["fern", dropRange("fibre", 1, 3)],
-      ["conveyor", dropConstant("conveyor", 1)],
-    ]),
-    entities: new Map([
-      ["robot", dropConstant("robot", 1)],
-      ["pile", dropConstant("rock", 4)],
-    ]),
+    tiles: {
+      iron_deposit: dropRange("iron_ore", 1, 3),
+      copper_deposit: dropRange("copper_ore", 1, 3),
+      stone: dropRange("rock", 1, 3),
+    },
+    structures: {
+      tree: dropRange("log", 1, 4, 1.5),
+      cactus: dropRange("cactus", 1, 4, 1.5),
+      mushroom: dropRange("mushroom", 1, 3),
+      fern: dropRange("fibre", 1, 3),
+      conveyor: dropConstant("conveyor", 1),
+    },
+    entities: {
+      robot: dropConstant("robot", 1),
+      pile: dropConstant("rock", 4),
+    },
   },
   localisation: {
     items: {
@@ -288,18 +289,12 @@ export const defaultDataConfig: DataConfig = {
         swamp: { centre: [0.2, -0.25], tile: "marsh" },
         jungle: { centre: [0.2, 0.25], tile: "moss" },
       },
-      structures: new Map([
-        ["plains", { structure: { type: "tree" }, chance: 0.005 }],
-        ["desert", { structure: { type: "cactus" }, chance: 0.02 }],
-        ["swamp", { structure: { type: "mushroom" }, chance: 0.01 }],
-        ["jungle", { structure: { type: "fern" }, chance: 0.02 }],
-      ]),
-      growsOn: new Map<StructureType, Set<Tile>>([
-        ["tree", new Set(["grass", "marsh", "moss"])],
-        ["cactus", new Set(["sand"])],
-        ["mushroom", new Set(["grass", "marsh", "moss"])],
-        ["fern", new Set(["grass", "marsh", "moss"])],
-      ]),
+      structures: {
+        plains: { structure: { type: "tree" }, chance: 0.005 },
+        desert: { structure: { type: "cactus" }, chance: 0.02 },
+        swamp: { structure: { type: "mushroom" }, chance: 0.01 },
+        jungle: { structure: { type: "fern" }, chance: 0.02 },
+      },
     },
     stone: {
       vein: { scale: 0.03, octaves: 2, lacunarity: 2, persistence: 0.5 },

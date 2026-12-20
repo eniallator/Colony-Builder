@@ -279,6 +279,21 @@ export const encRecordOf = <
     codRecordOf(encKey.codec, encVal.codec)
   );
 
+/** A record which need not name every key. */
+export const encPartialRecordOf = <
+  const K extends string | number,
+  const V extends CodecValue,
+>(
+  encKey: BinaryEncodable<K>,
+  encVal: BinaryEncodable<V>
+): BinaryEncodable<Partial<Record<K, V>>> =>
+  binaryEncodable(
+    isRecordOf(encKey.guard, encVal.guard),
+    codRecordOf(encKey.codec, encVal.codec) as BinaryCodec<
+      Partial<Record<K, V>>
+    >
+  );
+
 // What the encodings in `S` encode, with the optional ones optional fields.
 type EncodedObject<S extends Record<string, BinaryEncodable>> = Flat<
   {

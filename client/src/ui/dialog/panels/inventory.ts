@@ -28,7 +28,7 @@ const updatePlaceButton = (
   readOnly: boolean
 ) => {
   const { placing, localisation } = getDataConfig();
-  const placeable = readOnly ? undefined : placing.placeables.get(type);
+  const placeable = readOnly ? undefined : placing.placeables[type];
   const item = localisation.items[type];
   const missing = placeable != null ? Math.max(0, placeable.cost - count) : 0;
 
@@ -258,7 +258,7 @@ export const inventoryTab: DialogTab = {
         return;
       }
 
-      const placeable = getDataConfig().placing.placeables.get(itemType);
+      const placeable = getDataConfig().placing.placeables[itemType];
       if (placeable == null) return;
 
       state.picking.setValue({

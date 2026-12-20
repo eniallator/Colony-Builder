@@ -164,6 +164,7 @@ export const PALETTE = {
     player: "#4f5148",
     conveyor: "#9c8265",
     mushroom: "#7f595f",
+    fern: "#609a3c",
     pile: "#889090",
     carpenterWood: "#8c4a36",
     carpenterStone: "#887e75",

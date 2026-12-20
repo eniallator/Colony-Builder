@@ -21,12 +21,12 @@ describe("the default recipes", () => {
   });
 
   it("make something for a processor, and nothing for a building", () => {
-    for (const { recipes: offered } of processors.values()) {
+    for (const { recipes: offered } of Object.values(processors)) {
       for (const id of offered) {
         expect(getRecipe(id).outputs.length).toBeGreaterThan(0);
       }
     }
-    for (const { recipe } of construction.values()) {
+    for (const { recipe } of Object.values(construction)) {
       expect(getRecipe(recipe).outputs).toEqual([]);
     }
   });
@@ -54,7 +54,7 @@ describe("getRecipe", () => {
 
 describe("the default processors", () => {
   it("only list recipes which exist, for types of entity", () => {
-    for (const [type, { recipes: offered }] of processors) {
+    for (const [type, { recipes: offered }] of Object.entries(processors)) {
       expect(allEntityTypes).toContain(type);
       for (const id of offered) expect(ids).toContain(id);
     }

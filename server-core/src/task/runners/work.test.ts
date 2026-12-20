@@ -25,6 +25,7 @@ import {
   taskListOf,
 } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
+import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -257,7 +258,7 @@ describe("workProcessRunner.run", () => {
 
     it("leaves a site no room for more materials", () => {
       const built =
-        [...getDataConfig().processing.construction.keys()].find(
+        typedKeys(getDataConfig().processing.construction).find(
           (type): type is Exclude<EntityType, "site"> => type !== "site"
         ) ?? raise(new Error("Nothing can be built"));
       const { world, processor, run } = stocked({

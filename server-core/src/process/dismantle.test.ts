@@ -26,12 +26,12 @@ const position: Pos = [5.5, 5.5];
 
 // A building which can make something, and what it takes to build and make.
 const built =
-  buildingTypes.find(type => processing.processors.has(type)) ??
+  buildingTypes.find(type => processing.processors[type] != null) ??
   raise(new Error("Nothing which is built processes"));
 const { recipe: buildRecipe } =
-  processing.construction.get(built) ?? raise(new Error("Nothing builds it"));
+  processing.construction[built] ?? raise(new Error("Nothing builds it"));
 const makeRecipe = findRecipeId(
-  id => processing.processors.get(built)?.recipes.has(id) === true
+  id => processing.processors[built]?.recipes.includes(id) === true
 );
 
 // Something which nothing else here accounts for.

@@ -92,7 +92,7 @@ const placingOnly = (placeable: Placeable): void => {
     ...defaultDataConfig,
     placing: {
       ...defaultDataConfig.placing,
-      placeables: new Map([[itemType, placeable]]),
+      placeables: { [itemType]: placeable },
     },
   });
 };
@@ -116,7 +116,7 @@ afterEach(() => {
 
 describe("termsOf", () => {
   it("takes the item which places a kind of thing, and its rules", () => {
-    const rules: PlacementRule[] = [{ type: "deniedTiles", tiles: new Set() }];
+    const rules: PlacementRule[] = [{ type: "deniedTiles", tiles: [] }];
     placingOnly(placing(rules, 3));
 
     expect(termsOf(robotKind)).toEqual({
@@ -127,7 +127,7 @@ describe("termsOf", () => {
 
   it("takes a building's materials, and holds its tool without using it up", () => {
     const construction =
-      defaultDataConfig.processing.construction.get(building) ??
+      defaultDataConfig.processing.construction[building] ??
       raise(new Error(`A ${building} can't be built`));
 
     expect(termsOf(buildingKind)).toEqual({
@@ -165,7 +165,7 @@ describe("placementAt", () => {
   });
 
   it("gives nothing where a rule applies and the terrain isn't loaded", () => {
-    placingOnly(placing([{ type: "deniedTiles", tiles: new Set() }]));
+    placingOnly(placing([{ type: "deniedTiles", tiles: [] }]));
 
     expect(placementAt(new World(), robotKind, spot)).toBeNull();
   });
@@ -253,14 +253,14 @@ describe("placementAt", () => {
   });
 
   it("gives a placement only on the tiles an allowed rule lists", () => {
-    placingOnly(placing([{ type: "allowedTiles", tiles: new Set([ground]) }]));
+    placingOnly(placing([{ type: "allowedTiles", tiles: [ground] }]));
 
     expect(placementAt(worldOf(ground), robotKind, spot)).not.toBeNull();
     expect(placementAt(worldOf(otherGround), robotKind, spot)).toBeNull();
   });
 
   it("gives a placement except on the tiles a denied rule lists", () => {
-    placingOnly(placing([{ type: "deniedTiles", tiles: new Set([ground]) }]));
+    placingOnly(placing([{ type: "deniedTiles", tiles: [ground] }]));
 
     expect(placementAt(worldOf(ground), robotKind, spot)).toBeNull();
     expect(placementAt(worldOf(otherGround), robotKind, spot)).not.toBeNull();
@@ -269,8 +269,8 @@ describe("placementAt", () => {
   it("gives nothing where any one rule refuses", () => {
     placingOnly(
       placing([
-        { type: "allowedTiles", tiles: new Set([ground]) },
-        { type: "deniedTiles", tiles: new Set([ground]) },
+        { type: "allowedTiles", tiles: [ground] },
+        { type: "deniedTiles", tiles: [ground] },
       ])
     );
 
@@ -291,7 +291,7 @@ describe("placementAt with a rule it does not know", () => {
 
 describe("placementAt for a building", () => {
   const construction =
-    defaultDataConfig.processing.construction.get(building) ??
+    defaultDataConfig.processing.construction[building] ??
     raise(new Error(`A ${building} can't be built`));
 
   // The default config, with the rules a building is placed under.
@@ -300,7 +300,7 @@ describe("placementAt for a building", () => {
       ...defaultDataConfig,
       processing: {
         ...defaultDataConfig.processing,
-        construction: new Map([[building, { ...construction, rules }]]),
+        construction: { [building]: { ...construction, rules } },
       },
     });
   };
@@ -318,7 +318,7 @@ describe("placementAt for a building", () => {
   it("gives nothing for what can't be built", () => {
     setDataConfig({
       ...defaultDataConfig,
-      processing: { ...defaultDataConfig.processing, construction: new Map() },
+      processing: { ...defaultDataConfig.processing, construction: {} },
     });
 
     expect(placementAt(worldOf(), buildingKind, spot)).toBeNull();
@@ -333,7 +333,7 @@ describe("placementAt for a building", () => {
   });
 
   it("allows a building only on the tiles its own rules allow", () => {
-    buildingUnder([{ type: "allowedTiles", tiles: new Set([ground]) }]);
+    buildingUnder([{ type: "allowedTiles", tiles: [ground] }]);
 
     expect(placementAt(worldOf(ground), buildingKind, spot)).not.toBeNull();
     expect(placementAt(worldOf(otherGround), buildingKind, spot)).toBeNull();
@@ -342,22 +342,19 @@ describe("placementAt for a building", () => {
   it("keeps the rules of each building to itself", () => {
     const other = buildingTypes[1];
     const otherBuilt =
-      defaultDataConfig.processing.construction.get(other) ??
+      defaultDataConfig.processing.construction[other] ??
       raise(new Error(`A ${other} can't be built`));
     setDataConfig({
       ...defaultDataConfig,
       processing: {
         ...defaultDataConfig.processing,
-        construction: new Map([
-          [
-            building,
-            {
-              ...construction,
-              rules: [{ type: "deniedTiles", tiles: new Set([ground]) }],
-            },
-          ],
-          [other, { ...otherBuilt, rules: [] }],
-        ]),
+        construction: {
+          [building]: {
+            ...construction,
+            rules: [{ type: "deniedTiles", tiles: [ground] }],
+          },
+          [other]: { ...otherBuilt, rules: [] },
+        },
       },
     });
 
@@ -410,7 +407,7 @@ describe("placementAt for a run of belt", () => {
   });
 
   it("gives nothing where a rule refuses one of its tiles", () => {
-    placingOnly(laying([{ type: "deniedTiles", tiles: new Set([ground]) }]));
+    placingOnly(laying([{ type: "deniedTiles", tiles: [ground] }]));
 
     expect(placementAt(worldOf(ground), beltKind, start)).toBeNull();
     expect(placementAt(worldOf(otherGround), beltKind, start)).not.toBeNull();

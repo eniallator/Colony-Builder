@@ -234,7 +234,7 @@ describe("renderAboveGround", () => {
 
       it("shows nothing for work which makes no item", () => {
         const { recipe: construction } =
-          defaultDataConfig.processing.construction.get("carpenter") ??
+          defaultDataConfig.processing.construction.carpenter ??
           raise(new Error("A carpenter can't be built"));
         const { world } = making({ type: "queued", recipe: construction });
 
@@ -271,7 +271,7 @@ describe("renderAboveGround", () => {
 
     describe("being taken apart", () => {
       const { recipe: building } =
-        defaultDataConfig.processing.construction.get("carpenter") ??
+        defaultDataConfig.processing.construction.carpenter ??
         raise(new Error("A carpenter can't be built"));
 
       // How much is drawn of `id` once it is `progress` dismantled.
@@ -383,7 +383,7 @@ describe("renderAboveGround", () => {
       const { context } = run(world, here);
 
       expect(drawnNames(context)).toEqual([
-        `item_${defaultDataConfig.drops.structures.get(crop)?.type}`,
+        `item_${defaultDataConfig.drops.structures[crop]?.type}`,
       ]);
     });
   });

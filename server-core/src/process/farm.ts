@@ -44,7 +44,7 @@ export const tendField = (
   crop: CropType,
   now: number
 ): Item[] => {
-  const { drops, farming, generation } = getDataConfig();
+  const { drops, farming, structures } = getDataConfig();
   const plots = plotsOf(world, farm);
   const sow = (plot: Pos) => {
     world.structures.addStructureAt(plot, {
@@ -56,7 +56,7 @@ export const tendField = (
   const rules: PlacementRule[] = [
     {
       type: "allowedTiles",
-      tiles: generation.biomes.growsOn.get(crop) ?? new Set(),
+      tiles: structures.placeableOn[crop] ?? [],
     },
   ];
   const free = plots.find(plot => isClearAt(world, plot, TILE_BOUNDS, rules));
@@ -71,7 +71,7 @@ export const tendField = (
 
     world.structures.deleteStructure(...worldPosToRegionIds(plant.worldPos));
     sow(plot);
-    const drop = drops.structures.get(crop);
+    const drop = drops.structures[crop];
     return drop != null ? [rollDrop(drop)] : [];
   }
   return [];

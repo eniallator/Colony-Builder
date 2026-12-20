@@ -83,7 +83,7 @@ interface Gatherer<T extends GameRef = GameRef> {
 const tileGatherer: Gatherer<TileRef> = {
   validate: (world, { pos }) => {
     const tile = world.terrain.optTileAt(pos);
-    return tile != null && getDataConfig().drops.tiles.has(tile);
+    return tile != null && getDataConfig().drops.tiles[tile] != null;
   },
 
   find: ({ entity, world }, { pos }) => {
@@ -93,7 +93,7 @@ const tileGatherer: Gatherer<TileRef> = {
       take: () => {
         const tile = world.terrain.optTileAt(pos);
         const drop =
-          tile != null ? getDataConfig().drops.tiles.get(tile) : undefined;
+          tile != null ? getDataConfig().drops.tiles[tile] : undefined;
         if (drop != null) {
           collect(entity, position, world, into => {
             addItemToInventory(into, rollDrop(drop));
@@ -108,7 +108,8 @@ const structureGatherer: Gatherer<StructureRef> = {
   validate: (world, { regionId, subTileId }) => {
     const structure = world.structures.optGetStructure(regionId, subTileId);
     return (
-      structure != null && getDataConfig().drops.structures.has(structure.type)
+      structure != null &&
+      getDataConfig().drops.structures[structure.type] != null
     );
   },
 
@@ -143,7 +144,7 @@ const structureGatherer: Gatherer<StructureRef> = {
             0
           ) ?? 1;
 
-        const drop = getDataConfig().drops.structures.get(structure.type);
+        const drop = getDataConfig().drops.structures[structure.type];
         if (drop != null) {
           collect(entity, position, world, into => {
             const item = rollDrop(drop);
@@ -164,7 +165,7 @@ const entityGatherer: Gatherer<EntityRef> = {
     return (
       id !== gatherer &&
       type != null &&
-      getDataConfig().drops.entities.has(type)
+      getDataConfig().drops.entities[type] != null
     );
   },
 
@@ -180,7 +181,7 @@ const entityGatherer: Gatherer<EntityRef> = {
       take: () => {
         const type = world.entities.optGet(id, "type");
         const drop =
-          type != null ? getDataConfig().drops.entities.get(type) : undefined;
+          type != null ? getDataConfig().drops.entities[type] : undefined;
         collect(entity, position, world, into => {
           if (drop != null) addItemToInventory(into, rollDrop(drop));
           // Whatever it was holding comes with it.

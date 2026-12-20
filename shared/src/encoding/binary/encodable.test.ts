@@ -13,6 +13,7 @@ import {
   encObjectOf,
   encOneOf,
   encOptional,
+  encPartialRecordOf,
   encRecordOf,
   encSetOf,
   encString,
@@ -441,6 +442,21 @@ describe("encRecordOf", () => {
     expect(scores.guard({ a: "1" })).toBe(false);
     expect(scores.guard("nope")).toBe(false);
     expect(scores.guard(null)).toBe(false);
+  });
+});
+
+describe("encPartialRecordOf", () => {
+  const some = encPartialRecordOf(encOneOf(["a", "b"]), byte);
+
+  it("round-trips a record which leaves keys out", () => {
+    expect(some.decode(some.encode({ b: 2 }))).toEqual({ b: 2 });
+    expect(some.decode(some.encode({}))).toEqual({});
+  });
+
+  it("guards the keys and values which are there", () => {
+    expect(some.guard({ a: 1 })).toBe(true);
+    expect(some.guard({ c: 1 })).toBe(false);
+    expect(some.guard({ a: "1" })).toBe(false);
   });
 });
 

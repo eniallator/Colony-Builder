@@ -25,7 +25,7 @@ vi.mock("../task/helpers.ts", () => ({ rollDrop: vi.fn() }));
 const config = getDataConfig();
 const [crop] = cropTypes;
 const [ground = raise(new Error("The crop grows nowhere"))] =
-  config.generation.biomes.growsOn.get(crop) ?? [];
+  config.structures.placeableOn[crop] ?? [];
 const { reach, crops } = config.farming;
 const now = 100;
 const harvest: Item = { type: "log", count: 2 };
@@ -103,10 +103,7 @@ describe("tendField", () => {
   it("sows nothing of a crop which grows nowhere", () => {
     setDataConfig({
       ...config,
-      generation: {
-        ...config.generation,
-        biomes: { ...config.generation.biomes, growsOn: new Map() },
-      },
+      structures: { ...config.structures, placeableOn: {} },
     });
     const { tend, at } = scene();
 
@@ -145,7 +142,7 @@ describe("tendField", () => {
     expect(tend()).toEqual([harvest]);
 
     expect(rollDrop).toHaveBeenCalledExactlyOnceWith(
-      config.drops.structures.get(crop)
+      config.drops.structures[crop]
     );
     expect(at(second)?.data).toEqual(sownNow);
   });
@@ -162,7 +159,7 @@ describe("tendField", () => {
     const { tend, at } = full();
     setDataConfig({
       ...config,
-      drops: { ...config.drops, structures: new Map() },
+      drops: { ...config.drops, structures: {} },
     });
 
     expect(tend()).toEqual([]);

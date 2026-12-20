@@ -29,14 +29,12 @@ const newTasks = (): [label: string, task: PickedTask][] => [
   ["Drop inventory", { type: "dropInventory" }],
   ["Work", { type: "workProcess" }],
   // Putting down piles is for the player, so robots aren't offered it.
-  ...getDataConfig()
-    .placing.placeables.entries()
-    .filter(([, placeable]) => placeable.kind.type !== "pile")
-    .map(([, { kind }]): [string, PickedTask] => [
+  ...Object.values(getDataConfig().placing.placeables)
+    .filter(placeable => placeable.kind.type !== "pile")
+    .map(({ kind }): [string, PickedTask] => [
       `Place ${placedName(kind)}`,
       { type: "place", kind },
-    ])
-    .toArray(),
+    ]),
 ];
 
 // What each task mode has the robot do.

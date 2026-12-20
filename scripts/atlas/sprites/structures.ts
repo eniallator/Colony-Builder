@@ -419,5 +419,5 @@ export const structures = [
   variants("mushroom", MUSHROOM_LOOKS, mushroomPlant, {
     colour: PALETTE.flat.mushroom,
   }),
-  variants("fern", FERN_LOOKS, fernPlant),
+  variants("fern", FERN_LOOKS, fernPlant, { colour: PALETTE.flat.fern }),
 ];

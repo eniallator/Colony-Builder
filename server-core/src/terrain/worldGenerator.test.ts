@@ -10,6 +10,7 @@ import {
   type Tile,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
+import { typedToEntries } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,10 +28,13 @@ const { generation, world } = defaultDataConfig;
 const { regionSideLength } = world;
 const { level: waterLevel } = generation.water;
 const [growBiome, growth] =
-  [...generation.biomes.structures][0] ??
-  raise(new Error("Nothing grows anywhere"));
+  typedToEntries(
+    generation.biomes.structures as Required<
+      typeof generation.biomes.structures
+    >
+  )[0] ?? raise(new Error("Nothing grows anywhere"));
 const [growTile = raise(new Error("Nothing grows on anything"))] =
-  generation.biomes.growsOn.get(growth.structure.type) ?? [];
+  defaultDataConfig.structures.placeableOn[growth.structure.type] ?? [];
 const landTile =
   tiles.find(tile => tile !== "water") ?? raise(new Error("Only water"));
 
@@ -127,11 +131,28 @@ describe("createWorldGenerator", () => {
     const structuresOf = (seed = "seed") =>
       createWorldGenerator(seed)(region).structures;
 
+    // Sets what the biomes grow, and where it can be placed.
+    const growing = (
+      structures: typeof generation.biomes.structures,
+      placeableOn = defaultDataConfig.structures.placeableOn
+    ) => {
+      setDataConfig({
+        ...defaultDataConfig,
+        generation: {
+          ...generation,
+          biomes: { ...generation.biomes, structures },
+        },
+        structures: { ...defaultDataConfig.structures, placeableOn },
+      });
+    };
+
     // Has the biome grow its structure on `chance` of its tiles.
-    const growsOnChance = (chance: number) =>
-      vi
-        .spyOn(generation.biomes.structures, "get")
-        .mockReturnValue({ ...growth, chance });
+    const growsOnChance = (
+      chance: number,
+      placeableOn?: typeof defaultDataConfig.structures.placeableOn
+    ) => {
+      growing({ [growBiome]: { ...growth, chance } }, placeableOn);
+    };
 
     beforeEach(() => {
       vi.mocked(biomeTile).mockReturnValue(growTile);
@@ -155,21 +176,19 @@ describe("createWorldGenerator", () => {
     });
 
     it("grows none in a biome it does not grow in", () => {
-      vi.spyOn(generation.biomes.structures, "get").mockReturnValue(undefined);
+      growing({});
 
       expect(structuresOf().size).toBe(0);
     });
 
     it("grows none on a tile it can't grow on", () => {
-      growsOnChance(1);
-      vi.spyOn(generation.biomes.growsOn, "get").mockReturnValue(new Set());
+      growsOnChance(1, { [growth.structure.type]: [] });
 
       expect(structuresOf().size).toBe(0);
     });
 
     it("grows none for a structure with nothing to grow on", () => {
-      growsOnChance(1);
-      vi.spyOn(generation.biomes.growsOn, "get").mockReturnValue(undefined);
+      growsOnChance(1, {});
 
       expect(structuresOf().size).toBe(0);
     });

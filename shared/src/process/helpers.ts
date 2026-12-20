@@ -51,7 +51,7 @@ export const progressOf = (process: Process, now: number): number => {
 export const isBuilding = (
   type: EntityType | undefined
 ): type is BuildingType =>
-  type != null && getDataConfig().processing.construction.has(type);
+  type != null && getDataConfig().processing.construction[type] != null;
 
 // Whether `processor` is a site or building, not yet being taken apart.
 export const isDismantlable = (world: World, processor: EntityId): boolean => {
@@ -84,7 +84,5 @@ export const canWork = (
   worker: EntityId,
   processor: EntityId
 ): boolean =>
-  !(
-    world.entities.optGet(worker, "type") === "robot" &&
-    world.entities.optGet(processor, "type") === "pile"
-  );
+  world.entities.optGet(worker, "type") !== "robot" ||
+  world.entities.optGet(processor, "type") !== "pile";

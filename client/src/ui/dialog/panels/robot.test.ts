@@ -378,7 +378,7 @@ describe("tasksTab setup", () => {
       ?.click();
   };
   // What a robot can be told to place: anything but a pile.
-  const forRobots = [...defaultDataConfig.placing.placeables.values()]
+  const forRobots = Object.values(defaultDataConfig.placing.placeables)
     .filter(({ kind }) => kind.type !== "pile")
     .map(({ kind }) => kind);
   const [placed = raise(new Error("Robots can place nothing"))] = forRobots;

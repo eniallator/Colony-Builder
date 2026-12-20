@@ -33,8 +33,9 @@ export const handleProcessAction = (
       if (
         !isActiveProcess(process) &&
         process.type !== "dismantling" &&
-        getDataConfig().processing.processors.get(type)?.recipes.has(recipe) ===
-          true
+        getDataConfig().processing.processors[type]?.recipes.includes(
+          recipe
+        ) === true
       ) {
         world.entities.add(processor, "process", { type: "queued", recipe });
       }
@@ -71,7 +72,7 @@ export const handleProcessAction = (
       if (
         type === "farm" &&
         process.type !== "dismantling" &&
-        getDataConfig().drops.structures.has(crop)
+        getDataConfig().drops.structures[crop] != null
       ) {
         world.entities.add(processor, "process", {
           type: "farming",

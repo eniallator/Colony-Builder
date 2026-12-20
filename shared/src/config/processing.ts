@@ -1,5 +1,5 @@
 import { tuple } from "niall-utils/core";
-import { typedKeys, typedToEntries } from "niall-utils/data";
+import { typedFromEntries, typedKeys, typedToEntries } from "niall-utils/data";
 
 import type { Recipe, RecipeId } from "../process/recipes.ts";
 import type { EntityType } from "../world/entity/types.ts";
@@ -44,17 +44,17 @@ export const createProcessingConfig = <K extends string>({
       ...keys.map(key => recipes[key]),
       ...buildings.map(([, { inputs }]): Recipe => ({ inputs, outputs: [] })),
     ],
-    processors: new Map(
+    processors: typedFromEntries(
       // A key which is there has a value.
       typedToEntries(processors as Required<typeof processors>).map(
         ([type, processor]) =>
           tuple(type, {
             ...processor,
-            recipes: new Set(processor.recipes.map(idOf)),
+            recipes: processor.recipes.map(idOf),
           })
       )
     ),
-    construction: new Map(
+    construction: typedFromEntries(
       buildings.map(([type, { duration, rules }], i) =>
         tuple(type, {
           duration,

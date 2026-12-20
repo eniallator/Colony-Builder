@@ -18,7 +18,7 @@ vi.mock(import("../../../process/recipes.ts"), async importOriginal => {
 });
 
 const { recipe } =
-  defaultDataConfig.processing.construction.get(result.type) ??
+  defaultDataConfig.processing.construction[result.type] ??
   raise(new Error("A carpenter can't be built"));
 const { inputs } = getRecipe(recipe);
 
@@ -95,7 +95,7 @@ describe("createSite", () => {
       ...defaultDataConfig,
       processing: {
         ...defaultDataConfig.processing,
-        construction: new Map(),
+        construction: {},
       },
     });
 

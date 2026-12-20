@@ -3,6 +3,7 @@ import {
   getRecipe,
   itemTypes,
   regionPosToId,
+  setDataConfig,
   tiles,
   tileToId,
   unsafeEntityId,
@@ -26,13 +27,21 @@ import {
   taskContext,
 } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
+import { typedKeys, typedToEntries } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskValidatorCtx } from "../types.ts";
 import { gatherRunner } from "./gather.ts";
 
-const { drops, tasks } = getDataConfig();
+const config = getDataConfig();
+const { drops, tasks } = config;
+
+// Has nothing of one kind give anything.
+const withoutDrops = (kind: keyof typeof drops) => {
+  setDataConfig({ ...config, drops: { ...drops, [kind]: {} } });
+};
+
 const target: Pos = [5.5, 5.5];
 const far: Pos = [0, 0];
 
@@ -80,15 +89,17 @@ describe("gathering a sown plant", () => {
 
 // What is gathered from, and what each gives.
 const [dropTile, tileDrop] =
-  [...drops.tiles][0] ?? raise(new Error("No tile drops anything"));
+  typedToEntries(drops.tiles as Required<typeof drops.tiles>)[0] ??
+  raise(new Error("No tile drops anything"));
 const [entityType, entityDrop] =
-  [...drops.entities][0] ?? raise(new Error("No entity drops anything"));
+  typedToEntries(drops.entities as Required<typeof drops.entities>)[0] ??
+  raise(new Error("No entity drops anything"));
 const structureType =
-  [...drops.structures.keys()].find(
+  typedKeys(drops.structures).find(
     (type): type is Exclude<StructureType, "conveyor"> => type !== "conveyor"
   ) ?? raise(new Error("No structure drops anything"));
 const structureDrop =
-  drops.structures.get(structureType) ??
+  drops.structures[structureType] ??
   raise(new Error("A structure drops nothing"));
 
 // Items which no drop gives.
@@ -99,6 +110,7 @@ const [
 
 afterEach(() => {
   vi.restoreAllMocks();
+  setDataConfig(config);
 });
 
 const countOf = (inventory: Inventory | undefined, item: ItemType) =>
@@ -155,7 +167,7 @@ describe("gatherRunner.validate, on a tile", () => {
 
   it("is refused for a tile that drops nothing", () => {
     const barren =
-      tiles.find(tile => !drops.tiles.has(tile)) ??
+      tiles.find(tile => drops.tiles[tile] == null) ??
       raise(new Error("Every tile drops something"));
 
     expect(gatherRunner.validate(asked(withTile(barren), task))).toBe(false);
@@ -184,7 +196,7 @@ describe("gatherRunner.validate, on a structure", () => {
 
   it("is refused for a structure that drops nothing", () => {
     const world = withStructure();
-    vi.spyOn(drops.structures, "has").mockReturnValue(false);
+    withoutDrops("structures");
 
     expect(gatherRunner.validate(asked(world, task))).toBe(false);
   });
@@ -205,7 +217,7 @@ describe("gatherRunner.validate, on an entity", () => {
 
   it("is refused for a type that drops nothing", () => {
     const { world, id } = withTarget();
-    vi.spyOn(drops.entities, "has").mockReturnValue(false);
+    withoutDrops("entities");
 
     expect(gatherRunner.validate(asked(world, entityTask(id)))).toBe(false);
   });
@@ -309,7 +321,7 @@ describe("gatherRunner.run, on a tile", () => {
 
   it("gathers nothing from a tile that drops nothing", () => {
     const barren =
-      tiles.find(tile => !drops.tiles.has(tile)) ??
+      tiles.find(tile => drops.tiles[tile] == null) ??
       raise(new Error("Every tile drops something"));
     const world = worldWithTile(barren);
     const id = actorAt(world, tileMiddle);
@@ -405,7 +417,7 @@ describe("gatherRunner.run, on a structure", () => {
   it("gathers nothing from a structure that drops nothing", () => {
     const { world, task, structure } = withStructure();
     const id = actorAt(world, structure()?.worldPos ?? far);
-    vi.spyOn(drops.structures, "get").mockReturnValue(undefined);
+    withoutDrops("structures");
     gatherRunner.run(taskContext(world, id, task, 0));
 
     gatherRunner.run(taskContext(world, id, task, tasks.duration));
@@ -428,8 +440,7 @@ describe("gatherRunner.run, on a structure", () => {
 describe("gatherRunner.run, on a belt", () => {
   const { subTileSideLength } = getDataConfig().world;
   const beltDrop =
-    drops.structures.get("conveyor") ??
-    raise(new Error("A belt drops nothing"));
+    drops.structures.conveyor ?? raise(new Error("A belt drops nothing"));
   // What each tile of a belt gives.
   const perTile =
     beltDrop.count.type === "constant"
@@ -617,7 +628,7 @@ describe("gatherRunner.run, on an entity", () => {
 
   it("gathers nothing from a type which drops nothing", () => {
     const { world, gatherer, gathered, task } = pair(target);
-    vi.spyOn(drops.entities, "get").mockReturnValue(undefined);
+    withoutDrops("entities");
 
     gatherRunner.run(taskContext(world, gatherer, task));
 

@@ -6,6 +6,7 @@ import {
   defaultDataConfig,
   placedName,
   regionPosToId,
+  setDataConfig,
   tiles,
   tileToId,
   unsafeEntityId,
@@ -16,6 +17,7 @@ import {
   type Pos,
 } from "@colony-builder/shared";
 import { raise, tuple } from "niall-utils/core";
+import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,12 +39,12 @@ const { localisation } = defaultDataConfig;
 
 // One which goes anywhere.
 const anywhere =
-  [...placeables.values()].find(
+  Object.values(placeables).find(
     found => found.rules.length === 0 && found.kind.type !== "pile"
   )?.kind ?? raise(new Error("Nothing can be placed anywhere"));
 // What goes down as a pile, which is kept out of some tiles.
 const pile =
-  [...placeables.values()].find(found => found.kind.type === "pile")?.kind ??
+  Object.values(placeables).find(found => found.kind.type === "pile")?.kind ??
   raise(new Error("Nothing places a pile"));
 // A run of belt, which is laid between two spots.
 const belt: PlacedKind = { domain: "structure", type: "conveyor" };
@@ -53,7 +55,7 @@ const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
 const worldPos: Pos = [5.5, 6.5];
 // The tiles which can be gathered from, and what each is titled.
-const deposits = [...defaultDataConfig.drops.tiles.keys()].map(tile =>
+const deposits = typedKeys(defaultDataConfig.drops.tiles).map(tile =>
   tuple(tile, localisation.tiles[tile])
 );
 const [deposit = raise(new Error("No tile can be gathered from"))] =
@@ -96,8 +98,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  setDataConfig(defaultDataConfig);
 });
+
+// Has no structure give anything.
+const withoutStructureDrops = () => {
+  setDataConfig({
+    ...defaultDataConfig,
+    drops: { ...defaultDataConfig.drops, structures: {} },
+  });
+};
 
 describe("gatherableAt", () => {
   it.each(deposits)("gathers from %s", (tile, title) => {
@@ -154,7 +164,7 @@ describe("gatherableAt", () => {
   });
 
   it("gathers no structure which drops nothing", () => {
-    vi.spyOn(defaultDataConfig.drops.structures, "has").mockReturnValue(false);
+    withoutStructureDrops();
     const [regionId, subTileId] = worldPosToRegionIds([30, 40]);
     const target = {
       domain: "structure",
@@ -198,9 +208,7 @@ describe("gatherableAt", () => {
     });
 
     it("is not gathered where it drops nothing", () => {
-      vi.spyOn(defaultDataConfig.drops.structures, "has").mockReturnValue(
-        false
-      );
+      withoutStructureDrops();
 
       expect(gatherableAt(at(), withBelt())).toBeNull();
     });

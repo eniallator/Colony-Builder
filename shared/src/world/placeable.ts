@@ -1,4 +1,5 @@
 import { checkExhausted } from "niall-utils/core";
+import { typedToEntries } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
@@ -71,9 +72,7 @@ export interface PlacingTerms {
 export const termsOf = (kind: PlacedKind): PlacingTerms | undefined => {
   const { placing, processing } = getDataConfig();
   const construction =
-    kind.domain === "entity"
-      ? processing.construction.get(kind.type)
-      : undefined;
+    kind.domain === "entity" ? processing.construction[kind.type] : undefined;
   if (construction != null) {
     return {
       needs: [
@@ -84,7 +83,10 @@ export const termsOf = (kind: PlacedKind): PlacingTerms | undefined => {
     };
   }
 
-  const made = [...placing.placeables].find(
+  // A key which is there has a value.
+  const made = typedToEntries(
+    placing.placeables as Required<typeof placing.placeables>
+  ).find(
     ([, placeable]) =>
       placeable.kind.domain === kind.domain && placeable.kind.type === kind.type
   );
@@ -96,10 +98,10 @@ export const termsOf = (kind: PlacedKind): PlacingTerms | undefined => {
 const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
   switch (rule.type) {
     case "allowedTiles":
-      return rule.tiles.has(tile);
+      return rule.tiles.includes(tile);
 
     case "deniedTiles":
-      return !rule.tiles.has(tile);
+      return !rule.tiles.includes(tile);
 
     default:
       return checkExhausted(rule);

@@ -43,7 +43,7 @@ export const gatherableAt = (
     regionId,
     subTileId,
   }: StructureRef & { type: StructureType }) =>
-    drops.structures.has(type)
+    drops.structures[type] != null
       ? {
           title: localisation.structures[type],
           task: {
@@ -60,7 +60,7 @@ export const gatherableAt = (
     if (belt != null) return ofStructure(belt);
 
     const tile = world.terrain.optTileAt(worldPos);
-    return tile != null && drops.tiles.has(tile)
+    return tile != null && drops.tiles[tile] != null
       ? {
           title: localisation.tiles[tile],
           task: {
@@ -73,7 +73,7 @@ export const gatherableAt = (
 
   switch (target.domain) {
     case "entity":
-      return drops.entities.has(target.type)
+      return drops.entities[target.type] != null
         ? {
             title: localisation.entities[target.type],
             task: {

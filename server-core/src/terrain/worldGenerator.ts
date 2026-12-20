@@ -36,17 +36,22 @@ const generateStructures = (
 ): RegionStructures => {
   const random = alea(`${seed}:structures:${regionIdToPos(id).join()}`);
   const structures: RegionStructures = new Map();
-  const { structures: grown, growsOn } = getDataConfig().generation.biomes;
-  const { regionSideLength } = getDataConfig().world;
+  const {
+    generation: {
+      biomes: { structures: grown },
+    },
+    structures: { placeableOn },
+    world: { regionSideLength },
+  } = getDataConfig();
 
   terrain.forEach(({ tile, biome }, idx) => {
     // Always draw, so one tile changing never shifts the others' structures.
     const roll = random();
     const offset: Pos = [random(), random()];
-    const growth = grown.get(biome);
+    const growth = grown[biome];
     if (growth == null || roll >= growth.chance) return;
-    // Only on tiles it can grow on, so never on water, stone or ore.
-    if (growsOn.get(growth.structure.type)?.has(tile) !== true) return;
+    // Only on tiles it can be placed on.
+    if (placeableOn[growth.structure.type]?.includes(tile) !== true) return;
 
     const bounds = structureBoundsOf(
       growth.structure.type,
