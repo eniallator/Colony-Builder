@@ -92,11 +92,11 @@ const tileGatherer: Gatherer<TileRef> = {
       position,
       take: () => {
         const tile = world.terrain.optTileAt(pos);
-        const drop =
+        const drops =
           tile != null ? getDataConfig().drops.tiles[tile] : undefined;
-        if (drop != null) {
+        if (drops != null) {
           collect(entity, position, world, into => {
-            addItemToInventory(into, rollDrop(drop));
+            for (const drop of drops) addItemToInventory(into, rollDrop(drop));
           });
         }
       },
@@ -144,11 +144,13 @@ const structureGatherer: Gatherer<StructureRef> = {
             0
           ) ?? 1;
 
-        const drop = getDataConfig().drops.structures[structure.type];
-        if (drop != null) {
+        const drops = getDataConfig().drops.structures[structure.type];
+        if (drops != null) {
           collect(entity, position, world, into => {
-            const item = rollDrop(drop);
-            addItemToInventory(into, { ...item, count: item.count * tiles });
+            for (const drop of drops) {
+              const item = rollDrop(drop);
+              addItemToInventory(into, { ...item, count: item.count * tiles });
+            }
           });
         }
         for (const part of belts ?? [target]) {
@@ -180,10 +182,12 @@ const entityGatherer: Gatherer<EntityRef> = {
       follows: true,
       take: () => {
         const type = world.entities.optGet(id, "type");
-        const drop =
+        const drops =
           type != null ? getDataConfig().drops.entities[type] : undefined;
         collect(entity, position, world, into => {
-          if (drop != null) addItemToInventory(into, rollDrop(drop));
+          for (const drop of drops ?? []) {
+            addItemToInventory(into, rollDrop(drop));
+          }
           // Whatever it was holding comes with it.
           const held = world.entities.optGet(id, "inventory");
           if (held != null) {

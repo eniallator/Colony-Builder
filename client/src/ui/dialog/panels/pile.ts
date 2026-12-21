@@ -78,7 +78,8 @@ const renderRecipes = (
     reconcileRows(
       list,
       plantTypes.flatMap(plant => {
-        const drop = getDataConfig().drops.structures[plant];
+        // A plant is shown as its first drop.
+        const drop = getDataConfig().drops.structures[plant]?.[0];
         return drop != null ? [tuple(plant, drop)] : [];
       }),
       "No plants",

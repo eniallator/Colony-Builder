@@ -139,11 +139,11 @@ describe("tendField", () => {
   ])("harvests a plant which is %s, sowing its plot again", (_name, data) => {
     const { tend, at } = full(data);
 
-    expect(tend()).toEqual([harvest]);
+    const given = config.drops.structures[plant] ?? [];
 
-    expect(rollDrop).toHaveBeenCalledExactlyOnceWith(
-      config.drops.structures[plant]
-    );
+    expect(tend()).toEqual(given.map(() => harvest));
+
+    expect(vi.mocked(rollDrop).mock.calls.map(([drop]) => drop)).toEqual(given);
     expect(at(second)?.data).toEqual(sownNow);
   });
 

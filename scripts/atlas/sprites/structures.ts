@@ -7,6 +7,7 @@
 // cacti and ferns are shaded in the brighter steps of their ramp, with a soft
 // outline in its darkest.
 
+import { typedRange } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 
 import { idxToPos, type Pos } from "../../../shared/src/geometry/pos.ts";
@@ -24,7 +25,18 @@ import { PALETTE } from "../palette.ts";
 import { stamp } from "./compose.ts";
 import { variants } from "./define.ts";
 
-const { leaf, cactus, fern, mushroom, log, outline, flower } = PALETTE;
+const {
+  leaf,
+  cactus,
+  fern,
+  mushroom,
+  log,
+  outline,
+  flower,
+  spruce,
+  snowCap,
+  crystal,
+} = PALETTE;
 
 type Ramp = readonly [dark: string, mid: string, light: string, high: string];
 type Blob = readonly [centre: Pos, radius: number];
@@ -413,8 +425,150 @@ const fernPlant = (_rng: Rng, rows: readonly string[]) => {
   return outlined(s, edge);
 };
 
+// A spruce is 16x32: tiers of boughs, each wider than the last, on a short
+// trunk. Each tier is its own outlined chunk, so the tiers read apart.
+interface Tier {
+  // Its first row, how many rows it has, and its widest half-width.
+  top: number;
+  height: number;
+  reach: number;
+}
+
+interface SpruceLook {
+  // From the top tier down.
+  tiers: readonly Tier[];
+  // How many rows of each tier carry snow, and how far across it lies.
+  snowRows: number;
+  snowReach: number;
+}
+
+const SPRUCE_LOOKS: readonly SpruceLook[] = [
+  {
+    // Five small tiers, snow only on the tips.
+    tiers: [
+      { top: 1, height: 6, reach: 2 },
+      { top: 5, height: 7, reach: 3 },
+      { top: 10, height: 7, reach: 3 },
+      { top: 15, height: 7, reach: 4 },
+      { top: 20, height: 8, reach: 4 },
+    ],
+    snowRows: 2,
+    snowReach: 0.35,
+  },
+  {
+    // Four tiers, shorter, with more snow.
+    tiers: [
+      { top: 3, height: 6, reach: 2 },
+      { top: 7, height: 7, reach: 3 },
+      { top: 12, height: 7, reach: 4 },
+      { top: 18, height: 9, reach: 5 },
+    ],
+    snowRows: 3,
+    snowReach: 0.5,
+  },
+];
+// A short trunk, lit on the left, with its lowest row on the sprite's last.
+const SPRUCE_TRUNK = ["hB", "hB", "hB", "hB", "hB"];
+const SPRUCE_TRUNK_TOP = 26;
+
+// The rows of one tier: lit on the left, shaded on the right, narrower on
+// alternate rows lower down, with snow on its top rows and left tips.
+const tierRows = (
+  { height, reach }: Tier,
+  { snowRows, snowReach }: SpruceLook
+) =>
+  typedRange(height).map(row => {
+    const widest = Math.round(1 + ((row + 0.5) * (reach - 1)) / height);
+    const half =
+      row >= height * 0.4 && row % 2 === 1 ? Math.max(1, widest - 1) : widest;
+    const columns = typedRange(2 * half).map(i => {
+      const across = (i + 0.5 - half) / half;
+      if (row < snowRows && across < snowReach) return row === 0 ? "t" : "s";
+      if (row >= 3 && row % 3 === 0 && i === 0) return "s";
+      return across < -0.45 ? "l" : across > 0.35 ? "d" : "m";
+    });
+    const gap = ".".repeat(reach - half);
+    return gap + columns.join("") + gap;
+  });
+
+const sprucePlant = (_rng: Rng, look: SpruceLook) => {
+  const s = blank(2);
+  const legend = {
+    l: spruce[3],
+    m: spruce[2],
+    d: spruce[1],
+    t: snowCap[0],
+    s: snowCap[1],
+    h: log.barkLight,
+    B: log.bark,
+  };
+  stamp(s, SPRUCE_TRUNK, legend, [7, SPRUCE_TRUNK_TOP], { outline: spruce[0] });
+  // The lowest tier first, so the ones above it overlap it.
+  for (const tier of look.tiers.toReversed()) {
+    stamp(s, tierRows(tier, look), legend, [8 - tier.reach, tier.top], {
+      outline: spruce[0],
+    });
+  }
+  return s;
+};
+
+// An ice crystal is 16x16: a cluster of pointed prisms, the tallest last.
+// Each is [left, width, top, base].
+type Prism = readonly [left: number, width: number, top: number, base: number];
+const CRYSTAL_LOOKS: readonly (readonly Prism[])[] = [
+  [
+    [2, 3, 6, 13],
+    [11, 3, 7, 13],
+    [6, 4, 2, 13],
+  ],
+  [
+    [1, 3, 9, 13],
+    [12, 3, 8, 13],
+    [8, 4, 5, 13],
+    [4, 3, 1, 13],
+  ],
+];
+
+// The rows of one prism: a three-row point, a lit left face, a shaded right
+// face and a dark base.
+const prismRows = (width: number, top: number, base: number) =>
+  typedRange(base - top + 1).map(row => {
+    const point = Math.min(Math.max(0, 3 - row), Math.floor((width - 1) / 2));
+    return typedRange(width)
+      .map(x => {
+        if (x < point || x > width - 1 - point) return ".";
+        if (row === base - top) return "d";
+        if (x === 0 && row >= 2 && row < base - top - 1) return "h";
+        const across = x / width;
+        return across < 0.34 ? "l" : across < 0.67 ? "m" : "d";
+      })
+      .join("");
+  });
+
+const crystalPlant = (_rng: Rng, prisms: readonly Prism[]) => {
+  const s = blank();
+  const legend = {
+    l: crystal[3],
+    m: crystal[2],
+    d: crystal[1],
+    h: crystal[4],
+  };
+  for (const [left, width, top, base] of prisms) {
+    stamp(s, prismRows(width, top, base), legend, [left, top], {
+      outline: crystal[0],
+    });
+  }
+  return s;
+};
+
 export const structures = [
   variants("tree", TREE_LOOKS, tree),
+  variants("spruce", SPRUCE_LOOKS, sprucePlant, {
+    colour: PALETTE.flat.spruce,
+  }),
+  variants("ice_crystal", CRYSTAL_LOOKS, crystalPlant, {
+    colour: PALETTE.flat.iceCrystal,
+  }),
   variants("cactus", CACTUS_LOOKS, cactusPlant),
   variants("mushroom", MUSHROOM_LOOKS, mushroomPlant, {
     colour: PALETTE.flat.mushroom,

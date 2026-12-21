@@ -48,8 +48,14 @@ const generateStructures = (
     // Always draw, so one tile changing never shifts the others' structures.
     const roll = random();
     const offset: Pos = [random(), random()];
-    const growth = grown[biome];
-    if (growth == null || roll >= growth.chance) return;
+    // The roll lands in at most one growth, each taking a share of it by its chance.
+    const growths = grown[biome] ?? [];
+    const growth = growths.find(
+      (_, i) =>
+        roll <
+        growths.slice(0, i + 1).reduce((total, { chance }) => total + chance, 0)
+    );
+    if (growth == null) return;
     // Only on tiles it can be placed on.
     if (placeableOn[growth.structure.type]?.includes(tile) !== true) return;
 
@@ -80,8 +86,12 @@ const generateStructures = (
 };
 
 const buildWorldGenerator = (seed: string): WorldGenerator => {
-  const { noise: water, level: waterLevel } = getDataConfig().generation.water;
-  const waterNoise = seededNoise(seed, "water");
+  const {
+    lake: { noise: lake, level: lakeLevel },
+    biomes,
+  } = getDataConfig().generation;
+  // The label is kept as it was, so a seed's lakes stay where they were.
+  const lakeNoise = seededNoise(seed, "water");
   const biomeAt = createBiomeAt(seed);
   const stoneAt = createStoneAt(seed);
 
@@ -93,10 +103,12 @@ const buildWorldGenerator = (seed: string): WorldGenerator => {
       (_, idx): TerrainCell => {
         const pos = vector.add(origin, idxToPos(idx, regionSideLength));
         const biome = biomeAt(pos);
-        const isLand = fbm(waterNoise, pos, water) >= waterLevel;
+        const isLand = fbm(lakeNoise, pos, lake) >= lakeLevel;
         return {
           biome,
-          tile: isLand ? (stoneAt(pos) ?? biomeTile(biome)) : "water",
+          tile: isLand
+            ? (stoneAt(pos) ?? biomeTile(biome))
+            : biomes.definitions[biome].lakeTile,
         };
       }
     );

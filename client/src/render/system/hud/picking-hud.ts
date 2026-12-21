@@ -78,10 +78,12 @@ const heldSprite = (
 ): [name: string, foot: Pos, size: number] => {
   // What takes a tile is centred on the point.
   const under = vector.add(point, [0, 0.5]);
-  if (kind.domain === "structure")
+  if (kind.domain === "structure") {
     return [conveyorSpriteName("right"), under, 1];
-  if (kind.domain === "port")
+  }
+  if (kind.domain === "port") {
     return [portSpriteName(buildingTiers[0], kind.type, "right"), under, 1];
+  }
 
   const { type } = kind;
   if (type === "robot") return [previewSpritesOf(kind)[1], point, 1];

@@ -558,4 +558,95 @@ export const items = [
     },
     { colour: PALETTE.flat.item.mallet }
   ),
+  // A sheet of bark curled into a scroll: grooves along it, and the open end on
+  // the left showing the pale wood.
+  item(
+    "bark",
+    [
+      "................",
+      "................",
+      "................",
+      "....OOOOOOOOO...",
+      "...OhhhhhhhhhO..",
+      "..OkkkhhbhhhbhO.",
+      "..OkssBBbBBBbBO.",
+      "..OkssBBbBBBbBO.",
+      "..OkkkbbbbbbbbO.",
+      "...ObbbbbbbbbO..",
+      "....ObbbbbbbO...",
+      ".....OOOOOOO....",
+      "................",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      // the bark: lit / body / shade, and the grain showing at the open end
+      h: PALETTE.log.barkLight,
+      B: PALETTE.log.bark,
+      b: PALETTE.log.barkDark,
+      k: PALETTE.log.ring,
+      s: PALETTE.log.skin,
+    },
+    { colour: PALETTE.flat.item.bark }
+  ),
+  // A faceted nugget of resin, lit from the top left.
+  item(
+    "resin",
+    [
+      "................",
+      "................",
+      "......OOOO......",
+      ".....OhhhaO.....",
+      "....OhhhaaaO....",
+      "...OhhhaaaaaO...",
+      "..OhhhaaaaabO...",
+      "..OhhaaababbbO..",
+      "...OaaaaabbbbO..",
+      "...OaaaabbbbO...",
+      "....OaabbbbO....",
+      ".....ObbbbO.....",
+      "......OOOO......",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      // light / body / shade
+      h: PALETTE.resin[3],
+      a: PALETTE.resin[2],
+      b: PALETTE.resin[1],
+    }
+  ),
+  // A broken-off chunk of ice, faceted and lit from the top left, like the
+  // crystals it comes from.
+  item(
+    "ice",
+    [
+      "................",
+      "................",
+      ".....OOOOO......",
+      "....OhhlllO.....",
+      "...OhhlllllmO...",
+      "..OhhlllllmmmO..",
+      "..OhlllllmmmmO..",
+      "..OlllhlmmmmdO..",
+      "..OlllhmmmmddO..",
+      "..OlllmmmddddO..",
+      "...OllmmmmDddO..",
+      "...OlmmmmdddO...",
+      "....OmmmdddO....",
+      ".....OOOOOO.....",
+      "................",
+      "................",
+    ],
+    {
+      // facets: lightest to darkest, and a crack
+      h: PALETTE.crystal[4],
+      l: PALETTE.crystal[3],
+      m: PALETTE.crystal[2],
+      d: PALETTE.crystal[1],
+      D: PALETTE.crystal[0],
+    }
+  ),
 ];

@@ -71,8 +71,7 @@ export const tendField = (
 
     world.structures.deleteStructure(...worldPosToRegionIds(sown.worldPos));
     sow(plot);
-    const drop = drops.structures[plant];
-    return drop != null ? [rollDrop(drop)] : [];
+    return (drops.structures[plant] ?? []).map(rollDrop);
   }
   return [];
 };

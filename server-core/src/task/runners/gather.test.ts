@@ -88,19 +88,26 @@ describe("gathering a sown plant", () => {
 });
 
 // What is gathered from, and what each gives.
-const [dropTile, tileDrop] =
+const [dropTile, tileDrops] =
   typedToEntries(drops.tiles as Required<typeof drops.tiles>)[0] ??
   raise(new Error("No tile drops anything"));
-const [entityType, entityDrop] =
+const [tileDrop = raise(new Error("A tile drops nothing"))] = tileDrops;
+const [entityType, entityDrops] =
   typedToEntries(drops.entities as Required<typeof drops.entities>)[0] ??
   raise(new Error("No entity drops anything"));
+const [entityDrop = raise(new Error("An entity drops nothing"))] = entityDrops;
 const structureType =
   typedKeys(drops.structures).find(
     (type): type is Exclude<StructureType, "conveyor"> => type !== "conveyor"
   ) ?? raise(new Error("No structure drops anything"));
-const structureDrop =
-  drops.structures[structureType] ??
-  raise(new Error("A structure drops nothing"));
+const [structureDrop = raise(new Error("A structure drops nothing"))] =
+  drops.structures[structureType] ?? [];
+
+// A drop of exactly `value` of an item.
+const constantDrop = (type: ItemType, value: number) => ({
+  type,
+  count: { type: "constant" as const, value },
+});
 
 // Items which no drop gives.
 const [
@@ -292,6 +299,29 @@ describe("gatherRunner.run, on a tile", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("gives every item the tile drops", () => {
+    setDataConfig({
+      ...config,
+      drops: {
+        ...drops,
+        tiles: {
+          ...drops.tiles,
+          [dropTile]: [constantDrop(itemA, 2), constantDrop(itemB, 3)],
+        },
+      },
+    });
+    const world = worldWithTile(dropTile);
+    const id = actorAt(world, tileMiddle);
+    const task = tileTask();
+    gatherRunner.run(taskContext(world, id, task, 0));
+
+    gatherRunner.run(taskContext(world, id, task, tasks.duration));
+
+    const inventory = world.entities.get(id, "inventory");
+    expect(countOf(inventory, itemA)).toBe(2);
+    expect(countOf(inventory, itemB)).toBe(3);
+  });
+
   it("drops what it gathers on the ground without an inventory", () => {
     const world = worldWithTile(dropTile);
     const id = world.entities.spawn({ position: tileMiddle });
@@ -414,6 +444,28 @@ describe("gatherRunner.run, on a structure", () => {
     expect(structure()).toBeUndefined();
   });
 
+  it("gathers every item the structure drops", () => {
+    const { world, task, structure } = withStructure();
+    const id = actorAt(world, structure()?.worldPos ?? far);
+    setDataConfig({
+      ...config,
+      drops: {
+        ...drops,
+        structures: {
+          ...drops.structures,
+          [structureType]: [constantDrop(itemA, 2), constantDrop(itemB, 3)],
+        },
+      },
+    });
+    gatherRunner.run(taskContext(world, id, task, 0));
+
+    gatherRunner.run(taskContext(world, id, task, tasks.duration));
+
+    const inventory = world.entities.get(id, "inventory");
+    expect(countOf(inventory, itemA)).toBe(2);
+    expect(countOf(inventory, itemB)).toBe(3);
+  });
+
   it("gathers nothing from a structure that drops nothing", () => {
     const { world, task, structure } = withStructure();
     const id = actorAt(world, structure()?.worldPos ?? far);
@@ -439,8 +491,8 @@ describe("gatherRunner.run, on a structure", () => {
 
 describe("gatherRunner.run, on a belt", () => {
   const { subTileSideLength } = getDataConfig().world;
-  const beltDrop =
-    drops.structures.conveyor ?? raise(new Error("A belt drops nothing"));
+  const [beltDrop = raise(new Error("A belt drops nothing"))] =
+    drops.structures.conveyor ?? [];
   // What each tile of a belt gives.
   const perTile =
     beltDrop.count.type === "constant"
@@ -624,6 +676,26 @@ describe("gatherRunner.run, on an entity", () => {
 
     expect(result).toEqual({ done: true });
     expect(world.entities.optGet(gatherer, "destination")).toBeUndefined();
+  });
+
+  it("gathers every item the type drops", () => {
+    const { world, gatherer, task } = pair(target);
+    setDataConfig({
+      ...config,
+      drops: {
+        ...drops,
+        entities: {
+          ...drops.entities,
+          [entityType]: [constantDrop(itemA, 2), constantDrop(itemB, 3)],
+        },
+      },
+    });
+
+    gatherRunner.run(taskContext(world, gatherer, task));
+
+    const inventory = world.entities.get(gatherer, "inventory");
+    expect(countOf(inventory, itemA)).toBe(2);
+    expect(countOf(inventory, itemB)).toBe(3);
   });
 
   it("gathers nothing from a type which drops nothing", () => {

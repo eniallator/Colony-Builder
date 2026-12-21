@@ -46,6 +46,8 @@ const boundsByType: {
   tree: () => getDataConfig().structures.bounds.tree,
   mushroom: () => getDataConfig().structures.bounds.mushroom,
   fern: () => getDataConfig().structures.bounds.fern,
+  spruce: () => getDataConfig().structures.bounds.spruce,
+  ice_crystal: () => getDataConfig().structures.bounds.ice_crystal,
   conveyor: ({ facing, length }) => {
     const tiles = conveyorLengthToTiles(length);
     const [directionX] = facingToVec[facing];

@@ -17,6 +17,8 @@ export const PALETTE = {
   marsh: ["#44391f", "#63532d", "#7b6a3e", "#a0905c"],
   moss: ["#08241b", "#103a2c", "#1b543d", "#317a54"],
   water: ["#2a4f8a", "#3a68a8", "#4d82bf", "#9cc8e6"],
+  snow: ["#a3b6cc", "#bfcfe0", "#d8e4f0", "#f1f7fc"],
+  ice: ["#4b8db6", "#6fb0d2", "#9bd0e8", "#d4f0fa"],
   // Broad patches that break up a terrain's base: [darker, lighter], each only
   // a hair from the base so they read as ground rather than detail.
   patch: {
@@ -26,6 +28,8 @@ export const PALETTE = {
     stone: ["#656c76", "#727984"],
     marsh: ["#5d4e2a", "#695931"],
     moss: ["#0e3427", "#134031"],
+    snow: ["#b2c4d8", "#cad9e8"],
+    ice: ["#5f9fc4", "#7cb9d9"],
   },
 
   // --- Fog (where the world isn't known) ---
@@ -50,6 +54,10 @@ export const PALETTE = {
     skin: "#d9b27c",
     ring: "#b58a55",
   },
+  // Resin: a honey amber, a little yellower than the robots' orange.
+  resin: ["#8a5a14", "#c88a22", "#e8b43e", "#fbe39a"],
+  // Ice crystals and chunks: a deep edge, then dark to pale facets.
+  crystal: ["#20507a", "#3d86b8", "#6fc0e6", "#aee6f6", "#effcff"],
   // Dried fern fibre: an olive straw, clear of the logistics amber.
   twine: ["#6e6a38", "#a29a56", "#d2ca86"],
   // Woven cloth: a pale linen, and a duskier one for what lies in its shade.
@@ -60,6 +68,10 @@ export const PALETTE = {
   // Foliage is much deeper and bluer than grass, so trees stand out on it, even
   // as the single flat colour they draw as when zoomed far out.
   leaf: ["#10332b", "#1b4d38", "#286640", "#448a4c"],
+  // Dark blue-green boughs, so spruces stand out on pale snow, and the snow
+  // that lies on them (a duller and a brighter tone).
+  spruce: ["#0a2226", "#17454a", "#236058", "#348068"],
+  snowCap: ["#bfcfe0", "#e4eef7"],
   // Bright, fresh fronds, so ferns show up against the dark moss.
   fern: ["#173f1a", "#3d8030", "#68ae42", "#a9da66"],
   // Cooler and bluer than grass, so cacti read as desert plants on sand.
@@ -165,6 +177,8 @@ export const PALETTE = {
     conveyor: "#9c8265",
     mushroom: "#7f595f",
     fern: "#609a3c",
+    spruce: "#1a4a38",
+    iceCrystal: "#4a7da8",
     pile: "#889090",
     carpenterWood: "#8c4a36",
     carpenterStone: "#887e75",
@@ -185,6 +199,7 @@ export const PALETTE = {
     item: {
       robot: "#765d4c",
       log: "#604631",
+      bark: "#2b1d12",
       ironOre: "#535762",
       cactus: "#4f6d51",
       rock: "#4e6363",

@@ -30,6 +30,8 @@ export const structureSprites = {
   cactus: ["cactus"],
   conveyor: conveyorSpriteNames,
   fern: ["fern"],
+  ice_crystal: ["ice_crystal"],
   mushroom: ["mushroom"],
+  spruce: ["spruce"],
   tree: ["tree"],
 } as const satisfies Record<StructureType, readonly string[]>;

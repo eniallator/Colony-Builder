@@ -108,16 +108,17 @@ export class TileIndex {
 
   // Whatever shares any area with `bounds` at `position`.
   overlapping(position: Pos, bounds: Bounds): Occupant[] {
-    const near = new Set(
+    return new Set(
       tilesCovered(position, bounds).flatMap(tile => [
         ...(this.tiles.get(tilePosToKey(tile)) ?? []),
       ])
-    );
-    return [...near]
+    )
+      .values()
       .filter(entry =>
         boundsOverlap(entry.position, entry.bounds, position, bounds)
       )
-      .map(({ occupant }) => occupant);
+      .map(({ occupant }) => occupant)
+      .toArray();
   }
 
   // Whatever reaches into the region from outside it.

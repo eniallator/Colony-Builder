@@ -16,10 +16,12 @@ describe("tiles", () => {
     expect(tiles.toSorted()).toEqual([
       "copper_deposit",
       "grass",
+      "ice",
       "iron_deposit",
       "marsh",
       "moss",
       "sand",
+      "snow",
       "stone",
       "water",
     ]);

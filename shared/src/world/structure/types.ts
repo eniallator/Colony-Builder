@@ -57,6 +57,8 @@ export const structureRegistry = {
   tree: encPlant,
   mushroom: encPlant,
   fern: encPlant,
+  spruce: encPlant,
+  ice_crystal: encPlant,
   conveyor: encConveyor,
 } as const satisfies Record<StructureType, BinaryEncodable>;
 

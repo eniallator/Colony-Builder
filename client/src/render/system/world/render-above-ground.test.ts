@@ -383,7 +383,7 @@ describe("renderAboveGround", () => {
       const { context } = run(world, here);
 
       expect(drawnNames(context)).toEqual([
-        `item_${defaultDataConfig.drops.structures[plant]?.type}`,
+        `item_${defaultDataConfig.drops.structures[plant]?.[0]?.type}`,
       ]);
     });
   });

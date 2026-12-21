@@ -198,6 +198,8 @@ export const encDataConfig = encObjectOf({
       tree: encBounds,
       mushroom: encBounds,
       fern: encBounds,
+      spruce: encBounds,
+      ice_crystal: encBounds,
     }),
     // The tiles each kind of structure can be placed on.
     placeableOn: encPartialRecordOf(
@@ -231,17 +233,20 @@ export const encDataConfig = encObjectOf({
   }),
 
   drops: encObjectOf({
-    tiles: encPartialRecordOf(encOneOf(tiles), encDrop),
+    tiles: encPartialRecordOf(encOneOf(tiles), encArrayOf(encDrop)),
     // For a belt, what it gives is for each tile of it.
-    structures: encPartialRecordOf(encOneOf(structureTypes), encDrop),
+    structures: encPartialRecordOf(
+      encOneOf(structureTypes),
+      encArrayOf(encDrop)
+    ),
     // What picking an entity up gives, besides whatever it holds.
-    entities: encPartialRecordOf(encOneOf(allEntityTypes), encDrop),
+    entities: encPartialRecordOf(encOneOf(allEntityTypes), encArrayOf(encDrop)),
   }),
 
   generation: encObjectOf({
-    water: encObjectOf({
+    lake: encObjectOf({
       noise: encFbm,
-      // Below this the noise is water.
+      // Below this the noise is a lake.
       level: encFloat,
     }),
     biomes: encObjectOf({
@@ -250,18 +255,21 @@ export const encDataConfig = encObjectOf({
       climate: encFbm,
       warp: encFbm,
       warpStrength: encFloat,
-      // Where in climate each biome sits, and the tile it is made of.
+      // Where in climate each biome sits, the tile it is made of, and the tile its lakes are.
       definitions: encRecordOf(
         encOneOf(biomes),
         encObjectOf({
           centre: encTupleOf(encFloat, encFloat),
           tile: encOneOf(tiles),
+          lakeTile: encOneOf(tiles),
         })
       ),
-      // What a biome grows, and the chance per land tile that it does.
+      // What a biome grows, and the chance per land tile that each does.
       structures: encPartialRecordOf(
         encOneOf(biomes),
-        encObjectOf({ structure: encStructureData, chance: encFloat })
+        encArrayOf(
+          encObjectOf({ structure: encStructureData, chance: encFloat })
+        )
       ),
     }),
     stone: encObjectOf({

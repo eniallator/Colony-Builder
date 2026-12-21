@@ -251,6 +251,80 @@ const MOSS_LAYOUTS: readonly Layout[] = [
   ],
 ];
 
+// Snow: patches, with an occasional long ridge of wind-packed snow, a lit crest
+// over its own shadow.
+const RIDGE = ["..lllllll..", "lldddddddll", "dd.......dd"];
+const SNOW_LAYOUTS: readonly Layout[] = [
+  [
+    [BROAD, [1, 2]],
+    [RIDGE, [2, 10]],
+  ],
+  [
+    [SMALL_LIGHT, [2, 1]],
+    [RIDGE, [3, 6]],
+  ],
+  [[BROAD_LIGHT, [3, 8]]],
+  [
+    [SMALL, [1, 2]],
+    [RIDGE, [2, 5]],
+    [SMALL_LIGHT, [9, 11]],
+  ],
+  [
+    [RIDGE, [2, 3]],
+    [SMALL, [7, 10]],
+  ],
+  [
+    [BROAD, [2, 9]],
+    [SMALL_LIGHT, [8, 2]],
+  ],
+  [
+    [SMALL, [8, 4]],
+    [SMALL_LIGHT, [1, 9]],
+  ],
+  [
+    [BROAD_LIGHT, [1, 2]],
+    [RIDGE, [3, 11]],
+  ],
+];
+
+// Ice: smooth patches, with the odd diagonal glint across them.
+const GLINT = ["ll"];
+const STREAK = ["ll....", ".ll...", "..ll..", "...ll."];
+const SHORT_STREAK = ["ll..", ".ll.", "..ll"];
+const ICE_LAYOUTS: readonly Layout[] = [
+  [
+    [BROAD, [3, 1]],
+    [STREAK, [3, 3]],
+  ],
+  [
+    [SMALL_LIGHT, [2, 2]],
+    [SHORT_STREAK, [9, 8]],
+  ],
+  [
+    [BROAD_LIGHT, [8, 3]],
+    [STREAK, [2, 9]],
+  ],
+  [
+    [SMALL, [2, 1]],
+    [SHORT_STREAK, [10, 3]],
+    [GLINT, [3, 12]],
+  ],
+  [[BROAD, [2, 9]]],
+  [
+    [SMALL, [1, 2]],
+    [SMALL_LIGHT, [9, 9]],
+  ],
+  [
+    [BROAD_LIGHT, [1, 2]],
+    [SHORT_STREAK, [9, 10]],
+  ],
+  [
+    [SMALL_LIGHT, [8, 2]],
+    [SMALL, [2, 9]],
+    [STREAK, [6, 6]],
+  ],
+];
+
 // Ore deposits: rocks shot through with the ore (A, B, C = light to dark) and
 // its stain (S), so the item clearly comes out of them. Patches come first in
 // each layout so the rocks lie on top of them.
@@ -313,7 +387,6 @@ const deposit = (
 
 // Water: still patches of depth, with one wave and its glint drifting over them.
 const WAVE = [".llll.", "ll..ll"];
-const GLINT = ["ll"];
 const WATER_PATCHES: Layout = [
   [BROAD, [0, 9]],
   [SMALL_LIGHT, [8, 1]],
@@ -354,6 +427,8 @@ export const terrain = [
     patches(PALETTE.patch.marsh)
   ),
   scattered("moss", PALETTE.moss, MOSS_LAYOUTS, patches(PALETTE.patch.moss)),
+  scattered("snow", PALETTE.snow, SNOW_LAYOUTS, patches(PALETTE.patch.snow)),
+  scattered("ice", PALETTE.ice, ICE_LAYOUTS, patches(PALETTE.patch.ice)),
   deposit("iron_deposit", { ore: PALETTE.ore, stain: PALETTE.rust }),
   deposit("copper_deposit", { ore: PALETTE.copper, stain: PALETTE.verdigris }),
   animated("water", 4, water, { frameSec: 0.3 }),

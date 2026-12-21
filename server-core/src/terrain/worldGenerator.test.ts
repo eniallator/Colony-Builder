@@ -2,6 +2,7 @@ import {
   defaultDataConfig,
   getDataConfig,
   idxToPos,
+  plantTypes,
   regionPosToId,
   setDataConfig,
   tiles,
@@ -26,17 +27,19 @@ vi.mock("./stone.ts", () => ({ createStoneAt: vi.fn() }));
 
 const { generation, world } = defaultDataConfig;
 const { regionSideLength } = world;
-const { level: waterLevel } = generation.water;
-const [growBiome, growth] =
+const { level: lakeLevel } = generation.lake;
+const [growBiome, growths] =
   typedToEntries(
     generation.biomes.structures as Required<
       typeof generation.biomes.structures
     >
   )[0] ?? raise(new Error("Nothing grows anywhere"));
+const [growth = raise(new Error("Nothing grows in the biome"))] = growths;
 const [growTile = raise(new Error("Nothing grows on anything"))] =
   defaultDataConfig.structures.placeableOn[growth.structure.type] ?? [];
+const { lakeTile } = generation.biomes.definitions[growBiome];
 const landTile =
-  tiles.find(tile => tile !== "water") ?? raise(new Error("Only water"));
+  tiles.find(tile => tile !== lakeTile) ?? raise(new Error("Only lakes"));
 
 const region = regionPosToId(unsafeRegionPos([3, -2]));
 
@@ -51,7 +54,7 @@ beforeEach(() => {
   vi.mocked(seededNoise)
     .mockReset()
     .mockReturnValue(() => 0);
-  vi.mocked(fbm).mockReset().mockReturnValue(waterLevel);
+  vi.mocked(fbm).mockReset().mockReturnValue(lakeLevel);
 });
 
 afterEach(() => {
@@ -69,14 +72,14 @@ describe("createWorldGenerator", () => {
       expect(generate()).toHaveLength(regionSideLength ** 2);
     });
 
-    it("makes land where the water noise reaches the water level", () => {
+    it("makes land where the lake noise reaches the lake level", () => {
       expect(new Set(generate())).toEqual(new Set([tileToId(landTile)]));
     });
 
-    it("makes water where the water noise is below the water level", () => {
-      vi.mocked(fbm).mockReturnValue(waterLevel - 1);
+    it("makes the biome's lake tile where the lake noise is below the lake level", () => {
+      vi.mocked(fbm).mockReturnValue(lakeLevel - 1);
 
-      expect(new Set(generate())).toEqual(new Set([tileToId("water")]));
+      expect(new Set(generate())).toEqual(new Set([tileToId(lakeTile)]));
     });
 
     it("makes the stone or ore there is on land, and the biome's tile elsewhere", () => {
@@ -91,11 +94,11 @@ describe("createWorldGenerator", () => {
       expect(new Set(rest)).toEqual(new Set([tileToId(landTile)]));
     });
 
-    it("leaves stone out from under water", () => {
-      vi.mocked(fbm).mockReturnValue(waterLevel - 1);
+    it("leaves stone out from under a lake", () => {
+      vi.mocked(fbm).mockReturnValue(lakeLevel - 1);
       vi.mocked(createStoneAt).mockReturnValue(() => "stone");
 
-      expect(new Set(generate())).toEqual(new Set([tileToId("water")]));
+      expect(new Set(generate())).toEqual(new Set([tileToId(lakeTile)]));
     });
 
     it("picks the biome's tile for the biome at each tile", () => {
@@ -151,7 +154,7 @@ describe("createWorldGenerator", () => {
       chance: number,
       placeableOn?: typeof defaultDataConfig.structures.placeableOn
     ) => {
-      growing({ [growBiome]: { ...growth, chance } }, placeableOn);
+      growing({ [growBiome]: [{ ...growth, chance }] }, placeableOn);
     };
 
     beforeEach(() => {
@@ -193,11 +196,29 @@ describe("createWorldGenerator", () => {
       expect(structuresOf().size).toBe(0);
     });
 
-    it("grows none on water", () => {
+    it("grows none on a lake", () => {
       growsOnChance(1);
-      vi.mocked(fbm).mockReturnValue(waterLevel - 1);
+      vi.mocked(fbm).mockReturnValue(lakeLevel - 1);
 
       expect(structuresOf().size).toBe(0);
+    });
+
+    it("shares the chance between the structures a biome grows", () => {
+      const [first, second] = plantTypes;
+      growing(
+        {
+          [growBiome]: [
+            { structure: { type: first }, chance: 0.5 },
+            { structure: { type: second }, chance: 0.5 },
+          ],
+        },
+        { [first]: [growTile], [second]: [growTile] }
+      );
+
+      const grown = [...structuresOf().values()].map(({ type }) => type);
+
+      expect(grown).toHaveLength(regionSideLength ** 2);
+      expect(new Set(grown)).toEqual(new Set([first, second]));
     });
 
     describe("by chance", () => {
@@ -256,14 +277,14 @@ describe("createWorldGenerator", () => {
         ...defaultDataConfig,
         generation: {
           ...defaultDataConfig.generation,
-          water: { ...generation.water, level: waterLevel + 1 },
+          lake: { ...generation.lake, level: lakeLevel + 1 },
         },
       });
 
       const { tiles: made } = generator(region);
 
-      expect(getDataConfig().generation.water.level).toBe(waterLevel + 1);
-      expect(new Set(made)).toEqual(new Set([tileToId("water")]));
+      expect(getDataConfig().generation.lake.level).toBe(lakeLevel + 1);
+      expect(new Set(made)).toEqual(new Set([tileToId(lakeTile)]));
     });
   });
 });

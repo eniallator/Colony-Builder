@@ -109,9 +109,10 @@ export const renderAboveGround: ClientSystem = ({
   const showMaking = (target: EntityTarget, at: Pos, depth: number) => {
     const process = world.entities.optGet(target.id, "process");
     if (process?.type !== "queued" && !isActiveProcess(process)) return;
+    // A plant is shown as its first drop.
     const output =
       process.type === "farming"
-        ? getDataConfig().drops.structures[process.plant]
+        ? getDataConfig().drops.structures[process.plant]?.[0]
         : getRecipe(process.recipe).outputs[0];
     if (output == null) return;
 

@@ -12,7 +12,6 @@ import {
   TILE_BOUNDS,
 } from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
-import { mapFilter } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { ServerSystem } from "../system/types.ts";
@@ -128,7 +127,9 @@ export const outputSystem: ServerSystem = ({ world }) => {
         getRecipe(recipe).outputs.map(item => item.type)
       ),
       ...(type === "farm"
-        ? mapFilter(plantTypes, plant => drops.structures[plant]?.type)
+        ? plantTypes.flatMap(plant =>
+            (drops.structures[plant] ?? []).map(({ type }) => type)
+          )
         : []),
     ];
     const inventory = world.entities.get(id, "inventory");

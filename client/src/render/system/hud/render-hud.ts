@@ -7,7 +7,6 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted, type NonEmptyArray } from "niall-utils/core";
-import { memoize } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { addListener, toElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
@@ -44,21 +43,6 @@ const dismiss = () => {
   shown = null;
 };
 
-/**
- * Dismisses the popover on a pointer press anywhere outside it, or on Escape.
- * The popover is manual (not light-dismissing) so that the press which opened
- * it is not also what closes it. Set up once; the listeners act on whatever
- * popover is shown.
- */
-const listenForDismissal = memoize(() => {
-  addListener(document.body, "pointerdown", ({ target }) => {
-    if (!(target instanceof Node && shown?.popover.contains(target))) dismiss();
-  });
-  addListener(document.body, "keydown", ({ code }) => {
-    if (code === "Escape") dismiss();
-  });
-});
-
 // Where `target` stands in the world, if it is still there.
 export const footPosOf = (
   world: World,
@@ -81,7 +65,18 @@ const showPopover = (
   details: PointerDetails,
   select: AnyClickableSelect
 ): Shown => {
-  listenForDismissal();
+  /**
+   * Dismisses the popover on a pointer press anywhere outside it, or on Escape.
+   * The popover is manual (not light-dismissing) so that the press which opened
+   * it is not also what closes it. Set up once; the listeners act on whatever
+   * popover is shown.
+   */
+  addListener(document.body, "pointerdown", ({ target }) => {
+    if (!(target instanceof Node && shown?.popover.contains(target))) dismiss();
+  });
+  addListener(document.body, "keydown", ({ code }) => {
+    if (code === "Escape") dismiss();
+  });
 
   const popover = toElement(`
     <div class="click-popover" popover="manual">

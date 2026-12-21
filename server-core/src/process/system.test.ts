@@ -346,9 +346,9 @@ describe("outputSystem", () => {
     product = raise(new Error("Too few items")),
   ] = itemTypes;
   const [plant] = plantTypes;
-  const harvest =
-    config.drops.structures[plant]?.type ??
-    raise(new Error("The plant gives nothing"));
+  const [harvested = raise(new Error("The plant gives nothing"))] =
+    config.drops.structures[plant] ?? [];
+  const harvest = harvested.type;
 
   // Types other than a farm's: one which processes, and one which doesn't.
   const [
@@ -418,6 +418,16 @@ describe("outputSystem", () => {
     run(world, outputSystem);
 
     expect(fed()).toEqual([harvest]);
+  });
+
+  it("puts out nothing for a farm whose plants drop nothing", () => {
+    const current = getDataConfig();
+    setDataConfig({ ...current, drops: { ...current.drops, structures: {} } });
+    const { world } = holding([harvest], IDLE_PROCESS, "farm");
+
+    run(world, outputSystem);
+
+    expect(dropInventory).not.toHaveBeenCalled();
   });
 
   it("keeps what it doesn't make", () => {
