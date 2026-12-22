@@ -299,11 +299,11 @@ export const defaultDataConfig: DataConfig = {
       warp: { scale: 0.012, octaves: 4, lacunarity: 2, persistence: 0.7 },
       warpStrength: 10,
       definitions: {
-        plains: { centre: [-0.2, 0.25], tile: "grass", lakeTile: "water" },
-        desert: { centre: [-0.2, -0.25], tile: "sand", lakeTile: "water" },
-        swamp: { centre: [0.2, -0.25], tile: "marsh", lakeTile: "water" },
-        jungle: { centre: [0.2, 0.25], tile: "moss", lakeTile: "water" },
-        tundra: { centre: [-0.45, 0], tile: "snow", lakeTile: "ice" },
+        plains: { centre: [-0.15, -0.15], tile: "grass", lakeTile: "water" },
+        desert: { centre: [-0.15, 0.25], tile: "sand", lakeTile: "water" },
+        swamp: { centre: [0.15, -0.15], tile: "marsh", lakeTile: "water" },
+        jungle: { centre: [0.15, 0.25], tile: "moss", lakeTile: "water" },
+        tundra: { centre: [0, -0.45], tile: "snow", lakeTile: "ice" },
       },
       structures: {
         plains: [{ structure: { type: "tree" }, chance: 0.005 }],

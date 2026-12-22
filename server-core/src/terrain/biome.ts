@@ -48,8 +48,8 @@ interface Block {
 const OFFSETS = [-2, -1, 0, 1, 2];
 const NEIGHBOURS = OFFSETS.flatMap(dy => OFFSETS.map(dx => tuple(dx, dy)));
 
-const nearestBiome = (moisture: number, fertility: number): Biome => {
-  const climate: Pos = [moisture, fertility];
+const nearestBiome = (moisture: number, temperature: number): Biome => {
+  const climate: Pos = [moisture, temperature];
   const biomeCentres = typedToEntries(
     getDataConfig().generation.biomes.definitions
   );
@@ -75,7 +75,7 @@ export const createBiomeAt = (seed: string): ((pos: Pos) => Biome) => {
   const warpX = seededNoise(seed, "warp-x");
   const warpY = seededNoise(seed, "warp-y");
   const moisture = seededNoise(seed, "moisture");
-  const fertility = seededNoise(seed, "fertility");
+  const temperature = seededNoise(seed, "temperature");
 
   const siteAt = memoize(
     (cell: Pos): Site => {
@@ -89,7 +89,7 @@ export const createBiomeAt = (seed: string): ((pos: Pos) => Biome) => {
         centre,
         biome: nearestBiome(
           fbm(moisture, centre, climateNoise),
-          fbm(fertility, centre, climateNoise)
+          fbm(temperature, centre, climateNoise)
         ),
       };
     },

@@ -255,7 +255,8 @@ export const encDataConfig = encObjectOf({
       climate: encFbm,
       warp: encFbm,
       warpStrength: encFloat,
-      // Where in climate each biome sits, the tile it is made of, and the tile its lakes are.
+      // Where in climate (moisture, then temperature) each biome sits, the tile
+      // it is made of, and the tile its lakes are.
       definitions: encRecordOf(
         encOneOf(biomes),
         encObjectOf({
