@@ -18,7 +18,6 @@ import { cloudMap } from "./sprites/fog.ts";
 // What `atlas.json` holds, as the client checks it.
 type AtlasJson = TypeFromGuard<typeof isAtlasJson>;
 
-export const COLUMNS = 16;
 export const OUT_DIR = new URL(
   "../../client/public/textures/",
   import.meta.url
@@ -40,14 +39,14 @@ const heightOf = ({ name, frames, cols = 1 }: Sprite): number => {
 
 /**
  * Packs each frame into the first free space, tallest then widest first, so that
- * smaller ones fill the gaps. The atlas grows downwards as needed - there is no
- * fixed cap. A cell is the top left of a frame, so a large frame's cell is
- * followed by the rest of its cells.
+ * smaller ones fill the gaps. The atlas is as wide as keeps it near square. A
+ * cell is the top left of a frame, so a large frame's cell is followed by the
+ * rest of its cells.
  * Returns `{ name: [[col, row], ...] }` (one cell per frame/variant).
  */
 export const layout = (
   sprites: readonly Sprite[]
-): { cells: Record<string, Cell[]>; rows: number } => {
+): { cells: Record<string, Cell[]>; columns: number; rows: number } => {
   const taken = new Set<number>();
   const cells: Record<string, Cell[]> = {};
   let rows = 0;
@@ -57,12 +56,16 @@ export const layout = (
       tall: heightOf(sprite),
     }))
     .sort((a, b) => b.tall - a.tall || (b.cols ?? 1) - (a.cols ?? 1));
+  const area = sized.reduce(
+    (total, { frames, cols = 1, tall }) => total + frames.length * cols * tall,
+    0
+  );
+  const columns = Math.max(
+    Math.ceil(Math.sqrt(area)),
+    ...sized.map(({ cols = 1 }) => cols)
+  );
 
   for (const { name, frames, cols = 1, tall } of sized) {
-    if (cols > COLUMNS) {
-      throw new Error(`"${name}" is ${cols} cells wide; max is ${COLUMNS}`);
-    }
-
     cells[name] = frames.map((): Cell => {
       let start = -1;
       let covered: number[];
@@ -70,19 +73,19 @@ export const layout = (
         start++;
         covered = Array.from(
           { length: cols * tall },
-          (_, i) => start + posToIdx(idxToPos(i, cols), COLUMNS)
+          (_, i) => start + posToIdx(idxToPos(i, cols), columns)
         );
       } while (
-        idxToPos(start, COLUMNS)[0] + cols > COLUMNS ||
+        idxToPos(start, columns)[0] + cols > columns ||
         covered.some(idx => taken.has(idx))
       );
       covered.forEach(idx => taken.add(idx));
-      const [col, row] = idxToPos(start, COLUMNS);
+      const [col, row] = idxToPos(start, columns);
       rows = Math.max(rows, row + tall);
       return [col, row];
     });
   }
-  return { cells, rows };
+  return { cells, columns, rows };
 };
 
 /**
@@ -173,9 +176,9 @@ const describe = (
 
 export const writeAtlas = (
   sprites: readonly Sprite[]
-): { cells: Record<string, Cell[]>; rows: number } => {
-  const { cells, rows } = layout(sprites);
-  const size = vector.multiply([COLUMNS, rows], TILE);
+): { cells: Record<string, Cell[]>; columns: number; rows: number } => {
+  const { cells, columns, rows } = layout(sprites);
+  const size = vector.multiply([columns, rows], TILE);
   const [width, height] = size;
   const pixels = new Uint8Array(width * height * 4);
   const cellsOf = (name: string): Cell[] =>
@@ -206,7 +209,7 @@ export const writeAtlas = (
   // Says where each sprite is on the sheet, and how it is drawn.
   const json: AtlasJson = {
     tileSize: TILE,
-    columns: COLUMNS,
+    columns,
     sprites: Object.fromEntries(
       sprites.map(sprite => [
         sprite.name,
@@ -218,5 +221,5 @@ export const writeAtlas = (
     new URL("atlas.json", OUT_DIR),
     JSON.stringify(json, null, 2) + "\n"
   );
-  return { cells, rows };
+  return { cells, columns, rows };
 };

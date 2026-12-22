@@ -574,6 +574,28 @@ const SPRUCE_LOOKS: readonly SpruceLook[] = [
     snowRows: 3,
     snowReach: 0.5,
   },
+  {
+    // Broad, with wide boughs.
+    tiers: [
+      { top: 4, height: 7, reach: 3 },
+      { top: 9, height: 8, reach: 5 },
+      { top: 15, height: 9, reach: 6 },
+      { top: 21, height: 8, reach: 7 },
+    ],
+    snowRows: 2,
+    snowReach: 0.5,
+  },
+  {
+    // Heavy with snow.
+    tiers: [
+      { top: 2, height: 7, reach: 3 },
+      { top: 7, height: 8, reach: 4 },
+      { top: 13, height: 8, reach: 4 },
+      { top: 19, height: 9, reach: 5 },
+    ],
+    snowRows: 5,
+    snowReach: 0.8,
+  },
 ];
 // A short trunk, lit on the left, with its lowest row on the sprite's last.
 const SPRUCE_TRUNK = ["hB", "hB", "hB", "hB", "hB"];

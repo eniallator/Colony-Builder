@@ -24,13 +24,13 @@ const strict = args.includes("--strict");
 const previewIndex = args.indexOf("--preview");
 const previewPath = previewIndex === -1 ? null : args[previewIndex + 1];
 
-const { cells, rows } = writeAtlas(SPRITES);
+const { cells, columns, rows } = writeAtlas(SPRITES);
 const colours = writePalette();
 if (previewPath != null) writePreview(previewPath, SPRITES);
 
 const frameCount = Object.values(cells).reduce((n, c) => n + c.length, 0);
 console.log(
-  `Atlas: ${Object.keys(cells).length} sprites, ${frameCount} frames, 16x${rows} cells. Palette: ${colours} colours.`
+  `Atlas: ${Object.keys(cells).length} sprites, ${frameCount} frames, ${columns}x${rows} cells. Palette: ${colours} colours.`
 );
 
 // Reports a check's findings. Returns whether it found any.

@@ -516,10 +516,10 @@ const PLAYER = { colour: PALETTE.flat.player };
 
 export const entities = [
   ...directional("robot", 2, robot, { ...WALK, ...ROBOT }),
-  ...directional("player", 2, player, { ...WALK, ...PLAYER }),
   ...gatherSprites("robot", robot, [13, 9], PALETTE.robot.light, ROBOT),
-  ...gatherSprites("player", player, [12, 11], PALETTE.player.skin, PLAYER),
   ...energySprites("robot", robot, ROBOT),
+  ...directional("player", 2, player, { ...WALK, ...PLAYER }),
+  ...gatherSprites("player", player, [12, 11], PALETTE.player.skin, PLAYER),
   ...processSprites(
     "player",
     player,

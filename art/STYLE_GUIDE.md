@@ -33,7 +33,7 @@ natural world. Chunky, readable and warm, closer to a toy than to a blueprint.
 | Property          | Value                                                                                                                                     |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Tile size         | 16×16 px. Multi-tile objects are multiples of 16 (32×32, …).                                                                              |
-| Format            | RGBA PNG atlas, 16 columns, grows downwards. No scaling in assets.                                                                        |
+| Format            | RGBA PNG atlas, kept near square. No scaling in assets.                                                                                   |
 | Rendering         | Nearest-neighbour when magnified (zoom 4–5). At 8px per tile (exactly ½×) it is smoothed, which averages each 2×2 block.                  |
 | Camera            | Top-down, tilted slightly: we see the top plus a little front.                                                                            |
 | Zoom              | Integer steps (zoom 1–5 = 2, 4, 8, 16, 32 px per tile). Textures draw from 8px per tile (zoom 3) up.                                      |
