@@ -1,5 +1,5 @@
 import { raise } from "niall-utils/core";
-import { mapFilter, pipe } from "niall-utils/functional";
+import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
@@ -45,7 +45,7 @@ export class StructureStore {
   }
 
   private index(regionId: RegionId, subTileId: SubTileId, data: StructureData) {
-    const { worldPos, bounds } = this.describe(regionId, subTileId, data);
+    const { worldPos, bounds } = this.placement(regionId, subTileId, data);
     this.tileIndex.set(
       { domain: "structure", regionId, subTileId },
       worldPos,
@@ -86,15 +86,17 @@ export class StructureStore {
 
   optGetStructure(reg: RegionId, sub: SubTileId): Structure | undefined {
     const data = this.regions.get(reg)?.get(sub);
-    return data != null ? this.describe(reg, sub, data) : undefined;
+    return data != null
+      ? { ...data, ...this.placement(reg, sub, data) }
+      : undefined;
   }
 
   // Where `data` stands in the world, and how much room it takes.
-  private describe(
+  private placement(
     reg: RegionId,
     sub: SubTileId,
     data: StructureData
-  ): Structure {
+  ): Pick<Structure, "worldPos" | "bounds"> {
     const bounds = structureBoundsOf(data.type, data.data);
     const stored = regionIdsToWorldPos(reg, sub);
     const { subTileSideLength } = getDataConfig().world;
@@ -110,12 +112,20 @@ export class StructureStore {
             vector.add(stored)
           )
         : stored;
-    return { ...data, worldPos, bounds };
+    return { worldPos, bounds };
+  }
+
+  private locate(ref: StructureRef, data: StructureData): LocatedStructure {
+    return {
+      ...data,
+      ...this.placement(ref.regionId, ref.subTileId, data),
+      ...ref,
+    };
   }
 
   private located(ref: StructureRef): LocatedStructure | undefined {
-    const structure = this.optGetStructure(ref.regionId, ref.subTileId);
-    return structure != null ? { ...structure, ...ref } : undefined;
+    const data = this.regions.get(ref.regionId)?.get(ref.subTileId);
+    return data != null ? this.locate(ref, data) : undefined;
   }
 
   structuresAround(pos: Pos, sideLength: number): LocatedStructure[] {
@@ -126,8 +136,8 @@ export class StructureStore {
       pipe(worldToRegionPos(pos), vector.add(0.5)),
       Math.ceil(sideLength / regionSideLength)
     ).flatMap(regionId =>
-      mapFilter(this.regions.get(regionId)?.keys().toArray() ?? [], subTileId =>
-        this.located({ domain: "structure", regionId, subTileId })
+      Array.from(this.regions.get(regionId) ?? [], ([subTileId, data]) =>
+        this.locate({ domain: "structure", regionId, subTileId }, data)
       )
     );
   }

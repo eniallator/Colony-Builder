@@ -81,6 +81,8 @@ export const createGame = (
 
       for (const system of serverSystems) system(state);
 
+      // Before the changes are flushed, so it files what changed this tick.
+      state.world.indexEntities();
       const dirtyRegions = new Set(state.world.flushAllDirtyRegions());
       const dirtyEntities = new Set(state.world.entities.flushDirtyEntities());
       state.players.forEach(player => {

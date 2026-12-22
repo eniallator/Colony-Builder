@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
+import type { Pos } from "../geometry/pos.ts";
 import { EntityStore } from "./entity/index.ts";
 import {
   regionPosToId,
@@ -70,6 +71,66 @@ describe("World", () => {
       world.entities.despawn(gone);
 
       expect(world.entitiesAround([0, 0], 3)).toEqual([kept]);
+    });
+  });
+
+  describe("indexEntities", () => {
+    const farAway: Pos = [defaultDataConfig.world.regionSideLength * 10, 0];
+
+    it("moves an entity to the region it has moved into, leaving the others", () => {
+      const world = new World();
+      const mover = world.entities.spawn({ position: [1, 1] });
+      const stayer = world.entities.spawn({ position: [2, 2] });
+      world.indexEntities();
+
+      world.entities.add(mover, "position", farAway);
+      world.indexEntities();
+
+      expect(world.entitiesAround([0, 0], 3)).toEqual([stayer]);
+      expect(world.entitiesAround(farAway, 3)).toEqual([mover]);
+    });
+
+    it("keeps an entity which moves within its region", () => {
+      const world = new World();
+      const id = world.entities.spawn({ position: [1, 1] });
+      world.indexEntities();
+
+      world.entities.add(id, "position", [2, 2]);
+      world.indexEntities();
+
+      expect(world.entitiesAround([0, 0], 3)).toEqual([id]);
+    });
+
+    it("forgets an entity which has gone", () => {
+      const world = new World();
+      const id = world.entities.spawn({ position: [1, 1] });
+      world.indexEntities();
+
+      world.entities.despawn(id);
+      world.indexEntities();
+
+      expect(world.entitiesAround([0, 0], 3)).toEqual([]);
+    });
+
+    it("files only the entities it is given", () => {
+      const world = new World();
+      const given = world.entities.spawn({ position: [1, 1] });
+      world.entities.spawn({ position: [2, 2] });
+
+      world.indexEntities([given]);
+
+      expect(world.entitiesAround([0, 0], 3)).toEqual([given]);
+    });
+
+    it("files the entities changed since the last flush when given none", () => {
+      const world = new World();
+      world.entities.spawn({ position: [1, 1] });
+      world.entities.flushDirtyEntities();
+      const changed = world.entities.spawn({ position: [2, 2] });
+
+      world.indexEntities();
+
+      expect(world.entitiesAround([0, 0], 3)).toEqual([changed]);
     });
   });
 

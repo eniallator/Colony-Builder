@@ -39,7 +39,8 @@ export class EntityStore {
     name: C,
     component: StoreComponents[C]
   ): void {
-    this.set(entity, name, component);
+    this.stores[name].set(entity, component);
+    if (name === "position" || name === "bounds") this.index(entity);
     this.dirtyEntities.mark(entity);
   }
 
@@ -81,8 +82,11 @@ export class EntityStore {
   spawn(components: Partial<Components> = {}): EntityId {
     const id = unsafeEntityId(this.entityCount++);
     for (const [name, value] of typedToEntries(components)) {
-      if (value !== undefined) this.set(id, name, value);
+      // A union of names picks no particular map, so any is written to.
+      const store: Map<EntityId, unknown> = this.stores[name];
+      if (value !== undefined) store.set(id, value);
     }
+    this.index(id);
     this.dirtyEntities.mark(id);
     return id;
   }
@@ -108,8 +112,9 @@ export class EntityStore {
     for (const [id, components] of snapshot) {
       for (const name of componentNames) {
         const value = components[name];
-        if (value !== undefined) this.set(id, name, value);
-        else this.stores[name].delete(id);
+        const store: Map<EntityId, unknown> = this.stores[name];
+        if (value !== undefined) store.set(id, value);
+        else store.delete(id);
       }
       this.index(id);
     }
@@ -121,16 +126,6 @@ export class EntityStore {
 
   flushDirtyEntities(): EntityId[] {
     return this.dirtyEntities.flush();
-  }
-
-  // Generic over the name, so a union of names picks no particular map.
-  private set<C extends ComponentName>(
-    entity: EntityId,
-    name: C,
-    component: StoreComponents[C]
-  ): void {
-    this.stores[name].set(entity, component);
-    if (name === "position" || name === "bounds") this.index(entity);
   }
 
   // An entity takes up room once it has both a position and bounds.

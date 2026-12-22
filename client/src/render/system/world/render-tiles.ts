@@ -1,22 +1,25 @@
-import type { Pos, Tile } from "@colony-builder/shared";
-import { isString } from "deep-guards";
+import {
+  getDataConfig,
+  regionPosToId,
+  unsafeRegionPos,
+  type Pos,
+  type RegionTiles,
+} from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { memoize } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
-import {
-  patternFor,
-  runsOf,
-  usesTextures,
-  variantIndex,
-} from "../../sprites/sprite.ts";
+import { patternFor } from "../../sprites/sprite.ts";
 import { frameOf } from "../frame.ts";
-
-type FillStyle = string | CanvasPattern;
+import {
+  drawnRegionCacheFor,
+  drawnRegionFor,
+  trimDrawnRegions,
+  type DrawnRegion,
+} from "./drawn-regions.ts";
 
 export const renderTiles: ClientSystem = ({
   canvas,
@@ -29,29 +32,10 @@ export const renderTiles: ClientSystem = ({
   if (atlas == null) return;
 
   const pxPerTile = pxPerTileOf(camera);
-  const textured = usesTextures(pxPerTile);
   const scale = pxPerTile / atlas.tileSize;
   const origin = screenOrigin(canvas, camera);
-
-  const stylesFor = memoize(
-    (tile: Tile): FillStyle[] | undefined => {
-      const sprite = atlas.sprites.get(tile);
-      if (sprite == null) return undefined;
-      if (!textured) return [sprite.colour];
-      if (sprite.mode === "variants") {
-        return sprite.frames.map(frame => patternFor(ctx, frame));
-      }
-
-      const frame =
-        frameOf(sprite, sprite.frames, atlas.tileSize, time.now) ??
-        raise(new Error(`Sprite "${tile}" has no frames`));
-      return [patternFor(ctx, frame)];
-    },
-    tile => tile
-  );
-
-  const cornerOf = (pos: Pos) =>
-    pipe(pos, vector.multiply(pxPerTile), vector.add(origin), vector.floor);
+  const { regionSideLength } = getDataConfig().world;
+  const cache = drawnRegionCacheFor(atlas);
 
   const [minX, minY] = pipe(origin, vector.divide(-pxPerTile), vector.floor);
   const [maxX, maxY] = pipe(
@@ -61,34 +45,68 @@ export const renderTiles: ClientSystem = ({
     vector.floor
   );
 
-  const paths = new Map<FillStyle, Path2D>();
-  for (let y = minY; y <= maxY; y++) {
-    const styleAt = (x: number) => {
-      const tile = world.terrain.optTileAt([x, y]);
-      const styles = tile != null ? stylesFor(tile) : undefined;
-      return styles?.[variantIndex([x, y], styles.length)];
-    };
+  // Each region in view is copied from its drawing, which is only made anew
+  // when it has not been drawn at this zoom.
+  const inView = new Set<RegionTiles>();
+  const shown: { drawn: DrawnRegion; corner: Pos }[] = [];
+  for (
+    let regionY = Math.floor(minY / regionSideLength);
+    regionY <= Math.floor(maxY / regionSideLength);
+    regionY++
+  ) {
+    for (
+      let regionX = Math.floor(minX / regionSideLength);
+      regionX <= Math.floor(maxX / regionSideLength);
+      regionX++
+    ) {
+      const tiles = world.terrain.optGet(
+        regionPosToId(unsafeRegionPos([regionX, regionY]))
+      );
+      if (tiles == null) continue;
 
-    // Merge neighbours with the same look into one rect.
-    for (const [style, start, end] of runsOf(minX, maxX + 1, styleAt)) {
-      if (style != null) {
-        const topLeft = cornerOf([start, y]);
-        const size = vector.sub(cornerOf([end, y + 1]), topLeft);
-        const path = paths.get(style) ?? new Path2D();
-        path.rect(...topLeft, ...size);
-        paths.set(style, path);
-      }
+      const firstTile: Pos = [
+        regionX * regionSideLength,
+        regionY * regionSideLength,
+      ];
+      const drawn = drawnRegionFor(
+        cache,
+        tiles,
+        firstTile,
+        atlas,
+        pxPerTile,
+        regionSideLength,
+        ctx
+      );
+      const corner = pipe(
+        firstTile,
+        vector.multiply(pxPerTile),
+        vector.add(origin)
+      );
+      ctx.drawImage(drawn.canvas, ...corner);
+      inView.add(tiles);
+      shown.push({ drawn, corner });
     }
   }
 
-  // Minifying (zoomed out but still textured) is smoothed; magnifying is not.
+  // What moves is drawn over them as it is in this frame.
   ctx.imageSmoothingEnabled = scale < 1;
-  // Scale the 16px art to the tile size, anchored so each tile shows one whole texture.
-  const [e, f] = origin;
-  const patternTransform = { a: scale, d: scale, e, f };
-  for (const [style, path] of paths) {
-    if (!isString(style)) style.setTransform(patternTransform);
-    ctx.fillStyle = style;
-    ctx.fill(path);
+  const patternTransform = { a: scale, d: scale, e: 0, f: 0 };
+  for (const { drawn, corner } of shown) {
+    if (drawn.animated.size === 0) continue;
+
+    ctx.save();
+    ctx.translate(...corner);
+    for (const [sprite, path] of drawn.animated) {
+      const frame =
+        frameOf(sprite, sprite.frames, atlas.tileSize, time.now) ??
+        raise(new Error("An animated sprite has no frames"));
+      const pattern = patternFor(ctx, frame);
+      pattern.setTransform(patternTransform);
+      ctx.fillStyle = pattern;
+      ctx.fill(path);
+    }
+    ctx.restore();
   }
+
+  trimDrawnRegions(cache, inView);
 };

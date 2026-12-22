@@ -28,7 +28,10 @@ export class World {
   private readonly structureStore: StructureStore;
   private readonly tileIndex = new TileIndex();
 
-  private entityRegions: Map<RegionId, EntityId[]> = new Map();
+  // The entities in each region.
+  private readonly regionToEntities: Map<RegionId, Set<EntityId>> = new Map();
+  // The region each entity is filed under in `regionToEntities`.
+  private readonly entityToRegion: Map<EntityId, RegionId> = new Map();
 
   // `trackChanges`: remember what changed, for `flush*Dirty*`.
   constructor({ trackChanges = true }: { trackChanges?: boolean } = {}) {
@@ -54,10 +57,33 @@ export class World {
     return this.structureStore;
   }
 
-  indexEntities() {
-    this.entityRegions = Map.groupBy(this.entityStore.query("position"), id =>
-      regionPosToId(worldToRegionPos(this.entityStore.get(id, "position")))
-    );
+  // Files each of `ids` under the region it is in, or under none once it has
+  // gone. By default these are the entities changed since the last flush.
+  indexEntities(
+    ids: Iterable<EntityId> = this.entityStore.peekDirtyEntities()
+  ): void {
+    for (const id of ids) {
+      const position = this.entityStore.optGet(id, "position");
+      const next =
+        position != null
+          ? regionPosToId(worldToRegionPos(position))
+          : undefined;
+      const last = this.entityToRegion.get(id);
+      if (next === last) continue;
+
+      if (last != null) {
+        const remaining = this.regionToEntities.get(last);
+        remaining?.delete(id);
+        if (remaining?.size === 0) this.regionToEntities.delete(last);
+      }
+      if (next != null) {
+        const sharing = this.regionToEntities.get(next) ?? new Set<EntityId>();
+        this.regionToEntities.set(next, sharing.add(id));
+        this.entityToRegion.set(id, next);
+      } else {
+        this.entityToRegion.delete(id);
+      }
+    }
   }
 
   entitiesAround(
@@ -67,10 +93,10 @@ export class World {
   ): EntityId[] {
     const ids = mapFilter(
       regionsAround(worldToRegionPos(pos), regionSideLength),
-      id => this.entityRegions.get(id)
-    ).flat();
+      id => this.regionToEntities.get(id)
+    ).flatMap(sharing => [...sharing]);
 
-    // Entities may not exist since the index was built, so re-querying
+    // Entities may not exist since they were filed, so re-querying
     return this.entityStore.queryWithIds(ids, "position", ...componentNames);
   }
 

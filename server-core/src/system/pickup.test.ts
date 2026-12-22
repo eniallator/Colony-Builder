@@ -185,6 +185,7 @@ describe("pickupSystem", () => {
     const world = new World();
     const player = spawnPlayer(world);
     spawnPickup(world, itemOf(1));
+    world.indexEntities();
     world.entities.flushDirtyEntities();
 
     runPickup(world);
@@ -197,6 +198,7 @@ describe("pickupSystem", () => {
     const player = spawnPlayer(world);
     world.entities.add(player, "inventory", { items: {}, types: [] });
     const item = spawnPickup(world, itemOf(1));
+    world.indexEntities();
     world.entities.flushDirtyEntities();
 
     runPickup(world);
@@ -225,6 +227,7 @@ describe("pickupSystem", () => {
     const world = new World();
     spawnPlayer(world);
     spawnPickup(world, itemOf(1), vector.add(here, away));
+    world.indexEntities();
     world.entities.flushDirtyEntities();
 
     runPickup(world);

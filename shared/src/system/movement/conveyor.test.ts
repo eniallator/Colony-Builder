@@ -270,6 +270,39 @@ describe("conveyorMovementSystem", () => {
 
     expect(world.entities.get(id, "position")).toEqual([1.5, 1.5]);
   });
+
+  it.each<[string, Pos]>([
+    ["past its end", [2.7, 3.25]],
+    ["above it", [1.5, 2.5]],
+    ["below it", [1.5, 3.9]],
+  ])(
+    "leaves an entity %s, in a tile the belt covers, where it is",
+    (_where, at) => {
+      const world = new World();
+      // Not a whole number of tiles long, and between the lines of the tiles.
+      addBelt(
+        world,
+        [0.5, 3.25],
+        "right",
+        2.5 * defaultDataConfig.world.subTileSideLength
+      );
+      const id = spawnConveyable(world, at);
+
+      conveyorMovementSystem({ world, time: timeStep(1) });
+
+      expect(world.entities.get(id, "position")).toEqual(at);
+    }
+  );
+
+  it("leaves an entity where it is when what covers it is not a belt", () => {
+    const world = new World();
+    world.structures.addStructureAt([1.5, 1.5], { type: "tree" });
+    const id = spawnConveyable(world, [1.5, 1.5]);
+
+    conveyorMovementSystem({ world, time: timeStep(1) });
+
+    expect(world.entities.get(id, "position")).toEqual([1.5, 1.5]);
+  });
 });
 
 describe("conveyorMovementSystem with one thing in front of another", () => {
@@ -361,6 +394,54 @@ describe("conveyorMovementSystem with one thing in front of another", () => {
 
     expect(xOf(world, newer)).toBe(2);
     expect(xOf(world, older)).toBeCloseTo(2 + step);
+  });
+
+  it("moves the front of a queue first, so what is behind follows it closely", () => {
+    const world = worldWithBelt();
+    // The one behind is seen first, being the older.
+    const behind = spawnAt(world, 2);
+    const gap = spacing + step / 2;
+    const front = spawnAt(world, 2 + gap);
+
+    run(world);
+
+    expect(xOf(world, front)).toBeCloseTo(2 + gap + step);
+    expect(xOf(world, behind)).toBeCloseTo(2 + step);
+  });
+
+  it("waits for what is on the belt it runs on to", () => {
+    const world = new World();
+    const tiles = 4 * defaultDataConfig.world.subTileSideLength;
+    addBelt(world, [0.5, 1.5], "right", tiles);
+    addBelt(world, [4.5, 1.5], "right", tiles);
+    // On the second belt, with the first one's end too close behind it.
+    const ahead = spawnAt(world, 4.2);
+    const start = xOf(world, ahead) - (spacing - step);
+    const behind = spawnAt(world, start);
+
+    run(world);
+
+    expect(xOf(world, behind)).toBe(start);
+    expect(xOf(world, ahead)).toBeCloseTo(4.2 + step);
+  });
+
+  it("holds the newer of two in the same spot while the older is held", () => {
+    const world = new World();
+    addBelt(
+      world,
+      [0.5, 1.5],
+      "right",
+      4 * defaultDataConfig.world.subTileSideLength
+    );
+    const older = spawnAt(world, 3.5);
+    const newer = spawnAt(world, 3.5);
+    // Stopped past the end of the belt, close enough to hold both.
+    spawnAt(world, 4.05);
+
+    run(world);
+
+    expect(xOf(world, older)).toBe(3.5);
+    expect(xOf(world, newer)).toBe(3.5);
   });
 
   it("moves the older of two in the same spot first", () => {

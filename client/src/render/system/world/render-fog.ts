@@ -9,8 +9,7 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { typedRange } from "niall-utils/data";
-import { mapFilter, pipe } from "niall-utils/functional";
+import { pipe } from "niall-utils/functional";
 import { positiveMod } from "niall-utils/math";
 import { getElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
@@ -29,23 +28,11 @@ const veilsFrom = (atlas: Atlas, step = 1): AtlasSprite[] => {
   return veil == null ? [] : [veil, ...veilsFrom(atlas, step + 1)];
 };
 
-// The tiles a Chebyshev distance of `radius` away, as `[dx, dy]` steps.
-const ringOf = (radius: number): Pos[] => {
-  const steps = typedRange(2 * radius + 1).map(i => i - radius);
-  return steps.flatMap(dx =>
-    mapFilter(steps, (dy): Pos | null =>
-      Math.max(Math.abs(dx), Math.abs(dy)) === radius ? [dx, dy] : null
-    )
-  );
-};
-
 // What the atlas has of the fog, found once for each atlas.
 interface Kit {
   fog: AtlasSprite | undefined;
   // The veils, from the thinnest to the thickest.
   veils: AtlasSprite[];
-  // The tiles to look at to see how near unloaded ground is: by distance.
-  rings: Pos[][];
 }
 
 const kits = new WeakMap<Atlas, Kit>();
@@ -58,7 +45,6 @@ const kitOf = (atlas: Atlas): Kit => {
   const created: Kit = {
     fog: atlas.sprites.get(FOG),
     veils: veils.toReversed(),
-    rings: veils.map((_, i) => ringOf(i + 1)),
   };
   kits.set(atlas, created);
   return created;
@@ -171,37 +157,37 @@ const syncEdges = (world: World, state: FogState, kit: Kit): void => {
   }
 
   // Which veil a tile gets, thinnest first: the one for how near unloaded
-  // ground is.
-  const veilAt = (pos: Pos): number | undefined => {
-    const index = kit.rings.findIndex(ring =>
-      ring.some(
-        offset => world.terrain.optTileAt(vector.add(pos, offset)) == null
-      )
+  // ground is, given the first tile of each unloaded region near it.
+  const veilAt = (tile: Pos, unloaded: Pos[]): number | undefined => {
+    const steps = Math.min(
+      ...unloaded.map(first => {
+        // How far the tile is from the region's tiles along each axis.
+        const gap = pipe(
+          vector.sub(first, tile),
+          vector.max(vector.sub(tile, vector.add(first, side - 1))),
+          vector.max(0)
+        );
+        return Math.max(...gap);
+      })
     );
-    return index < 0 ? undefined : reach - 1 - index;
+    return steps <= reach ? reach - steps : undefined;
   };
 
   for (const [id, pos] of affected) {
     state.edges.delete(id);
     if (!loaded.has(id)) continue;
     // Only a region beside one which isn't loaded has any fog.
-    const isNearUnloaded = nearby.some(
-      offset =>
-        world.terrain.optGet(regionPosToId(vector.add(pos, offset))) == null
-    );
-    if (!isNearUnloaded) continue;
+    const unloaded = nearby
+      .map(offset => vector.add(pos, offset))
+      .filter(near => world.terrain.optGet(regionPosToId(near)) == null)
+      .map((near): Pos => vector.multiply(near, side));
+    if (unloaded.length === 0) continue;
 
     const corner: Pos = vector.multiply(pos, side);
     const paths = kit.veils.map(() => new Path2D());
     for (let i = 0; i < side ** 2; i++) {
-      const inRegion = idxToPos(i, side);
-      // Further in than the veils reach, no neighbouring region is near.
-      const inset = Math.min(
-        ...inRegion,
-        ...pipe(inRegion, vector.multiply(-1), vector.add(side - 1))
-      );
-      const tile = vector.add(corner, inRegion);
-      const veil = inset < reach ? veilAt(tile) : undefined;
+      const tile = vector.add(corner, idxToPos(i, side));
+      const veil = veilAt(tile, unloaded);
       if (veil != null) paths[veil]?.rect(...tile, 1, 1);
     }
     state.edges.set(id, { corner, side, paths });

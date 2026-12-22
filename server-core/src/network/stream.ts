@@ -6,7 +6,7 @@ import {
   type EntityId,
   type WorldGenerator,
 } from "@colony-builder/shared";
-import { mapFilter } from "niall-utils";
+import { mapFilter } from "niall-utils/functional";
 
 import type { State } from "../state.ts";
 

@@ -6,16 +6,18 @@ import {
   unsafeRegionPos,
   World,
   type Pos,
-  type Tile,
 } from "@colony-builder/shared";
-import { raise } from "niall-utils/core";
-import { pipe } from "niall-utils/functional";
-import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientSystemContext } from "../../../system.ts";
 import { getAtlas, type Atlas } from "../../atlas.ts";
-import { variantIndex } from "../../sprites/sprite.ts";
+import {
+  drawnRegionCacheFor,
+  drawnRegionFor,
+  trimDrawnRegions,
+  type DrawnRegion,
+  type DrawnRegionCache,
+} from "./drawn-regions.ts";
 import { renderTiles } from "./render-tiles.ts";
 import {
   atlasOf,
@@ -27,40 +29,47 @@ import {
 } from "#test/render";
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
+// How a region is drawn is not under test here, only when it is copied.
+vi.mock("./drawn-regions.ts", () => ({
+  drawnRegionCacheFor: vi.fn(),
+  drawnRegionFor: vi.fn(),
+  trimDrawnRegions: vi.fn(),
+}));
 
-const [tileA, tileB] = tiles;
-const [colourA, colourB] = ["#aa0000", "#0000bb"];
+const { regionSideLength } = defaultDataConfig.world;
+const [tileA] = tiles;
 
-// A region of `tileA`, with the given tiles changed.
-const worldOf = (...changes: [pos: Pos, tile: Tile][]) => {
+// A world with a region of tiles at each of the given region positions.
+const worldOf = (...regions: Pos[]) => {
   const world = new World();
-  world.terrain.add(
-    regionPosToId(unsafeRegionPos([0, 0])),
-    Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
-      tileToId(tileA)
-    )
-  );
-  for (const [pos, tile] of changes) {
-    world.terrain.addTile(pos, tileToId(tile));
+  for (const [x, y] of regions) {
+    world.terrain.add(
+      regionPosToId(unsafeRegionPos([x, y])),
+      Array.from({ length: regionSideLength ** 2 }, () => tileToId(tileA))
+    );
   }
   return world;
 };
+const tilesAt = (world: World, [x, y]: Pos) =>
+  world.terrain.get(regionPosToId(unsafeRegionPos([x, y])));
 
-// The camera is on the middle of the region, so at the zooms below the canvas
-// shows all of it (2px per tile) or a part of it (8px per tile).
-const regionCentre: Pos = [
-  defaultDataConfig.world.regionSideLength / 2,
-  defaultDataConfig.world.regionSideLength / 2,
-];
+// The camera is on the middle of the first region, so at the zooms below the
+// canvas shows all of it (2px per tile) or a part of it (8px per tile).
+const regionCentre: Pos = [regionSideLength / 2, regionSideLength / 2];
 const camera = (zoom: number) => ({ center: regionCentre, zoom });
 
-const rectsOf = (shape: unknown) =>
-  shape instanceof FakePath ? shape.rects : raise(new Error("Not a path"));
-
 describe("renderTiles", () => {
+  const cache: DrawnRegionCache = new Map();
+  const drawn = (animated: DrawnRegion["animated"] = new Map()) => ({
+    canvas: document.createElement("canvas"),
+    animated,
+  });
+
   beforeEach(() => {
-    vi.stubGlobal("Path2D", FakePath);
     vi.mocked(getAtlas).mockReset();
+    vi.mocked(drawnRegionCacheFor).mockReset().mockReturnValue(cache);
+    vi.mocked(drawnRegionFor).mockReset().mockReturnValue(drawn());
+    vi.mocked(trimDrawnRegions).mockReset();
   });
 
   afterEach(() => {
@@ -74,170 +83,149 @@ describe("renderTiles", () => {
     vi.mocked(getAtlas).mockReturnValue(atlas);
     const fake = createFakeContext();
     renderTiles(
-      createSystemArgs({ ctx: fake.ctx, world: worldOf(), ...overrides })
+      createSystemArgs({ ctx: fake.ctx, world: worldOf([0, 0]), ...overrides })
     );
     return fake;
   };
 
   it("draws nothing until the atlas has loaded", () => {
-    const { painted } = render(undefined, { camera: camera(1) });
+    const { context } = render(undefined, { camera: camera(1) });
 
-    expect(painted).toEqual([]);
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(drawnRegionFor).not.toHaveBeenCalled();
   });
 
   it("draws nothing where the terrain has not loaded", () => {
-    const { painted } = render(
-      atlasOf({ [tileA]: spriteOf({ colour: colourA }) }),
-      { world: new World(), camera: camera(1) }
+    const { context } = render(atlasOf({}), {
+      world: new World(),
+      camera: camera(1),
+    });
+
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(drawnRegionFor).not.toHaveBeenCalled();
+  });
+
+  it("copies a region from its drawing, at its place on the canvas", () => {
+    const atlas = atlasOf({});
+    const world = worldOf([0, 0]);
+    const drawing = drawn();
+    vi.mocked(drawnRegionFor).mockReturnValue(drawing);
+
+    const { ctx, context } = render(atlas, { world, camera: camera(1) });
+
+    expect(drawnRegionFor).toHaveBeenCalledExactlyOnceWith(
+      cache,
+      tilesAt(world, [0, 0]),
+      [0, 0],
+      atlas,
+      2,
+      regionSideLength,
+      ctx
     );
-
-    expect(painted).toEqual([]);
+    // The origin is at (34, 9) on the canvas.
+    expect(context.drawImage).toHaveBeenCalledExactlyOnceWith(
+      drawing.canvas,
+      34,
+      9
+    );
   });
 
-  describe("zoomed out", () => {
-    // At 2px per tile the sprites are flat colours, and the whole region fits.
-    const zoom = 1;
-    const atlas = atlasOf({
-      [tileA]: spriteOf({ colour: colourA }),
-      [tileB]: spriteOf({ colour: colourB }),
-    });
+  it("draws each region in view where it belongs, and no others", () => {
+    const world = worldOf([0, 0], [1, 0], [5, 5]);
 
-    it("fills each row of a uniform region as one rect, all in one fill", () => {
-      const { painted } = render(atlas, { camera: camera(zoom) });
+    const { context } = render(atlasOf({}), { world, camera: camera(1) });
 
-      expect(painted).toHaveLength(1);
-      expect(painted[0]?.style).toBe(colourA);
-      // The origin is at (34, 9) on the canvas, and a row is a region's width
-      // of 2px tiles.
-      const rects = rectsOf(painted[0]?.shape);
-      expect(rects).toHaveLength(defaultDataConfig.world.regionSideLength);
-      expect(rects[0]).toEqual([
-        34,
-        9,
-        2 * defaultDataConfig.world.regionSideLength,
-        2,
-      ]);
-      expect(rects[1]).toEqual([
-        34,
-        11,
-        2 * defaultDataConfig.world.regionSideLength,
-        2,
-      ]);
-    });
-
-    it("splits a row where the tile changes, with one fill per look", () => {
-      const { painted } = render(atlas, {
-        camera: camera(zoom),
-        world: worldOf([[4, 0], tileB]),
-      });
-
-      expect(painted.map(({ style }) => style)).toEqual([colourA, colourB]);
-      expect(rectsOf(painted[0]?.shape)).toContainEqual([34, 9, 8, 2]);
-      expect(rectsOf(painted[0]?.shape)).toContainEqual([44, 9, 22, 2]);
-      expect(rectsOf(painted[1]?.shape)).toEqual([[42, 9, 2, 2]]);
-    });
-
-    it("skips tiles whose sprite is not in the atlas", () => {
-      const { painted } = render(
-        atlasOf({ [tileA]: spriteOf({ colour: colourA }) }),
-        { camera: camera(zoom), world: worldOf([[4, 0], tileB]) }
-      );
-
-      expect(painted.map(({ style }) => style)).toEqual([colourA]);
-      expect(rectsOf(painted[0]?.shape)).toContainEqual([34, 9, 8, 2]);
-      expect(rectsOf(painted[0]?.shape)).toContainEqual([44, 9, 22, 2]);
-    });
-
-    it("needs no texture patterns", () => {
-      const { context } = render(atlas, { camera: camera(zoom) });
-
-      expect(context.createPattern).not.toHaveBeenCalled();
-    });
+    expect(context.drawImage.mock.calls.map(([, x, y]) => [x, y])).toEqual([
+      [34, 9],
+      [34 + 2 * regionSideLength, 9],
+    ]);
+    expect(drawnRegionFor).toHaveBeenCalledTimes(2);
   });
 
-  describe("textured", () => {
-    // 8px per tile is half the art's size: textured, and shrunk.
-    const zoom = 3;
-    // The canvas shows the region from tile (1, 4) on, with its origin here.
-    const origin = [-14, -39] as const;
-    // Each test needs bitmaps of its own, since a bitmap's pattern is cached.
-    const makeBitmaps = () => [{}, {}] as ImageBitmap[];
+  it("trims the drawings, keeping the regions in view", () => {
+    const world = worldOf([0, 0], [1, 0], [5, 5]);
 
-    it("fills with the sprite's texture, scaled to the tile size and anchored to the origin", () => {
-      const { painted, context } = render(atlasOf({ [tileA]: spriteOf() }), {
-        camera: camera(zoom),
-      });
+    render(atlasOf({}), { world, camera: camera(1) });
 
-      expect(painted).toHaveLength(1);
-      const pattern = painted[0]?.style;
-      expect(pattern).toBeInstanceOf(FakePattern);
-      expect((pattern as FakePattern).setTransform).toHaveBeenCalledWith({
-        a: 0.5,
-        d: 0.5,
-        e: origin[0],
-        f: origin[1],
-      });
+    expect(trimDrawnRegions).toHaveBeenCalledExactlyOnceWith(
+      cache,
+      new Set([tilesAt(world, [0, 0]), tilesAt(world, [1, 0])])
+    );
+  });
+
+  describe("smoothing", () => {
+    it("smooths when the art is shrunk", () => {
+      const { context } = render(atlasOf({}), { camera: camera(3) });
+
       expect(context.imageSmoothingEnabled).toBe(true);
     });
 
     it("does not smooth when the art is shown at its own size or larger", () => {
-      const { context } = render(atlasOf({ [tileA]: spriteOf() }), {
-        camera: camera(4),
-      });
+      const { context } = render(atlasOf({}), { camera: camera(4) });
 
       expect(context.imageSmoothingEnabled).toBe(false);
     });
+  });
 
-    it("picks a variant by tile, and uses every texture", () => {
+  describe("what is animated", () => {
+    // 8px per tile is half the art's size, with the canvas's origin here.
+    const zoom = 3;
+    const origin = [-14, -39] as const;
+    // Each test needs bitmaps of its own, since a bitmap's pattern is cached.
+    const makeBitmaps = () => [...spriteOf().frames, ...spriteOf().frames];
+    const animatedBy = (sprite = spriteOf({ frameSec: 1 })) => {
+      vi.stubGlobal("Path2D", FakePath);
+      const path = new Path2D();
+      vi.mocked(drawnRegionFor).mockReturnValue(
+        drawn(new Map([[sprite, path]]))
+      );
+      return { path, sprite };
+    };
+
+    it("is drawn over the picture, in the frame that is showing now, anchored to the region", () => {
       const bitmaps = makeBitmaps();
-      const { painted, context } = render(
-        atlasOf({ [tileA]: spriteOf({ mode: "variants", frames: bitmaps }) }),
-        { camera: camera(zoom) }
-      );
+      const { path } = animatedBy(spriteOf({ frames: bitmaps, frameSec: 1 }));
 
-      expect(new Set(painted.map(({ style }) => style)).size).toBe(
-        bitmaps.length
-      );
-
-      // The texture of the tile's variant is the one painted over the tile.
-      const tile: Pos = [4, 6];
-      const expected = bitmaps[variantIndex(tile, bitmaps.length)];
-      const made = context.createPattern.mock.calls.findIndex(
-        ([bitmap]) => bitmap === expected
-      );
-      const onScreen = pipe(tile, vector.multiply(8), vector.add(origin));
-      const covering = painted.find(({ shape }) =>
-        rectsOf(shape).some(([left, top, width, height]) =>
-          vector.inBounds(onScreen, [width, height], [left, top])
-        )
-      );
-      expect(covering?.style).toBe(
-        context.createPattern.mock.results[made]?.value
-      );
-    });
-
-    it("shows the frame of an animation that is showing now", () => {
-      const bitmaps = makeBitmaps();
-      const { context } = render(
-        atlasOf({ [tileA]: spriteOf({ frames: bitmaps, frameSec: 1 }) }),
-        {
-          camera: camera(zoom),
-          time: { now: 1, start: 0, lastFrame: 0.99, delta: 0.01 },
-        }
-      );
+      const { context, painted } = render(atlasOf({}), {
+        camera: camera(zoom),
+        time: { now: 1, start: 0, lastFrame: 0.99, delta: 0.01 },
+      });
 
       expect(context.createPattern).toHaveBeenCalledExactlyOnceWith(
         bitmaps[1],
         "repeat"
       );
+      expect(painted).toHaveLength(1);
+      expect(painted[0]?.shape).toBe(path);
+      const pattern = painted[0]?.style;
+      expect(pattern).toBeInstanceOf(FakePattern);
+      expect((pattern as FakePattern).setTransform).toHaveBeenCalledWith({
+        a: 0.5,
+        d: 0.5,
+        e: 0,
+        f: 0,
+      });
+      expect(context.translate).toHaveBeenCalledExactlyOnceWith(...origin);
+      expect(context.save).toHaveBeenCalledOnce();
+      expect(context.restore).toHaveBeenCalledOnce();
+      expect(context.drawImage.mock.invocationCallOrder[0]).toBeLessThan(
+        context.fill.mock.invocationCallOrder[0] ?? 0
+      );
+    });
+
+    it("leaves the context alone when there is none", () => {
+      const { context } = render(atlasOf({}), { camera: camera(zoom) });
+
+      expect(context.save).not.toHaveBeenCalled();
+      expect(context.fill).not.toHaveBeenCalled();
     });
 
     it("throws for a sprite with no frames", () => {
-      expect(() =>
-        render(atlasOf({ [tileA]: spriteOf({ frames: [] }) }), {
-          camera: camera(zoom),
-        })
-      ).toThrow(`Sprite "${tileA}" has no frames`);
+      animatedBy(spriteOf({ frames: [] }));
+
+      expect(() => render(atlasOf({}), { camera: camera(zoom) })).toThrow(
+        "An animated sprite has no frames"
+      );
     });
   });
 });

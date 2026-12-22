@@ -1,6 +1,7 @@
 import { raise } from "niall-utils/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { TILE_BOUNDS } from "../../geometry/bounds/index.ts";
 import { itemTypes, type Inventory } from "../../item/types.ts";
 import { TileIndex } from "../index.ts";
 import { unsafeEntityId, type Components, type EntityId } from "./index.ts";
@@ -279,6 +280,54 @@ describe("EntityStore", () => {
 
         expect(store.flushDirtyEntities()).toEqual([]);
       });
+    });
+  });
+
+  describe("indexing in the tile index", () => {
+    const placed = (overrides: Partial<Components> = {}) =>
+      component({ bounds: TILE_BOUNDS, ...overrides });
+    const tracked = () => {
+      const tileIndex = new TileIndex();
+      const indexed = vi.spyOn(tileIndex, "set");
+      return { store: new EntityStore(tileIndex), indexed };
+    };
+
+    it("indexes a spawned entity once, however many components place it", () => {
+      const { store, indexed } = tracked();
+
+      store.spawn(placed());
+
+      expect(indexed).toHaveBeenCalledOnce();
+    });
+
+    it("indexes each entity of an applied snapshot once", () => {
+      const { store, indexed } = tracked();
+
+      store.applySnapshot(
+        snapshotOf([a, placed()], [b, placed({ position: [3, 4] })])
+      );
+
+      expect(indexed).toHaveBeenCalledTimes(2);
+    });
+
+    it("indexes an entity again when its position changes", () => {
+      const { store, indexed } = tracked();
+      const id = store.spawn(placed());
+      indexed.mockClear();
+
+      store.add(id, "position", [5, 6]);
+
+      expect(indexed).toHaveBeenCalledOnce();
+    });
+
+    it("does not index an entity again when another component changes", () => {
+      const { store, indexed } = tracked();
+      const id = store.spawn(placed());
+      indexed.mockClear();
+
+      store.add(id, "speed", speed);
+
+      expect(indexed).not.toHaveBeenCalled();
     });
   });
 
