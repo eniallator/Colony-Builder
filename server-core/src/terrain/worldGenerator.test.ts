@@ -2,12 +2,12 @@ import {
   defaultDataConfig,
   getDataConfig,
   idxToPos,
-  plantTypes,
   regionPosToId,
   setDataConfig,
   tiles,
   tileToId,
   unsafeRegionPos,
+  type Pos,
   type Tile,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -16,12 +16,18 @@ import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { biomeTile, createBiomeAt } from "./biome.ts";
+import { byChance } from "./chance.ts";
+import { createLakeTileAt } from "./lake.ts";
+import { lakesideGrowths } from "./lakeside.ts";
 import { fbm, seededNoise } from "./noise.ts";
 import { createStoneAt } from "./stone.ts";
 import { createWorldGenerator } from "./worldGenerator.ts";
 
 // What each pass makes is not under test here, only how they are put together.
 vi.mock("./biome.ts", () => ({ biomeTile: vi.fn(), createBiomeAt: vi.fn() }));
+vi.mock("./chance.ts", () => ({ byChance: vi.fn() }));
+vi.mock("./lake.ts", () => ({ createLakeTileAt: vi.fn() }));
+vi.mock("./lakeside.ts", () => ({ lakesideGrowths: vi.fn() }));
 vi.mock("./noise.ts", () => ({ fbm: vi.fn(), seededNoise: vi.fn() }));
 vi.mock("./stone.ts", () => ({ createStoneAt: vi.fn() }));
 
@@ -37,7 +43,8 @@ const [growBiome, growths] =
 const [growth = raise(new Error("Nothing grows in the biome"))] = growths;
 const [growTile = raise(new Error("Nothing grows on anything"))] =
   defaultDataConfig.structures.placeableOn[growth.structure.type] ?? [];
-const { lakeTile } = generation.biomes.definitions[growBiome];
+const [lakeTile = raise(new Error("The biome has no lakes"))] =
+  generation.biomes.definitions[growBiome].lakeTiles;
 const landTile =
   tiles.find(tile => tile !== lakeTile) ?? raise(new Error("Only lakes"));
 
@@ -55,6 +62,14 @@ beforeEach(() => {
     .mockReset()
     .mockReturnValue(() => 0);
   vi.mocked(fbm).mockReset().mockReturnValue(lakeLevel);
+  vi.mocked(createLakeTileAt)
+    .mockReset()
+    .mockReturnValue(() => lakeTile);
+  vi.mocked(lakesideGrowths).mockReset().mockReturnValue([]);
+  // The first of the options, whatever is rolled.
+  vi.mocked(byChance)
+    .mockReset()
+    .mockImplementation(options => options[0]);
 });
 
 afterEach(() => {
@@ -127,6 +142,7 @@ describe("createWorldGenerator", () => {
       expect(createBiomeAt).toHaveBeenCalledWith("a seed");
       expect(createStoneAt).toHaveBeenCalledWith("a seed");
       expect(seededNoise).toHaveBeenCalledWith("a seed", "water");
+      expect(createLakeTileAt).toHaveBeenCalledWith("a seed");
     });
   });
 
@@ -149,20 +165,19 @@ describe("createWorldGenerator", () => {
       });
     };
 
-    // Has the biome grow its structure on `chance` of its tiles.
-    const growsOnChance = (
-      chance: number,
+    // Has the biome grow its structure.
+    const grows = (
       placeableOn?: typeof defaultDataConfig.structures.placeableOn
     ) => {
-      growing({ [growBiome]: [{ ...growth, chance }] }, placeableOn);
+      growing({ [growBiome]: [growth] }, placeableOn);
     };
 
     beforeEach(() => {
       vi.mocked(biomeTile).mockReturnValue(growTile);
     });
 
-    it("grows one on each tile of a biome it grows in, when the chance is certain", () => {
-      growsOnChance(1);
+    it("grows one on each tile of a biome it grows in, when chance picks it", () => {
+      grows();
 
       const structures = structuresOf();
 
@@ -172,8 +187,17 @@ describe("createWorldGenerator", () => {
       }
     });
 
-    it("grows none when there is no chance", () => {
-      growsOnChance(0);
+    it("rolls between the biome's growths", () => {
+      grows();
+
+      structuresOf();
+
+      expect(byChance).toHaveBeenCalledWith([growth], expect.any(Number));
+    });
+
+    it("grows none when chance picks none", () => {
+      grows();
+      vi.mocked(byChance).mockReturnValue(undefined);
 
       expect(structuresOf().size).toBe(0);
     });
@@ -185,56 +209,76 @@ describe("createWorldGenerator", () => {
     });
 
     it("grows none on a tile it can't grow on", () => {
-      growsOnChance(1, { [growth.structure.type]: [] });
+      grows({ [growth.structure.type]: [] });
 
       expect(structuresOf().size).toBe(0);
     });
 
     it("grows none for a structure with nothing to grow on", () => {
-      growsOnChance(1, {});
+      grows({});
 
       expect(structuresOf().size).toBe(0);
     });
 
     it("grows none on a lake", () => {
-      growsOnChance(1);
+      grows();
       vi.mocked(fbm).mockReturnValue(lakeLevel - 1);
 
       expect(structuresOf().size).toBe(0);
     });
 
-    it("shares the chance between the structures a biome grows", () => {
-      const [first, second] = plantTypes;
-      growing(
-        {
-          [growBiome]: [
-            { structure: { type: first }, chance: 0.5 },
-            { structure: { type: second }, chance: 0.5 },
-          ],
-        },
-        { [first]: [growTile], [second]: [growTile] }
-      );
+    describe("beside lakes", () => {
+      const sprout = {
+        type: "obsidian",
+        chance: 0.5,
+        sproutChance: 0.1,
+      } as const;
 
-      const grown = [...structuresOf().values()].map(({ type }) => type);
+      beforeEach(() => {
+        vi.mocked(lakesideGrowths).mockReturnValue([sprout]);
+      });
 
-      expect(grown).toHaveLength(regionSideLength ** 2);
-      expect(new Set(grown)).toEqual(new Set([first, second]));
+      it("grows what can grow there", () => {
+        growing({});
+
+        const structures = [...structuresOf().values()];
+
+        expect(structures).toHaveLength(regionSideLength ** 2);
+        expect(structures[0]).toEqual({ type: sprout.type });
+      });
+
+      it("lets what the biome grows come first", () => {
+        grows();
+
+        expect([...structuresOf().values()][0]).toEqual(growth.structure);
+      });
+
+      it("looks at each tile, and past the region's edges", () => {
+        const biomeAt = vi.fn(() => growBiome);
+        vi.mocked(createBiomeAt).mockReturnValue(biomeAt);
+        growing({});
+
+        structuresOf();
+
+        const [pos, tileAt] = vi.mocked(lakesideGrowths).mock.calls[0] ?? [];
+        expect(pos).toEqual(regionOrigin);
+        biomeAt.mockClear();
+        expect(tileAt?.(regionOrigin)).toBe(growTile);
+        expect(biomeAt).not.toHaveBeenCalled();
+
+        const outside: Pos = vector.sub(regionOrigin, [1, 0]);
+        expect(tileAt?.(outside)).toBe(growTile);
+        expect(biomeAt).toHaveBeenCalledWith(outside);
+      });
     });
 
-    describe("by chance", () => {
+    describe("by seed", () => {
       const keysOf = (seed: string, at = region) => [
         ...createWorldGenerator(seed)(at).structures.keys(),
       ];
 
       beforeEach(() => {
-        growsOnChance(0.5);
-      });
-
-      it("grows on some tiles and not others", () => {
-        const { size } = structuresOf();
-
-        expect(size).toBeGreaterThan(0);
-        expect(size).toBeLessThan(regionSideLength ** 2);
+        grows();
       });
 
       it("grows the same for the same seed and region", () => {

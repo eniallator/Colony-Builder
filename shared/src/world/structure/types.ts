@@ -18,9 +18,9 @@ import type { Bounds } from "../../geometry/bounds/index.ts";
 import { encFacing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { encSubTileId } from "../space/sub-tile.ts";
-import { plantTypes } from "./plants.ts";
+import { growingTypes } from "./growing.ts";
 
-export * from "./plants.ts";
+export * from "./growing.ts";
 
 // Belt lengths count sub-tile steps. A belt is at least one step long, so it
 // is stored as its length minus one.
@@ -42,12 +42,17 @@ export const encConveyor = encObjectOf({
 });
 export type ConveyorData = EncodableType<typeof encConveyor>;
 
-// A sown plant has when it is grown. A wild one has none, being grown already.
+// One still growing has when it is grown. A wild one has none, being grown already.
 export const encPlant = encOptional(
   encObjectOf({ growthEndsAt: encNumber("f64") })
 );
 
-export const structureTypes = tuple(...plantTypes, "conveyor");
+export const structureTypes = tuple(
+  ...growingTypes,
+  "bones",
+  "dry_scrub",
+  "conveyor"
+);
 export const encStructureType = encOneOf(structureTypes);
 export type StructureType = EncodableType<typeof encStructureType>;
 
@@ -59,6 +64,10 @@ export const structureRegistry = {
   fern: encPlant,
   spruce: encPlant,
   ice_crystal: encPlant,
+  obsidian: encPlant,
+  sulfur_crystal: encPlant,
+  bones: encPlant,
+  dry_scrub: encPlant,
   conveyor: encConveyor,
 } as const satisfies Record<StructureType, BinaryEncodable>;
 

@@ -14,7 +14,7 @@ import {
 } from "../encoding/index.ts";
 import { encFacing } from "../geometry/facing.ts";
 import { encEntityId } from "../world/entity/id.ts";
-import { encPlantType } from "../world/structure/plants.ts";
+import { encPlantType } from "../world/structure/growing.ts";
 import { encRecipeId } from "./recipes.ts";
 
 const encIdleProcess = encObjectOf({ type: encExact("idle") });

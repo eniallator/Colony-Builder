@@ -48,6 +48,10 @@ const boundsByType: {
   fern: () => getDataConfig().structures.bounds.fern,
   spruce: () => getDataConfig().structures.bounds.spruce,
   ice_crystal: () => getDataConfig().structures.bounds.ice_crystal,
+  obsidian: () => getDataConfig().structures.bounds.obsidian,
+  sulfur_crystal: () => getDataConfig().structures.bounds.sulfur_crystal,
+  bones: () => getDataConfig().structures.bounds.bones,
+  dry_scrub: () => getDataConfig().structures.bounds.dry_scrub,
   conveyor: ({ facing, length }) => {
     const tiles = conveyorLengthToTiles(length);
     const [directionX] = facingToVec[facing];

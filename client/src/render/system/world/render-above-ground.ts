@@ -1,6 +1,7 @@
 import {
   buildingTiers,
   encBuildingType,
+  encGrowingType,
   getDataConfig,
   getRecipe,
   isActiveProcess,
@@ -146,12 +147,12 @@ export const renderAboveGround: ClientSystem = ({
     }
 
     const { regionId, subTileId, type, worldPos: pos } = structure;
-    // A sown plant is drawn small, growing from its foot until it is grown.
+    // One still growing is drawn small, growing from its foot until it is grown.
     const growthEndsAt = structure.data?.growthEndsAt;
     let size = pxPerTile;
-    if (growthEndsAt != null) {
+    if (growthEndsAt != null && encGrowingType.guard(type)) {
       const { duration, sproutSize, grownSize } =
-        getDataConfig().farming.plants[type];
+        getDataConfig().structures.growth[type];
       const left = Math.min(
         1,
         Math.max(0, (growthEndsAt - serverNow) / duration)

@@ -27,11 +27,15 @@ export const conveyorSpriteNames = FACINGS.flatMap(facing => [
  * where it stands.
  */
 export const structureSprites = {
+  bones: ["bones"],
   cactus: ["cactus"],
   conveyor: conveyorSpriteNames,
+  dry_scrub: ["dry_scrub"],
   fern: ["fern"],
   ice_crystal: ["ice_crystal"],
   mushroom: ["mushroom"],
+  obsidian: ["obsidian"],
   spruce: ["spruce"],
+  sulfur_crystal: ["sulfur_crystal"],
   tree: ["tree"],
 } as const satisfies Record<StructureType, readonly string[]>;

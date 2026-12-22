@@ -18,6 +18,7 @@ import {
   pixelAt,
   put,
   TILE,
+  type Legend,
   type Pixels,
   type Rng,
 } from "../core.ts";
@@ -418,11 +419,118 @@ const FERN_LOOKS = [
   ],
 ];
 
-const fernPlant = (_rng: Rng, rows: readonly string[]) => {
-  const s = blank();
+// Draws a look given as rows, resting on row 14 and outlined in `edge`.
+const drawn =
+  (edge: string, legend: Legend) => (_rng: Rng, rows: readonly string[]) => {
+    const s = blank();
+    stamp(s, rows, legend, [1, TILE - 1 - rows.length]);
+    return outlined(s, edge);
+  };
+
+const fernPlant = () => {
   const [edge, a, b, c] = fern;
-  stamp(s, rows, { a, b, c }, [1, TILE - 1 - rows.length]);
-  return outlined(s, edge);
+  return drawn(edge, { a, b, c });
+};
+
+// Obsidian is jagged shards of dark glass.
+const OBSIDIAN_LOOKS = [
+  [
+    "......hl......",
+    "......hm......",
+    "...h..hmd.....",
+    "..hl..hmd.h...",
+    "..hmlhlmddl...",
+    "..hmhmmmddmd..",
+    "...mlmdddmd...",
+    "..ddmmdddddd..",
+  ],
+  [
+    ".h..........h.",
+    ".hl...h....hd.",
+    "..hm..hl..hm..",
+    "..hmd.hm..md..",
+    "...md.hmdhm...",
+    "...hmdhmdmd...",
+    "....mmmmmd....",
+    "...ddddddddd..",
+  ],
+];
+const obsidianShards = () => {
+  const [edge, d, m, l, h] = PALETTE.obsidian;
+  return drawn(edge, { d, m, l, h });
+};
+
+// Sulfur grows as a cluster of points, or a bunch of needles.
+const SULFUR_LOOKS = [
+  [
+    "......hl......",
+    "......hm......",
+    "..hl..lm..hl..",
+    "..hmd.hlm.hm..",
+    "...mdhlm..md..",
+    "..dmmmdddmmdd.",
+  ],
+  [
+    ".....h........",
+    ".h...h....h...",
+    ".hd..hd..hd...",
+    "..hd.hd.hd..h.",
+    "..hd.hd.hd.hd.",
+    "...hdhdhd.hd..",
+    "...mmmmmmmmm..",
+    "..ddddddddddd.",
+  ],
+];
+const sulfurCrystals = () => {
+  const [edge, d, m, l, h] = PALETTE.sulfur;
+  return drawn(edge, { d, m, l, h });
+};
+
+// A horned skull, or a ribcage.
+const BONE_LOOKS = [
+  [
+    "h............h",
+    "hl..........hl",
+    ".hl..hhhh..hl.",
+    "..hlhhhhhlhl..",
+    "...hhhhhhll...",
+    "...heehheel...",
+    "....hhhhhl....",
+    ".....hhll.....",
+    ".....hele.....",
+  ],
+  [
+    "..hhhh..hhhh..",
+    ".hl..hllh..hl.",
+    ".h....hl....l.",
+    "..hhh.hl.hhl..",
+    ".hl..hhlhh.hl.",
+    ".h....hl....l.",
+    "..hh..hl..hl..",
+    "......hl......",
+    "...llllllll...",
+  ],
+];
+const bonePile = () => {
+  const [edge, e, l, h] = PALETTE.bone;
+  return drawn(edge, { e, l, h });
+};
+
+// A tuft of dry grass.
+const SCRUB_LOOKS = [
+  [
+    "..g......g....",
+    "..g..g...g..g.",
+    "g..g.g..g..g..",
+    "g..g.gg.g.g...",
+    ".g.dg.g.gdg...",
+    "..dddgdgddd...",
+    "...ddddddd....",
+  ],
+];
+const scrubTuft = () => {
+  const [edge, d, g] = PALETTE.scrub;
+  return drawn(edge, { d, g });
 };
 
 // A spruce is 16x32: tiers of boughs, each wider than the last, on a short
@@ -573,5 +681,15 @@ export const structures = [
   variants("mushroom", MUSHROOM_LOOKS, mushroomPlant, {
     colour: PALETTE.flat.mushroom,
   }),
-  variants("fern", FERN_LOOKS, fernPlant, { colour: PALETTE.flat.fern }),
+  variants("fern", FERN_LOOKS, fernPlant(), { colour: PALETTE.flat.fern }),
+  variants("obsidian", OBSIDIAN_LOOKS, obsidianShards(), {
+    colour: PALETTE.flat.obsidian,
+  }),
+  variants("sulfur_crystal", SULFUR_LOOKS, sulfurCrystals(), {
+    colour: PALETTE.flat.sulfurCrystal,
+  }),
+  variants("bones", BONE_LOOKS, bonePile(), { colour: PALETTE.flat.bones }),
+  variants("dry_scrub", SCRUB_LOOKS, scrubTuft(), {
+    colour: PALETTE.flat.dryScrub,
+  }),
 ];

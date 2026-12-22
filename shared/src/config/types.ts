@@ -19,7 +19,7 @@ import { encItemType, itemTypes } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
 import { encPlacedKind } from "../world/placed-kind.ts";
-import { encPlantType } from "../world/structure/plants.ts";
+import { encGrowingType, encSproutType } from "../world/structure/growing.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
 
@@ -200,26 +200,46 @@ export const encDataConfig = encObjectOf({
       fern: encBounds,
       spruce: encBounds,
       ice_crystal: encBounds,
+      obsidian: encBounds,
+      sulfur_crystal: encBounds,
+      bones: encBounds,
+      dry_scrub: encBounds,
     }),
     // The tiles each kind of structure can be placed on.
     placeableOn: encPartialRecordOf(
       encOneOf(structureTypes),
       encArrayOf(encOneOf(tiles))
     ),
+    // How each growing structure grows.
+    growth: encRecordOf(
+      encGrowingType,
+      encObjectOf({
+        // Seconds it takes to grow.
+        duration: encFloat,
+        // The size it is drawn at as it starts, and once grown.
+        sproutSize: encFloat,
+        grownSize: encFloat,
+      })
+    ),
   }),
 
   farming: encObjectOf({
     // How far, in tiles, a farm's field reaches round it.
     reach: encNumber("u8"),
-    // How each plant grows once sown.
-    plants: encRecordOf(
-      encPlantType,
+  }),
+
+  sprouting: encObjectOf({
+    // Seconds between chances to sprout.
+    interval: encFloat,
+    // What sprouts on the ground beside each kind of lake.
+    lakeside: encPartialRecordOf(
+      encOneOf(tiles),
       encObjectOf({
-        // Seconds it takes to grow.
-        duration: encFloat,
-        // The size it is drawn at as it is sown, and once grown.
-        sproutSize: encFloat,
-        grownSize: encFloat,
+        type: encSproutType,
+        // The chance per tile beside the lake as the world is made.
+        chance: encFloat,
+        // The chance per tile beside the lake at each interval after.
+        sproutChance: encFloat,
       })
     ),
   }),
@@ -248,6 +268,12 @@ export const encDataConfig = encObjectOf({
       noise: encFbm,
       // Below this the noise is a lake.
       level: encFloat,
+      // Picks between a biome's lake tiles.
+      kind: encFbm,
+      // Points along one side of the sample which splits the kinds evenly.
+      kindSampleSide: encCount,
+      // Tiles between those points.
+      kindSampleStep: encFloat,
     }),
     biomes: encObjectOf({
       // Tiles along one side of the grid cells which each have a biome.
@@ -256,13 +282,13 @@ export const encDataConfig = encObjectOf({
       warp: encFbm,
       warpStrength: encFloat,
       // Where in climate (moisture, then temperature) each biome sits, the tile
-      // it is made of, and the tile its lakes are.
+      // it is made of, and the tiles its lakes can be.
       definitions: encRecordOf(
         encOneOf(biomes),
         encObjectOf({
           centre: encTupleOf(encFloat, encFloat),
           tile: encOneOf(tiles),
-          lakeTile: encOneOf(tiles),
+          lakeTiles: encArrayOf(encOneOf(tiles)),
         })
       ),
       // What a biome grows, and the chance per land tile that each does.

@@ -1,7 +1,12 @@
 import { unsafeBounds } from "../geometry/bounds/index.ts";
 import type { ItemType } from "../item/types.ts";
 import { createProcessingConfig } from "./processing.ts";
-import type { DataConfig, Drop } from "./types.ts";
+import type { DataConfig, Drop, PlacementRule } from "./types.ts";
+
+// Keeps things off liquid.
+const offLiquid: PlacementRule[] = [
+  { type: "deniedTiles", tiles: ["water", "lava", "sulfur_pool", "oil"] },
+];
 
 // A drop of `min` to `max` of an item, favouring fewer as `exponent` grows.
 const dropRange = (
@@ -120,7 +125,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "rock", count: 4 },
           { type: "twine", count: 6 },
         ],
-        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+        rules: offLiquid,
       },
       loom: {
         duration: 20,
@@ -129,7 +134,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "split_logs", count: 6 },
           { type: "rock", count: 4 },
         ],
-        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+        rules: offLiquid,
       },
       machinist: {
         duration: 20,
@@ -139,7 +144,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "split_logs", count: 4 },
           { type: "planks", count: 2 },
         ],
-        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+        rules: offLiquid,
       },
       farm: {
         duration: 20,
@@ -148,7 +153,7 @@ export const defaultDataConfig: DataConfig = {
           { type: "rock", count: 4 },
           { type: "twine", count: 4 },
         ],
-        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+        rules: offLiquid,
       },
     },
   }),
@@ -160,6 +165,10 @@ export const defaultDataConfig: DataConfig = {
       fern: unsafeBounds([0.5, 0.5]),
       spruce: unsafeBounds([0.5, 0.5]),
       ice_crystal: unsafeBounds([0.5, 0.5]),
+      obsidian: unsafeBounds([0.5, 0.5]),
+      sulfur_crystal: unsafeBounds([0.5, 0.5]),
+      bones: unsafeBounds([0.5, 0.5]),
+      dry_scrub: unsafeBounds([0.5, 0.5]),
     },
     placeableOn: {
       tree: ["grass", "marsh", "moss"],
@@ -168,11 +177,12 @@ export const defaultDataConfig: DataConfig = {
       fern: ["grass", "marsh", "moss"],
       spruce: ["snow"],
       ice_crystal: ["snow", "ice"],
+      obsidian: ["basalt"],
+      sulfur_crystal: ["basalt"],
+      bones: ["red_clay"],
+      dry_scrub: ["red_clay"],
     },
-  },
-  farming: {
-    reach: 2,
-    plants: {
+    growth: {
       // A farmed tree stays small enough not to hide its farm.
       tree: { duration: 60, sproutSize: 0.2, grownSize: 0.5 },
       cactus: { duration: 45, sproutSize: 0.3, grownSize: 1 },
@@ -180,6 +190,20 @@ export const defaultDataConfig: DataConfig = {
       fern: { duration: 30, sproutSize: 0.3, grownSize: 1 },
       spruce: { duration: 60, sproutSize: 0.2, grownSize: 0.5 },
       ice_crystal: { duration: 45, sproutSize: 0.3, grownSize: 1 },
+      obsidian: { duration: 600, sproutSize: 0.3, grownSize: 1 },
+      sulfur_crystal: { duration: 600, sproutSize: 0.3, grownSize: 1 },
+    },
+  },
+  farming: { reach: 2 },
+  sprouting: {
+    interval: 30,
+    lakeside: {
+      lava: { type: "obsidian", chance: 0.15, sproutChance: 0.01 },
+      sulfur_pool: {
+        type: "sulfur_crystal",
+        chance: 0.15,
+        sproutChance: 0.01,
+      },
     },
   },
   placing: {
@@ -193,12 +217,12 @@ export const defaultDataConfig: DataConfig = {
       rock: {
         kind: { domain: "entity", type: "pile" },
         cost: 4,
-        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+        rules: offLiquid,
       },
       conveyor: {
         kind: { domain: "structure", type: "conveyor" },
         cost: 1,
-        rules: [{ type: "deniedTiles", tiles: ["water"] }],
+        rules: offLiquid,
       },
       input_port: {
         kind: { domain: "port", type: "input" },
@@ -226,6 +250,10 @@ export const defaultDataConfig: DataConfig = {
       fern: [dropRange("fibre", 1, 3)],
       spruce: [dropRange("resin", 1, 2, 1.5), dropRange("log", 1, 4, 1.5)],
       ice_crystal: [dropRange("ice", 1, 3)],
+      obsidian: [dropRange("obsidian", 1, 3)],
+      sulfur_crystal: [dropRange("sulfur", 1, 3)],
+      bones: [dropRange("bone", 1, 3)],
+      dry_scrub: [dropRange("fibre", 1, 2)],
       conveyor: [dropConstant("conveyor", 1)],
     },
     entities: {
@@ -244,6 +272,9 @@ export const defaultDataConfig: DataConfig = {
       bark: "Bark",
       resin: "Resin",
       ice: "Ice",
+      obsidian: "Obsidian",
+      sulfur: "Sulfur",
+      bone: "Bone",
       robot: "Robot",
       rock: "Rock",
       twine: "Twine",
@@ -266,6 +297,11 @@ export const defaultDataConfig: DataConfig = {
       copper_deposit: "Copper Deposit",
       snow: "Snow",
       ice: "Ice",
+      basalt: "Basalt",
+      red_clay: "Red Clay",
+      lava: "Lava",
+      sulfur_pool: "Sulfur Pool",
+      oil: "Oil",
     },
     structures: {
       cactus: "Cactus",
@@ -274,6 +310,10 @@ export const defaultDataConfig: DataConfig = {
       fern: "Fern",
       spruce: "Spruce",
       ice_crystal: "Ice Crystal",
+      obsidian: "Obsidian",
+      sulfur_crystal: "Sulfur Crystal",
+      bones: "Bones",
+      dry_scrub: "Dry Scrub",
       conveyor: "Conveyor",
     },
     entities: {
@@ -292,6 +332,9 @@ export const defaultDataConfig: DataConfig = {
     lake: {
       noise: { scale: 0.015, octaves: 2, lacunarity: 2, persistence: 0.5 },
       level: -0.6,
+      kind: { scale: 0.006, octaves: 1, lacunarity: 2, persistence: 0.5 },
+      kindSampleSide: 64,
+      kindSampleStep: 50,
     },
     biomes: {
       cellSize: 150,
@@ -299,11 +342,41 @@ export const defaultDataConfig: DataConfig = {
       warp: { scale: 0.012, octaves: 4, lacunarity: 2, persistence: 0.7 },
       warpStrength: 10,
       definitions: {
-        plains: { centre: [-0.15, -0.15], tile: "grass", lakeTile: "water" },
-        desert: { centre: [-0.15, 0.25], tile: "sand", lakeTile: "water" },
-        swamp: { centre: [0.15, -0.15], tile: "marsh", lakeTile: "water" },
-        jungle: { centre: [0.15, 0.25], tile: "moss", lakeTile: "water" },
-        tundra: { centre: [0, -0.45], tile: "snow", lakeTile: "ice" },
+        plains: {
+          centre: [-0.15, -0.15],
+          tile: "grass",
+          lakeTiles: ["water"],
+        },
+        desert: {
+          centre: [-0.15, 0.25],
+          tile: "sand",
+          lakeTiles: ["water"],
+        },
+        swamp: {
+          centre: [0.15, -0.15],
+          tile: "marsh",
+          lakeTiles: ["water"],
+        },
+        jungle: {
+          centre: [0.15, 0.25],
+          tile: "moss",
+          lakeTiles: ["water"],
+        },
+        tundra: {
+          centre: [0, -0.45],
+          tile: "snow",
+          lakeTiles: ["ice"],
+        },
+        ember_basin: {
+          centre: [0.2, 0.45],
+          tile: "basalt",
+          lakeTiles: ["lava", "sulfur_pool"],
+        },
+        red_mesa: {
+          centre: [-0.2, 0.45],
+          tile: "red_clay",
+          lakeTiles: ["oil"],
+        },
       },
       structures: {
         plains: [{ structure: { type: "tree" }, chance: 0.005 }],
@@ -313,6 +386,14 @@ export const defaultDataConfig: DataConfig = {
         tundra: [
           { structure: { type: "spruce" }, chance: 0.008 },
           { structure: { type: "ice_crystal" }, chance: 0.004 },
+        ],
+        ember_basin: [
+          { structure: { type: "obsidian" }, chance: 0.002 },
+          { structure: { type: "sulfur_crystal" }, chance: 0.002 },
+        ],
+        red_mesa: [
+          { structure: { type: "bones" }, chance: 0.004 },
+          { structure: { type: "dry_scrub" }, chance: 0.015 },
         ],
       },
     },

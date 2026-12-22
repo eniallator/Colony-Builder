@@ -6,6 +6,7 @@ import { taskSystem } from "../task/system.ts";
 import { facingSystem } from "./facing.ts";
 import { pickupSystem } from "./pickup.ts";
 import { serverSystems } from "./registry.ts";
+import { sproutSystem } from "./sprout.ts";
 
 describe("serverSystems", () => {
   it("includes the movement system", () => {
@@ -18,6 +19,10 @@ describe("serverSystems", () => {
 
   it("includes the pickup system", () => {
     expect(serverSystems).toContain(pickupSystem);
+  });
+
+  it("includes the sprout system", () => {
+    expect(serverSystems).toContain(sproutSystem);
   });
 
   it("includes the output system", () => {

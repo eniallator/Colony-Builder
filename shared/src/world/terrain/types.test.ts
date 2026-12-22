@@ -14,15 +14,20 @@ import {
 describe("tiles", () => {
   it("lists every tile", () => {
     expect(tiles.toSorted()).toEqual([
+      "basalt",
       "copper_deposit",
       "grass",
       "ice",
       "iron_deposit",
+      "lava",
       "marsh",
       "moss",
+      "oil",
+      "red_clay",
       "sand",
       "snow",
       "stone",
+      "sulfur_pool",
       "water",
     ]);
   });

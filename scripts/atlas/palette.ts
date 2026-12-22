@@ -19,6 +19,16 @@ export const PALETTE = {
   water: ["#2a4f8a", "#3a68a8", "#4d82bf", "#9cc8e6"],
   snow: ["#a3b6cc", "#bfcfe0", "#d8e4f0", "#f1f7fc"],
   ice: ["#4b8db6", "#6fb0d2", "#9bd0e8", "#d4f0fa"],
+  basalt: ["#2b1c24", "#553b44", "#6d4f55", "#8d6c69"],
+  redClay: ["#4e2028", "#83393a", "#9a4842", "#b8705c"],
+  // A lava lake: plates of crust over the molten rock in the seams between.
+  lava: {
+    crust: ["#4a2026", "#6e2a22"],
+    molten: ["#d9481a", "#f7861f", "#ffd65c"],
+  },
+  sulfurPool: ["#808e27", "#8f9e2c", "#c4d142", "#f4ffa0"],
+  // Oil: near-black, with a faint ripple and a rainbow sheen.
+  oil: { base: "#141424", ripple: "#2e3452", sheen: ["#4f8a86", "#80548c"] },
   // Broad patches that break up a terrain's base: [darker, lighter], each only
   // a hair from the base so they read as ground rather than detail.
   patch: {
@@ -30,6 +40,8 @@ export const PALETTE = {
     moss: ["#0e3427", "#134031"],
     snow: ["#b2c4d8", "#cad9e8"],
     ice: ["#5f9fc4", "#7cb9d9"],
+    basalt: ["#4b343d", "#5d424a"],
+    redClay: ["#783436", "#8e3f3e"],
   },
 
   // --- Fog (where the world isn't known) ---
@@ -63,6 +75,12 @@ export const PALETTE = {
   // Woven cloth: a pale linen, and a duskier one for what lies in its shade.
   linen: ["#a89b7c", "#cfc3a1", "#e9e0c4"],
   linenDark: ["#9a8c6c", "#bfb08c", "#d9cdaa"],
+
+  // Ramps here begin with the outline.
+  obsidian: ["#140f22", "#2c2145", "#4b3a7a", "#7763b8", "#cdbcff"],
+  sulfur: ["#5c5410", "#9a8a14", "#cdbd1f", "#eee23c", "#fdf9ae"],
+  bone: ["#4a3a30", "#2a1a18", "#cdbf9f", "#f3ead2"],
+  scrub: ["#5a4420", "#8f7030", "#d0a94e"],
 
   // --- Structures (grown on the terrain) ---
   // Foliage is much deeper and bluer than grass, so trees stand out on it, even
@@ -180,6 +198,13 @@ export const PALETTE = {
     spruce: "#1a4a38",
     iceCrystal: "#4a7da8",
     pile: "#889090",
+    bones: "#a48379",
+    obsidian: "#7763b8",
+    dryScrub: "#8b733b",
+    sulfurCrystal: "#8d8329",
+    basalt: "#513740",
+    lava: "#74311f",
+    oil: "#161a2b",
     carpenterWood: "#8c4a36",
     carpenterStone: "#887e75",
     carpenterSteel: "#a9a8a8",
@@ -198,6 +223,7 @@ export const PALETTE = {
     farmFuturistic: "#3c8470",
     item: {
       robot: "#765d4c",
+      bone: "#a49784",
       log: "#604631",
       bark: "#2b1d12",
       ironOre: "#535762",

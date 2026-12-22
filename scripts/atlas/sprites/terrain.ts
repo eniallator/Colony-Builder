@@ -6,10 +6,19 @@
 
 import { vector } from "vectyped/functional";
 
-import { fill, putWrap, type Legend, type Rng } from "../core.ts";
+import { idxToPos, type Pos } from "../../../shared/src/geometry/pos.ts";
+import {
+  blank,
+  fill,
+  put,
+  putWrap,
+  TILE,
+  type Legend,
+  type Rng,
+} from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { stamp, type Placement } from "./compose.ts";
-import { animated, variants } from "./define.ts";
+import { animated, variants, type SpriteMeta } from "./define.ts";
 
 type Layout = readonly Placement[];
 type Ramp = readonly [dark: string, mid: string, light: string, high: string];
@@ -27,10 +36,14 @@ const scattered = (
   name: string,
   [d, m, l, h]: Ramp,
   layouts: readonly Layout[],
-  extras: Legend = {}
+  extras: Legend = {},
+  meta: SpriteMeta = {}
 ) =>
-  variants(name, layouts, (_rng, layout) =>
-    scatter(m, { d, m, l, h, ...extras }, layout)
+  variants(
+    name,
+    layouts,
+    (_rng, layout) => scatter(m, { d, m, l, h, ...extras }, layout),
+    meta
   );
 
 // Broad, soft patches of a tone close to the base. Terrain is mostly these,
@@ -325,6 +338,46 @@ const ICE_LAYOUTS: readonly Layout[] = [
   ],
 ];
 
+// Basalt: patches, with the odd knob of rock or a split in it.
+const KNOB = [".lll.", "lllmd", ".ddd."];
+const SPLIT = ["d...", ".dh.", "..dd"];
+// Red clay: patches, with the odd band of strata or scatter of grit.
+const STRATA = ["lllllll.....", "ddddddddlll.", ".....ddddddd"];
+const GRIT = [".ll.", "lmmd", ".dd."];
+
+// The layouts of a rocky ground with two signature shapes.
+const rocky = (
+  first: readonly string[],
+  second: readonly string[]
+): readonly Layout[] => [
+  [
+    [BROAD, [1, 3]],
+    [first, [9, 10]],
+  ],
+  [
+    [SMALL_LIGHT, [7, 2]],
+    [second, [2, 9]],
+  ],
+  [[BROAD_LIGHT, [3, 8]]],
+  [
+    [SMALL, [1, 2]],
+    [SMALL, [7, 10]],
+  ],
+  [
+    [first, [3, 3]],
+    [SMALL, [2, 9]],
+  ],
+  [
+    [BROAD, [2, 9]],
+    [SMALL_LIGHT, [7, 1]],
+  ],
+  [[SMALL_LIGHT, [2, 5]]],
+  [
+    [BROAD_LIGHT, [1, 2]],
+    [second, [8, 10]],
+  ],
+];
+
 // Ore deposits: rocks shot through with the ore (A, B, C = light to dark) and
 // its stain (S), so the item clearly comes out of them. Patches come first in
 // each layout so the rocks lie on top of them.
@@ -385,9 +438,9 @@ const deposit = (
     S,
   });
 
-// Water: still patches of depth, with one wave and its glint drifting over them.
+// Liquids: still patches of depth, with shapes drifting over them.
 const WAVE = [".llll.", "ll..ll"];
-const WATER_PATCHES: Layout = [
+const LIQUID_PATCHES: Layout = [
   [BROAD, [0, 9]],
   [SMALL_LIGHT, [8, 1]],
 ];
@@ -395,17 +448,96 @@ const WATER_WAVES: Layout = [
   [WAVE, [1, 3]],
   [GLINT, [11, 12]],
 ];
+// Sulfur has bubbles in place of waves.
+const BUBBLE = [".l.", "lhl", ".l."];
+const RING = [".l.", "l.l", ".l."];
+const SULFUR_BUBBLES: Layout = [
+  [BUBBLE, [3, 3]],
+  [["l"], [10, 7]],
+  [RING, [11, 11]],
+];
 
-// Waves slide 4px per frame -> a seamless 4-frame loop.
-const water = (_rng: Rng, frame: number) => {
+// Shapes slide 4px per frame -> a seamless 4-frame loop.
+const drifting =
+  (base: string, legend: Legend, shapes: Layout) =>
+  (_rng: Rng, frame: number) =>
+    scatter(base, legend, [
+      ...LIQUID_PATCHES,
+      ...shapes.map(([rows, at]): Placement => [
+        rows,
+        vector.add(at, [frame * 4, 0]),
+      ]),
+    ]);
+
+const water = () => {
   const [d, m, l] = PALETTE.water;
-  return scatter(m, { d, l, ...patches(PALETTE.patch.water) }, [
-    ...WATER_PATCHES,
-    ...WATER_WAVES.map(([rows, at]): Placement => [
-      rows,
-      vector.add(at, [frame * 4, 0]),
-    ]),
-  ]);
+  return drifting(m, { d, l, ...patches(PALETTE.patch.water) }, WATER_WAVES);
+};
+
+const sulfurPool = () => {
+  const [q, m, l, h] = PALETTE.sulfurPool;
+  // Both patch tones are the same dark one.
+  return drifting(m, { l, h, q, r: q }, SULFUR_BUBBLES);
+};
+
+// A tile with every pixel coloured by where it is.
+const painted = (colourAt: (pos: Pos) => string) => {
+  const s = blank();
+  for (let i = 0; i < TILE ** 2; i++) {
+    const at = idxToPos(i, TILE);
+    put(s, at, colourAt(at));
+  }
+  return s;
+};
+
+// Lava: plates of crust, with molten rock flowing along the seams between them.
+const PLATES: readonly Pos[] = [
+  [3, 3],
+  [12, 7],
+  [6, 12],
+];
+const lava = (_rng: Rng, frame: number) => {
+  const [crust, crustEdge] = PALETTE.lava.crust;
+  const [molten, hot, hottest] = PALETTE.lava.molten;
+  const flow = [molten, hot, hottest, hot];
+
+  return painted(pos => {
+    // The nearest two plates, measured round the tile's edges.
+    const [first, second] = PLATES.map((plate, idx) => {
+      const dist = Math.hypot(
+        ...vector
+          .sub(pos, plate)
+          .map(d => Math.min(Math.abs(d), TILE - Math.abs(d)))
+      );
+      return { dist, idx };
+    }).toSorted((a, b) => a.dist - b.dist);
+    const gap = (second?.dist ?? 0) - (first?.dist ?? 0);
+    if (gap >= 2.2) return crust;
+    if (gap >= 1) return crustEdge;
+    const step = (first?.idx ?? 0) + (second?.idx ?? 0) + frame;
+    return flow[step % flow.length] ?? molten;
+  });
+};
+
+// Oil: thin marbled lines, a rainbow sheen over a faint ripple.
+const oil = (_rng: Rng, frame: number) => {
+  const { base, ripple, sheen } = PALETTE.oil;
+  const [first, second] = sheen;
+  // Which row of a wavy band a pixel is in, as the band runs along `along`.
+  const band = (along: number, across: number, bend: number, phase: number) => {
+    const wave = bend * Math.sin((2 * Math.PI * along) / TILE + phase);
+    return (((across + wave) % TILE) + TILE) % TILE;
+  };
+
+  return painted(([x, y]) => {
+    const drift = x + frame * 4;
+    const lines = band(drift, y, 3, 0);
+    if (lines >= 7 && lines < 8) {
+      return drift % TILE < TILE / 2 ? first : second;
+    }
+    const cross = band(y + frame * 4, x, 2, 2);
+    return cross >= 3 && cross < 4 && lines < 6 ? ripple : base;
+  });
 };
 
 export const terrain = [
@@ -431,5 +563,21 @@ export const terrain = [
   scattered("ice", PALETTE.ice, ICE_LAYOUTS, patches(PALETTE.patch.ice)),
   deposit("iron_deposit", { ore: PALETTE.ore, stain: PALETTE.rust }),
   deposit("copper_deposit", { ore: PALETTE.copper, stain: PALETTE.verdigris }),
-  animated("water", 4, water, { frameSec: 0.3 }),
+  scattered(
+    "basalt",
+    PALETTE.basalt,
+    rocky(KNOB, SPLIT),
+    patches(PALETTE.patch.basalt),
+    { colour: PALETTE.flat.basalt }
+  ),
+  scattered(
+    "red_clay",
+    PALETTE.redClay,
+    rocky(STRATA, GRIT),
+    patches(PALETTE.patch.redClay)
+  ),
+  animated("water", 4, water(), { frameSec: 0.3 }),
+  animated("lava", 4, lava, { frameSec: 0.3, colour: PALETTE.flat.lava }),
+  animated("sulfur_pool", 4, sulfurPool(), { frameSec: 0.3 }),
+  animated("oil", 4, oil, { frameSec: 0.3, colour: PALETTE.flat.oil }),
 ];

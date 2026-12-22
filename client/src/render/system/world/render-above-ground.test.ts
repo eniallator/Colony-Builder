@@ -347,7 +347,7 @@ describe("renderAboveGround", () => {
 
   describe("sown plants", () => {
     const here: Pos = [10.5, 10.5];
-    const { sproutSize, grownSize } = defaultDataConfig.farming.plants.tree;
+    const { sproutSize, grownSize } = defaultDataConfig.structures.growth.tree;
 
     // How wide the plant itself is drawn, over its shadow.
     const widthDrawn = (growthEndsAt: number) => {

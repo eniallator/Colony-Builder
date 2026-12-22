@@ -26,7 +26,8 @@ const config = getDataConfig();
 const [plant] = plantTypes;
 const [ground = raise(new Error("The plant grows nowhere"))] =
   config.structures.placeableOn[plant] ?? [];
-const { reach, plants } = config.farming;
+const { reach } = config.farming;
+const { growth } = config.structures;
 const now = 100;
 const harvest: Item = { type: "log", count: 2 };
 
@@ -63,7 +64,7 @@ describe("tendField", () => {
     expect(tend()).toEqual([]);
 
     expect(at(first)?.data).toEqual({
-      growthEndsAt: now + plants[plant].duration,
+      growthEndsAt: now + growth[plant].duration,
     });
     expect(at(second)).toBeNull();
   });
@@ -131,7 +132,7 @@ describe("tendField", () => {
     planted.world.structures.addStructureAt(second, { type: plant, data });
     return planted;
   };
-  const sownNow = { growthEndsAt: now + plants[plant].duration };
+  const sownNow = { growthEndsAt: now + growth[plant].duration };
 
   it.each([
     ["sown and now grown", { growthEndsAt: now }],

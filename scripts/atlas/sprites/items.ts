@@ -110,6 +110,89 @@ const orePile = (
   );
 
 export const items = [
+  item(
+    "obsidian",
+    [
+      "................",
+      "................",
+      "................",
+      "............OO..",
+      "..........OOhO..",
+      "........OOhhlO..",
+      "......OOhhllmO..",
+      ".....OhhllmmdO..",
+      "....OhhllmmdO...",
+      "...OhllmmddO....",
+      "..OllmmddOO.....",
+      "..OmmddOO.......",
+      "..OOOOO.........",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      O: PALETTE.obsidian[0],
+      d: PALETTE.obsidian[1],
+      m: PALETTE.obsidian[2],
+      l: PALETTE.obsidian[3],
+      h: PALETTE.obsidian[4],
+    }
+  ),
+  item(
+    "sulfur",
+    [
+      "................",
+      "................",
+      "................",
+      "......OOOO......",
+      ".....OhhllO.....",
+      "....OhhllmmO....",
+      "...OOhllmmdOOO..",
+      "..OhlOlmmddOhlO.",
+      ".OhllmOOOOOhlmmO",
+      ".OllmmdOhlOllmdO",
+      "..OmddO.OO.OmdO.",
+      "...OOO......OO..",
+      "................",
+      "................",
+      "................",
+      "................",
+    ],
+    {
+      O: PALETTE.sulfur[0],
+      d: PALETTE.sulfur[1],
+      m: PALETTE.sulfur[2],
+      l: PALETTE.sulfur[3],
+      h: PALETTE.sulfur[4],
+    }
+  ),
+  item(
+    "bone",
+    [
+      "................",
+      "................",
+      "..........OO....",
+      ".........OhhO...",
+      ".........OhhhOO.",
+      "........OhhhhhhO",
+      ".......OhhlOllO.",
+      "......OhhlO.OO..",
+      "..OO.OhhlO......",
+      ".OhhOhhlO.......",
+      ".OhhhhhO........",
+      "..OOhhlO........",
+      "....OllO........",
+      ".....OO.........",
+      "................",
+      "................",
+    ],
+    {
+      O: PALETTE.bone[0],
+      l: PALETTE.bone[2],
+      h: PALETTE.bone[3],
+    },
+    { colour: PALETTE.flat.item.bone }
+  ),
   orePile(
     "iron_ore",
     {

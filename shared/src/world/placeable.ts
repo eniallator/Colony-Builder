@@ -25,6 +25,7 @@ import type { EntityId, EntityType } from "./entity/types.ts";
 import type { StructureRef } from "./game-ref.ts";
 import type { World } from "./index.ts";
 import type { PlacedKind } from "./placed-kind.ts";
+import { encPlantType } from "./structure/growing.ts";
 import {
   conveyorLegsBetween,
   conveyorLengthToTiles,
@@ -32,7 +33,6 @@ import {
   type ConveyorLeg,
   type RunFacings,
 } from "./structure/helpers.ts";
-import { encPlantType } from "./structure/plants.ts";
 import type { Tile } from "./terrain/types.ts";
 
 type PlacedEntity = Extract<PlacedKind, { domain: "entity" }>;

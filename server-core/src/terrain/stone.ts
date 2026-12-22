@@ -1,15 +1,9 @@
-import {
-  getDataConfig,
-  idxToPos,
-  type Pos,
-  type Tile,
-} from "@colony-builder/shared";
+import { getDataConfig, type Pos, type Tile } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
-import { pipe } from "niall-utils/functional";
 import { clamp } from "niall-utils/math";
-import { vector } from "vectyped/functional";
 
 import { fbm, seededNoise } from "./noise.ts";
+import { createShareAt } from "./share.ts";
 
 export const stoneOres = tuple(
   "iron_deposit",
@@ -25,15 +19,12 @@ export type StoneTile = "stone" | (typeof stoneOres)[number];
  * out into tapered ends.
  *
  * Every tile gets a height: 1 on a worm's centreline at full strength, falling
- * to 0 at its edge. Stone is anywhere above `STONE_HEIGHT`, and ore only where
+ * to 0 at its edge. Stone is anywhere above `stoneHeight`, and ore only where
  * the height is high, so it runs along the middle of the strongest stretches.
  *
  * Which ore a worm carries comes from another slow noise, sampled where the
  * ore is. It varies much more slowly than a worm winds, so a worm usually
- * keeps one ore along its length and neighbouring worms can differ. The noise
- * clusters around zero, so it is cut at its own quantiles (measured over a
- * wide sample of the seed's world) rather than at even steps, giving every ore
- * in `stoneOres` the same share.
+ * keeps one ore along its length and neighbouring worms can differ.
  */
 
 export const createStoneAt = (
@@ -53,22 +44,12 @@ export const createStoneAt = (
   } = getDataConfig().generation.stone;
   const vein = seededNoise(seed, "stone-vein");
   const presence = seededNoise(seed, "stone-presence");
-  const oreKind = seededNoise(seed, "stone-ore-kind");
-  const oreKindAt = (pos: Pos) => fbm(oreKind, pos, oreKindShape);
-
-  const samples = Array.from({ length: oreSampleSide ** 2 }, (_, i) =>
-    oreKindAt(
-      pipe(
-        idxToPos(i, oreSampleSide),
-        vector.sub(oreSampleSide / 2),
-        vector.multiply(oreSampleStep)
-      )
-    )
-  ).sort((a, b) => a - b);
-
-  const bucket = (i: number) =>
-    Math.floor((i * stoneOres.length) / samples.length);
-  const cuts = samples.filter((_, i) => i > 0 && bucket(i) > bucket(i - 1));
+  const oreAt = createShareAt(
+    seededNoise(seed, "stone-ore-kind"),
+    oreKindShape,
+    { side: oreSampleSide, step: oreSampleStep },
+    stoneOres.length
+  );
 
   return pos => {
     const strength = clamp(
@@ -83,11 +64,7 @@ export const createStoneAt = (
     const height =
       (1 - Math.abs(fbm(vein, pos, veinShape)) / veinWidth) * strength;
 
-    if (height >= oreHeight) {
-      return stoneOres[
-        cuts.reduce((n, cut) => n + (oreKindAt(pos) >= cut ? 1 : 0), 0)
-      ];
-    }
+    if (height >= oreHeight) return stoneOres[oreAt(pos)];
     return height >= stoneHeight ? "stone" : undefined;
   };
 };

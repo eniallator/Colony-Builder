@@ -44,12 +44,12 @@ export const tendField = (
   plant: PlantType,
   now: number
 ): Item[] => {
-  const { drops, farming, structures } = getDataConfig();
+  const { drops, structures } = getDataConfig();
   const plots = plotsOf(world, farm);
   const sow = (plot: Pos) => {
     world.structures.addStructureAt(plot, {
       type: plant,
-      data: { growthEndsAt: now + farming.plants[plant].duration },
+      data: { growthEndsAt: now + structures.growth[plant].duration },
     });
   };
 
