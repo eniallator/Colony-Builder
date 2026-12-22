@@ -12,7 +12,7 @@ import { structureSprites } from "../../client/src/render/sprites/structure-spri
 import {
   allEntityTypes,
   defaultDataConfig,
-  itemRegistry,
+  itemTypes,
   tiles,
   type Tile,
 } from "../../shared/src/index.ts";
@@ -86,7 +86,7 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
         ),
         grounds: tiles,
       })),
-    ...Object.keys(itemRegistry).map(id => ({
+    ...itemTypes.map(id => ({
       id: `item_${id}`,
       sprites: [`item_${id}`],
       grounds: tiles,

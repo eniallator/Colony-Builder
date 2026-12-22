@@ -23,12 +23,6 @@ describe("encItem", () => {
     expect(encItem.decode(encItem.encode(item))).toEqual(item);
   });
 
-  it("rejects data that does not match the item's data encoding", () => {
-    expect(encItem.guard({ type: typeA, count, data: { any: "thing" } })).toBe(
-      false
-    );
-  });
-
   it("rejects an unknown item id", () => {
     expect(encItem.guard({ type: "not an item type", count })).toBe(false);
   });

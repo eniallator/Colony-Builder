@@ -3,7 +3,7 @@
 //
 // Imports the game's own registries, so there is no second list to keep in sync.
 
-import { typedKeys, typedToEntries } from "niall-utils/data";
+import { typedToEntries } from "niall-utils/data";
 
 import { PILE_SPRITE } from "../../client/src/render/sprites/pile-sprites.ts";
 import { portSpriteNames } from "../../client/src/render/sprites/port-sprites.ts";
@@ -12,7 +12,7 @@ import {
   allEntityTypes,
   buildingTiers,
   defaultDataConfig,
-  itemRegistry,
+  itemTypes,
   tiles,
 } from "../../shared/src/index.ts";
 
@@ -28,7 +28,7 @@ const { construction } = defaultDataConfig.processing;
 // The sprite names the game needs.
 const REQUIRED_SPRITES: Requirement[] = [
   ...tiles.map(tile => ({ kind: "tile" as const, id: tile, sprite: tile })),
-  ...typedKeys(itemRegistry).map(id => ({
+  ...itemTypes.map(id => ({
     kind: "item" as const,
     id,
     sprite: `item_${id}`,

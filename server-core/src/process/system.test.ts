@@ -340,11 +340,7 @@ describe("processSystem", () => {
 
 describe("outputSystem", () => {
   const config = getDataConfig();
-  const [
-    raw,
-    part = raise(new Error("Too few items")),
-    product = raise(new Error("Too few items")),
-  ] = itemTypes;
+  const [raw, part, product] = itemTypes;
   const [plant] = plantTypes;
   const [harvested = raise(new Error("The plant gives nothing"))] =
     config.drops.structures[plant] ?? [];

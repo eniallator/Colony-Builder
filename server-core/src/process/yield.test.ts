@@ -7,7 +7,6 @@ import {
   type Item,
   type Pos,
 } from "@colony-builder/shared";
-import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { yieldItems } from "./yield.ts";
@@ -18,7 +17,7 @@ vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   dropItem: vi.fn(),
 }));
 
-const [type, otherType = raise(new Error("Only one item"))] = itemTypes;
+const [type, otherType] = itemTypes;
 const position: Pos = [5, 5];
 const items: Item[] = [
   { type, count: 2 },
