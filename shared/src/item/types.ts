@@ -21,6 +21,8 @@ export const itemTypes = tuple(
   "copper_ore",
   "iron_ingot",
   "copper_ingot",
+  "copper_sheet",
+  "copper_pipe",
   "log",
   "cactus",
   "mushroom",

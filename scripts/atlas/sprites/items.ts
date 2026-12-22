@@ -129,7 +129,60 @@ const INGOT = [
   "................",
 ];
 
+const COPPER_LEGEND = {
+  d: PALETTE.copperDark,
+  m: PALETTE.copper[0],
+  l: PALETTE.copper[1],
+  h: PALETTE.copper[2],
+};
+
 export const items = [
+  item(
+    "copper_sheet",
+    [
+      "................",
+      "................",
+      "...OOOOOOOOOO...",
+      "..OhhhhhhhhhhOO.",
+      ".OhllllllOOOOlhO",
+      ".OlllllllOhhhOlO",
+      ".OllllllOhOOOhOO",
+      ".OmmmmmmOhOhOhOO",
+      ".OmmmmmmOhOOlhOO",
+      ".OmmmmmmmOhhhOmO",
+      ".OddddddddOOOdO.",
+      "..OddddddddddOO.",
+      "...OOOOOOOOOO...",
+      "................",
+      "................",
+      "................",
+    ],
+    COPPER_LEGEND,
+    { colour: PALETTE.flat.item.copperSheet }
+  ),
+  item(
+    "copper_pipe",
+    [
+      "................",
+      "OOO.........OOO.",
+      "OhOOOOOOOOOOOhO.",
+      "OhOhhhhhhhhhOhO.",
+      "OlOlllllllllOlO.",
+      "OmOmmmmmmmmmOmO.",
+      "OdOOOOOOOOOOOdO.",
+      "OOO.........OOO.",
+      ".OOO.........OOO",
+      ".OhOOOOOOOOOOOhO",
+      ".OhOhhhhhhhhhOhO",
+      ".OlOlllllllllOlO",
+      ".OmOmmmmmmmmmOmO",
+      ".OdOOOOOOOOOOOdO",
+      ".OOO.........OOO",
+      "................",
+    ],
+    COPPER_LEGEND,
+    { colour: PALETTE.flat.item.copperPipe }
+  ),
   item(
     "iron_ingot",
     INGOT,
@@ -141,17 +194,9 @@ export const items = [
     },
     { colour: PALETTE.flat.item.ironIngot }
   ),
-  item(
-    "copper_ingot",
-    INGOT,
-    {
-      d: PALETTE.copperDark,
-      m: PALETTE.copper[0],
-      l: PALETTE.copper[1],
-      h: PALETTE.copper[2],
-    },
-    { colour: PALETTE.flat.item.copperIngot }
-  ),
+  item("copper_ingot", INGOT, COPPER_LEGEND, {
+    colour: PALETTE.flat.item.copperIngot,
+  }),
   item(
     "obsidian",
     [

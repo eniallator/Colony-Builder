@@ -1043,6 +1043,128 @@ const futureSmeltery = (s: Pixels): void => {
   neonBay(s);
 };
 
+const ANVIL = [
+  "..ooooooooooooo.",
+  "oohhhhhhhhhhhhfo",
+  ".oofffffffffffoo",
+  "....oollllllo...",
+  ".....offfflo....",
+  "....offffffo....",
+  "...ohhfffflloo..",
+  "...oooooooooooo.",
+];
+
+// An anvil with a hot bar on it, to stand on whatever is under it.
+const anvil = (s: Pixels): void => {
+  stamp(s, [23, 34], ANVIL, METAL);
+  rect(s, [28, 34], [6, 1], molten);
+  rect(s, [30, 34], [2, 1], moltenHot);
+};
+
+const hammer = (s: Pixels, pos: Pos): void => {
+  slab(s, vector.add(pos, [2, 3]), [3, 8], WOOD);
+  slab(s, pos, [7, 4], IRON);
+};
+
+// A small forge, its coals glowing.
+const forge = (s: Pixels, wall: Ramp): void => {
+  block(s, [4, 33], [12, 11], wall);
+  rect(s, [6, 35], [8, 7], PALETTE.outline);
+  rect(s, [7, 36], [6, 5], ember);
+  for (const at of [
+    [8, 37],
+    [11, 37],
+    [9, 39],
+  ] as const)
+    rect(s, at, [2, 1], molten);
+  rect(s, [10, 38], [2, 1], moltenHot);
+};
+
+// Flat copper plates, stacked.
+const plates = (s: Pixels): void => {
+  for (const y of [25, 22, 19]) {
+    slab(s, [3, y], [10, 4], COPPER);
+    rect(s, [5, y + 1], [3, 1], COPPER[2]);
+  }
+};
+
+// Two short copper pipes, a collar at each end.
+const pipes = (s: Pixels): void => {
+  for (const y of [18, 25]) {
+    slab(s, [35, y + 1], [10, 4], COPPER);
+    for (const x of [35, 42]) slab(s, [x, y], [3, 6], COPPER);
+  }
+};
+
+// Two rollers drawing a copper sheet between them.
+const rollers = (s: Pixels, ramp: Ramp): void => {
+  slab(s, [12, 6], [24, 7], COPPER);
+  for (const y of [4, 11]) {
+    block(s, [11, y], [26, 4], ramp);
+    for (const x of [8, 36]) slab(s, [x, y - 1], [4, 6], IRON);
+  }
+};
+
+// Timber rollers, with a clay forge and an anvil on a stump.
+const woodBlacksmith = (s: Pixels): void => {
+  rollers(s, WOOD);
+  plates(s);
+  pipes(s);
+  forge(s, BRICK);
+  block(s, [26, 40], [11, 5], WOOD);
+  anvil(s);
+  hammer(s, [36, 30]);
+  bay(s, WOOD, barkDark);
+};
+
+// Stone rollers and forge, with the anvil on a plinth.
+const stoneBlacksmith = (s: Pixels): void => {
+  rollers(s, GREY);
+  plates(s);
+  pipes(s);
+  forge(s, GREY);
+  slab(s, [25, 40], [13, 4], GREY);
+  anvil(s);
+  hammer(s, [36, 30]);
+  bay(s, GREY, rockDark);
+};
+
+// Steel rollers under a pair of lamps.
+const steelBlacksmith = (s: Pixels): void => {
+  const { robot } = PALETTE;
+  rollers(s, STEEL);
+  plates(s);
+  pipes(s);
+  forge(s, STEEL);
+  slab(s, [25, 40], [13, 4], STEEL);
+  anvil(s);
+  hammer(s, [36, 30]);
+  rect(s, [4, 30], [3, 1], robot.glow);
+  rect(s, [9, 30], [1, 1], robot.led);
+  bay(s, STEEL, PALETTE.bay);
+};
+
+// Alloy rollers, with a welding arm over the anvil.
+const futureBlacksmith = (s: Pixels): void => {
+  rollers(s, ALLOY);
+  plates(s);
+  pipes(s);
+  forge(s, HULL);
+  slab(s, [25, 40], [13, 4], ALLOY);
+  anvil(s);
+  arm(
+    s,
+    [
+      [40, 30],
+      [43, 22],
+      [39, 13],
+    ],
+    GUNMETAL,
+    welder
+  );
+  neonBay(s);
+};
+
 const TIERS: Record<BuildingTier, Tier> = {
   wood: {
     floor: woodFloor,
@@ -1053,6 +1175,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: woodLoom,
       machinist: woodMachinist,
       smeltery: woodSmeltery,
+      blacksmith: woodBlacksmith,
       farm: woodFarm,
     },
     colours: {
@@ -1060,6 +1183,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: PALETTE.flat.loomWood,
       machinist: PALETTE.flat.machinistWood,
       smeltery: PALETTE.flat.smelteryWood,
+      blacksmith: PALETTE.flat.blacksmithWood,
       farm: PALETTE.flat.farmWood,
     },
   },
@@ -1071,6 +1195,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: stoneLoom,
       machinist: stoneMachinist,
       smeltery: stoneSmeltery,
+      blacksmith: stoneBlacksmith,
       farm: stoneFarm,
     },
     colours: {
@@ -1078,6 +1203,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: PALETTE.flat.loomStone,
       machinist: PALETTE.flat.machinistStone,
       smeltery: PALETTE.flat.smelteryStone,
+      blacksmith: PALETTE.flat.blacksmithStone,
       farm: PALETTE.flat.farmStone,
     },
   },
@@ -1089,6 +1215,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: steelLoom,
       machinist: steelMachinist,
       smeltery: steelSmeltery,
+      blacksmith: steelBlacksmith,
       farm: steelFarm,
     },
     colours: {
@@ -1096,6 +1223,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: PALETTE.flat.loomSteel,
       machinist: PALETTE.flat.machinistSteel,
       smeltery: PALETTE.flat.smelterySteel,
+      blacksmith: PALETTE.flat.blacksmithSteel,
       farm: PALETTE.flat.farmSteel,
     },
   },
@@ -1108,6 +1236,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: futureLoom,
       machinist: futureMachinist,
       smeltery: futureSmeltery,
+      blacksmith: futureBlacksmith,
       farm: futureFarm,
     },
     colours: {
@@ -1115,6 +1244,7 @@ const TIERS: Record<BuildingTier, Tier> = {
       loom: PALETTE.flat.loomFuturistic,
       machinist: PALETTE.flat.machinistFuturistic,
       smeltery: PALETTE.flat.smelteryFuturistic,
+      blacksmith: PALETTE.flat.blacksmithFuturistic,
       farm: PALETTE.flat.farmFuturistic,
     },
   },

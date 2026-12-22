@@ -8,6 +8,7 @@ export const buildingTypes = tuple(
   "loom",
   "machinist",
   "smeltery",
+  "blacksmith",
   "farm"
 );
 export const encBuildingType = encOneOf(buildingTypes);
