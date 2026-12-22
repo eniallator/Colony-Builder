@@ -10,7 +10,7 @@ import {
   type Components,
   type EntityId,
   type EntitySnapshot,
-  type OptionalComponentName,
+  type RequiredComponentName,
   type StoreComponents,
 } from "./types.ts";
 
@@ -29,9 +29,7 @@ export class EntityStore {
   }
 
   get ids(): MapIterator<EntityId> {
-    return this.stores[
-      "position" satisfies Exclude<ComponentName, OptionalComponentName>
-    ].keys();
+    return this.stores["position" satisfies RequiredComponentName].keys();
   }
 
   add<C extends ComponentName>(

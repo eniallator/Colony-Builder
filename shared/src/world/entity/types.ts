@@ -1,5 +1,6 @@
 import { isOneOf } from "deep-guards";
-import { tuple, type UnionToTuple } from "niall-utils/core";
+import { tuple } from "niall-utils/core";
+import { typedKeys } from "niall-utils/data";
 
 import {
   encMapOf,
@@ -35,7 +36,7 @@ export const sizedEntityTypes = allEntityTypes.filter(type => type !== "site");
 export const encEntityType = encOneOf(allEntityTypes);
 export type EntityType = EncodableType<typeof encEntityType>;
 
-export const encComponents = encObjectOf({
+const componentEncs = {
   // What kind of entity this is.
   type: encEntityType,
   // World-space location of the entity's centre.
@@ -64,69 +65,25 @@ export const encComponents = encObjectOf({
   result: encOptional(encObjectOf({ type: encOneOf(sizedEntityTypes) })),
   // Where a building takes items in and puts them out.
   ports: encOptional(encBuildingPorts),
-});
+};
+
+export const encComponents = encObjectOf(componentEncs);
 export type Components = EncodableType<typeof encComponents>;
 
 export type StoreComponents = {
   [K in keyof Components]-?: Exclude<Components[K], undefined>;
 };
 
-export type OptionalComponentName = {
-  [C in keyof Components]-?: undefined extends Components[C] ? C : never;
-}[keyof Components];
-
-type IsCompleteTuple<
-  T extends readonly PropertyKey[],
-  U extends PropertyKey,
-> = [U] extends [T[number]]
-  ? [T[number]] extends [U]
-    ? T["length"] extends UnionToTuple<U>["length"]
-      ? true
-      : false
-    : false
-  : false;
-
-type AssertTrue<_T extends true> = never;
-
 export type ComponentName = keyof Components;
+export const componentNames = typedKeys(componentEncs);
 
-export const componentNames = tuple(
-  "type",
-  "position",
-  "bounds",
-  "facing",
-  "destination",
-  "speed",
-  "canPickup",
-  "pickupDenied",
-  "conveyable",
-  "inventory",
-  "taskList",
-  "process",
-  "result",
-  "ports"
+export type RequiredComponentName = {
+  [C in keyof Components]-?: undefined extends Components[C] ? never : C;
+}[keyof Components];
+export const requiredComponentNames = componentNames.filter(
+  (name): name is RequiredComponentName => !("optional" in componentEncs[name])
 );
-type _ComponentNamesComplete = AssertTrue<
-  IsCompleteTuple<typeof componentNames, ComponentName>
->;
-
-export const optionalComponentNames = tuple(
-  "facing",
-  "destination",
-  "speed",
-  "canPickup",
-  "pickupDenied",
-  "conveyable",
-  "inventory",
-  "taskList",
-  "process",
-  "result",
-  "ports"
-);
-type _OptionalComponentNamesComplete = AssertTrue<
-  IsCompleteTuple<typeof optionalComponentNames, OptionalComponentName>
->;
-export const isOptionalComponentName = isOneOf(...optionalComponentNames);
+export const isRequiredComponentName = isOneOf(...requiredComponentNames);
 
 export const encEntitySnapshot = encMapOf(encEntityId, encComponents);
 export type EntitySnapshot = EncodableType<typeof encEntitySnapshot>;

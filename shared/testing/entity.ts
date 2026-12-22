@@ -1,18 +1,22 @@
+import { mapFilter } from "niall-utils";
 import { typedFromEntries } from "niall-utils/data";
 
 import { TILE_BOUNDS } from "#src/geometry/bounds/helpers";
 import type { Inventory } from "#src/item/types";
 import {
   allEntityTypes,
-  optionalComponentNames,
+  componentNames,
+  isRequiredComponentName,
   type Components,
-  type OptionalComponentName,
+  type RequiredComponentName,
 } from "#src/world/entity/types";
 import type { World } from "#src/world/world";
 
 // Built from the list of optional components, so a new one needs no change here.
-const noOptionals = typedFromEntries<Pick<Components, OptionalComponentName>>(
-  optionalComponentNames.map(name => [name, undefined])
+const noOptionals = typedFromEntries<Omit<Components, RequiredComponentName>>(
+  mapFilter(componentNames, name =>
+    isRequiredComponentName(name) ? null : [name, undefined]
+  )
 );
 
 // What each item lying on the ground holds.
