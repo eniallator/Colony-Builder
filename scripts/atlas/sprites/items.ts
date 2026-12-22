@@ -109,7 +109,49 @@ const orePile = (
     meta
   );
 
+// A cast bar, seen from a corner.
+const INGOT = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "......OOOOOOOO..",
+  ".....OhhhhhhhmO.",
+  "....OhlllllllmO.",
+  "...OhlllllllmdO.",
+  "..OhhhhhhhhmddO.",
+  "..OmmmmmmmmddO..",
+  "..OmmmmmmmmdO...",
+  "..OOOOOOOOOO....",
+  "................",
+  "................",
+  "................",
+  "................",
+];
+
 export const items = [
+  item(
+    "iron_ingot",
+    INGOT,
+    {
+      d: PALETTE.oreDark,
+      m: PALETTE.ore[0],
+      l: PALETTE.ore[1],
+      h: PALETTE.ore[2],
+    },
+    { colour: PALETTE.flat.item.ironIngot }
+  ),
+  item(
+    "copper_ingot",
+    INGOT,
+    {
+      d: PALETTE.copperDark,
+      m: PALETTE.copper[0],
+      l: PALETTE.copper[1],
+      h: PALETTE.copper[2],
+    },
+    { colour: PALETTE.flat.item.copperIngot }
+  ),
   item(
     "obsidian",
     [

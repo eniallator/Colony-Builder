@@ -21,6 +21,8 @@ export const itemRegistry = {
   robot: encUndefined,
   iron_ore: encUndefined,
   copper_ore: encUndefined,
+  iron_ingot: encUndefined,
+  copper_ingot: encUndefined,
   log: encUndefined,
   cactus: encUndefined,
   mushroom: encUndefined,

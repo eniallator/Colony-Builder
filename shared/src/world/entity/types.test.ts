@@ -80,6 +80,7 @@ describe("encEntityType", () => {
       "player",
       "robot",
       "site",
+      "smeltery",
     ]);
   });
 

@@ -51,6 +51,7 @@ export const defaultDataConfig: DataConfig = {
       carpenter: unsafeBounds([3, 3]),
       loom: unsafeBounds([3, 3]),
       machinist: unsafeBounds([3, 3]),
+      smeltery: unsafeBounds([3, 3]),
       farm: unsafeBounds([3, 3]),
     },
   },
@@ -102,6 +103,14 @@ export const defaultDataConfig: DataConfig = {
         ],
         outputs: [{ type: "output_port", count: 1 }],
       },
+      smelt_iron: {
+        inputs: [{ type: "iron_ore", count: 1 }],
+        outputs: [{ type: "iron_ingot", count: 1 }],
+      },
+      smelt_copper: {
+        inputs: [{ type: "copper_ore", count: 1 }],
+        outputs: [{ type: "copper_ingot", count: 1 }],
+      },
     },
     processors: {
       pile: {
@@ -114,6 +123,7 @@ export const defaultDataConfig: DataConfig = {
         duration: 5,
         recipes: ["make_conveyor", "make_input_port", "make_output_port"],
       },
+      smeltery: { duration: 5, recipes: ["smelt_iron", "smelt_copper"] },
       // It makes no recipe. Its duration is what tending one plot takes.
       farm: { duration: 2, recipes: [] },
     },
@@ -143,6 +153,15 @@ export const defaultDataConfig: DataConfig = {
           { type: "rock", count: 4 },
           { type: "split_logs", count: 4 },
           { type: "planks", count: 2 },
+        ],
+        rules: offLiquid,
+      },
+      smeltery: {
+        duration: 20,
+        inputs: [
+          { type: "rock", count: 12 },
+          { type: "split_logs", count: 4 },
+          { type: "twine", count: 2 },
         ],
         rules: offLiquid,
       },
@@ -265,6 +284,8 @@ export const defaultDataConfig: DataConfig = {
     items: {
       iron_ore: "Iron Ore",
       copper_ore: "Copper Ore",
+      iron_ingot: "Iron Ingot",
+      copper_ingot: "Copper Ingot",
       log: "Log",
       cactus: "Cactus",
       mushroom: "Mushroom",
@@ -324,6 +345,7 @@ export const defaultDataConfig: DataConfig = {
       carpenter: "Carpenter",
       loom: "Loom",
       machinist: "Machinist",
+      smeltery: "Smeltery",
       farm: "Farm",
       site: "Site",
     },

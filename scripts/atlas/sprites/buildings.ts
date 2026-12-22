@@ -797,7 +797,7 @@ const futureMachinist = (s: Pixels): void => {
   neonBay(s);
 };
 
-const { water, fern, cactus, mushroom } = PALETTE;
+const { water, fern, cactus, mushroom, redClay } = PALETTE;
 const WATER: Ramp = [water[0], water[2], water[3]];
 
 const sack = (s: Pixels, pos: Pos): void => {
@@ -920,6 +920,129 @@ const futureFarm = (s: Pixels): void => {
   neonBay(s);
 };
 
+const [ember, molten, moltenHot] = PALETTE.lava.molten;
+const [coalFill, coalHi] = PALETTE.coal;
+const COAL: Ramp = [PALETTE.outline, coalFill, coalHi];
+const COPPER: Ramp = PALETTE.copper;
+const BRICK: Ramp = [redClay[1], redClay[2], redClay[3]];
+const SOOT: Ramp = [PALETTE.outline, PALETTE.outline, PALETTE.outline];
+
+// An arched furnace mouth with a fire in it.
+const mouth = (s: Pixels): void => {
+  block(s, [17, 7], [14, 6], SOOT);
+  rect(s, [18, 10], [12, 2], ember);
+  rect(s, [19, 10], [10, 2], molten);
+  rect(s, [21, 11], [6, 1], moltenHot);
+};
+
+// Molten metal in a trough.
+const trough = (s: Pixels, pos: Pos, size: Pos): void => {
+  const [width, height] = size;
+  rect(s, pos, size, PALETTE.outline);
+  rect(s, vector.add(pos, 1), vector.sub(size, 2), molten);
+  for (let x = 2; x < width - 3; x += 5)
+    rect(s, vector.add(pos, [x, 1]), [2, 1], moltenHot);
+  rect(s, vector.add(pos, [1, height - 2]), [width - 2, 1], ember);
+};
+
+// A casting mould, which may hold a pour.
+const mould = (s: Pixels, pos: Pos, edge: Ramp, full: boolean): void => {
+  slab(s, pos, [8, 7], edge);
+  rect(s, vector.add(pos, 2), [4, 3], full ? molten : PALETTE.outline);
+  if (full) rect(s, vector.add(pos, 2), [2, 1], moltenHot);
+};
+
+// Three lumps heaped together.
+const heap = (s: Pixels, pos: Pos, ramp: Ramp): void => {
+  disc(s, vector.add(pos, [4, 3]), 3.4, ramp);
+  disc(s, vector.add(pos, [2.5, 6.5]), 2.8, ramp);
+  disc(s, vector.add(pos, [6, 6.5]), 2.8, ramp);
+};
+
+const bellows = (s: Pixels, pos: Pos): void => {
+  block(s, pos, [8, 10], WOOD);
+  for (const y of [3, 6]) rect(s, vector.add(pos, [1, y]), [6, 1], barkDark);
+  slab(s, vector.add(pos, [2, -3]), [4, 4], IRON);
+};
+
+// A clay furnace with bellows, fed with coal and ore, over moulds.
+const woodSmeltery = (s: Pixels): void => {
+  block(s, [8, 4], [32, 10], BRICK);
+  mouth(s);
+  bellows(s, [4, 19]);
+  heap(s, [4, 31], COAL);
+  heap(s, [36, 16], COPPER);
+  heap(s, [36, 26], IRON);
+  for (const x of [8, 20, 32]) mould(s, [x, 36], WOOD, x === 20);
+  bay(s, WOOD, barkDark);
+};
+
+// A furnace of coursed stone, with its ore on a timber rack.
+const stoneSmeltery = (s: Pixels): void => {
+  slab(s, [8, 4], [32, 10], GREY);
+  for (const y of [7, 10]) rect(s, [9, y], [30, 1], rockLo);
+  for (const x of [12, 19, 26, 33]) {
+    for (const y of [5, 11]) rect(s, [x, y], [1, 2], rockLo);
+    rect(s, [x + 3, 8], [1, 2], rockLo);
+  }
+  mouth(s);
+  bellows(s, [5, 19]);
+  heap(s, [4, 32], COAL);
+  block(s, [36, 16], [8, 18], WOOD);
+  heap(s, [36, 16], COPPER);
+  heap(s, [36, 25], IRON);
+  for (const x of [14, 24, 34]) mould(s, [x, 36], WOOD, x === 24);
+  bay(s, GREY, rockDark);
+};
+
+// A cased furnace with its gearing, feeding troughs and a row of moulds.
+const steelSmeltery = (s: Pixels): void => {
+  const { robot } = PALETTE;
+  slab(s, [8, 4], [32, 10], STEEL);
+  mouth(s);
+  rect(s, [10, 7], [3, 1], robot.glow);
+  rect(s, [15, 7], [1, 1], robot.led);
+  for (const y of [17, 25]) {
+    slab(s, [4, y], [9, 7], STEEL);
+    trough(s, [6, y + 2], [6, 3]);
+  }
+  stamp(s, [34, 18], GEAR, METAL);
+  stamp(s, [34, 28], GEAR, METAL);
+  slab(s, [6, 35], [36, 8], STEEL);
+  for (const x of [9, 20, 31]) mould(s, [x, 36], IRON, x !== 31);
+  bay(s, STEEL, PALETTE.bay);
+};
+
+// A sealed furnace between pillars, stoked and welded by two arms.
+const futureSmeltery = (s: Pixels): void => {
+  slab(s, [8, 4], [32, 10], HULL);
+  mouth(s);
+  for (const x of [8, 34]) slab(s, [x, 4], [6, 10], ALLOY);
+  slab(s, [14, 37], [20, 6], HULL);
+  for (const x of [16, 26]) trough(s, [x, 38], [7, 4]);
+  arm(
+    s,
+    [
+      [8, 39],
+      [6, 26],
+      [10, 16],
+    ],
+    GUNMETAL,
+    claw
+  );
+  arm(
+    s,
+    [
+      [40, 39],
+      [42, 26],
+      [38, 16],
+    ],
+    GUNMETAL,
+    welder
+  );
+  neonBay(s);
+};
+
 const TIERS: Record<BuildingTier, Tier> = {
   wood: {
     floor: woodFloor,
@@ -929,12 +1052,14 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: woodCarpenter,
       loom: woodLoom,
       machinist: woodMachinist,
+      smeltery: woodSmeltery,
       farm: woodFarm,
     },
     colours: {
       carpenter: PALETTE.flat.carpenterWood,
       loom: PALETTE.flat.loomWood,
       machinist: PALETTE.flat.machinistWood,
+      smeltery: PALETTE.flat.smelteryWood,
       farm: PALETTE.flat.farmWood,
     },
   },
@@ -945,12 +1070,14 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: stoneCarpenter,
       loom: stoneLoom,
       machinist: stoneMachinist,
+      smeltery: stoneSmeltery,
       farm: stoneFarm,
     },
     colours: {
       carpenter: PALETTE.flat.carpenterStone,
       loom: PALETTE.flat.loomStone,
       machinist: PALETTE.flat.machinistStone,
+      smeltery: PALETTE.flat.smelteryStone,
       farm: PALETTE.flat.farmStone,
     },
   },
@@ -961,12 +1088,14 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: steelCarpenter,
       loom: steelLoom,
       machinist: steelMachinist,
+      smeltery: steelSmeltery,
       farm: steelFarm,
     },
     colours: {
       carpenter: PALETTE.flat.carpenterSteel,
       loom: PALETTE.flat.loomSteel,
       machinist: PALETTE.flat.machinistSteel,
+      smeltery: PALETTE.flat.smelterySteel,
       farm: PALETTE.flat.farmSteel,
     },
   },
@@ -978,12 +1107,14 @@ const TIERS: Record<BuildingTier, Tier> = {
       carpenter: futureCarpenter,
       loom: futureLoom,
       machinist: futureMachinist,
+      smeltery: futureSmeltery,
       farm: futureFarm,
     },
     colours: {
       carpenter: PALETTE.flat.carpenterFuturistic,
       loom: PALETTE.flat.loomFuturistic,
       machinist: PALETTE.flat.machinistFuturistic,
+      smeltery: PALETTE.flat.smelteryFuturistic,
       farm: PALETTE.flat.farmFuturistic,
     },
   },

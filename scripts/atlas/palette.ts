@@ -183,6 +183,9 @@ export const PALETTE = {
     text: "#f4ecd8",
   },
 
+  // Coal, heaped to fire a furnace.
+  coal: ["#2f2d38", "#57545f"],
+
   // --- Accents ---
   flower: "#e8d870",
 
@@ -221,12 +224,18 @@ export const PALETTE = {
     farmStone: "#6f8a5a",
     farmSteel: "#7c9a72",
     farmFuturistic: "#3c8470",
+    smelteryWood: "#673927",
+    smelteryStone: "#67515f",
+    smelterySteel: "#654e5b",
+    smelteryFuturistic: "#353e4e",
     item: {
       robot: "#765d4c",
       bone: "#a49784",
       log: "#604631",
       bark: "#2b1d12",
       ironOre: "#535762",
+      ironIngot: "#64738e",
+      copperIngot: "#835245",
       cactus: "#4f6d51",
       rock: "#4e6363",
       mallet: "#69695d",
