@@ -17,12 +17,13 @@ import {
 import type { SubTileId } from "../space/sub-tile.ts";
 import type { TileIndex } from "../space/tile-index.ts";
 import { structureBoundsOf } from "./helpers.ts";
-import type {
-  RegionStructures,
-  Structure,
-  StructureData,
-  StructureOf,
-  StructureType,
+import {
+  encConduitType,
+  type RegionStructures,
+  type Structure,
+  type StructureData,
+  type StructureOf,
+  type StructureType,
 } from "./types.ts";
 
 type LocatedStructure = Structure & StructureRef;
@@ -100,18 +101,17 @@ export class StructureStore {
     const bounds = structureBoundsOf(data.type, data.data);
     const stored = regionIdsToWorldPos(reg, sub);
     const { subTileSideLength } = getDataConfig().world;
-    // A stored position is floored to a sub-tile step, and a belt's centre may
-    // be half a step past that.
-    const worldPos =
-      data.type === "conveyor"
-        ? pipe(
-            bounds,
-            vector.multiply(subTileSideLength),
-            vector.mod(2),
-            vector.divide(2 * subTileSideLength),
-            vector.add(stored)
-          )
-        : stored;
+    // A stored position is floored to a sub-tile step, and a conduit's centre
+    // may be half a step past that.
+    const worldPos = encConduitType.guard(data.type)
+      ? pipe(
+          bounds,
+          vector.multiply(subTileSideLength),
+          vector.mod(2),
+          vector.divide(2 * subTileSideLength),
+          vector.add(stored)
+        )
+      : stored;
     return { worldPos, bounds };
   }
 

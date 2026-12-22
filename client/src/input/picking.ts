@@ -1,6 +1,7 @@
 import {
   canWork,
   chooseRoute,
+  conduitTypes,
   getDataConfig,
   isWorkable,
   nextFacing,
@@ -19,10 +20,11 @@ import {
   type World,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
+import { mapFind } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { PointerDetails } from "./clickable.ts";
-import { snappedRunEnd } from "./conveyor-snap.ts";
+import { snappedRunEnd } from "./conduit-snap.ts";
 
 // A kind of task whose target is picked in the world.
 export type PickedTask =
@@ -66,9 +68,12 @@ export const gatherableAt = (
 
   if (target == null) {
     if (worldPos == null) return null;
-    // Belts are never the target, as what stands on them is drawn after them.
-    const belt = world.structures.structureAt(worldPos, "conveyor");
-    if (belt != null) return ofStructure(belt);
+    // Conduits are never the target, as what stands on them is drawn after
+    // them.
+    const conduit = mapFind(conduitTypes, type =>
+      world.structures.structureAt(worldPos, type)
+    );
+    if (conduit != null) return ofStructure(conduit);
 
     const tile = world.terrain.optTileAt(worldPos);
     return tile != null && drops.tiles[tile] != null
@@ -118,8 +123,11 @@ export const placingSpot = (
   if (kind.domain !== "structure") return { target: worldPos, end: undefined };
 
   return start == null
-    ? { target: snappedRunEnd(world, worldPos, "start"), end: undefined }
-    : { target: start, end: snappedRunEnd(world, worldPos, "end") };
+    ? {
+        target: snappedRunEnd(world, kind.type, worldPos, "start"),
+        end: undefined,
+      }
+    : { target: start, end: snappedRunEnd(world, kind.type, worldPos, "end") };
 };
 
 // Which way a run being placed faces, keeping what was chosen where it can.
@@ -129,7 +137,7 @@ export const runFacingsAt = (
   world: World
 ): RunFacings | undefined =>
   kind.domain === "structure"
-    ? chooseRoute(runRoutes(world, target, end), chosen)
+    ? chooseRoute(runRoutes(world, kind.type, target, end), chosen)
     : undefined;
 
 /**
@@ -137,11 +145,13 @@ export const runFacingsAt = (
  * may have.
  */
 export const turnedChoice = (
-  { chosen = {} }: Extract<Picking, { type: "place" }>,
+  { kind, chosen = {} }: Extract<Picking, { type: "place" }>,
   { target, end }: PlacingSpot,
   world: World
 ): Partial<RunFacings> => {
-  const routes = runRoutes(world, target, end ?? target);
+  if (kind.domain !== "structure") return chosen;
+
+  const routes = runRoutes(world, kind.type, target, end ?? target);
   const route = chooseRoute(routes, chosen);
   if (route == null) return chosen;
 

@@ -1,4 +1,6 @@
 import {
+  conduitTypes,
+  encConduitType,
   getDataConfig,
   getRecipe,
   itemTypes,
@@ -11,6 +13,7 @@ import {
   World,
   worldPosToRegionIds,
   worldToTilePos,
+  type ConduitType,
   type EntityId,
   type Facing,
   type Gather,
@@ -98,7 +101,8 @@ const [entityType, entityDrops] =
 const [entityDrop = raise(new Error("An entity drops nothing"))] = entityDrops;
 const structureType =
   typedKeys(drops.structures).find(
-    (type): type is Exclude<StructureType, "conveyor"> => type !== "conveyor"
+    (type): type is Exclude<StructureType, ConduitType> =>
+      !encConduitType.guard(type)
   ) ?? raise(new Error("No structure drops anything"));
 const [structureDrop = raise(new Error("A structure drops nothing"))] =
   drops.structures[structureType] ?? [];
@@ -489,27 +493,33 @@ describe("gatherRunner.run, on a structure", () => {
   });
 });
 
-describe("gatherRunner.run, on a belt", () => {
+describe.each(conduitTypes)("gatherRunner.run, on a %s", conduit => {
   const { subTileSideLength } = getDataConfig().world;
-  const [beltDrop = raise(new Error("A belt drops nothing"))] =
-    drops.structures.conveyor ?? [];
-  // What each tile of a belt gives.
+  const [conduitDrop = raise(new Error("A conduit drops nothing"))] =
+    drops.structures[conduit] ?? [];
+  // What each tile of a conduit gives.
   const perTile =
-    beltDrop.count.type === "constant"
-      ? beltDrop.count.value
-      : raise(new Error("A belt gives a different count each time"));
+    conduitDrop.count.type === "constant"
+      ? conduitDrop.count.value
+      : raise(new Error("A conduit gives a different count each time"));
 
-  // A belt of `tiles` tiles, centred at `at`.
-  const lay = (world: World, at: Pos, facing: Facing, tiles = 1) => {
+  // A conduit of `tiles` tiles, centred at `at`.
+  const lay = (
+    world: World,
+    at: Pos,
+    facing: Facing,
+    tiles = 1,
+    type: ConduitType = conduit
+  ) => {
     world.structures.addStructureAt(at, {
-      type: "conveyor",
+      type,
       data: { facing, length: tiles * subTileSideLength },
     });
   };
   const isLaid = (world: World, at: Pos) =>
-    world.structures.structureAt(at, "conveyor") != null;
+    world.structures.structureAt(at) != null;
 
-  // Has an entity beside the belt at `at` gather it, with the time it takes.
+  // Has an entity beside the conduit at `at` gather it, with the time it takes.
   const gatherAt = (world: World, at: Pos) => {
     const id = actorAt(world, at);
     const result = gatherRunner.run(
@@ -518,7 +528,7 @@ describe("gatherRunner.run, on a belt", () => {
     return { id, result };
   };
 
-  it("takes a belt apart at once", () => {
+  it("comes apart at once", () => {
     const world = new World();
     lay(world, [30.5, 40.5], "right");
 
@@ -526,12 +536,26 @@ describe("gatherRunner.run, on a belt", () => {
 
     expect(result.done).toBe(true);
     expect(isLaid(world, [30.5, 40.5])).toBe(false);
-    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+    expect(countOf(world.entities.get(id, "inventory"), conduitDrop.type)).toBe(
       perTile
     );
   });
 
-  it("takes the belts joined to it in its line, whichever way they face", () => {
+  it("leaves a conduit of another type in its line", () => {
+    const other =
+      conduitTypes.find(type => type !== conduit) ??
+      raise(new Error("Only one type of conduit exists"));
+    const world = new World();
+    lay(world, [30.5, 40.5], "right");
+    lay(world, [31.5, 40.5], "right", 1, other);
+
+    gatherAt(world, [30.5, 40.5]);
+
+    expect(isLaid(world, [30.5, 40.5])).toBe(false);
+    expect(isLaid(world, [31.5, 40.5])).toBe(true);
+  });
+
+  it("takes those joined to it in its line, whichever way they face", () => {
     const world = new World();
     lay(world, [30.5, 40.5], "right");
     lay(world, [31.5, 40.5], "left");
@@ -542,7 +566,7 @@ describe("gatherRunner.run, on a belt", () => {
     for (const x of [30.5, 31.5, 32.5]) {
       expect(isLaid(world, [x, 40.5])).toBe(false);
     }
-    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+    expect(countOf(world.entities.get(id, "inventory"), conduitDrop.type)).toBe(
       3 * perTile
     );
   });
@@ -558,12 +582,12 @@ describe("gatherRunner.run, on a belt", () => {
     for (const y of [40.5, 41.5, 42.5]) {
       expect(isLaid(world, [30.5, y])).toBe(false);
     }
-    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+    expect(countOf(world.entities.get(id, "inventory"), conduitDrop.type)).toBe(
       3 * perTile
     );
   });
 
-  it("gives for every tile of the longer belts", () => {
+  it("gives for every tile of the longer pieces", () => {
     const world = new World();
     lay(world, [29.5, 40.5], "right");
     lay(world, [31.5, 40.5], "right", 3);
@@ -573,12 +597,12 @@ describe("gatherRunner.run, on a belt", () => {
 
     expect(isLaid(world, [29.5, 40.5])).toBe(false);
     expect(isLaid(world, [33.5, 40.5])).toBe(false);
-    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+    expect(countOf(world.entities.get(id, "inventory"), conduitDrop.type)).toBe(
       5 * perTile
     );
   });
 
-  it("leaves the belts past a gap", () => {
+  it("leaves those past a gap", () => {
     const world = new World();
     lay(world, [30.5, 40.5], "right");
     lay(world, [31.5, 40.5], "right");
@@ -588,12 +612,12 @@ describe("gatherRunner.run, on a belt", () => {
 
     expect(isLaid(world, [31.5, 40.5])).toBe(false);
     expect(isLaid(world, [33.5, 40.5])).toBe(true);
-    expect(countOf(world.entities.get(id, "inventory"), beltDrop.type)).toBe(
+    expect(countOf(world.entities.get(id, "inventory"), conduitDrop.type)).toBe(
       2 * perTile
     );
   });
 
-  it("leaves the belts which turn off its line", () => {
+  it("leaves those which turn off its line", () => {
     const world = new World();
     lay(world, [29.5, 40.5], "up");
     lay(world, [30.5, 40.5], "right");

@@ -24,7 +24,7 @@ export * from "./growing.ts";
 
 // Belt lengths count sub-tile steps. A belt is at least one step long, so it
 // is stored as its length minus one.
-export const encConveyorLength: BinaryEncodable<number> = encWithConfig(
+export const encConduitLength: BinaryEncodable<number> = encWithConfig(
   ({ world }) => {
     const maxLength = world.regionSideLength * world.subTileSideLength;
     return encTransform(
@@ -36,22 +36,27 @@ export const encConveyorLength: BinaryEncodable<number> = encWithConfig(
   }
 );
 
-export const encConveyor = encObjectOf({
+export const encConduit = encObjectOf({
   facing: encFacing,
-  length: encConveyorLength,
+  length: encConduitLength,
 });
-export type ConveyorData = EncodableType<typeof encConveyor>;
+export type ConduitData = EncodableType<typeof encConduit>;
 
 // One still growing has when it is grown. A wild one has none, being grown already.
 export const encPlant = encOptional(
   encObjectOf({ growthEndsAt: encNumber("f64") })
 );
 
+// The structures which are laid in runs.
+export const conduitTypes = tuple("conveyor", "pipe");
+export const encConduitType = encOneOf(conduitTypes);
+export type ConduitType = EncodableType<typeof encConduitType>;
+
 export const structureTypes = tuple(
   ...growingTypes,
   "bones",
   "dry_scrub",
-  "conveyor"
+  ...conduitTypes
 );
 export const encStructureType = encOneOf(structureTypes);
 export type StructureType = EncodableType<typeof encStructureType>;
@@ -68,7 +73,8 @@ export const structureRegistry = {
   sulfur_crystal: encPlant,
   bones: encPlant,
   dry_scrub: encPlant,
-  conveyor: encConveyor,
+  conveyor: encConduit,
+  pipe: encConduit,
 } as const satisfies Record<StructureType, BinaryEncodable>;
 
 type StructureRegistry = typeof structureRegistry;

@@ -1,7 +1,7 @@
 // Conveyor belts, drawn once going up. A straight belt and a corner (fed from
 // the left, so it turns anticlockwise) are rotated for the other facings, and
 // the corner is mirrored for the clockwise turn. Sprite names come from the
-// game (`conveyorSpriteName`), so the renderer finds what is drawn here.
+// game (`conduitSpriteName`), so the renderer finds what is drawn here.
 //
 // A belt is raised, so a side facing the viewer shows its front face. On a belt
 // going sideways that is the rollers under it seen side-on, between its top run
@@ -13,9 +13,9 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import {
-  conveyorBends,
-  conveyorSpriteName,
-  type ConveyorBend,
+  conduitBends,
+  conduitSpriteName,
+  type ConduitBend,
 } from "../../../client/src/render/sprites/structure-sprites.ts";
 import { FACINGS, type Facing } from "../../../shared/src/geometry/facing.ts";
 import {
@@ -289,7 +289,7 @@ const FACING_ROTATIONS: Record<Facing, Mapping> = {
   down: ROTATE.half,
   left: ROTATE.ccw,
 };
-const BEND_ORIENTATIONS: Record<ConveyorBend, Mapping> = {
+const BEND_ORIENTATIONS: Record<ConduitBend, Mapping> = {
   anticlockwise: pos => pos,
   clockwise: pos => mirrorX(pos),
 };
@@ -393,10 +393,14 @@ const sprite = (
 };
 
 export const conveyors = FACINGS.flatMap(facing => [
-  sprite(conveyorSpriteName(facing), STRAIGHT, FACING_ROTATIONS[facing]),
-  ...conveyorBends.map(bend =>
+  sprite(
+    conduitSpriteName("conveyor", facing),
+    STRAIGHT,
+    FACING_ROTATIONS[facing]
+  ),
+  ...conduitBends.map(bend =>
     sprite(
-      conveyorSpriteName(facing, bend),
+      conduitSpriteName("conveyor", facing, bend),
       TURNING,
       BEND_ORIENTATIONS[bend],
       FACING_ROTATIONS[facing]

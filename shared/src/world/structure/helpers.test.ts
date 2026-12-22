@@ -8,17 +8,18 @@ import { posToCornerPos, type Bounds } from "../../geometry/bounds/index.ts";
 import { FACINGS, facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import {
-  conveyorHead,
-  conveyorLegsBetween,
-  conveyorSpan,
-  splitConveyor,
+  conduitHead,
+  conduitLegsBetween,
+  conduitSpan,
+  splitConduit,
   structureBoundsOf,
 } from "./helpers.ts";
-import type { ConveyorData } from "./types.ts";
+import { conduitTypes, type ConduitData } from "./types.ts";
 
+const [conduit] = conduitTypes;
 const stepsOf = (tiles: number) =>
   tiles * defaultDataConfig.world.subTileSideLength;
-const belt = (facing: Facing, tiles: number): ConveyorData => ({
+const belt = (facing: Facing, tiles: number): ConduitData => ({
   facing,
   length: stepsOf(tiles),
 });
@@ -46,20 +47,22 @@ describe("structureBoundsOf", () => {
     }
   );
 
-  it.each(FACINGS)("is as long as a belt along it (%s)", facing => {
-    expect(structureBoundsOf("conveyor", belt(facing, tiles))).toEqual(
+  it.each(
+    conduitTypes.flatMap(type => FACINGS.map(facing => [type, facing] as const))
+  )("is as long as a %s along it (%s)", (type, facing) => {
+    expect(structureBoundsOf(type, belt(facing, tiles))).toEqual(
       worldPosOf(facing, tiles, 1)
     );
   });
 });
 
-describe("conveyorHead", () => {
+describe("conduitHead", () => {
   const tiles = 3;
   const position: Pos = [2, 5];
 
   it.each(FACINGS)("has the whole belt running from it, facing %s", facing => {
     const data = belt(facing, tiles);
-    const head = conveyorHead(position, data);
+    const head = conduitHead(position, data);
 
     for (let tile = 0; tile < tiles; tile++) {
       const point = pipe(
@@ -67,27 +70,27 @@ describe("conveyorHead", () => {
         vector.multiply(tile),
         vector.add(head)
       );
-      const bounds = structureBoundsOf("conveyor", data);
+      const bounds = structureBoundsOf(conduit, data);
       expect(covers({ position, bounds }, point)).toBe(true);
     }
   });
 });
 
-describe("conveyorSpan", () => {
+describe("conduitSpan", () => {
   const tiles = 4;
   const position: Pos = [2, 5];
 
   it.each(FACINGS)("is the whole belt from end to end (%s)", facing => {
     const data = belt(facing, tiles);
-    const span = conveyorSpan(conveyorHead(position, data), facing, 0, tiles);
+    const span = conduitSpan(conduitHead(position, data), facing, 0, tiles);
 
     expect(span.position).toEqual(position);
-    expect(span.bounds).toEqual(structureBoundsOf("conveyor", data));
+    expect(span.bounds).toEqual(structureBoundsOf(conduit, data));
   });
 
   it.each(FACINGS)("covers only the tiles it is given (%s)", facing => {
-    const head = conveyorHead(position, belt(facing, tiles));
-    const span = conveyorSpan(head, facing, 1, tiles - 1);
+    const head = conduitHead(position, belt(facing, tiles));
+    const span = conduitSpan(head, facing, 1, tiles - 1);
     const at = (tile: number) =>
       pipe(facingToVec[facing], vector.multiply(tile), vector.add(head));
 
@@ -98,15 +101,15 @@ describe("conveyorSpan", () => {
   });
 });
 
-describe("conveyorLegsBetween", () => {
+describe("conduitLegsBetween", () => {
   // A tile well inside a region, so no leg is cut.
   const start: Pos = [2.25, 3.75];
-  const tilesOf = (leg: { belts: { data: ConveyorData }[] }) =>
-    leg.belts.reduce((sum, { data }) => sum + data.length, 0) /
+  const tilesOf = (leg: { pieces: { data: ConduitData }[] }) =>
+    leg.pieces.reduce((sum, { data }) => sum + data.length, 0) /
     defaultDataConfig.world.subTileSideLength;
 
   const legsOf = (from: Facing, to: Facing, end: Pos) =>
-    conveyorLegsBetween(start, end, { from, to })?.map(leg => ({
+    conduitLegsBetween(start, end, { from, to })?.map(leg => ({
       facing: leg.facing,
       head: leg.head,
       tiles: tilesOf(leg),
@@ -186,17 +189,17 @@ describe("conveyorLegsBetween", () => {
 
   it("cuts a stretch where it crosses a region edge", () => {
     const edge = defaultDataConfig.world.regionSideLength;
-    const legs = conveyorLegsBetween([edge - 1.5, 3.5], [edge + 1.5, 3.5], {
+    const legs = conduitLegsBetween([edge - 1.5, 3.5], [edge + 1.5, 3.5], {
       from: "right",
       to: "right",
     });
 
-    expect(legs?.[0]?.belts).toHaveLength(2);
-    expect(tilesOf(legs?.[0] ?? { belts: [] })).toBe(4);
+    expect(legs?.[0]?.pieces).toHaveLength(2);
+    expect(tilesOf(legs?.[0] ?? { pieces: [] })).toBe(4);
   });
 });
 
-describe("splitConveyor", () => {
+describe("splitConduit", () => {
   const boundary = defaultDataConfig.world.regionSideLength;
   const across = defaultDataConfig.world.regionSideLength / 2;
   // The centre of a belt of `tiles` tiles, running along its axis from `start`.
@@ -208,14 +211,14 @@ describe("splitConveyor", () => {
     facing => {
       const centre = centreOf(facing, boundary - 3, 2);
 
-      expect(splitConveyor(centre, facing, 2)).toEqual([
+      expect(splitConduit(centre, facing, 2)).toEqual([
         { worldPos: centre, data: belt(facing, 2) },
       ]);
     }
   );
 
   it.each(FACINGS)("cuts a belt exactly at the boundary (%s)", facing => {
-    const pieces = splitConveyor(centreOf(facing, boundary - 4, 6), facing, 6);
+    const pieces = splitConduit(centreOf(facing, boundary - 4, 6), facing, 6);
 
     expect(pieces).toHaveLength(2);
     expect(pieces).toEqual(
@@ -229,7 +232,7 @@ describe("splitConveyor", () => {
   it.each(FACINGS)("keeps the whole length across the cuts (%s)", facing => {
     const tiles = 2.5 * boundary;
 
-    const pieces = splitConveyor(
+    const pieces = splitConduit(
       centreOf(facing, boundary - 4, tiles),
       facing,
       tiles

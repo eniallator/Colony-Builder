@@ -29,8 +29,12 @@ import {
 } from "./placeable.ts";
 import type { PlacedKind } from "./placed-kind.ts";
 import { worldPosToRegionIds } from "./space/region.ts";
-import type { ConveyorLeg } from "./structure/helpers.ts";
-import { structureTypes } from "./structure/types.ts";
+import type { ConduitLeg } from "./structure/helpers.ts";
+import {
+  conduitTypes,
+  encConduitType,
+  structureTypes,
+} from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
 import { World } from "./world.ts";
 
@@ -55,13 +59,14 @@ const otherGround =
   raise(new Error("Only one tile exists"));
 const [building] = buildingTypes;
 const otherStructure =
-  structureTypes.find(type => type !== "conveyor") ??
-  raise(new Error("Only belts are structures"));
+  structureTypes.find(type => !encConduitType.guard(type)) ??
+  raise(new Error("Only conduits are structures"));
 
 const robotKind: PlacedKind = { domain: "entity", type: "robot" };
 const pileKind: PlacedKind = { domain: "entity", type: "pile" };
 const buildingKind: PlacedKind = { domain: "entity", type: building };
-const beltKind: PlacedKind = { domain: "structure", type: "conveyor" };
+const [conduit] = conduitTypes;
+const conduitKind: PlacedKind = { domain: "structure", type: conduit };
 const inputKind: PlacedKind = { domain: "port", type: "input" };
 const outputKind: PlacedKind = { domain: "port", type: "output" };
 
@@ -79,9 +84,9 @@ const placing = (rules: PlacementRule[] = [], cost = 1): Placeable => ({
   rules,
 });
 
-// What `itemType` lays as a belt.
+// What `itemType` lays as a conduit.
 const laying = (rules: PlacementRule[] = [], cost = 1): Placeable => ({
-  kind: beltKind,
+  kind: conduitKind,
   cost,
   rules,
 });
@@ -143,7 +148,7 @@ describe("termsOf", () => {
     placingOnly(placing());
 
     expect(termsOf(pileKind)).toBeUndefined();
-    expect(termsOf(beltKind)).toBeUndefined();
+    expect(termsOf(conduitKind)).toBeUndefined();
   });
 });
 
@@ -215,7 +220,7 @@ describe("placementAt", () => {
     const world = worldOf();
     // Four tiles from the one two to the left of `spot`, running right.
     world.structures.addStructureAt([20, 6.5], {
-      type: "conveyor",
+      type: conduit,
       data: { facing: "right", length: stepsOf(4) },
     });
 
@@ -373,8 +378,10 @@ describe("placementAt for a run of belt", () => {
   it("takes what it needs for each tile of a line, both ends included", () => {
     placingOnly(laying([], cost));
 
-    expect(placementAt(worldOf(), beltKind, start, [23.5, 6.5])).toMatchObject({
-      kind: beltKind,
+    expect(
+      placementAt(worldOf(), conduitKind, start, [23.5, 6.5])
+    ).toMatchObject({
+      kind: conduitKind,
       needs: [{ type: itemType, count: cost * 4 }],
       legs: [{ facing: "right" }],
     });
@@ -383,7 +390,9 @@ describe("placementAt for a run of belt", () => {
   it("takes what it needs for each tile of a turn, the corner once", () => {
     placingOnly(laying([], cost));
 
-    expect(placementAt(worldOf(), beltKind, start, [22.5, 8.5])).toMatchObject({
+    expect(
+      placementAt(worldOf(), conduitKind, start, [22.5, 8.5])
+    ).toMatchObject({
       needs: [{ type: itemType, count: cost * 5 }],
       legs: [{ facing: "right" }, { facing: "down" }],
     });
@@ -392,7 +401,7 @@ describe("placementAt for a run of belt", () => {
   it("is one tile when it has no end", () => {
     placingOnly(laying([], cost));
 
-    expect(placementAt(worldOf(), beltKind, start)).toMatchObject({
+    expect(placementAt(worldOf(), conduitKind, start)).toMatchObject({
       needs: [{ type: itemType, count: cost }],
     });
   });
@@ -401,12 +410,12 @@ describe("placementAt for a run of belt", () => {
     placingOnly(laying());
     const world = worldOf();
     world.structures.addStructureAt([22.5, 6.5], {
-      type: "conveyor",
+      type: conduit,
       data: { facing: "down", length: stepsOf(1) },
     });
 
-    expect(placementAt(world, beltKind, start, [23.5, 6.5])).toBeNull();
-    expect(placementAt(world, beltKind, start, [21.5, 6.5])).not.toBeNull();
+    expect(placementAt(world, conduitKind, start, [23.5, 6.5])).toBeNull();
+    expect(placementAt(world, conduitKind, start, [21.5, 6.5])).not.toBeNull();
   });
 
   it("gives a placement over plants", () => {
@@ -414,7 +423,7 @@ describe("placementAt for a run of belt", () => {
     const world = worldOf();
     world.structures.addStructureAt([22.5, 6.5], { type: otherStructure });
 
-    expect(placementAt(world, beltKind, start, [23.5, 6.5])).not.toBeNull();
+    expect(placementAt(world, conduitKind, start, [23.5, 6.5])).not.toBeNull();
   });
 
   it("faces as it is asked to, where that is a route", () => {
@@ -422,7 +431,7 @@ describe("placementAt for a run of belt", () => {
     const facings = { from: "down", to: "right" } as const;
 
     expect(
-      placementAt(worldOf(), beltKind, start, [22.5, 8.5], facings)
+      placementAt(worldOf(), conduitKind, start, [22.5, 8.5], facings)
     ).toMatchObject({ facings, legs: [{ facing: "down" }, {}] });
   });
 
@@ -431,31 +440,17 @@ describe("placementAt for a run of belt", () => {
     const facings = { from: "left", to: "left" } as const;
 
     expect(
-      placementAt(worldOf(), beltKind, start, [22.5, 8.5], facings)
+      placementAt(worldOf(), conduitKind, start, [22.5, 8.5], facings)
     ).toBeNull();
   });
 
   it("gives nothing where a rule refuses one of its tiles", () => {
     placingOnly(laying([{ type: "deniedTiles", tiles: [ground] }]));
 
-    expect(placementAt(worldOf(ground), beltKind, start)).toBeNull();
-    expect(placementAt(worldOf(otherGround), beltKind, start)).not.toBeNull();
-  });
-
-  it("gives nothing for a structure which isn't a belt", () => {
-    placingOnly({
-      kind: { domain: "structure", type: otherStructure },
-      cost: 1,
-      rules: [],
-    });
-
+    expect(placementAt(worldOf(ground), conduitKind, start)).toBeNull();
     expect(
-      placementAt(
-        worldOf(),
-        { domain: "structure", type: otherStructure },
-        start
-      )
-    ).toBeNull();
+      placementAt(worldOf(otherGround), conduitKind, start)
+    ).not.toBeNull();
   });
 });
 
@@ -583,7 +578,7 @@ describe("placedAt", () => {
   });
 
   it("gives a structure a tile", () => {
-    expect(placedAt(beltKind, spot)).toEqual({
+    expect(placedAt(conduitKind, spot)).toEqual({
       position: centre,
       bounds: TILE_BOUNDS,
     });
@@ -643,28 +638,31 @@ describe("place", () => {
     expect(takeFromInventory).not.toHaveBeenCalled();
   });
 
-  it("takes what is needed, and lays every belt of a run", () => {
-    const world = new World();
-    const data = { facing: "right", length: stepsOf(2) } as const;
-    const leg: ConveyorLeg = {
-      facing: "right",
-      head: [20.5, 6.5],
-      belts: [{ worldPos: [21, 6.5], data }],
-    };
+  it.each(conduitTypes)(
+    "takes what is needed, and lays every piece of a run of %s",
+    type => {
+      const world = new World();
+      const data = { facing: "right", length: stepsOf(2) } as const;
+      const leg: ConduitLeg = {
+        facing: "right",
+        head: [20.5, 6.5],
+        pieces: [{ worldPos: [21, 6.5], data }],
+      };
+      const kind = { domain: "structure", type } as const;
+      const facings = { from: "right", to: "right" } as const;
 
-    const facings = { from: "right", to: "right" } as const;
+      place(world, { kind, legs: [leg], facings, needs }, inventory);
 
-    place(world, { kind: beltKind, legs: [leg], facings, needs }, inventory);
-
-    expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
-      inventory,
-      itemType,
-      3
-    );
-    expect(world.structures.structureAt([20.5, 6.5], "conveyor")?.data).toEqual(
-      data
-    );
-  });
+      expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
+        inventory,
+        itemType,
+        3
+      );
+      expect(world.structures.structureAt([20.5, 6.5], type)?.data).toEqual(
+        data
+      );
+    }
+  );
 
   it("clears the plants under a run, and no others", () => {
     const world = new World();
@@ -677,16 +675,16 @@ describe("place", () => {
     });
     world.indexEntities();
     const data = { facing: "right", length: stepsOf(2) } as const;
-    const leg: ConveyorLeg = {
+    const leg: ConduitLeg = {
       facing: "right",
       head: [20.5, 6.5],
-      belts: [{ worldPos: [21, 6.5], data }],
+      pieces: [{ worldPos: [21, 6.5], data }],
     };
     const facings = { from: "right", to: "right" } as const;
 
-    place(world, { kind: beltKind, legs: [leg], facings, needs }, inventory);
+    place(world, { kind: conduitKind, legs: [leg], facings, needs }, inventory);
 
-    expect(world.structures.structureAt([20.5, 6.5])?.type).toBe("conveyor");
+    expect(world.structures.structureAt([20.5, 6.5])?.type).toBe(conduit);
     expect(world.structures.structureAt([20.5, 9.5])?.type).toBe(
       otherStructure
     );
@@ -756,7 +754,7 @@ describe("placedName", () => {
   });
 
   it("names a structure from the structure names", () => {
-    expect(placedName(beltKind)).toBe(localisation.structures.conveyor);
+    expect(placedName(conduitKind)).toBe(localisation.structures[conduit]);
   });
 
   it("names a port from the item names", () => {

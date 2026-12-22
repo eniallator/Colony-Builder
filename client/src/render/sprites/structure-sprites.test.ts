@@ -1,35 +1,42 @@
-import { FACINGS, structureRegistry } from "@colony-builder/shared";
+import {
+  conduitTypes,
+  FACINGS,
+  structureRegistry,
+} from "@colony-builder/shared";
 import { typedKeys } from "niall-utils/data";
 import { describe, expect, it } from "vitest";
 
 import {
-  conveyorBends,
-  conveyorSpriteName,
-  conveyorSpriteNames,
+  conduitBends,
+  conduitSpriteName,
+  conduitSpriteNames,
   structureSprites,
 } from "./structure-sprites.ts";
 
-describe("conveyorSpriteName", () => {
-  it.each(FACINGS)("names a straight belt facing %s after it", facing => {
-    expect(conveyorSpriteName(facing)).toContain(facing);
-    expect(conveyorSpriteName(facing, null)).toBe(conveyorSpriteName(facing));
+describe.each(conduitTypes)("conduitSpriteName of a %s", type => {
+  it.each(FACINGS)("names a straight one facing %s after it", facing => {
+    expect(conduitSpriteName(type, facing)).toContain(facing);
+    expect(conduitSpriteName(type, facing)).toContain(type);
+    expect(conduitSpriteName(type, facing, null)).toBe(
+      conduitSpriteName(type, facing)
+    );
   });
 
-  it.each(FACINGS)("names the turns of a belt facing %s apart", facing => {
+  it.each(FACINGS)("names the turns of one facing %s apart", facing => {
     const names = [
-      conveyorSpriteName(facing),
-      ...conveyorBends.map(bend => conveyorSpriteName(facing, bend)),
+      conduitSpriteName(type, facing),
+      ...conduitBends.map(bend => conduitSpriteName(type, facing, bend)),
     ];
 
-    expect(new Set(names).size).toBe(1 + conveyorBends.length);
-    for (const bend of conveyorBends) {
-      expect(conveyorSpriteName(facing, bend)).toContain(bend);
+    expect(new Set(names).size).toBe(1 + conduitBends.length);
+    for (const bend of conduitBends) {
+      expect(conduitSpriteName(type, facing, bend)).toContain(bend);
     }
   });
 
   it("lists a different sprite for every facing and bend", () => {
-    expect(new Set(conveyorSpriteNames).size).toBe(
-      FACINGS.length * (1 + conveyorBends.length)
+    expect(new Set(conduitSpriteNames(type)).size).toBe(
+      FACINGS.length * (1 + conduitBends.length)
     );
   });
 });

@@ -265,6 +265,11 @@ export const defaultDataConfig: DataConfig = {
         cost: 1,
         rules: offLiquid,
       },
+      copper_pipe: {
+        kind: { domain: "structure", type: "pipe" },
+        cost: 1,
+        rules: offLiquid,
+      },
       input_port: {
         kind: { domain: "port", type: "input" },
         cost: 1,
@@ -296,6 +301,7 @@ export const defaultDataConfig: DataConfig = {
       bones: [dropRange("bone", 1, 3)],
       dry_scrub: [dropRange("fibre", 1, 2)],
       conveyor: [dropConstant("conveyor", 1)],
+      pipe: [dropConstant("copper_pipe", 1)],
     },
     entities: {
       robot: [dropConstant("robot", 1)],
@@ -360,6 +366,7 @@ export const defaultDataConfig: DataConfig = {
       bones: "Bones",
       dry_scrub: "Dry Scrub",
       conveyor: "Conveyor",
+      pipe: "Pipe",
     },
     entities: {
       player: "Player",

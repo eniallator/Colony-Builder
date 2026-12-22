@@ -14,14 +14,19 @@ import {
 import { subTilePosToId, unsafeSubTilePos } from "../space/sub-tile.ts";
 import { TileIndex } from "../space/tile-index.ts";
 import { StructureStore } from "./store.ts";
-import type { RegionStructures, StructureData } from "./types.ts";
+import {
+  conduitTypes,
+  type RegionStructures,
+  type StructureData,
+} from "./types.ts";
 
 const structure: StructureData = { type: "tree" };
 const otherStructure: StructureData = { type: "cactus" };
 
 const [facing] = FACINGS;
+const [conduit] = conduitTypes;
 const belt = (tiles: number): StructureData => ({
-  type: "conveyor",
+  type: conduit,
   data: { facing, length: tiles * defaultDataConfig.world.regionSideLength },
 });
 
@@ -265,7 +270,7 @@ describe("StructureStore", () => {
       const [regionId, subTileId] = worldPosToRegionIds(centre(1));
 
       expect(
-        storeWithBelt().structureAt(from(1, length - 0.5), "conveyor")
+        storeWithBelt().structureAt(from(1, length - 0.5), conduit)
       ).toEqual({
         ...belt(length),
         worldPos: centre(1),
@@ -297,7 +302,7 @@ describe("StructureStore", () => {
       const data = { facing, length: 3 };
       const middle = from(1, 1.5 * step);
       const store = new StructureStore(new TileIndex());
-      store.addStructureAt(middle, { type: "conveyor", data });
+      store.addStructureAt(middle, { type: conduit, data });
 
       expect(
         store.optGetStructure(...worldPosToRegionIds(middle))?.worldPos
@@ -309,7 +314,7 @@ describe("StructureStore", () => {
       store.addStructureAt([1, 1], structure);
 
       expect(store.structureAt([1, 1])?.type).toBe(structure.type);
-      expect(store.structureAt([1, 1], "conveyor")).toBeNull();
+      expect(store.structureAt([1, 1], conduit)).toBeNull();
     });
 
     it("finds nothing when there is no region", () => {

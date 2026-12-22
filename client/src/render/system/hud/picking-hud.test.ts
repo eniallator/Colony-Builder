@@ -1,12 +1,14 @@
 import {
   buildingTiers,
   buildingTypes,
+  conduitTypes,
   createPlayer,
   createRobot,
   defaultDataConfig,
   itemTypes,
   placedAt,
   regionPosToId,
+  setDataConfig,
   termsOf,
   tiles,
   tileToId,
@@ -34,7 +36,7 @@ import { getAtlas, type Atlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
 import { portSpriteNames } from "../../sprites/port-sprites.ts";
 import { refusedAtlas } from "../../sprites/refused-atlas.ts";
-import { conveyorSpriteNames } from "../../sprites/structure-sprites.ts";
+import { conduitSpriteNames } from "../../sprites/structure-sprites.ts";
 import {
   FADE_SEC,
   previewSpritesOf,
@@ -85,11 +87,12 @@ const pileItem =
 const pilePlaceable = placeables[pileItem] ?? raise(new Error("Not placeable"));
 const pileCost = pilePlaceable.cost;
 
-// The item which lays belts, and the kind of thing it lays.
-const beltItem =
-  itemTypes.find(tpe => placeables[tpe]?.kind.type === "conveyor") ??
-  raise(new Error("Nothing lays belts"));
-const belt: PlacedKind = { domain: "structure", type: "conveyor" };
+// A conduit, the item which lays it, and the kind of thing that is.
+const [conduit] = conduitTypes;
+const conduitItem =
+  itemTypes.find(tpe => placeables[tpe]?.kind.type === conduit) ??
+  raise(new Error(`Nothing lays a ${conduit}`));
+const conduitKind: PlacedKind = { domain: "structure", type: conduit };
 
 describe("previewSpritesOf", () => {
   it("shows an entity facing the viewer", () => {
@@ -100,9 +103,9 @@ describe("previewSpritesOf", () => {
   });
 
   it("shows a structure as itself", () => {
-    expect(previewSpritesOf({ domain: "structure", type: "tree" })).toEqual([
+    expect(previewSpritesOf({ domain: "structure", type: conduit })).toEqual([
       "shadow_small",
-      "tree",
+      conduit,
     ]);
   });
 
@@ -373,12 +376,17 @@ describe("renderPickingHud", () => {
   });
 
   it("keeps picking for a kind which nothing places, as it takes nothing", () => {
+    setDataConfig({
+      ...defaultDataConfig,
+      placing: { ...defaultDataConfig.placing, placeables: {} },
+    });
     const { args, picking, run } = setup({
       type: "place",
-      kind: { domain: "structure", type: "tree" },
+      kind: conduitKind,
     });
 
     run();
+    setDataConfig(defaultDataConfig);
 
     expect(args.picking.value).toEqual(picking);
     expect(alert.hidden).toBe(false);
@@ -689,7 +697,7 @@ describe("renderPickingHud", () => {
     });
   });
 
-  describe("placing a run of belt", () => {
+  describe("placing a run of a conduit", () => {
     const start: Pos = [1.5, 1.5];
     // Ground which can take it.
     const ground =
@@ -707,7 +715,7 @@ describe("renderPickingHud", () => {
       vi.mocked(getAtlas).mockReturnValue(
         atlasOf(
           Object.fromEntries(
-            conveyorSpriteNames.map(name => [
+            conduitSpriteNames(conduit).map(name => [
               name,
               spriteOf({ ground: TILE_SIZE }),
             ])
@@ -727,7 +735,7 @@ describe("renderPickingHud", () => {
         )
       );
       args.world.entities.add(playerId, "inventory", {
-        items: { [beltItem]: { count: held } },
+        items: { [conduitItem]: { count: held } },
       });
       args.pointerDetails.setValue({
         target: null,
@@ -736,13 +744,13 @@ describe("renderPickingHud", () => {
       });
       return picking;
     };
-    const started: PickedTask = { type: "place", kind: belt, start };
+    const started: PickedTask = { type: "place", kind: conduitKind, start };
     // Four tiles along the row of the start, both ends included.
     const along: Pos = [4.5, 1.5];
 
     it("only sets where it starts with the first click, sending nothing", () => {
       const { args, run, send } = laying(
-        { type: "place", kind: belt },
+        { type: "place", kind: conduitKind },
         5,
         start
       );
@@ -753,13 +761,17 @@ describe("renderPickingHud", () => {
       expect(send).not.toHaveBeenCalled();
       expect(args.picking.value).toMatchObject({
         type: "place",
-        kind: belt,
+        kind: conduitKind,
         start,
       });
     });
 
     it("previews the one tile a run would start on, before it is started", () => {
-      const { run, context } = laying({ type: "place", kind: belt }, 5, start);
+      const { run, context } = laying(
+        { type: "place", kind: conduitKind },
+        5,
+        start
+      );
 
       run();
 
@@ -792,7 +804,7 @@ describe("renderPickingHud", () => {
           tasks: [
             {
               type: "place",
-              kind: belt,
+              kind: conduitKind,
               target: start,
               end: along,
               facings: { from: "right", to: "right" },
@@ -813,7 +825,8 @@ describe("renderPickingHud", () => {
     };
 
     it("turns where the run starts with R, keeping it as it is set", () => {
-      const { args, run } = laying({ type: "place", kind: belt }, 5, start, {
+      const picking = { type: "place", kind: conduitKind } as const;
+      const { args, run } = laying(picking, 5, start, {
         keyboard: pressingR(),
       });
       click(args);
@@ -851,7 +864,7 @@ describe("renderPickingHud", () => {
     it("sends nothing for a run where something is in the way", () => {
       const { args, run, send } = laying(started, 4, along);
       args.world.structures.addStructureAt([3.5, 1.5], {
-        type: "conveyor",
+        type: conduit,
         data: {
           facing: "down",
           length: defaultDataConfig.world.subTileSideLength,

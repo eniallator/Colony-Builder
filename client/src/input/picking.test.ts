@@ -1,5 +1,6 @@
 import {
   buildingTypes,
+  conduitTypes,
   createPile,
   createRobot,
   createSite,
@@ -23,7 +24,7 @@ import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClickableTarget, PointerDetails } from "./clickable.ts";
-import { snappedRunEnd } from "./conveyor-snap.ts";
+import { snappedRunEnd } from "./conduit-snap.ts";
 import {
   describePicking,
   gatherableAt,
@@ -35,7 +36,7 @@ import {
 } from "./picking.ts";
 
 // What a run snaps to is not under test here, only that it is asked for.
-vi.mock("./conveyor-snap.ts", () => ({ snappedRunEnd: vi.fn() }));
+vi.mock("./conduit-snap.ts", () => ({ snappedRunEnd: vi.fn() }));
 
 const { placeables } = defaultDataConfig.placing;
 const { localisation } = defaultDataConfig;
@@ -49,8 +50,9 @@ const anywhere =
 const pile =
   Object.values(placeables).find(found => found.kind.type === "pile")?.kind ??
   raise(new Error("Nothing places a pile"));
-// A run of belt, which is laid between two spots.
-const belt: PlacedKind = { domain: "structure", type: "conveyor" };
+// A conduit, which is laid in a run between two spots.
+const [conduit] = conduitTypes;
+const conduitKind: PlacedKind = { domain: "structure", type: conduit };
 // Where each end of a run snaps to, when a test wants it to.
 const snappedStart: Pos = [2.5, 6.5];
 const snappedEnd: Pos = [6.5, 6.5];
@@ -95,7 +97,7 @@ const picked = (
 beforeEach(() => {
   vi.mocked(snappedRunEnd)
     .mockReset()
-    .mockImplementation((_world, _point, end) =>
+    .mockImplementation((_world, _type, _point, end) =>
       end === "start" ? snappedStart : snappedEnd
     );
 });
@@ -179,11 +181,11 @@ describe("gatherableAt", () => {
     expect(gatherableAt(at(target), new World())).toBeNull();
   });
 
-  describe("a belt under the pointer", () => {
-    // A belt of one tile, with the tile it is on.
-    const withBelt = (world = new World()) => {
+  describe.each(conduitTypes)("a %s under the pointer", type => {
+    // One of a single tile, with the tile it is on.
+    const withConduit = (world = new World()) => {
       world.structures.addStructureAt(worldPos, {
-        type: "conveyor",
+        type,
         data: {
           facing: "right",
           length: defaultDataConfig.world.subTileSideLength,
@@ -195,8 +197,8 @@ describe("gatherableAt", () => {
     it("is gathered, though it isn't the target", () => {
       const [regionId, subTileId] = worldPosToRegionIds(worldPos);
 
-      expect(gatherableAt(at(), withBelt())).toEqual({
-        title: localisation.structures.conveyor,
+      expect(gatherableAt(at(), withConduit())).toEqual({
+        title: localisation.structures[type],
         task: {
           type: "gather",
           target: { domain: "structure", regionId, subTileId },
@@ -206,18 +208,18 @@ describe("gatherableAt", () => {
 
     it("is gathered in place of the tile under it", () => {
       expect(
-        gatherableAt(at(), withBelt(worldOf(deposit)))?.task
+        gatherableAt(at(), withConduit(worldOf(deposit)))?.task
       ).toMatchObject({ target: { domain: "structure" } });
     });
 
     it("is not gathered where it drops nothing", () => {
       withoutStructureDrops();
 
-      expect(gatherableAt(at(), withBelt())).toBeNull();
+      expect(gatherableAt(at(), withConduit())).toBeNull();
     });
 
     it("is not gathered from beside it", () => {
-      expect(gatherableAt(at(null, [9.5, 6.5]), withBelt())).toBeNull();
+      expect(gatherableAt(at(null, [9.5, 6.5]), withConduit())).toBeNull();
     });
   });
 
@@ -327,27 +329,27 @@ describe("pickedTask", () => {
     });
   });
 
-  describe("placing a run of belt", () => {
+  describe("placing a run of a conduit", () => {
     const ground =
       tiles.find(tile => tile !== "water") ??
       raise(new Error("Every tile is water"));
 
     it("only sets where it starts, with the first pick", () => {
       expect(
-        picked({ type: "place", kind: belt }, at(), worldOf(ground))
+        picked({ type: "place", kind: conduitKind }, at(), worldOf(ground))
       ).toBeNull();
     });
 
     it("runs from where it started to where the end snaps to", () => {
       expect(
         picked(
-          { type: "place", kind: belt, start: snappedStart },
+          { type: "place", kind: conduitKind, start: snappedStart },
           at(),
           worldOf(ground)
         )
       ).toEqual({
         type: "place",
-        kind: belt,
+        kind: conduitKind,
         target: snappedStart,
         end: snappedEnd,
         facings: { from: "right", to: "right" },
@@ -357,7 +359,7 @@ describe("pickedTask", () => {
     it("places nothing where a tile of it is not allowed", () => {
       expect(
         picked(
-          { type: "place", kind: belt, start: snappedStart },
+          { type: "place", kind: conduitKind, start: snappedStart },
           at(),
           worldOf("water")
         )
@@ -444,13 +446,14 @@ describe("placingSpot", () => {
   it("starts a run where the pointer snaps to as a start", () => {
     expect(
       placingSpot(
-        { type: "place", kind: belt, entityId: self },
+        { type: "place", kind: conduitKind, entityId: self },
         worldPos,
         world
       )
     ).toEqual({ target: snappedStart, end: undefined });
     expect(snappedRunEnd).toHaveBeenCalledExactlyOnceWith(
       world,
+      conduit,
       worldPos,
       "start"
     );
@@ -461,13 +464,14 @@ describe("placingSpot", () => {
 
     expect(
       placingSpot(
-        { type: "place", kind: belt, start, entityId: self },
+        { type: "place", kind: conduitKind, start, entityId: self },
         worldPos,
         world
       )
     ).toEqual({ target: start, end: snappedEnd });
     expect(snappedRunEnd).toHaveBeenCalledExactlyOnceWith(
       world,
+      conduit,
       worldPos,
       "end"
     );
@@ -478,7 +482,7 @@ describe("placingSpot", () => {
 const running = (chosen?: Partial<RunFacings>) =>
   ({
     type: "place",
-    kind: belt,
+    kind: conduitKind,
     entityId: self,
     ...(chosen != null && { chosen }),
   }) as const;
@@ -539,11 +543,24 @@ describe("turnedChoice", () => {
     ).toEqual({ from: "right", to: "up" });
   });
 
+  it("turns nothing for what has no run", () => {
+    const chosen = {};
+    const spot = { target: snappedStart, end: undefined };
+
+    expect(
+      turnedChoice(
+        { type: "place", kind: anywhere, entityId: self, chosen },
+        spot,
+        new World()
+      )
+    ).toBe(chosen);
+  });
+
   it("chooses nothing new where there is no route", () => {
     const spot = { target: snappedStart, end: [0.5, 6.5] as const };
     const world = new World();
     world.structures.addStructureAt([1.5, 6.5], {
-      type: "conveyor",
+      type: conduit,
       data: {
         facing: "right",
         length: defaultDataConfig.world.subTileSideLength,
@@ -562,12 +579,12 @@ describe("describePicking", () => {
     [{ type: "place", kind: anywhere }, `Placing ${placedName(anywhere)}`],
     [{ type: "place", kind: pile }, `Placing ${localisation.entities.pile}`],
     [
-      { type: "place", kind: belt },
-      `Placing ${localisation.structures.conveyor}: click where it starts, R to turn`,
+      { type: "place", kind: conduitKind },
+      `Placing ${localisation.structures[conduit]}: click where it starts, R to turn`,
     ],
     [
-      { type: "place", kind: belt, start: snappedStart },
-      `Placing ${localisation.structures.conveyor}: click where it ends, R to turn`,
+      { type: "place", kind: conduitKind, start: snappedStart },
+      `Placing ${localisation.structures[conduit]}: click where it ends, R to turn`,
     ],
     [{ type: "workProcess" }, "Picking what to work"],
   ] as const)("says what is being picked for %o", (task, text) => {

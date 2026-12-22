@@ -8,7 +8,7 @@ import type { EntityId } from "../../world/entity/id.ts";
 import type { StructureRef } from "../../world/game-ref.ts";
 import type { RegionId } from "../../world/space/region.ts";
 import type { SubTileId } from "../../world/space/sub-tile.ts";
-import { conveyorHead } from "../../world/structure/helpers.ts";
+import { conduitHead } from "../../world/structure/helpers.ts";
 import type { System } from "../types.ts";
 
 const TURN_RADIUS = 0.5;
@@ -59,7 +59,7 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
       structure?.type === "conveyor"
         ? {
             facing: structure.data.facing,
-            head: conveyorHead(structure.worldPos, structure.data),
+            head: conduitHead(structure.worldPos, structure.data),
             corner: posToCornerPos(structure.worldPos, structure.bounds),
             size: structure.bounds,
           }

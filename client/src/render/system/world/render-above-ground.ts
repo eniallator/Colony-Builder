@@ -1,13 +1,16 @@
 import {
   buildingTiers,
   encBuildingType,
+  encConduitType,
   encGrowingType,
   getDataConfig,
   getRecipe,
   isActiveProcess,
   portsOfEntity,
   progressOf,
+  type ConduitType,
   type Pos,
+  type Structure,
 } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
@@ -24,17 +27,17 @@ import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { portSpriteOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
-import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
+import { conduitSpriteName } from "../../sprites/structure-sprites.ts";
 import { currentTask, taskAnimation } from "../../sprites/task-animation.ts";
 import {
-  paintConveyor,
+  paintConduit,
   paintFilling,
   paintSprite,
   paintWithShadow,
   sqrDistToSpriteMiddle,
   type Painter,
 } from "../painter.ts";
-import { conveyorBend } from "./conveyor-bend.ts";
+import { conduitBend } from "./conduit-bend.ts";
 
 // Something above the ground, to be painted in depth order.
 interface AboveGround {
@@ -134,13 +137,15 @@ export const renderAboveGround: ClientSystem = ({
     // A region of margin each side, since structures stick out of their tile.
     viewSide + 2 * regionSideLength
   )) {
-    if (structure.type === "conveyor") {
-      const bend = conveyorBend(world.structures, structure);
+    if (encConduitType.guard(structure.type)) {
+      const conduit = structure as Extract<Structure, { type: ConduitType }>;
+      const bend = conduitBend(world.structures, conduit);
       aboveGround.push({
-        // The belt's top edge, so everything standing on it is drawn after it.
+        // The conduit's top edge, so everything standing on it is drawn after
+        // it.
         depth: structure.worldPos[1] - structure.bounds[1] / 2,
         paint: () => {
-          paintConveyor(painter, structure, bend, origin, pxPerTile);
+          paintConduit(painter, conduit, bend, origin, pxPerTile);
         },
       });
       continue;
@@ -148,7 +153,9 @@ export const renderAboveGround: ClientSystem = ({
 
     const { regionId, subTileId, type, worldPos: pos } = structure;
     // One still growing is drawn small, growing from its foot until it is grown.
-    const growthEndsAt = structure.data?.growthEndsAt;
+    const { data } = structure;
+    const growthEndsAt =
+      data != null && "growthEndsAt" in data ? data.growthEndsAt : undefined;
     let size = pxPerTile;
     if (growthEndsAt != null && encGrowingType.guard(type)) {
       const { duration, sproutSize, grownSize } =
@@ -291,7 +298,9 @@ export const renderAboveGround: ClientSystem = ({
           const belt = world.structures.structureAt(pos, "conveyor");
           const raise =
             belt != null
-              ? atlas.sprites.get(conveyorSpriteName(belt.data.facing))?.raise
+              ? atlas.sprites.get(
+                  conduitSpriteName("conveyor", belt.data.facing)
+                )?.raise
               : undefined;
           const raised = vector.sub(pos, [0, (raise ?? 0) / atlas.tileSize]);
           considerTarget(

@@ -1,6 +1,7 @@
 import {
   allEntityTypes,
   dropInventory,
+  encConduitType,
   facingToVec,
   getDataConfig,
   getRecipe,
@@ -15,6 +16,7 @@ import {
   World,
   type ActiveProcess,
   type Components,
+  type ConduitType,
   type EntityId,
   type EntityType,
   type Inventory,
@@ -598,8 +600,9 @@ describe("portSystem", () => {
     const { world, id } = building();
     const type =
       structureTypes.find(
-        (tpe): tpe is Exclude<StructureType, "conveyor"> => tpe !== "conveyor"
-      ) ?? raise(new Error("Only conveyors are structures"));
+        (tpe): tpe is Exclude<StructureType, ConduitType> =>
+          !encConduitType.guard(tpe)
+      ) ?? raise(new Error("Only conduits are structures"));
     world.structures.addStructureAt(portIn, { type });
 
     run(world, portSystem);

@@ -1,3 +1,4 @@
+import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,8 +14,9 @@ import {
   nextFacing,
   routesFrom,
   runRoutes,
-} from "./conveyor-route.ts";
+} from "./conduit-route.ts";
 import type { RunFacings } from "./structure/helpers.ts";
+import { conduitTypes, type ConduitType } from "./structure/types.ts";
 import { World } from "./world.ts";
 
 vi.mock(import("../process/ports.ts"), async importOriginal => ({
@@ -22,20 +24,27 @@ vi.mock(import("../process/ports.ts"), async importOriginal => ({
   portsOfEntity: vi.fn(),
 }));
 
+// For what is the same of every conduit.
+const [conduit] = conduitTypes;
 const start: Pos = [8.5, 8.5];
 const end: Pos = [12.5, 6.5];
 const beside = (point: Pos, facing: Facing, tiles = 1): Pos =>
   vector.add(point, vector.multiply(facingToVec[facing], tiles));
 
-// A one tile belt at `point`.
-const addBelt = (world: World, point: Pos, facing: Facing) => {
+// A one tile conduit at `point`.
+const addConduit = (
+  world: World,
+  point: Pos,
+  facing: Facing,
+  type: ConduitType = conduit
+) => {
   world.structures.addStructureAt(point, {
-    type: "conveyor",
+    type,
     data: { facing, length: defaultDataConfig.world.subTileSideLength },
   });
 };
 
-// A building with a single port, which belts meet at `point`.
+// A building with a single port, which conduits meet at `point`.
 const addPort = (world: World, point: Pos, kind: PortKind, side: Facing) => {
   const inside = vector.sub(point, facingToVec[side]);
   const port: Port = { kind, side, inside };
@@ -56,89 +65,129 @@ beforeEach(() => {
 });
 
 describe("endsOn", () => {
-  it.each(FACINGS)("is true of a belt which ends on the tile (%s)", facing => {
+  it.each(FACINGS)("is true of one which ends on the tile (%s)", facing => {
     const world = new World();
-    addBelt(world, start, facing);
+    addConduit(world, start, facing);
 
-    expect(endsOn(world.structures, start, facing)).toBe(true);
+    expect(endsOn(world.structures, start, facing, conduit)).toBe(true);
   });
 
-  it("is false of a belt facing another way, or none", () => {
+  it("is false of one facing another way, or none", () => {
     const world = new World();
-    addBelt(world, start, "right");
+    addConduit(world, start, "right");
 
-    expect(endsOn(world.structures, start, "up")).toBe(false);
-    expect(endsOn(world.structures, end, "right")).toBe(false);
+    expect(endsOn(world.structures, start, "up", conduit)).toBe(false);
+    expect(endsOn(world.structures, end, "right", conduit)).toBe(false);
+  });
+
+  it("is false of a conduit of another type", () => {
+    const other =
+      conduitTypes.find(type => type !== conduit) ??
+      raise(new Error("Only one type of conduit exists"));
+    const world = new World();
+    addConduit(world, start, "right");
+
+    expect(endsOn(world.structures, start, "right", other)).toBe(false);
   });
 });
 
 describe("runRoutes", () => {
   it("goes across, then up or down, between ends which join nothing", () => {
-    expect(runRoutes(new World(), start, end)[0]).toEqual({
+    expect(runRoutes(new World(), conduit, start, end)[0]).toEqual({
       from: "right",
       to: "up",
     });
   });
 
   it("goes straight along a line", () => {
-    expect(runRoutes(new World(), start, [8.5, 12.5])[0]).toEqual({
+    expect(runRoutes(new World(), conduit, start, [8.5, 12.5])[0]).toEqual({
       from: "down",
       to: "down",
     });
   });
 
   it("faces one way for a single tile", () => {
-    expect(runRoutes(new World(), start, start)).toEqual(
+    expect(runRoutes(new World(), conduit, start, start)).toEqual(
       FACINGS.map(facing => ({ from: facing, to: facing }))
     );
   });
 
-  it.each(["belt", "port"])(
+  it.each(conduitTypes)(
     "carries on from a %s feeding it, and never back into it",
-    source => {
+    type => {
       const world = new World();
-      if (source === "belt") addBelt(world, beside(start, "up"), "down");
-      else addPort(world, start, "output", "down");
+      addConduit(world, beside(start, "up"), "down", type);
 
-      const routes = runRoutes(world, start, [12.5, 12.5]);
+      const routes = runRoutes(world, type, start, [12.5, 12.5]);
 
       expect(routes[0]?.from).toBe("down");
       expect(fromsOf(routes)).not.toContain("up");
     }
   );
 
-  it.each(["belt", "port"])("only ends into a %s it runs on to", target => {
+  it("carries on from a port feeding it", () => {
     const world = new World();
-    if (target === "belt") addBelt(world, beside(end, "right"), "right");
-    else addPort(world, end, "input", "left");
+    addPort(world, start, "output", "down");
 
-    expect(tosOf(runRoutes(world, start, end))).toEqual(["right"]);
+    const routes = runRoutes(world, conduit, start, [12.5, 12.5]);
+
+    expect(routes[0]?.from).toBe("down");
+    expect(fromsOf(routes)).not.toContain("up");
   });
 
-  it("ends any way beside a belt it doesn't run on to", () => {
+  it.each(conduitTypes)("only ends into a %s it runs on to", type => {
     const world = new World();
-    addBelt(world, beside(end, "right"), "up");
+    addConduit(world, beside(end, "right"), "right", type);
 
-    expect(tosOf(runRoutes(world, start, end)).length).toBeGreaterThan(1);
+    expect(tosOf(runRoutes(world, type, start, end))).toEqual(["right"]);
+  });
+
+  it("only ends into a port it runs on to", () => {
+    const world = new World();
+    addPort(world, end, "input", "left");
+
+    expect(tosOf(runRoutes(world, conduit, start, end))).toEqual(["right"]);
+  });
+
+  it("ends any way beside a conduit it doesn't run on to", () => {
+    const world = new World();
+    addConduit(world, beside(end, "right"), "up");
+
+    expect(tosOf(runRoutes(world, conduit, start, end)).length).toBeGreaterThan(
+      1
+    );
   });
 
   it("leaves out ports of the other kind, or met elsewhere", () => {
     const wrongKind = new World();
     addPort(wrongKind, end, "output", "left");
-    const routes = runRoutes(wrongKind, start, end);
+    const routes = runRoutes(wrongKind, conduit, start, end);
     const elsewhere = new World();
     addPort(elsewhere, beside(end, "up"), "input", "left");
 
-    expect(routes).toEqual(runRoutes(elsewhere, start, end));
+    expect(routes).toEqual(runRoutes(elsewhere, conduit, start, end));
     expect(tosOf(routes).length).toBeGreaterThan(1);
+  });
+
+  it("joins no conduit of another type", () => {
+    const other =
+      conduitTypes.find(type => type !== conduit) ??
+      raise(new Error("Only one type of conduit exists"));
+    const world = new World();
+    addConduit(world, beside(start, "up"), "down", other);
+    addConduit(world, beside(end, "right"), "right", other);
+
+    expect(runRoutes(world, conduit, start, end)).toEqual(
+      runRoutes(new World(), conduit, start, end)
+    );
   });
 
   it("has none where an end faces the wrong way", () => {
     const world = new World();
-    addBelt(world, beside(start, "left"), "right");
-    addBelt(world, beside(end, "down"), "down");
+    addConduit(world, beside(start, "left"), "right");
+    addConduit(world, beside(end, "down"), "down");
 
-    expect(runRoutes(world, start, end)).not.toContainEqual({
+    expect(runRoutes(world, conduit, start, end)).not.toContainEqual({
       from: "right",
       to: "down",
     });

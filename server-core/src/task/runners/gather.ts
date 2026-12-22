@@ -1,11 +1,13 @@
 import {
   addItemToInventory,
-  conveyorLengthToTiles,
+  conduitLengthToTiles,
   dropInventory,
+  encConduitType,
   facingToVec,
   getDataConfig,
   getRecipe,
   moveItems,
+  type ConduitType,
   type EntityId,
   type EntityRef,
   type GameRef,
@@ -28,28 +30,29 @@ import {
 } from "../helpers.ts";
 import type { TaskRunner, TaskRunnerCtx } from "../types.ts";
 
-type Belt = Extract<Structure, { type: "conveyor" }> & StructureRef;
+type Conduit = Extract<Structure, { type: ConduitType }> & StructureRef;
 
-// The belts joined end to end with `belt`, in the line it runs in, itself included.
-const beltRun = (world: World, belt: Belt): Belt[] => {
-  const axis = facingToVec[belt.data.facing][0] !== 0 ? 0 : 1;
+// The conduits of its type joined end to end with `conduit`, in the line it
+// runs in, itself included.
+const conduitRun = (world: World, conduit: Conduit): Conduit[] => {
+  const axis = facingToVec[conduit.data.facing][0] !== 0 ? 0 : 1;
 
-  // The belt which carries on from `from`, going the way `direction` says.
-  const nextAfter = (from: Belt, direction: 1 | -1): Belt | null => {
-    const reach = conveyorLengthToTiles(from.data.length) / 2 + 0.5;
+  // The one which carries on from `from`, going the way `direction` says.
+  const nextAfter = (from: Conduit, direction: 1 | -1): Conduit | null => {
+    const reach = conduitLengthToTiles(from.data.length) / 2 + 0.5;
     const next = world.structures.structureAt(
       vector.with(from.worldPos, axis, from.worldPos[axis] + direction * reach),
-      "conveyor"
+      conduit.type
     );
     return next != null && facingToVec[next.data.facing][axis] !== 0
       ? next
       : null;
   };
 
-  const goingTo = (direction: 1 | -1): Belt[] => {
-    const found: Belt[] = [];
+  const goingTo = (direction: 1 | -1): Conduit[] => {
+    const found: Conduit[] = [];
     for (
-      let next = nextAfter(belt, direction);
+      let next = nextAfter(conduit, direction);
       next != null;
       next = nextAfter(next, direction)
     ) {
@@ -58,7 +61,7 @@ const beltRun = (world: World, belt: Belt): Belt[] => {
     return found;
   };
 
-  return [belt, ...goingTo(-1), ...goingTo(1)];
+  return [conduit, ...goingTo(-1), ...goingTo(1)];
 };
 
 // A target which is there to be gathered.
@@ -118,29 +121,32 @@ const structureGatherer: Gatherer<StructureRef> = {
       target.regionId,
       target.subTileId
     );
+    if (structure == null) return null;
+
     // What is still growing gives nothing yet.
+    const { data } = structure;
     if (
-      structure == null ||
-      (structure.type !== "conveyor" &&
-        (structure.data?.growthEndsAt ?? 0) > time.now)
+      data != null &&
+      "growthEndsAt" in data &&
+      data.growthEndsAt > time.now
     ) {
       return null;
     }
 
+    const conduit = encConduitType.guard(structure.type)
+      ? ({ ...structure, ...target } as Conduit)
+      : undefined;
     const position = structure.worldPos;
     return {
       position,
-      // A belt comes apart at once.
-      duration: structure.type === "conveyor" ? 0 : undefined,
+      // A conduit comes apart at once.
+      duration: conduit != null ? 0 : undefined,
       take: () => {
-        // A belt takes the ones joined to it, and gives for every tile.
-        const belts =
-          structure.type === "conveyor"
-            ? beltRun(world, { ...structure, ...target })
-            : undefined;
+        // A conduit takes the ones joined to it, and gives for every tile.
+        const run = conduit != null ? conduitRun(world, conduit) : undefined;
         const tiles =
-          belts?.reduce(
-            (total, { data }) => total + conveyorLengthToTiles(data.length),
+          run?.reduce(
+            (total, { data }) => total + conduitLengthToTiles(data.length),
             0
           ) ?? 1;
 
@@ -153,7 +159,7 @@ const structureGatherer: Gatherer<StructureRef> = {
             }
           });
         }
-        for (const part of belts ?? [target]) {
+        for (const part of run ?? [target]) {
           world.structures.deleteStructure(part.regionId, part.subTileId);
         }
       },

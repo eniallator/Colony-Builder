@@ -5,24 +5,30 @@ import { getDataConfig } from "../../config/index.ts";
 import { unsafeBounds, type Bounds } from "../../geometry/bounds/index.ts";
 import { facingOf, facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
-import type { ConveyorData, StructureOf, StructureType } from "./types.ts";
+import type { ConduitData, StructureOf, StructureType } from "./types.ts";
 
-export const conveyorLengthToTiles = (length: number): number =>
+export const conduitLengthToTiles = (length: number): number =>
   length / getDataConfig().world.subTileSideLength;
 
-// The centre of a belt's first tile.
-export const conveyorHead = (
+// The centre of a conduit's first tile.
+export const conduitHead = (
   position: Pos,
-  { facing, length }: ConveyorData
+  { facing, length }: ConduitData
 ): Pos =>
   pipe(
     facingToVec[facing],
-    vector.multiply((1 - conveyorLengthToTiles(length)) / 2),
+    vector.multiply((1 - conduitLengthToTiles(length)) / 2),
     vector.add(position)
   );
 
-// The part of a belt between two distances, in tiles, along it from `head`.
-export const conveyorSpan = (
+const conduitBoundsOf = ({ facing, length }: ConduitData): Bounds => {
+  const tiles = conduitLengthToTiles(length);
+  const [directionX] = facingToVec[facing];
+  return unsafeBounds(directionX !== 0 ? [tiles, 1] : [1, tiles]);
+};
+
+// The part of a conduit between two distances, in tiles, along it from `head`.
+export const conduitSpan = (
   head: Pos,
   facing: Facing,
   from: number,
@@ -33,7 +39,7 @@ export const conveyorSpan = (
     vector.multiply((from + to - 1) / 2),
     vector.add(head)
   ),
-  bounds: structureBoundsOf("conveyor", {
+  bounds: conduitBoundsOf({
     facing,
     length: (to - from) * getDataConfig().world.subTileSideLength,
   }),
@@ -52,11 +58,8 @@ const boundsByType: {
   sulfur_crystal: () => getDataConfig().structures.bounds.sulfur_crystal,
   bones: () => getDataConfig().structures.bounds.bones,
   dry_scrub: () => getDataConfig().structures.bounds.dry_scrub,
-  conveyor: ({ facing, length }) => {
-    const tiles = conveyorLengthToTiles(length);
-    const [directionX] = facingToVec[facing];
-    return unsafeBounds(directionX !== 0 ? [tiles, 1] : [1, tiles]);
-  },
+  conveyor: conduitBoundsOf,
+  pipe: conduitBoundsOf,
 };
 
 export const structureBoundsOf = <T extends StructureType>(
@@ -64,16 +67,16 @@ export const structureBoundsOf = <T extends StructureType>(
   data: StructureOf<T>["data"]
 ): Bounds => boundsByType[type](data);
 
-export const splitConveyor = (
+export const splitConduit = (
   pos: Pos,
   facing: Facing,
   tiles: number
-): { worldPos: Pos; data: ConveyorData }[] => {
+): { worldPos: Pos; data: ConduitData }[] => {
   const { regionSideLength, subTileSideLength } = getDataConfig().world;
-  // The axis the belt runs along.
+  // The axis the conduit runs along.
   const axis = facingToVec[facing][0] !== 0 ? 0 : 1;
 
-  // Pieces as `[start, length]` along the belt's axis, in tiles.
+  // Pieces as `[start, length]` along the conduit's axis, in tiles.
   const cut = (
     start: number,
     remaining: number
@@ -91,19 +94,19 @@ export const splitConveyor = (
   }));
 };
 
-// The belts of one straight stretch of a run.
-export interface ConveyorLeg {
+// One straight stretch of a run.
+export interface ConduitLeg {
   facing: Facing;
   // The centre of its first tile.
   head: Pos;
   // What it is made of, as the region edges cut it.
-  belts: { worldPos: Pos; data: ConveyorData }[];
+  pieces: { worldPos: Pos; data: ConduitData }[];
 }
 
-const legOf = (head: Pos, facing: Facing, tiles: number): ConveyorLeg => ({
+const legOf = (head: Pos, facing: Facing, tiles: number): ConduitLeg => ({
   facing,
   head,
-  belts: splitConveyor(
+  pieces: splitConduit(
     pipe(
       facingToVec[facing],
       vector.multiply((tiles - 1) / 2),
@@ -121,16 +124,16 @@ export interface RunFacings {
 }
 
 /**
- * The stretches of belt which run from the tile at `start`, facing `from`, to
+ * The straight stretches which run from the tile at `start`, facing `from`, to
  * the tile at `end`, facing `to`, or nothing if there is no such run. Facings at
  * a right angle turn one corner; matching ones which are out of line cross over
  * halfway. A single tile faces `from`.
  */
-export const conveyorLegsBetween = (
+export const conduitLegsBetween = (
   start: Pos,
   end: Pos,
   { from, to }: RunFacings
-): ConveyorLeg[] | null => {
+): ConduitLeg[] | null => {
   const centreOf = (point: Pos): Pos =>
     pipe(point, vector.floor, vector.add(0.5));
   const head = centreOf(start);

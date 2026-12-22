@@ -4,27 +4,27 @@ import { defaultDataConfig } from "../../config/index.ts";
 import { FACINGS } from "../../geometry/facing.ts";
 import { subTilePosToId, unsafeSubTilePos } from "../space/sub-tile.ts";
 import {
-  encConveyorLength,
+  encConduitLength,
   encRegionStructures,
   type RegionStructures,
 } from "./types.ts";
 
-describe("encConveyorLength", () => {
+describe("encConduitLength", () => {
   const longest = defaultDataConfig.world.regionSideLength ** 2;
 
   it("accepts whole numbers of steps up to a region's side in tiles", () => {
-    expect(encConveyorLength.guard(1)).toBe(true);
-    expect(encConveyorLength.guard(longest)).toBe(true);
+    expect(encConduitLength.guard(1)).toBe(true);
+    expect(encConduitLength.guard(longest)).toBe(true);
   });
 
   it("rejects zero, fractions, and anything past a region", () => {
-    expect(encConveyorLength.guard(0)).toBe(false);
-    expect(encConveyorLength.guard(1.5)).toBe(false);
-    expect(encConveyorLength.guard(longest + 1)).toBe(false);
+    expect(encConduitLength.guard(0)).toBe(false);
+    expect(encConduitLength.guard(1.5)).toBe(false);
+    expect(encConduitLength.guard(longest + 1)).toBe(false);
   });
 
   it("round-trips", () => {
-    expect(encConveyorLength.decode(encConveyorLength.encode(longest))).toBe(
+    expect(encConduitLength.decode(encConduitLength.encode(longest))).toBe(
       longest
     );
   });

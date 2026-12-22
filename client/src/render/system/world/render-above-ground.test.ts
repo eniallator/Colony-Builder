@@ -1,5 +1,6 @@
 import {
   buildingTiers,
+  conduitTypes,
   createItem,
   createPile,
   createPlayer,
@@ -32,7 +33,7 @@ import { getAtlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
 import { portSpriteName, portSpriteNames } from "../../sprites/port-sprites.ts";
 import { variantIndex } from "../../sprites/sprite.ts";
-import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
+import { conduitSpriteName } from "../../sprites/structure-sprites.ts";
 import { renderAboveGround } from "./render-above-ground.ts";
 import {
   atlasOf,
@@ -86,7 +87,9 @@ const spriteNames = [
   "shadow_small",
   structure.type,
   otherStructure.type,
-  ...FACINGS.map(dir => conveyorSpriteName(dir)),
+  ...conduitTypes.flatMap(type =>
+    FACINGS.map(dir => conduitSpriteName(type, dir))
+  ),
   ...entitySprites,
   ...itemTypes.map(tpe => `item_${tpe}`),
   PILE_SPRITE,
@@ -117,7 +120,9 @@ const atlas = atlasOf(
         ...(name === structure.type || name === otherStructure.type
           ? { ground: 2 * TILE_SIZE, rows: 2 }
           : {}),
-        ...(name === conveyorSpriteName(facing) ? { raise: RAISE } : {}),
+        ...(name === conduitSpriteName("conveyor", facing)
+          ? { raise: RAISE }
+          : {}),
         ...(name === PILE_SPRITE ? { raise: PILE_RAISE } : {}),
         // A building's art covers its tiles.
         ...(name === `carpenter_${buildingTiers[0]}`
@@ -151,7 +156,7 @@ const structureAt = (
   return { regionId, subTileId, pos: worldPos };
 };
 
-const beltData = {
+const conduitData = {
   facing,
   length: defaultDataConfig.world.regionSideLength,
 } as const;
@@ -482,11 +487,11 @@ describe("renderAboveGround", () => {
       }
     });
 
-    it("lays a belt flat, with no shadow", () => {
+    it.each(conduitTypes)("lays a %s flat, with no shadow", type => {
       const world = new World();
       const { pos } = structureAt(world, [30, 40], {
-        type: "conveyor",
-        data: beltData,
+        type,
+        data: conduitData,
       });
 
       const { context, painted } = run(world, pos);
@@ -512,19 +517,19 @@ describe("renderAboveGround", () => {
       ]);
     });
 
-    it("draws a belt before what stands on it", () => {
+    it.each(conduitTypes)("draws a %s before what stands on it", type => {
       const world = new World();
       const { pos } = structureAt(world, [30, 40], {
-        type: "conveyor",
-        data: beltData,
+        type,
+        data: conduitData,
       });
       createRobot(world, pos);
 
       const { context } = run(world, pos);
 
-      const [beltOrder] = context.fillRect.mock.invocationCallOrder;
+      const [conduitOrder] = context.fillRect.mock.invocationCallOrder;
       const [robotOrder] = context.drawImage.mock.invocationCallOrder;
-      expect(beltOrder).toBeLessThan(robotOrder ?? 0);
+      expect(conduitOrder).toBeLessThan(robotOrder ?? 0);
     });
   });
 
@@ -769,16 +774,26 @@ describe("renderAboveGround", () => {
 
       it("rides above the ground by the height of the belt", () => {
         const onGround = itemY(undefined);
-        const onBelt = itemY({ type: "conveyor", data: beltData });
+        const onBelt = itemY({ type: "conveyor", data: conduitData });
 
         expect(onBelt).toBe((onGround ?? 0) - RAISE);
+      });
+
+      it("stays on the ground over a conduit which carries nothing", () => {
+        const other =
+          conduitTypes.find(type => type !== "conveyor") ??
+          raise(new Error("Every conduit is a belt"));
+
+        expect(itemY({ type: other, data: conduitData })).toBe(
+          itemY(undefined)
+        );
       });
 
       it("stays on the ground when the belt's sprite does not lift", () => {
         const flat = FACINGS.find(dir => dir !== facing) ?? facing;
 
         expect(
-          itemY({ type: "conveyor", data: { ...beltData, facing: flat } })
+          itemY({ type: "conveyor", data: { ...conduitData, facing: flat } })
         ).toBe(itemY(undefined));
       });
     });

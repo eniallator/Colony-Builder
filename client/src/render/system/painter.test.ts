@@ -1,7 +1,9 @@
 import {
+  conduitTypes,
   defaultDataConfig,
   facingToVec,
-  type ConveyorData,
+  type ConduitData,
+  type ConduitType,
   type Facing,
   type Pos,
 } from "@colony-builder/shared";
@@ -13,12 +15,12 @@ import type { AtlasSprite } from "../atlas.ts";
 import { CHUNK_PX, spriteFillOrder } from "../sprites/fill-order.ts";
 import { variantIndex } from "../sprites/sprite.ts";
 import {
-  conveyorSpriteName,
-  type ConveyorBend,
+  conduitSpriteName,
+  type ConduitBend,
 } from "../sprites/structure-sprites.ts";
 import {
   GHOST_ALPHA,
-  paintConveyor,
+  paintConduit,
   paintFilling,
   paintWithShadow,
   spriteRect,
@@ -43,7 +45,7 @@ vi.mock(import("../sprites/fill-order.ts"), async importOriginal => ({
 
 // The geometry below is worked out for a belt going right.
 const facing: Facing = "right";
-const bend: ConveyorBend = "clockwise";
+const bend: ConduitBend = "clockwise";
 
 const painterFor = (
   sprites: Record<string, AtlasSprite>,
@@ -398,15 +400,21 @@ describe("paintWithShadow", () => {
   });
 });
 
-describe("paintConveyor", () => {
+describe("paintConduit", () => {
   const [colour, bendColour] = ["#111111", "#222222"];
-  const straight = conveyorSpriteName(facing);
+  const [conduit] = conduitTypes;
+  const straight = conduitSpriteName(conduit, facing);
   const straightSprite = spriteOf({ colour });
   const sprites = {
     [straight]: straightSprite,
-    [conveyorSpriteName(facing, bend)]: spriteOf({ colour: bendColour }),
+    [conduitSpriteName(conduit, facing, bend)]: spriteOf({
+      colour: bendColour,
+    }),
   };
-  const belt = (tiles: number): { worldPos: Pos; data: ConveyorData } => ({
+  const belt = (
+    tiles: number
+  ): { type: ConduitType; worldPos: Pos; data: ConduitData } => ({
+    type: conduit,
     // Its centre, so its first tile is centred on (10, 5).
     worldPos: pipe(
       facingToVec[facing],
@@ -421,7 +429,7 @@ describe("paintConveyor", () => {
   it("paints its head, then the rest of it straight", () => {
     const { painter, painted } = painterFor(sprites, { textured: false });
 
-    paintConveyor(painter, belt(3), null, origin, pxPerTile);
+    paintConduit(painter, belt(3), null, origin, pxPerTile);
 
     // Facing right, the head is the one tile centred on the anchor, and the
     // rest runs on from its far edge.
@@ -434,7 +442,7 @@ describe("paintConveyor", () => {
   it("draws a bend in the head only", () => {
     const { painter, painted } = painterFor(sprites, { textured: false });
 
-    paintConveyor(painter, belt(3), bend, origin, pxPerTile);
+    paintConduit(painter, belt(3), bend, origin, pxPerTile);
 
     expect(painted.map(({ style }) => style)).toEqual([bendColour, colour]);
   });
@@ -442,7 +450,7 @@ describe("paintConveyor", () => {
   it("is only a head when it is one tile long", () => {
     const { painter, painted } = painterFor(sprites, { textured: false });
 
-    paintConveyor(painter, belt(1), null, origin, pxPerTile);
+    paintConduit(painter, belt(1), null, origin, pxPerTile);
 
     expect(painted).toHaveLength(1);
   });
@@ -453,7 +461,7 @@ describe("paintConveyor", () => {
       { textured: false }
     );
 
-    paintConveyor(painter, belt(3), bend, origin, pxPerTile);
+    paintConduit(painter, belt(3), bend, origin, pxPerTile);
 
     expect(painted.map(({ style }) => style)).toEqual([colour]);
   });
@@ -462,7 +470,7 @@ describe("paintConveyor", () => {
     const { painter, painted } = painterFor(sprites);
     const size = TILE_SIZE;
 
-    paintConveyor(painter, belt(3), null, origin, size);
+    paintConduit(painter, belt(3), null, origin, size);
 
     expect(painted).toHaveLength(2);
     for (const { style } of painted) {
@@ -481,7 +489,7 @@ describe("paintConveyor", () => {
   it("scales its texture to the zoom", () => {
     const { painter, painted } = painterFor(sprites);
 
-    paintConveyor(painter, belt(1), null, origin, 2 * TILE_SIZE);
+    paintConduit(painter, belt(1), null, origin, 2 * TILE_SIZE);
 
     const pattern = painted[0]?.style;
     expect(pattern).toBeInstanceOf(FakePattern);
@@ -495,7 +503,7 @@ describe("paintConveyor", () => {
       [straight]: spriteOf({ frames: [] }),
     });
 
-    paintConveyor(painter, belt(3), null, origin, TILE_SIZE);
+    paintConduit(painter, belt(3), null, origin, TILE_SIZE);
 
     expect(painted).toEqual([]);
   });

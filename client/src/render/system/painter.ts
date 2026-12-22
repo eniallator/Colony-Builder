@@ -1,10 +1,11 @@
 import {
-  conveyorHead,
-  conveyorLengthToTiles,
-  conveyorSpan,
+  conduitHead,
+  conduitLengthToTiles,
+  conduitSpan,
   getDataConfig,
   posToCornerPos,
-  type ConveyorData,
+  type ConduitData,
+  type ConduitType,
   type Pos,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
@@ -15,8 +16,8 @@ import type { Atlas, AtlasSprite } from "../atlas.ts";
 import { CHUNK_PX, spriteFillOrder } from "../sprites/fill-order.ts";
 import { patternFor, variantIndex } from "../sprites/sprite.ts";
 import {
-  conveyorSpriteName,
-  type ConveyorBend,
+  conduitSpriteName,
+  type ConduitBend,
 } from "../sprites/structure-sprites.ts";
 import { frameOf } from "./frame.ts";
 
@@ -191,23 +192,27 @@ export const sqrDistToSpriteMiddle = (
 };
 
 /**
- * Draws a belt as repeating tiles of its sprites: its head, with the bend if
+ * Draws a conduit as repeating tiles of its sprites: its head, with the bend if
  * it has one, then the rest of it straight. It lies on the ground, so it casts
- * no shadow. The tiles line up with its first one, so the animation runs on
- * unbroken from the head to the end. A world position is on screen at
+ * no shadow of its own. The tiles line up with its first one, so any animation
+ * runs on unbroken from the head to the end. A world position is on screen at
  * `position * pxPerTile + origin`.
  */
-export const paintConveyor = (
+export const paintConduit = (
   painter: Painter,
-  { worldPos, data }: { worldPos: Pos; data: ConveyorData },
-  bend: ConveyorBend | null,
+  {
+    type,
+    worldPos,
+    data,
+  }: { type: ConduitType; worldPos: Pos; data: ConduitData },
+  bend: ConduitBend | null,
   origin: Pos,
   pxPerTile: number
 ) => {
   const { ctx, atlas, textured, now } = painter;
   const { speed } = getDataConfig().conveyor;
-  const anchor = conveyorHead(worldPos, data);
-  const tiles = conveyorLengthToTiles(data.length);
+  const anchor = conduitHead(worldPos, data);
+  const tiles = conduitLengthToTiles(data.length);
   const screenOf = (world: Pos) =>
     pipe(world, vector.multiply(pxPerTile), vector.add(origin), vector.round());
 
@@ -215,8 +220,8 @@ export const paintConveyor = (
   const scale = pxPerTile / atlas.tileSize;
 
   const spans = tuple(
-    [conveyorSpriteName(data.facing, bend), 0, Math.min(1, tiles)],
-    [conveyorSpriteName(data.facing), 1, tiles]
+    [conduitSpriteName(type, data.facing, bend), 0, Math.min(1, tiles)],
+    [conduitSpriteName(type, data.facing), 1, tiles]
   );
   for (const [name, from, to] of spans) {
     const sprite = atlas.sprites.get(name);
@@ -234,7 +239,7 @@ export const paintConveyor = (
       ctx.fillStyle = sprite.colour;
     }
 
-    const { position, bounds } = conveyorSpan(anchor, data.facing, from, to);
+    const { position, bounds } = conduitSpan(anchor, data.facing, from, to);
     const corner = posToCornerPos(position, bounds);
     const topLeft = screenOf(corner);
     const bottomRight = screenOf(vector.add(corner, bounds));

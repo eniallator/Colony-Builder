@@ -1,4 +1,4 @@
-export * from "./conveyor-route.ts";
+export * from "./conduit-route.ts";
 export * from "./entity/index.ts";
 export * from "./game-ref.ts";
 export * from "./placeable.ts";

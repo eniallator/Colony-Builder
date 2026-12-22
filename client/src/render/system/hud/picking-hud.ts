@@ -1,7 +1,7 @@
 import {
   buildingTiers,
   canAfford,
-  conveyorHead,
+  conduitHead,
   getDataConfig,
   placedAt,
   placementAt,
@@ -32,14 +32,14 @@ import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { portSpriteName, portSpriteOf } from "../../sprites/port-sprites.ts";
 import { refusedAtlas } from "../../sprites/refused-atlas.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
-import { conveyorSpriteName } from "../../sprites/structure-sprites.ts";
+import { conduitSpriteName } from "../../sprites/structure-sprites.ts";
 import {
-  paintConveyor,
+  paintConduit,
   paintSprite,
   paintWithShadow,
   type Painter,
 } from "../painter.ts";
-import { bendOf } from "../world/conveyor-bend.ts";
+import { bendOf } from "../world/conduit-bend.ts";
 
 // Seconds for the preview to fade out and back in.
 export const FADE_SEC = 1.2;
@@ -79,7 +79,7 @@ const heldSprite = (
   // What takes a tile is centred on the point.
   const under = vector.add(point, [0, 0.5]);
   if (kind.domain === "structure") {
-    return [conveyorSpriteName("right"), under, 1];
+    return [conduitSpriteName(kind.type, "right"), under, 1];
   }
   if (kind.domain === "port") {
     return [portSpriteName(buildingTiers[0], kind.type, "right"), under, 1];
@@ -258,16 +258,19 @@ export const renderPickingHud = (
   } else if ("legs" in placement) {
     // The run laid so far, bending where it turns.
     const origin = screenOrigin(canvas, camera);
-    const { legs } = placement;
+    const {
+      legs,
+      kind: { type },
+    } = placement;
     for (const [idx, leg] of legs.entries()) {
       const feeder = legs[idx - 1]?.facing;
-      for (const belt of leg.belts) {
+      for (const piece of leg.pieces) {
         const turns =
           feeder != null &&
-          vector.equals(conveyorHead(belt.worldPos, belt.data), leg.head);
-        paintConveyor(
+          vector.equals(conduitHead(piece.worldPos, piece.data), leg.head);
+        paintConduit(
           painter,
-          belt,
+          { type, ...piece },
           turns ? bendOf(leg.facing, feeder) : null,
           origin,
           pxPerTile

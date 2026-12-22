@@ -14,33 +14,36 @@ import { outsideOf, portsOfEntity, type Port } from "../process/ports.ts";
 import type { PortKind } from "../process/types.ts";
 import type { World } from "./index.ts";
 import {
-  conveyorHead,
-  conveyorLegsBetween,
-  conveyorLengthToTiles,
+  conduitHead,
+  conduitLegsBetween,
+  conduitLengthToTiles,
   type RunFacings,
 } from "./structure/helpers.ts";
 import type { StructureStore } from "./structure/store.ts";
+import type { ConduitType } from "./structure/types.ts";
 
-// Whether a belt facing `facing` covers `tile` and ends at its far side.
+// Whether a conduit of `type` facing `facing` covers `tile` and ends at its far
+// side.
 export const endsOn = (
   structures: StructureStore,
   tile: Pos,
-  facing: Facing
+  facing: Facing,
+  type: ConduitType
 ): boolean => {
-  const belt = structures.structureAt(tile, "conveyor");
-  if (belt?.data.facing !== facing) return false;
+  const conduit = structures.structureAt(tile, type);
+  if (conduit?.data.facing !== facing) return false;
 
   const along = facingToVec[facing];
   const tail = pipe(
     along,
-    vector.multiply(conveyorLengthToTiles(belt.data.length) - 0.5),
-    vector.add(conveyorHead(belt.worldPos, belt.data))
+    vector.multiply(conduitLengthToTiles(conduit.data.length) - 0.5),
+    vector.add(conduitHead(conduit.worldPos, conduit.data))
   );
   const farSide = pipe(along, vector.multiply(0.5), vector.add(tile));
   return pipe(tail, vector.sub(farSide), vector.dot(along), Math.abs) < 0.5;
 };
 
-// The ports of `kind` which belts meet on the tile at `point`.
+// The ports of `kind` which conduits meet on the tile at `point`.
 const portsMeeting = (world: World, point: Pos, kind: PortKind): Port[] => {
   const tile = vector.floor(point);
   // Wide enough to reach a building standing beside the tile.
@@ -56,35 +59,43 @@ const portsMeeting = (world: World, point: Pos, kind: PortKind): Port[] => {
     );
 };
 
-// Which ways items come on to the tile at `point`.
-const feedsInto = (world: World, point: Pos): Facing[] => [
+// Which ways a run of `type` comes on to the tile at `point`.
+const feedsInto = (world: World, point: Pos, type: ConduitType): Facing[] => [
   ...FACINGS.filter(facing =>
-    endsOn(world.structures, vector.sub(point, facingToVec[facing]), facing)
+    endsOn(
+      world.structures,
+      vector.sub(point, facingToVec[facing]),
+      facing,
+      type
+    )
   ),
   ...portsMeeting(world, point, "output").map(({ side }) => side),
 ];
 
 // Which ways a run can end on the tile at `point` to join what is beside it.
-const joinsFrom = (world: World, point: Pos): Facing[] => [
+const joinsFrom = (world: World, point: Pos, type: ConduitType): Facing[] => [
   ...portsMeeting(world, point, "input").map(({ side }) =>
     turnedFacing(side, 2)
   ),
-  // A belt ahead which runs the same way starts there.
+  // A conduit ahead which runs the same way starts there.
   ...FACINGS.filter(
     facing =>
-      world.structures.structureAt(
-        vector.add(point, facingToVec[facing]),
-        "conveyor"
-      )?.data.facing === facing
+      world.structures.structureAt(vector.add(point, facingToVec[facing]), type)
+        ?.data.facing === facing
   ),
 ];
 
 /**
- * Every way a run from `start` to `end` could face, the most natural first:
- * carrying on from and into what it joins, or else across before up or down. A
- * run of a single tile faces one way.
+ * Every way a run of `type` from `start` to `end` could face, the most natural
+ * first: carrying on from and into what it joins, or else across before up or
+ * down. A run of a single tile faces one way.
  */
-export const runRoutes = (world: World, start: Pos, end: Pos): RunFacings[] => {
+export const runRoutes = (
+  world: World,
+  type: ConduitType,
+  start: Pos,
+  end: Pos
+): RunFacings[] => {
   const delta = vector.sub(vector.floor(end), vector.floor(start));
   const [dx, dy] = delta;
   const towards = mapFilter(
@@ -95,8 +106,8 @@ export const runRoutes = (world: World, start: Pos, end: Pos): RunFacings[] => {
     facingOf
   );
 
-  const feeds = feedsInto(world, start);
-  const joins = joinsFrom(world, end);
+  const feeds = feedsInto(world, start, type);
+  const joins = joinsFrom(world, end, type);
   // Nothing may run back into what feeds it.
   const usable = (facing: Facing) => !feeds.includes(turnedFacing(facing, 2));
 
@@ -119,7 +130,7 @@ export const runRoutes = (world: World, start: Pos, end: Pos): RunFacings[] => {
         joins.length > 0 ? joins : [...new Set([...onward, ...FACINGS])];
       return ends.map(to => ({ from, to }));
     })
-    .filter(facings => conveyorLegsBetween(start, end, facings) != null);
+    .filter(facings => conduitLegsBetween(start, end, facings) != null);
 };
 
 // The routes which start facing `from`, or all of them if none does.

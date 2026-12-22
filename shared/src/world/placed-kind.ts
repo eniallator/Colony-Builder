@@ -9,7 +9,7 @@ import {
 } from "../encoding/index.ts";
 import { encPortKind } from "../process/types.ts";
 import { buildingTypes } from "./entity/buildings.ts";
-import { encStructureType } from "./structure/types.ts";
+import { encConduitType } from "./structure/types.ts";
 
 // The entities which are put down: what an item makes, and the buildings.
 const placedEntityTypes = tuple("robot", "pile", ...buildingTypes);
@@ -20,7 +20,7 @@ export const encPlacedKind = encUnionOf(
     domain: encExact("entity"),
     type: encOneOf(placedEntityTypes),
   }),
-  encObjectOf({ domain: encExact("structure"), type: encStructureType }),
+  encObjectOf({ domain: encExact("structure"), type: encConduitType }),
   // A port goes on a building, which already stands.
   encObjectOf({ domain: encExact("port"), type: encPortKind })
 );

@@ -7,7 +7,7 @@ import { unsafeEntityId } from "../world/entity/id.ts";
 import { regionPosToId, unsafeRegionPos } from "../world/space/region.ts";
 import { subTilePosToId, unsafeSubTilePos } from "../world/space/sub-tile.ts";
 import { unsafeTilePos } from "../world/space/tile.ts";
-import { structureTypes } from "../world/structure/types.ts";
+import { conduitTypes } from "../world/structure/types.ts";
 import {
   encGather,
   encTask,
@@ -65,7 +65,7 @@ const placeBuilding: Task = {
 
 const placeRun: Task = {
   type: "place",
-  kind: { domain: "structure", type: structureTypes[0] },
+  kind: { domain: "structure", type: conduitTypes[0] },
   target: [5.5, 6.5],
   end: [9.5, 8.5],
 };

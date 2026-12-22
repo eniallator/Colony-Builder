@@ -1,20 +1,24 @@
 import {
+  conduitTypes,
   defaultDataConfig,
   FACINGS,
   facingToVec,
   StructureStore,
   TileIndex,
-  type ConveyorData,
+  type ConduitData,
+  type ConduitType,
   type Facing,
   type Pos,
 } from "@colony-builder/shared";
+import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
-import { conveyorBend } from "./conveyor-bend.ts";
+import { conduitBend } from "./conduit-bend.ts";
 
-const belt = (facing: Facing, tiles: number): ConveyorData => ({
+const [conduit] = conduitTypes;
+const belt = (facing: Facing, tiles: number): ConduitData => ({
   facing,
   length: tiles * defaultDataConfig.world.regionSideLength,
 });
@@ -24,7 +28,7 @@ const perpendicularsOf = (facing: Facing) =>
     other => vector.dot(facingToVec[other], facingToVec[facing]) === 0
   );
 
-describe("conveyorBend", () => {
+describe("conduitBend", () => {
   const head: Pos = [
     defaultDataConfig.world.regionSideLength / 2 + 0.5,
     defaultDataConfig.world.regionSideLength / 2 + 0.5,
@@ -43,14 +47,15 @@ describe("conveyorBend", () => {
     const store = new StructureStore(new TileIndex());
     for (const [facing, anchor, length] of belts) {
       store.addStructureAt(centreOf(facing, anchor, length), {
-        type: "conveyor",
+        type: conduit,
         data: belt(facing, length),
       });
     }
     return store;
   };
 
-  const headOf = (facing: Facing) => ({
+  const headOf = (facing: Facing, type: ConduitType = conduit) => ({
+    type,
     worldPos: centreOf(facing, head, tiles),
     data: belt(facing, tiles),
   });
@@ -68,13 +73,13 @@ describe("conveyorBend", () => {
   it.each(FACINGS)("runs straight with nothing behind it (%s)", facing => {
     const store = storeWith([facing, head, tiles]);
 
-    expect(conveyorBend(store, headOf(facing))).toBeNull();
+    expect(conduitBend(store, headOf(facing))).toBeNull();
   });
 
   it.each(FACINGS)("runs straight when fed straight on (%s)", facing => {
     const store = storeWith([facing, head, tiles], feederInto(facing, facing));
 
-    expect(conveyorBend(store, headOf(facing))).toBeNull();
+    expect(conduitBend(store, headOf(facing))).toBeNull();
   });
 
   it.each(FACINGS)("bends when fed from the side (%s)", facing => {
@@ -84,7 +89,7 @@ describe("conveyorBend", () => {
         feederInto(facing, feeding)
       );
 
-      expect(conveyorBend(store, headOf(facing))).not.toBeNull();
+      expect(conduitBend(store, headOf(facing))).not.toBeNull();
     }
   });
 
@@ -92,7 +97,7 @@ describe("conveyorBend", () => {
     "bends to opposite sides for opposite feeders (%s)",
     facing => {
       const [one, two] = perpendicularsOf(facing).map(feeding =>
-        conveyorBend(
+        conduitBend(
           storeWith([facing, head, tiles], feederInto(facing, feeding)),
           headOf(facing)
         )
@@ -102,17 +107,26 @@ describe("conveyorBend", () => {
     }
   );
 
+  it("isn't bent by a feeder of another type", () => {
+    const other =
+      conduitTypes.find(type => type !== conduit) ??
+      raise(new Error("Only one type of conduit exists"));
+    const store = storeWith(["up", head, tiles], feederInto("up", "right"));
+
+    expect(conduitBend(store, headOf("up", other))).toBeNull();
+  });
+
   it("turns anticlockwise when fed from its left", () => {
     // Travelling up the screen, the left is where a rightwards belt comes from.
     const store = storeWith(["up", head, tiles], feederInto("up", "right"));
 
-    expect(conveyorBend(store, headOf("up"))).toBe("anticlockwise");
+    expect(conduitBend(store, headOf("up"))).toBe("anticlockwise");
   });
 
   it("turns clockwise when fed from its right", () => {
     const store = storeWith(["up", head, tiles], feederInto("up", "left"));
 
-    expect(conveyorBend(store, headOf("up"))).toBe("clockwise");
+    expect(conduitBend(store, headOf("up"))).toBe("clockwise");
   });
 
   it.each(FACINGS)("prefers a straight feeder to a side one (%s)", facing => {
@@ -123,7 +137,7 @@ describe("conveyorBend", () => {
       feederInto(facing, side ?? facing)
     );
 
-    expect(conveyorBend(store, headOf(facing))).toBeNull();
+    expect(conduitBend(store, headOf(facing))).toBeNull();
   });
 
   it.each(FACINGS)("ignores a side belt that ends short of it (%s)", facing => {
@@ -134,7 +148,7 @@ describe("conveyorBend", () => {
       [feeding, vector.sub(anchor, facingToVec[feeding]), length]
     );
 
-    expect(conveyorBend(store, headOf(facing))).toBeNull();
+    expect(conduitBend(store, headOf(facing))).toBeNull();
   });
 
   it.each(FACINGS)(
@@ -149,7 +163,7 @@ describe("conveyorBend", () => {
         [against ?? facing, vector.sub(head, facingToVec[facing]), 1]
       );
 
-      expect(conveyorBend(store, headOf(facing))).toBeNull();
+      expect(conduitBend(store, headOf(facing))).toBeNull();
     }
   );
 });

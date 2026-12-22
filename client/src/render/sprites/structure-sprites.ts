@@ -1,25 +1,29 @@
 import {
   FACINGS,
+  type ConduitType,
   type Facing,
   type StructureType,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 
-// The ways the head of a belt can turn.
-export const conveyorBends = tuple("clockwise", "anticlockwise");
-export type ConveyorBend = (typeof conveyorBends)[number];
+// The ways the head of a conduit can turn.
+export const conduitBends = tuple("clockwise", "anticlockwise");
+export type ConduitBend = (typeof conduitBends)[number];
 
-// The sprite a belt facing `facing` is drawn with, with its `bend` if it has one.
-export const conveyorSpriteName = (
+// The sprite a conduit facing `facing` is drawn with, with its `bend` if it has
+// one.
+export const conduitSpriteName = (
+  type: ConduitType,
   facing: Facing,
-  bend: ConveyorBend | null = null
+  bend: ConduitBend | null = null
 ): string =>
-  bend == null ? `conveyor_${facing}` : `conveyor_${facing}_turning_${bend}`;
+  bend == null ? `${type}_${facing}` : `${type}_${facing}_turning_${bend}`;
 
-export const conveyorSpriteNames = FACINGS.flatMap(facing => [
-  conveyorSpriteName(facing),
-  ...conveyorBends.map(bend => conveyorSpriteName(facing, bend)),
-]);
+export const conduitSpriteNames = (type: ConduitType): string[] =>
+  FACINGS.flatMap(facing => [
+    conduitSpriteName(type, facing),
+    ...conduitBends.map(bend => conduitSpriteName(type, facing, bend)),
+  ]);
 
 /**
  * Every sprite each structure type is drawn with. Each plant has one sprite
@@ -29,12 +33,13 @@ export const conveyorSpriteNames = FACINGS.flatMap(facing => [
 export const structureSprites = {
   bones: ["bones"],
   cactus: ["cactus"],
-  conveyor: conveyorSpriteNames,
+  conveyor: conduitSpriteNames("conveyor"),
   dry_scrub: ["dry_scrub"],
   fern: ["fern"],
   ice_crystal: ["ice_crystal"],
   mushroom: ["mushroom"],
   obsidian: ["obsidian"],
+  pipe: conduitSpriteNames("pipe"),
   spruce: ["spruce"],
   sulfur_crystal: ["sulfur_crystal"],
   tree: ["tree"],

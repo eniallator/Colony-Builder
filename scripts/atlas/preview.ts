@@ -6,7 +6,7 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 
 import { variantIndex } from "../../client/src/render/sprites/sprite.ts";
-import { conveyorSpriteName } from "../../client/src/render/sprites/structure-sprites.ts";
+import { conduitSpriteName } from "../../client/src/render/sprites/structure-sprites.ts";
 import type { Pos } from "../../shared/src/geometry/pos.ts";
 import type { Tile } from "../../shared/src/world/terrain/types.ts";
 import { TILE, tilesTall, type Pixels } from "./core.ts";
@@ -69,16 +69,19 @@ const SCENE_STRUCTURES: Placed[] = [
 const SCENE_BELTS: Placed[] = [
   ...[7, 8, 9, 10, 11, 12].map((x): Placed => [
     [x, 5],
-    conveyorSpriteName("right"),
+    conduitSpriteName("conveyor", "right"),
   ]),
-  [[13, 5], conveyorSpriteName("up", "anticlockwise")],
-  ...[4, 3, 2].map((y): Placed => [[13, y], conveyorSpriteName("up")]),
+  [[13, 5], conduitSpriteName("conveyor", "up", "anticlockwise")],
+  ...[4, 3, 2].map((y): Placed => [
+    [13, y],
+    conduitSpriteName("conveyor", "up"),
+  ]),
   ...[17, 16, 15, 14, 13].map((x): Placed => [
     [x, 10],
-    conveyorSpriteName("left"),
+    conduitSpriteName("conveyor", "left"),
   ]),
-  [[12, 10], conveyorSpriteName("up", "clockwise")],
-  ...[9, 8].map((y): Placed => [[12, y], conveyorSpriteName("up")]),
+  [[12, 10], conduitSpriteName("conveyor", "up", "clockwise")],
+  ...[9, 8].map((y): Placed => [[12, y], conduitSpriteName("conveyor", "up")]),
 ];
 const SCALE = 4;
 

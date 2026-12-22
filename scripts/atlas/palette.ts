@@ -196,6 +196,7 @@ export const PALETTE = {
     robot: "#7e5c3c",
     player: "#4f5148",
     conveyor: "#9c8265",
+    pipe: "#98472a",
     mushroom: "#7f595f",
     fern: "#609a3c",
     spruce: "#1a4a38",
