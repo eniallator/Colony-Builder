@@ -43,6 +43,18 @@ export const endsOn = (
   return pipe(tail, vector.sub(farSide), vector.dot(along), Math.abs) < 0.5;
 };
 
+// Whether what is on `tile` puts out to a conduit of `type` going `facing`: one
+// of its type which ends there, or for a pipe a pump.
+export const feedsTile = (
+  structures: StructureStore,
+  tile: Pos,
+  facing: Facing,
+  type: ConduitType
+): boolean =>
+  endsOn(structures, tile, facing, type) ||
+  (type === "pipe" &&
+    structures.structureAt(tile, "pump")?.data.facing === facing);
+
 // The ports of `kind` which conduits meet on the tile at `point`.
 const portsMeeting = (world: World, point: Pos, kind: PortKind): Port[] => {
   const tile = vector.floor(point);
@@ -62,7 +74,7 @@ const portsMeeting = (world: World, point: Pos, kind: PortKind): Port[] => {
 // Which ways a run of `type` comes on to the tile at `point`.
 const feedsInto = (world: World, point: Pos, type: ConduitType): Facing[] => [
   ...FACINGS.filter(facing =>
-    endsOn(
+    feedsTile(
       world.structures,
       vector.sub(point, facingToVec[facing]),
       facing,
@@ -73,7 +85,11 @@ const feedsInto = (world: World, point: Pos, type: ConduitType): Facing[] => [
 ];
 
 // Which ways a run can end on the tile at `point` to join what is beside it.
-const joinsFrom = (world: World, point: Pos, type: ConduitType): Facing[] => [
+export const joinsFrom = (
+  world: World,
+  point: Pos,
+  type: ConduitType
+): Facing[] => [
   ...portsMeeting(world, point, "input").map(({ side }) =>
     turnedFacing(side, 2)
   ),

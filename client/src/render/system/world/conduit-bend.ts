@@ -1,8 +1,8 @@
 import {
   conduitHead,
-  endsOn,
   FACINGS,
   facingToVec,
+  feedsTile,
   turnedFacing,
   type ConduitData,
   type ConduitType,
@@ -31,7 +31,7 @@ export const bendOf = (facing: Facing, feeder: Facing): ConduitBend => {
 
 /**
  * How the head of a conduit bends, or `null` if it runs straight. It bends when
- * one of its type at a right angle ends right behind it and nothing feeds it
+ * it is fed from right behind it at a right angle and nothing feeds it
  * straight on. It still faces the way it did; only its look changes.
  */
 export const conduitBend = (
@@ -40,9 +40,9 @@ export const conduitBend = (
 ): ConduitBend | null => {
   const head = conduitHead(worldPos, data);
   const ahead = facingToVec[data.facing];
-  // Whether one facing `facing` ends in the tile behind the head, feeding it.
+  // Whether the tile behind the head feeds it, going `facing`.
   const feeds = (facing: Facing) =>
-    endsOn(structures, vector.sub(head, facingToVec[facing]), facing, type);
+    feedsTile(structures, vector.sub(head, facingToVec[facing]), facing, type);
   if (feeds(data.facing)) return null;
 
   const feeder = FACINGS.find(

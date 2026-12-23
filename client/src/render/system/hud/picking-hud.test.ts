@@ -7,6 +7,7 @@ import {
   defaultDataConfig,
   itemTypes,
   placedAt,
+  placementAt,
   regionPosToId,
   setDataConfig,
   termsOf,
@@ -36,7 +37,10 @@ import { getAtlas, type Atlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
 import { portSpriteNames } from "../../sprites/port-sprites.ts";
 import { refusedAtlas } from "../../sprites/refused-atlas.ts";
-import { conduitSpriteNames } from "../../sprites/structure-sprites.ts";
+import {
+  conduitSpriteNames,
+  pumpSpriteName,
+} from "../../sprites/structure-sprites.ts";
 import {
   FADE_SEC,
   previewSpritesOf,
@@ -55,6 +59,10 @@ import {
 } from "#test/render";
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
+vi.mock(import("@colony-builder/shared"), async importOriginal => {
+  const original = await importOriginal();
+  return { ...original, placementAt: vi.fn(original.placementAt) };
+});
 // Turning the art red is not under test here, only that it is asked for.
 vi.mock("../../sprites/refused-atlas.ts", () => ({
   refusedAtlas: vi.fn((atlas: Atlas) => atlas),
@@ -889,6 +897,67 @@ describe("renderPickingHud", () => {
     it("stops once the player holds none of what lays it", () => {
       expectStopped(laying(started, 0, along));
     });
+  });
+
+  it("previews a pump facing the way it was turned", () => {
+    const pumpItem =
+      itemTypes.find(tpe => placeables[tpe]?.kind.domain === "pump") ??
+      raise(new Error("Nothing places a pump"));
+    const pump = placeables[pumpItem] ?? raise(new Error("Not placeable"));
+    const name = pumpSpriteName("left");
+    vi.mocked(getAtlas).mockReturnValue(
+      atlasOf({ [name]: spriteOf({ ground: TILE_SIZE }) })
+    );
+    // Allowed on any ground, for as long as the preview is drawn.
+    const rules = pump.rules.splice(0);
+    const { args, run, context, playerId } = setup({
+      type: "place",
+      kind: { domain: "pump", type: "pump" },
+      chosen: { from: "left" },
+    });
+    args.world.entities.add(playerId, "inventory", {
+      items: { [pumpItem]: { count: pump.cost } },
+    });
+
+    run();
+    pump.rules.push(...rules);
+
+    expect(context.drawImage).toHaveBeenCalledOnce();
+  });
+
+  it("shows a pump which can't go there, facing right", () => {
+    const name = pumpSpriteName("right");
+    vi.mocked(getAtlas).mockReturnValue(
+      atlasOf({ [name]: spriteOf({ ground: TILE_SIZE }) })
+    );
+    const pumpItem =
+      itemTypes.find(tpe => placeables[tpe]?.kind.domain === "pump") ??
+      raise(new Error("Nothing places a pump"));
+    // Refused everywhere, for as long as the preview is drawn.
+    const rules = placeables[pumpItem]?.rules ?? [];
+    rules.push({ type: "allowedTiles", tiles: [] });
+    const { args, run, context, playerId } = setup({
+      type: "place",
+      kind: { domain: "pump", type: "pump" },
+    });
+    args.world.entities.add(playerId, "inventory", {
+      items: { [pumpItem]: { count: 1 } },
+    });
+
+    run();
+    rules.pop();
+
+    // Itself, and the red over it.
+    expect(context.drawImage).toHaveBeenCalledTimes(2);
+  });
+
+  it("throws on a placement it does not know", () => {
+    // as-never-needed: it has to be outside `Placement`, so no typed value fits.
+    const unknownPlacement = { type: "unknown", needs: [] } as never;
+    vi.mocked(placementAt).mockReturnValueOnce(unknownPlacement);
+    const { run } = setup();
+
+    expect(run).toThrow("Value not exhausted");
   });
 
   it("lets a robot be told to place what it does not hold yet", () => {

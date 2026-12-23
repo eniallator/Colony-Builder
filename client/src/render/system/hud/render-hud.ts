@@ -258,10 +258,14 @@ const runFor = (
   context: ClientSystemContext,
   order: (...tasks: NonEmptyArray<Task>) => void
 ): AnyClickableSelect | ClickableCallback | null => {
-  if (details.target?.domain === "entity") {
+  const gatherable = gatherableAt(details, context.world);
+  // A port is offered in place of the building it is on.
+  if (
+    details.target?.domain === "entity" &&
+    gatherable?.task.target.domain !== "port"
+  ) {
     return entityRunFor(details.target, context, order);
   }
-  const gatherable = gatherableAt(details, context.world);
   return gatherable != null
     ? clickableSelect(
         gatherable.title,

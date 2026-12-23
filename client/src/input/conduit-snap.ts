@@ -1,7 +1,7 @@
 import {
-  endsOn,
   FACINGS,
   facingToVec,
+  feedsTile,
   getDataConfig,
   outsideOf,
   portsOfEntity,
@@ -35,7 +35,7 @@ const portTiles =
       );
   };
 
-// The free tiles around which carry on from the end of a conduit.
+// The free tiles around which carry on from what feeds a conduit.
 const conduitEnds =
   (type: ConduitType): SnapSource =>
   (world, point, distance) =>
@@ -43,7 +43,7 @@ const conduitEnds =
       spot =>
         world.structures.structureAt(spot, type) == null &&
         FACINGS.some(facing =>
-          endsOn(
+          feedsTile(
             world.structures,
             vector.sub(spot, facingToVec[facing]),
             facing,

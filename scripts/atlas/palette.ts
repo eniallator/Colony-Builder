@@ -197,6 +197,8 @@ export const PALETTE = {
     player: "#4f5148",
     conveyor: "#9c8265",
     pipe: "#98472a",
+    pump: "#9c6c5c",
+    pumpItem: "#9c5c5c",
     mushroom: "#7f595f",
     fern: "#609a3c",
     spruce: "#1a4a38",

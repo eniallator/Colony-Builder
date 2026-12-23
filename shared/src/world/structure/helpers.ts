@@ -2,7 +2,11 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
-import { unsafeBounds, type Bounds } from "../../geometry/bounds/index.ts";
+import {
+  TILE_BOUNDS,
+  unsafeBounds,
+  type Bounds,
+} from "../../geometry/bounds/index.ts";
 import { facingOf, facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import type { ConduitData, StructureOf, StructureType } from "./types.ts";
@@ -60,6 +64,7 @@ const boundsByType: {
   dry_scrub: () => getDataConfig().structures.bounds.dry_scrub,
   conveyor: conduitBoundsOf,
   pipe: conduitBoundsOf,
+  pump: () => TILE_BOUNDS,
 };
 
 export const structureBoundsOf = <T extends StructureType>(

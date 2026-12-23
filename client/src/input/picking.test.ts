@@ -10,6 +10,8 @@ import {
   setDataConfig,
   tiles,
   tileToId,
+  turnedFacing,
+  unsafeBounds,
   unsafeEntityId,
   unsafeRegionPos,
   World,
@@ -148,6 +150,52 @@ describe("gatherableAt", () => {
     const target = { domain: "entity", type: "player", id: other } as const;
 
     expect(gatherableAt(at(target), worldOf(deposit))).toBeNull();
+  });
+
+  // A building over the pointer's tile, with an input on that tile.
+  const withPort = () => {
+    const world = new World();
+    const id = world.entities.spawn({
+      position: vector.add(vector.floor(worldPos), 1),
+      bounds: unsafeBounds([2, 2]),
+      ports: { inputs: [{ tile: [0, 0], side: "left" }] },
+    });
+    world.indexEntities();
+    const task = {
+      type: "gather",
+      target: { domain: "port", id, spot: { tile: [0, 0], side: "left" } },
+    };
+    return { world, id, task };
+  };
+  const [building] = buildingTypes;
+
+  it.each([null, building])("gathers a port under %s", type => {
+    const { world, id, task } = withPort();
+    const target = type && ({ domain: "entity", type, id } as const);
+
+    expect(gatherableAt(at(target), world)).toEqual({
+      title: placedName({ domain: "port", type: "input" }),
+      task,
+    });
+  });
+
+  it("gathers what stands on a port before the port", () => {
+    const { world } = withPort();
+
+    expect(gatherableAt(at(robot()), world)?.task.target).toEqual({
+      domain: "entity",
+      id: other,
+    });
+  });
+
+  it("gathers no port which gives nothing", () => {
+    const { world } = withPort();
+    setDataConfig({
+      ...defaultDataConfig,
+      drops: { ...defaultDataConfig.drops, ports: {} },
+    });
+
+    expect(gatherableAt(at(), world)).toBeNull();
   });
 
   it("gathers a structure", () => {
@@ -569,6 +617,68 @@ describe("turnedChoice", () => {
     const chosen = {};
 
     expect(turnedChoice(running(chosen), spot, world)).toBe(chosen);
+  });
+});
+
+describe("a pump", () => {
+  const pumpKind: PlacedKind = { domain: "pump", type: "pump" };
+  const spot = { target: snappedStart, end: undefined };
+  const pumping = (chosen?: Partial<RunFacings>) =>
+    ({
+      type: "place",
+      kind: pumpKind,
+      entityId: self,
+      ...(chosen != null && { chosen }),
+    }) as const;
+
+  // A world with a pipe carrying on rightwards from the tile pointed at.
+  const piped = () => {
+    const world = new World();
+    world.structures.addStructureAt(vector.add(snappedStart, [1, 0]), {
+      type: "pipe",
+      data: {
+        facing: "right",
+        length: defaultDataConfig.world.subTileSideLength,
+      },
+    });
+    return world;
+  };
+
+  it("is placed where the pointer is", () => {
+    expect(placingSpot(pumping(), worldPos, new World())).toEqual({
+      target: worldPos,
+      end: undefined,
+    });
+  });
+
+  it("faces up with nothing beside it", () => {
+    expect(runFacingsAt(pumping(), spot, new World())).toEqual({
+      from: "up",
+      to: "up",
+    });
+  });
+
+  it("faces what a pipe there would join, unless turned", () => {
+    expect(runFacingsAt(pumping(), spot, piped())).toEqual({
+      from: "right",
+      to: "right",
+    });
+    expect(runFacingsAt(pumping({ from: "down" }), spot, piped())).toEqual({
+      from: "down",
+      to: "down",
+    });
+  });
+
+  it("turns on from the way it faces", () => {
+    expect(turnedChoice(pumping(), spot, piped())).toEqual({
+      from: turnedFacing("right", 1),
+    });
+  });
+
+  it("says it can be turned", () => {
+    expect(describePicking(pumping())).toBe(
+      `Placing ${localisation.structures.pump}: R to turn`
+    );
   });
 });
 

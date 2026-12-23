@@ -17,6 +17,7 @@ import {
 import { encBounds } from "../geometry/bounds/types.ts";
 import { encItemType, itemTypes } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
+import { encPortKind } from "../process/types.ts";
 import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
 import { encPlacedKind } from "../world/placed-kind.ts";
 import { encGrowingType, encSproutType } from "../world/structure/growing.ts";
@@ -261,6 +262,7 @@ export const encDataConfig = encObjectOf({
     ),
     // What picking an entity up gives, besides whatever it holds.
     entities: encPartialRecordOf(encOneOf(allEntityTypes), encArrayOf(encDrop)),
+    ports: encPartialRecordOf(encPortKind, encArrayOf(encDrop)),
   }),
 
   generation: encObjectOf({

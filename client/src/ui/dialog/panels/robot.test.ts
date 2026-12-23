@@ -169,6 +169,19 @@ describe("describeTask", () => {
     ]);
   });
 
+  it("says a port will be gathered, and where its building stands", () => {
+    const world = new World();
+    const id = world.entities.spawn({ position: [-1.5, 2] });
+
+    expect(
+      describeTask(world, {
+        type: "gather",
+        target: { domain: "port", id, spot: { tile: [0, 0], side: "up" } },
+        endsAt: undefined,
+      })
+    ).toEqual(["Gather", "port at -2, 2"]);
+  });
+
   it("says where the inventory will be dropped", () => {
     expect(describeTask(new World(), drop(7))).toEqual([
       "Drop inventory",

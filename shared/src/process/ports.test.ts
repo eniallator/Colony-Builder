@@ -7,11 +7,14 @@ import { FACINGS, facingToVec } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { World } from "../world/index.ts";
 import {
+  isSameSpot,
   outsideOf,
   portAtSpot,
+  portNear,
   portsAt,
   portsOfEntity,
   portSpotNear,
+  portSpotsOf,
   type Port,
 } from "./ports.ts";
 import type { BuildingPorts, PortSpot } from "./types.ts";
@@ -197,5 +200,81 @@ describe("portsAt", () => {
 
     expect(portsAt(world, vector.add(centre, [0.5, 0.5]))).toEqual([]);
     expect(portsAt(world, vector.add(centre, 20))).toEqual([]);
+  });
+});
+
+describe("isSameSpot", () => {
+  const spot: PortSpot = { tile: [1, 0], side: "up" };
+
+  it("is true of the same edge of the same tile", () => {
+    expect(isSameSpot(spot, { ...spot })).toBe(true);
+  });
+
+  it.each<PortSpot>([
+    { tile: [0, 0], side: "up" },
+    { tile: [1, 0], side: "right" },
+  ])("is false of %o", other => {
+    expect(isSameSpot(spot, other)).toBe(false);
+  });
+});
+
+describe("portSpotsOf", () => {
+  it("gives every spot with the kind it holds", () => {
+    const spots = portSpotsOf(layout);
+
+    expect(spots).toEqual(
+      expect.arrayContaining([
+        { kind: "input", spot: inputSpot },
+        { kind: "output", spot: layout.output },
+      ])
+    );
+    expect(spots).toHaveLength(2);
+  });
+
+  it("gives no output where there is none", () => {
+    expect(portSpotsOf({ inputs: [] })).toEqual([]);
+  });
+});
+
+describe("portNear", () => {
+  // Two ports on the one tile, on edges which meet.
+  const left: PortSpot = { tile: [0, 0], side: "left" };
+  const up: PortSpot = { tile: [0, 0], side: "up" };
+
+  const indexed = (ports?: BuildingPorts) => {
+    const made = building(ports);
+    made.world.indexEntities();
+    return made;
+  };
+
+  it.each<[Pos, "input" | "output", PortSpot]>([
+    [[9.1, 9.5], "input", left],
+    [[9.5, 9.1], "output", up],
+    // Far from either edge, the nearer one still.
+    [[9.9, 9.8], "output", up],
+    [[9.8, 9.9], "input", left],
+  ])("gives the port nearest %o on its tile", (point, kind, spot) => {
+    const { world, id } = indexed({ inputs: [left], output: up });
+
+    expect(portNear(world, point)).toEqual({ id, kind, spot });
+  });
+
+  it("gives nothing on a tile with no port", () => {
+    const { world } = indexed(layout);
+
+    expect(portNear(world, [9.5, 10.5])).toBeUndefined();
+  });
+
+  it("gives nothing on a building with no ports", () => {
+    const { world } = indexed();
+
+    expect(portNear(world, [9.5, 9.5])).toBeUndefined();
+  });
+
+  it("passes over what stands there which is no entity", () => {
+    const world = new World();
+    world.structures.addStructureAt(centre, { type: "tree" });
+
+    expect(portNear(world, centre)).toBeUndefined();
   });
 });

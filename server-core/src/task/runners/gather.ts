@@ -6,12 +6,18 @@ import {
   facingToVec,
   getDataConfig,
   getRecipe,
+  isSameSpot,
   moveItems,
+  outsideOf,
+  portAtSpot,
+  portSpotsOf,
   type ConduitType,
   type EntityId,
   type EntityRef,
   type GameRef,
   type Gather,
+  type PortRef,
+  type PortSpot,
   type Pos,
   type Structure,
   type StructureRef,
@@ -215,11 +221,62 @@ const entityGatherer: Gatherer<EntityRef> = {
   },
 };
 
+// The port of the building `id` at `spot`, if one is there.
+const portOn = (world: World, id: EntityId, spot: PortSpot) => {
+  const ports = world.entities.optGet(id, "ports");
+  return ports == null
+    ? undefined
+    : portSpotsOf(ports).find(port => isSameSpot(port.spot, spot));
+};
+
+const portGatherer: Gatherer<PortRef> = {
+  validate: (world, { id, spot }) => portOn(world, id, spot) != null,
+
+  find: ({ entity, world }, { id, spot }) => {
+    const port = portOn(world, id, spot);
+    if (port == null) return null;
+
+    const position = outsideOf(
+      portAtSpot(
+        world.entities.get(id, "position"),
+        world.entities.get(id, "bounds"),
+        spot,
+        port.kind
+      )
+    );
+    return {
+      position,
+      // A port comes off at once.
+      duration: 0,
+      take: () => {
+        const drops = getDataConfig().drops.ports[port.kind];
+        if (drops != null) {
+          collect(entity, position, world, into => {
+            for (const drop of drops) addItemToInventory(into, rollDrop(drop));
+          });
+        }
+        const { inputs, output } = world.entities.get(id, "ports");
+        world.entities.add(
+          id,
+          "ports",
+          port.kind === "output"
+            ? { inputs }
+            : {
+                inputs: inputs.filter(other => !isSameSpot(other, spot)),
+                output,
+              }
+        );
+      },
+    };
+  },
+};
+
 // A gatherer for each kind of target, under its domain.
 const gatherers: Record<GameRef["domain"], Gatherer> = {
   tile: tileGatherer,
   structure: structureGatherer,
   entity: entityGatherer,
+  port: portGatherer,
 } satisfies {
   [D in GameRef["domain"]]: Gatherer<Extract<GameRef, { domain: D }>>;
 };

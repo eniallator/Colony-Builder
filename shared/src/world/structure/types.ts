@@ -47,6 +47,8 @@ export const encPlant = encOptional(
   encObjectOf({ growthEndsAt: encNumber("f64") })
 );
 
+export const encPump = encObjectOf({ facing: encFacing });
+
 // The structures which are laid in runs.
 export const conduitTypes = tuple("conveyor", "pipe");
 export const encConduitType = encOneOf(conduitTypes);
@@ -56,7 +58,8 @@ export const structureTypes = tuple(
   ...growingTypes,
   "bones",
   "dry_scrub",
-  ...conduitTypes
+  ...conduitTypes,
+  "pump"
 );
 export const encStructureType = encOneOf(structureTypes);
 export type StructureType = EncodableType<typeof encStructureType>;
@@ -75,6 +78,7 @@ export const structureRegistry = {
   dry_scrub: encPlant,
   conveyor: encConduit,
   pipe: encConduit,
+  pump: encPump,
 } as const satisfies Record<StructureType, BinaryEncodable>;
 
 type StructureRegistry = typeof structureRegistry;

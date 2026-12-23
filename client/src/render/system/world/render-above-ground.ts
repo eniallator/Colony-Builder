@@ -27,7 +27,10 @@ import { pxPerTileOf, screenOrigin } from "../../camera.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { portSpriteOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
-import { conduitSpriteName } from "../../sprites/structure-sprites.ts";
+import {
+  conduitSpriteName,
+  pumpSpriteName,
+} from "../../sprites/structure-sprites.ts";
 import { currentTask, taskAnimation } from "../../sprites/task-animation.ts";
 import {
   paintConduit,
@@ -148,6 +151,26 @@ export const renderAboveGround: ClientSystem = ({
           paintConduit(painter, conduit, bend, origin, pxPerTile);
         },
       });
+      continue;
+    }
+
+    if (structure.type === "pump") {
+      const { regionId, subTileId, type, worldPos, data } = structure;
+      const name = pumpSpriteName(data.facing);
+      const foot = vector.add(worldPos, [0, 0.5]);
+      aboveGround.push({
+        // Its top edge, so everything standing on it is drawn after it.
+        depth: worldPos[1] - 0.5,
+        paint: () => {
+          paintSprite(painter, name, footOf(foot), pxPerTile);
+        },
+      });
+      considerTarget(
+        { domain: "structure", type, regionId, subTileId },
+        name,
+        foot,
+        pxPerTile
+      );
       continue;
     }
 

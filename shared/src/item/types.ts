@@ -41,7 +41,8 @@ export const itemTypes = tuple(
   "fabric",
   "conveyor",
   "input_port",
-  "output_port"
+  "output_port",
+  "pump"
 );
 
 export const encItemType = encOneOf(itemTypes);

@@ -81,6 +81,11 @@ export const describeTask = (
           return ["Gather", placed(structure?.type ?? "structure", position)];
         }
 
+        case "port": {
+          const position = world.entities.optGet(target.id, "position");
+          return ["Gather", placed("port", position)];
+        }
+
         default:
           return checkExhausted(target);
       }

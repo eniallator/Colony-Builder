@@ -1,26 +1,30 @@
 import {
   conduitTypes,
-  encConduitType,
+  encPlantType,
   getDataConfig,
   getRecipe,
   itemTypes,
+  outsideOf,
+  portAtSpot,
   regionPosToId,
   setDataConfig,
   tiles,
   tileToId,
+  unsafeBounds,
   unsafeEntityId,
   unsafeRegionPos,
   World,
   worldPosToRegionIds,
   worldToTilePos,
+  type BuildingPorts,
   type ConduitType,
   type EntityId,
   type Facing,
   type Gather,
   type Inventory,
   type ItemType,
+  type PortSpot,
   type Pos,
-  type StructureType,
   type Task,
   type Tile,
 } from "@colony-builder/shared";
@@ -100,10 +104,8 @@ const [entityType, entityDrops] =
   raise(new Error("No entity drops anything"));
 const [entityDrop = raise(new Error("An entity drops nothing"))] = entityDrops;
 const structureType =
-  typedKeys(drops.structures).find(
-    (type): type is Exclude<StructureType, ConduitType> =>
-      !encConduitType.guard(type)
-  ) ?? raise(new Error("No structure drops anything"));
+  typedKeys(drops.structures).find(encPlantType.guard) ??
+  raise(new Error("No plant drops anything"));
 const [structureDrop = raise(new Error("A structure drops nothing"))] =
   drops.structures[structureType] ?? [];
 
@@ -807,5 +809,94 @@ describe("gatherRunner.run, on an entity", () => {
     for (const { type, count } of getRecipe(recipe).inputs) {
       expect(countOf(inventory, type)).toBeGreaterThanOrEqual(count);
     }
+  });
+});
+
+describe("gathering a port", () => {
+  const input: PortSpot = { tile: [0, 0], side: "left" };
+  const otherInput: PortSpot = { tile: [0, 0], side: "up" };
+  const output: PortSpot = { tile: [1, 0], side: "right" };
+  const layout: BuildingPorts = { inputs: [input, otherInput], output };
+
+  const setup = (spot: PortSpot, ports: BuildingPorts | undefined) => {
+    const world = new World();
+    const id = world.entities.spawn({
+      position: target,
+      bounds: unsafeBounds([2, 2]),
+      ...(ports != null && { ports }),
+    });
+    const task: Gather = {
+      type: "gather",
+      target: { domain: "port", id, spot },
+      endsAt: undefined,
+    };
+    // Standing beside the port already.
+    const gatherer = actorAt(
+      world,
+      outsideOf(portAtSpot(target, unsafeBounds([2, 2]), spot, "input"))
+    );
+    return { world, id, task, gatherer };
+  };
+
+  const [inputDrop = raise(new Error("An input port drops nothing"))] =
+    drops.ports.input ?? [];
+  const [outputDrop = raise(new Error("An output port drops nothing"))] =
+    drops.ports.output ?? [];
+
+  it("is allowed while the port is there", () => {
+    const { world, task, gatherer } = setup(input, layout);
+
+    expect(gatherRunner.validate(asked(world, task, gatherer))).toBe(true);
+  });
+
+  it.each([undefined, { inputs: [] }])(
+    "is refused, and over, where the ports are %o",
+    ports => {
+      const { world, task, gatherer } = setup(input, ports);
+
+      expect(gatherRunner.validate(asked(world, task, gatherer))).toBe(false);
+      expect(
+        gatherRunner.run(taskContext(world, gatherer, task))
+      ).toMatchObject({ done: true });
+      expect(world.entities.get(gatherer, "inventory")).toEqual({ items: {} });
+    }
+  );
+
+  it("takes an input off at once, leaving the other ports", () => {
+    const { world, id, task, gatherer } = setup(input, layout);
+
+    const result = gatherRunner.run(taskContext(world, gatherer, task));
+
+    expect(result).toMatchObject({ done: true });
+    expect(world.entities.get(id, "ports")).toEqual({
+      inputs: [otherInput],
+      output,
+    });
+    expect(
+      countOf(world.entities.get(gatherer, "inventory"), inputDrop.type)
+    ).toBeGreaterThan(0);
+  });
+
+  it("takes the output off, leaving the inputs", () => {
+    const { world, id, task, gatherer } = setup(output, layout);
+
+    gatherRunner.run(taskContext(world, gatherer, task));
+
+    expect(world.entities.get(id, "ports")).toEqual({
+      inputs: [input, otherInput],
+    });
+    expect(
+      countOf(world.entities.get(gatherer, "inventory"), outputDrop.type)
+    ).toBeGreaterThan(0);
+  });
+
+  it("gives nothing for a port which drops nothing", () => {
+    withoutDrops("ports");
+    const { world, id, task, gatherer } = setup(output, layout);
+
+    gatherRunner.run(taskContext(world, gatherer, task));
+
+    expect(world.entities.get(id, "ports").output).toBeUndefined();
+    expect(world.entities.get(gatherer, "inventory")).toEqual({ items: {} });
   });
 });

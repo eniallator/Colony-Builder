@@ -1,5 +1,6 @@
 import {
   allEntityTypes,
+  buildingTypes,
   createPile,
   createPlayer,
   createRobot,
@@ -8,6 +9,7 @@ import {
   regionPosToId,
   tiles,
   tileToId,
+  unsafeBounds,
   unsafeEntityId,
   unsafeRegionPos,
   World,
@@ -268,6 +270,22 @@ describe("renderHUD", () => {
     nextFrame();
 
     expect(popovers()).toHaveLength(0);
+  });
+
+  it("offers only to gather a port of a clicked building", () => {
+    const [type] = buildingTypes;
+    const position = vector.add(vector.floor(targetPos), 1);
+    const id = world.entities.spawn({
+      type,
+      position,
+      bounds: unsafeBounds([2, 2]),
+      ports: { inputs: [{ tile: [0, 0], side: "left" }] },
+    });
+    world.indexEntities();
+
+    click({ domain: "entity", type, id }, targetPos);
+
+    expect(buttons().map(button => button.textContent)).toEqual(["Gather"]);
   });
 
   describe("a click on a robot", () => {

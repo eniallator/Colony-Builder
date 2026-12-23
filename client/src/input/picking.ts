@@ -2,15 +2,20 @@ import {
   canWork,
   chooseRoute,
   conduitTypes,
+  encBuildingType,
   getDataConfig,
   isWorkable,
+  joinsFrom,
   nextFacing,
   placedName,
   placementAt,
+  portNear,
   routesFrom,
   runRoutes,
+  turnedFacing,
   worldToTilePos,
   type EntityId,
+  type Gather,
   type PlacedKind,
   type Pos,
   type RunFacings,
@@ -48,8 +53,24 @@ export type Picking = PickedTask & { entityId: EntityId };
 export const gatherableAt = (
   { target, worldPos }: PointerDetails,
   world: World
-): { title: string; task: Task } | null => {
+): { title: string; task: Gather } | null => {
   const { drops, localisation } = getDataConfig();
+  // A port is picked over the building it is on.
+  if (
+    worldPos != null &&
+    (target == null ||
+      (target.domain === "entity" && encBuildingType.guard(target.type)))
+  ) {
+    const port = portNear(world, worldPos);
+    if (port != null && drops.ports[port.kind] != null) {
+      const { id, kind, spot } = port;
+      return {
+        title: placedName({ domain: "port", type: kind }),
+        task: { type: "gather", target: { domain: "port", id, spot } },
+      };
+    }
+  }
+
   const ofStructure = ({
     type,
     domain,
@@ -130,38 +151,48 @@ export const placingSpot = (
     : { target: start, end: snappedRunEnd(world, kind.type, worldPos, "end") };
 };
 
-// Which way a run being placed faces, keeping what was chosen where it can.
+// Which way what is being placed faces, keeping what was chosen where it can.
 export const runFacingsAt = (
   { kind, chosen = {} }: Extract<Picking, { type: "place" }>,
   { target, end = target }: PlacingSpot,
   world: World
-): RunFacings | undefined =>
-  kind.domain === "structure"
+): RunFacings | undefined => {
+  if (kind.domain === "pump") {
+    // Unless turned, it faces what a pipe there would join.
+    const facing = chosen.from ?? joinsFrom(world, target, "pipe")[0] ?? "up";
+    return { from: facing, to: facing };
+  }
+  return kind.domain === "structure"
     ? chooseRoute(runRoutes(world, kind.type, target, end), chosen)
     : undefined;
+};
 
 /**
  * What is chosen once the end being picked is turned on to the next facing it
  * may have.
  */
 export const turnedChoice = (
-  { kind, chosen = {} }: Extract<Picking, { type: "place" }>,
-  { target, end }: PlacingSpot,
+  picking: Extract<Picking, { type: "place" }>,
+  spot: PlacingSpot,
   world: World
 ): Partial<RunFacings> => {
-  if (kind.domain !== "structure") return chosen;
+  const { kind, chosen = {} } = picking;
+  const { target, end } = spot;
+  const facings = runFacingsAt(picking, spot, world);
+  if (facings == null) return chosen;
+  // What faces a way without being a run turns all of the way round.
+  if (kind.domain !== "structure") {
+    return { ...chosen, from: turnedFacing(facings.from, 1) };
+  }
 
   const routes = runRoutes(world, kind.type, target, end ?? target);
-  const route = chooseRoute(routes, chosen);
-  if (route == null) return chosen;
-
   const side = end == null ? "from" : "to";
   const pool = end == null ? routes : routesFrom(routes, chosen.from);
   return {
     ...chosen,
     [side]: nextFacing(
       pool.map(option => option[side]),
-      route[side]
+      facings[side]
     ),
   };
 };
@@ -230,8 +261,11 @@ export const describePicking = (picked: PickedTask): string => {
     case "place": {
       const { kind, start } = picked;
       const name = placedName(kind);
-      return kind.domain === "structure"
-        ? `Placing ${name}: click where it ${start == null ? "starts" : "ends"}, R to turn`
+      if (kind.domain === "structure") {
+        return `Placing ${name}: click where it ${start == null ? "starts" : "ends"}, R to turn`;
+      }
+      return kind.domain === "pump"
+        ? `Placing ${name}: R to turn`
         : `Placing ${name}`;
     }
 

@@ -10,10 +10,11 @@ import {
   tilesCovered,
   type Bounds,
 } from "../geometry/bounds/index.ts";
+import type { Facing } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { takeFromInventory } from "../item/inventory.ts";
 import type { Inventory, Item } from "../item/types.ts";
-import { portSpotNear } from "../process/ports.ts";
+import { isSameSpot, portSpotNear, portSpotsOf } from "../process/ports.ts";
 import { getRecipe } from "../process/recipes.ts";
 import type { BuildingPorts, PortSpot } from "../process/types.ts";
 import { runRoutes } from "./conduit-route.ts";
@@ -24,7 +25,13 @@ import { createSite } from "./entity/create/site.ts";
 import type { EntityId, EntityType } from "./entity/types.ts";
 import type { StructureRef } from "./game-ref.ts";
 import type { World } from "./index.ts";
-import type { PlacedKind } from "./placed-kind.ts";
+import type {
+  PlacedEntity,
+  PlacedKind,
+  PlacedPort,
+  PlacedPump,
+  PlacedStructure,
+} from "./placed-kind.ts";
 import { encPlantType } from "./structure/growing.ts";
 import {
   conduitLegsBetween,
@@ -35,10 +42,6 @@ import {
 } from "./structure/helpers.ts";
 import type { Tile } from "./terrain/types.ts";
 
-type PlacedEntity = Extract<PlacedKind, { domain: "entity" }>;
-type PlacedStructure = Extract<PlacedKind, { domain: "structure" }>;
-type PlacedPort = Extract<PlacedKind, { domain: "port" }>;
-
 // What the player reads a kind of placed thing as.
 export const placedName = (kind: PlacedKind): string => {
   const { localisation } = getDataConfig();
@@ -47,6 +50,7 @@ export const placedName = (kind: PlacedKind): string => {
       return localisation.entities[kind.type];
 
     case "structure":
+    case "pump":
       return localisation.structures[kind.type];
 
     case "port":
@@ -120,7 +124,7 @@ const passable = new Set<EntityType>(["player", "robot", "item"]);
  * others lines up with whole tiles. Structures take a tile.
  */
 export const placedAt = (
-  kind: PlacedEntity | PlacedStructure,
+  kind: PlacedEntity | PlacedStructure | PlacedPump,
   point: Pos
 ): { position: Pos; bounds: Bounds } => {
   const bounds =
@@ -180,17 +184,24 @@ export const isClearAt = (
 // What placing something would do, and what it takes.
 export type Placement = Pick<PlacingTerms, "needs"> &
   (
-    | { kind: PlacedEntity; position: Pos }
-    | { kind: PlacedStructure; legs: ConduitLeg[]; facings: RunFacings }
-    | { kind: PlacedPort; building: EntityId; spot: PortSpot }
+    | { type: "entity"; kind: PlacedEntity; position: Pos }
+    | {
+        type: "run";
+        kind: PlacedStructure;
+        legs: ConduitLeg[];
+        facings: RunFacings;
+      }
+    | { type: "pump"; position: Pos; facing: Facing }
+    | { type: "port"; kind: PlacedPort; building: EntityId; spot: PortSpot }
   );
 
 /**
  * What placing `kind` would do, if that's allowed. Something placed at a point
  * goes there; a conduit runs from the tile at `start` to the tile at `end`, and
  * takes what it needs for every tile of it. It faces as `facings` says, if
- * that is one of its routes, or else the most natural way. A port goes on the
- * edge of the building at `start`, nearest to it.
+ * that is one of its routes, or else the most natural way. A pump goes on the
+ * tile at `start`, facing `from` of `facings` if given. A port goes on the edge
+ * of the building at `start`, nearest to it.
  */
 export const placementAt = (
   world: World,
@@ -223,23 +234,24 @@ export const placementAt = (
       inputs: [],
     };
     // A spot holds one port, and a building has a single output.
-    const taken = [
-      ...ports.inputs,
-      ...(ports.output != null ? [ports.output] : []),
-    ];
     return spot == null ||
-      taken.some(
-        ({ tile, side }) => side === spot.side && vector.equals(tile, spot.tile)
-      ) ||
+      portSpotsOf(ports).some(taken => isSameSpot(taken.spot, spot)) ||
       (kind.type === "output" && ports.output != null)
       ? null
-      : { kind, building, spot, needs };
+      : { type: "port", kind, building, spot, needs };
   }
 
   if (kind.domain === "entity") {
     const { position, bounds } = placedAt(kind, start);
     return isClearAt(world, position, bounds, rules)
-      ? { kind, position, needs }
+      ? { type: "entity", kind, position, needs }
+      : null;
+  }
+
+  if (kind.domain === "pump") {
+    const { position, bounds } = placedAt(kind, start);
+    return isClearAt(world, position, bounds, rules)
+      ? { type: "pump", position, facing: facings?.from ?? "up", needs }
       : null;
   }
 
@@ -264,6 +276,7 @@ export const placementAt = (
     isClearAt(world, worldPos, structureBoundsOf(type, data), rules, true)
   )
     ? {
+        type: "run",
         kind,
         legs,
         facings: route,
@@ -293,55 +306,72 @@ export const place = (
   placement: Placement,
   inventory: Inventory
 ): void => {
-  const { needs } = placement;
   const pay = () => {
-    for (const { type, count } of needs) {
+    for (const { type, count } of placement.needs) {
       takeFromInventory(inventory, type, count);
     }
   };
 
-  if ("legs" in placement) {
-    pay();
-    const { type } = placement.kind;
-    for (const { worldPos, data } of placement.legs.flatMap(
-      leg => leg.pieces
-    )) {
-      const bounds = structureBoundsOf(type, data);
-      for (const occupant of world.lookup.overlapping(worldPos, bounds)) {
-        if (occupant.domain === "structure" && holdsPlant(world, occupant)) {
-          world.structures.deleteStructure(
-            occupant.regionId,
-            occupant.subTileId
-          );
+  switch (placement.type) {
+    case "run": {
+      pay();
+      const { type } = placement.kind;
+      for (const { worldPos, data } of placement.legs.flatMap(
+        leg => leg.pieces
+      )) {
+        const bounds = structureBoundsOf(type, data);
+        for (const occupant of world.lookup.overlapping(worldPos, bounds)) {
+          if (occupant.domain === "structure" && holdsPlant(world, occupant)) {
+            world.structures.deleteStructure(
+              occupant.regionId,
+              occupant.subTileId
+            );
+          }
         }
+        world.structures.addStructureAt(worldPos, { type, data });
       }
-      world.structures.addStructureAt(worldPos, { type, data });
+      return;
     }
-    return;
-  }
 
-  if ("spot" in placement) {
-    pay();
-    const { building, spot, kind } = placement;
-    const ports: BuildingPorts = world.entities.optGet(building, "ports") ?? {
-      inputs: [],
-    };
-    world.entities.add(
-      building,
-      "ports",
-      kind.type === "input"
-        ? { ...ports, inputs: [...ports.inputs, spot] }
-        : { ...ports, output: spot }
-    );
-    return;
-  }
+    case "pump": {
+      pay();
+      const { position, facing } = placement;
+      world.structures.addStructureAt(position, {
+        type: "pump",
+        data: { facing },
+      });
+      return;
+    }
 
-  const { kind, position } = placement;
-  if (kind.type === "robot" || kind.type === "pile") {
-    pay();
-    (kind.type === "robot" ? createRobot : createPile)(world, position);
-    return;
-  }
+    case "port": {
+      pay();
+      const { building, spot, kind } = placement;
+      const ports: BuildingPorts = world.entities.optGet(building, "ports") ?? {
+        inputs: [],
+      };
+      world.entities.add(
+        building,
+        "ports",
+        kind.type === "input"
+          ? { ...ports, inputs: [...ports.inputs, spot] }
+          : { ...ports, output: spot }
+      );
+      return;
+    }
 
-  createSite(world, position, { type: kind.type }, inventory);
+    case "entity": {
+      const { kind, position } = placement;
+      if (kind.type === "robot" || kind.type === "pile") {
+        pay();
+        (kind.type === "robot" ? createRobot : createPile)(world, position);
+        return;
+      }
+
+      createSite(world, position, { type: kind.type }, inventory);
+      return;
+    }
+
+    default:
+      return checkExhausted(placement);
+  }
 };

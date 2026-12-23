@@ -32,7 +32,10 @@ import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { portSpriteName, portSpriteOf } from "../../sprites/port-sprites.ts";
 import { refusedAtlas } from "../../sprites/refused-atlas.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
-import { conduitSpriteName } from "../../sprites/structure-sprites.ts";
+import {
+  conduitSpriteName,
+  pumpSpriteName,
+} from "../../sprites/structure-sprites.ts";
 import {
   paintConduit,
   paintSprite,
@@ -59,6 +62,7 @@ export const previewSpritesOf = (
       return ["shadow", `${kind.type}_down`];
 
     case "structure":
+    case "pump":
       return ["shadow_small", kind.type];
 
     default:
@@ -81,6 +85,7 @@ const heldSprite = (
   if (kind.domain === "structure") {
     return [conduitSpriteName(kind.type, "right"), under, 1];
   }
+  if (kind.domain === "pump") return [pumpSpriteName("right"), under, 1];
   if (kind.domain === "port") {
     return [portSpriteName(buildingTiers[0], kind.type, "right"), under, 1];
   }
@@ -158,12 +163,7 @@ export const renderPickingHud = (
 
   // What is being picked, as of any turn made this frame.
   let current = picked;
-  if (
-    picked.type === "place" &&
-    picked.kind.domain === "structure" &&
-    spot != null &&
-    keyboard.wasPressed("KeyR")
-  ) {
+  if (picked.type === "place" && spot != null && keyboard.wasPressed("KeyR")) {
     current = { ...picked, chosen: turnedChoice(picked, spot, world) };
     picking.setValue(current);
   }
@@ -255,66 +255,92 @@ export const renderPickingHud = (
       at,
       size * pxPerTile
     );
-  } else if ("legs" in placement) {
-    // The run laid so far, bending where it turns.
-    const origin = screenOrigin(canvas, camera);
-    const {
-      legs,
-      kind: { type },
-    } = placement;
-    for (const [idx, leg] of legs.entries()) {
-      const feeder = legs[idx - 1]?.facing;
-      for (const piece of leg.pieces) {
-        const turns =
-          feeder != null &&
-          vector.equals(conduitHead(piece.worldPos, piece.data), leg.head);
-        paintConduit(
+  } else {
+    switch (placement.type) {
+      case "run": {
+        // The run laid so far, bending where it turns.
+        const origin = screenOrigin(canvas, camera);
+        const {
+          legs,
+          kind: { type },
+        } = placement;
+        for (const [idx, leg] of legs.entries()) {
+          const feeder = legs[idx - 1]?.facing;
+          for (const piece of leg.pieces) {
+            const turns =
+              feeder != null &&
+              vector.equals(conduitHead(piece.worldPos, piece.data), leg.head);
+            paintConduit(
+              painter,
+              { type, ...piece },
+              turns ? bendOf(leg.facing, feeder) : null,
+              origin,
+              pxPerTile
+            );
+          }
+        }
+        break;
+      }
+
+      case "pump":
+        paintSprite(
           painter,
-          { type, ...piece },
-          turns ? bendOf(leg.facing, feeder) : null,
-          origin,
+          pumpSpriteName(placement.facing),
+          footOf(vector.add(placement.position, [0, 0.5])),
           pxPerTile
         );
+        break;
+
+      case "port": {
+        // On the building's edge.
+        const port = portAtSpot(
+          world.entities.get(placement.building, "position"),
+          world.entities.get(placement.building, "bounds"),
+          placement.spot,
+          placement.kind.type
+        );
+        paintSprite(
+          painter,
+          portSpriteOf(buildingTiers[0], port),
+          footOf(vector.add(port.inside, [0, 0.5])),
+          pxPerTile
+        );
+        break;
       }
+
+      case "entity": {
+        if (placement.kind.type === "robot") {
+          paintWithShadow(
+            painter,
+            ...previewSpritesOf(placement.kind),
+            footOf(worldPos),
+            pxPerTile
+          );
+          break;
+        }
+
+        // A pile or building covers whole tiles under the pointer, casting no
+        // shadow.
+        const { type } = placement.kind;
+        const { position, bounds } = placedAt(placement.kind, worldPos);
+        const { foot, tiles } = stanceOf(
+          type,
+          position,
+          bounds[1],
+          painter.textured
+        );
+        paintSprite(
+          painter,
+          type === "pile" ? PILE_SPRITE : `${type}_${buildingTiers[0]}`,
+          footOf(foot),
+          tiles * pxPerTile
+        );
+        break;
+      }
+
+      default:
+        checkExhausted(placement);
     }
-  } else if ("spot" in placement) {
-    // On the building's edge.
-    const port = portAtSpot(
-      world.entities.get(placement.building, "position"),
-      world.entities.get(placement.building, "bounds"),
-      placement.spot,
-      placement.kind.type
-    );
-    paintSprite(
-      painter,
-      portSpriteOf(buildingTiers[0], port),
-      footOf(vector.add(port.inside, [0, 0.5])),
-      pxPerTile
-    );
-  } else if (placement.kind.type !== "robot") {
-    // A pile or building covers whole tiles under the pointer, casting no
-    // shadow.
-    const { type } = placement.kind;
-    const { position, bounds } = placedAt(placement.kind, worldPos);
-    const { foot, tiles } = stanceOf(
-      type,
-      position,
-      bounds[1],
-      painter.textured
-    );
-    paintSprite(
-      painter,
-      type === "pile" ? PILE_SPRITE : `${type}_${buildingTiers[0]}`,
-      footOf(foot),
-      tiles * pxPerTile
-    );
-  } else {
-    paintWithShadow(
-      painter,
-      ...previewSpritesOf(placement.kind),
-      footOf(worldPos),
-      pxPerTile
-    );
   }
   ctx.globalAlpha = 1;
 };

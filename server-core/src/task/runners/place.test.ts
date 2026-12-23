@@ -27,8 +27,10 @@ const target: Pos = [5.5, 5.5];
 const end: Pos = [8.5, 5.5];
 const far: Pos = [0, 0];
 
+const kind = { domain: "entity", type: "robot" } as const;
 const placement: Placement = {
-  kind: { domain: "entity", type: "robot" },
+  type: "entity",
+  kind,
   position: target,
   needs: [],
 };
@@ -43,7 +45,7 @@ const facings = { from: "right", to: "right" } as const;
 
 const placing = (runEnd?: Pos): Place => ({
   type: "place",
-  kind: placement.kind,
+  kind,
   target,
   ...(runEnd != null && { end: runEnd, facings }),
 });
@@ -71,13 +73,7 @@ describe("placeRunner.validate", () => {
     const { world, allowed } = validate(false, end);
 
     expect(allowed).toBe(true);
-    expect(placementAt).toHaveBeenCalledWith(
-      world,
-      placement.kind,
-      target,
-      end,
-      facings
-    );
+    expect(placementAt).toHaveBeenCalledWith(world, kind, target, end, facings);
   });
 
   it("is refused where the spot refuses what is placed", () => {
@@ -136,13 +132,7 @@ describe("placeRunner.run", () => {
 
     placeRunner.run(taskContext(world, id, placing(end)));
 
-    expect(placementAt).toHaveBeenCalledWith(
-      world,
-      placement.kind,
-      target,
-      end,
-      facings
-    );
+    expect(placementAt).toHaveBeenCalledWith(world, kind, target, end, facings);
   });
 
   it("is done at once without an inventory", () => {

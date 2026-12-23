@@ -25,6 +25,9 @@ export const conduitSpriteNames = (type: ConduitType): string[] =>
     ...conduitBends.map(bend => conduitSpriteName(type, facing, bend)),
   ]);
 
+// The sprite a pump facing `facing` is drawn with.
+export const pumpSpriteName = (facing: Facing): string => `pump_${facing}`;
+
 /**
  * Every sprite each structure type is drawn with. Each plant has one sprite
  * holding several interchangeable looks (variants), picked per structure by
@@ -40,6 +43,7 @@ export const structureSprites = {
   mushroom: ["mushroom"],
   obsidian: ["obsidian"],
   pipe: conduitSpriteNames("pipe"),
+  pump: FACINGS.map(pumpSpriteName),
   spruce: ["spruce"],
   sulfur_crystal: ["sulfur_crystal"],
   tree: ["tree"],

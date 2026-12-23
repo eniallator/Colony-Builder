@@ -1,12 +1,13 @@
 import { unsafeBounds } from "../geometry/bounds/index.ts";
 import type { ItemType } from "../item/types.ts";
+import type { Tile } from "../world/terrain/types.ts";
 import { createProcessingConfig } from "./processing.ts";
 import type { DataConfig, Drop, PlacementRule } from "./types.ts";
 
+const liquids: Tile[] = ["water", "lava", "sulfur_pool", "oil"];
+
 // Keeps things off liquid.
-const offLiquid: PlacementRule[] = [
-  { type: "deniedTiles", tiles: ["water", "lava", "sulfur_pool", "oil"] },
-];
+const offLiquid: PlacementRule[] = [{ type: "deniedTiles", tiles: liquids }];
 
 // A drop of `min` to `max` of an item, favouring fewer as `exponent` grows.
 const dropRange = (
@@ -80,7 +81,7 @@ export const defaultDataConfig: DataConfig = {
         outputs: [{ type: "planks", count: 1 }],
       },
       weave_fabric: {
-        inputs: [{ type: "twine", count: 6 }],
+        inputs: [{ type: "twine", count: 4 }],
         outputs: [{ type: "fabric", count: 1 }],
       },
       make_conveyor: {
@@ -117,8 +118,18 @@ export const defaultDataConfig: DataConfig = {
         outputs: [{ type: "copper_sheet", count: 1 }],
       },
       roll_copper_pipe: {
-        inputs: [{ type: "copper_sheet", count: 1 }],
+        inputs: [
+          { type: "copper_sheet", count: 2 },
+          { type: "iron_ingot", count: 1 },
+        ],
         outputs: [{ type: "copper_pipe", count: 1 }],
+      },
+      make_pump: {
+        inputs: [
+          { type: "copper_sheet", count: 2 },
+          { type: "copper_pipe", count: 1 },
+        ],
+        outputs: [{ type: "pump", count: 1 }],
       },
     },
     processors: {
@@ -135,7 +146,7 @@ export const defaultDataConfig: DataConfig = {
       smeltery: { duration: 5, recipes: ["smelt_iron", "smelt_copper"] },
       blacksmith: {
         duration: 5,
-        recipes: ["beat_copper_sheet", "roll_copper_pipe"],
+        recipes: ["beat_copper_sheet", "roll_copper_pipe", "make_pump"],
       },
       // It makes no recipe. Its duration is what tending one plot takes.
       farm: { duration: 2, recipes: [] },
@@ -222,6 +233,7 @@ export const defaultDataConfig: DataConfig = {
       sulfur_crystal: ["basalt"],
       bones: ["red_clay"],
       dry_scrub: ["red_clay"],
+      pump: liquids,
     },
     growth: {
       // A farmed tree stays small enough not to hide its farm.
@@ -270,6 +282,11 @@ export const defaultDataConfig: DataConfig = {
         cost: 1,
         rules: offLiquid,
       },
+      pump: {
+        kind: { domain: "pump", type: "pump" },
+        cost: 1,
+        rules: [{ type: "allowedTiles", tiles: liquids }],
+      },
       input_port: {
         kind: { domain: "port", type: "input" },
         cost: 1,
@@ -302,10 +319,15 @@ export const defaultDataConfig: DataConfig = {
       dry_scrub: [dropRange("fibre", 1, 2)],
       conveyor: [dropConstant("conveyor", 1)],
       pipe: [dropConstant("copper_pipe", 1)],
+      pump: [dropConstant("pump", 1)],
     },
     entities: {
       robot: [dropConstant("robot", 1)],
       pile: [dropConstant("rock", 4)],
+    },
+    ports: {
+      input: [dropConstant("input_port", 1)],
+      output: [dropConstant("output_port", 1)],
     },
   },
   localisation: {
@@ -336,6 +358,7 @@ export const defaultDataConfig: DataConfig = {
       conveyor: "Conveyor",
       input_port: "Input Port",
       output_port: "Output Port",
+      pump: "Pump",
     },
     tiles: {
       grass: "Grass",
@@ -367,6 +390,7 @@ export const defaultDataConfig: DataConfig = {
       dry_scrub: "Dry Scrub",
       conveyor: "Conveyor",
       pipe: "Pipe",
+      pump: "Pump",
     },
     entities: {
       player: "Player",

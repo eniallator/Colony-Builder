@@ -1,7 +1,6 @@
 import {
   allEntityTypes,
   dropInventory,
-  encConduitType,
   facingToVec,
   getDataConfig,
   getRecipe,
@@ -10,13 +9,11 @@ import {
   plantTypes,
   portsOfEntity,
   setDataConfig,
-  structureTypes,
   TILE_BOUNDS,
   unsafeEntityId,
   World,
   type ActiveProcess,
   type Components,
-  type ConduitType,
   type EntityId,
   type EntityType,
   type Inventory,
@@ -24,7 +21,6 @@ import {
   type Port,
   type Pos,
   type RecipeId,
-  type StructureType,
   type TaskList,
 } from "@colony-builder/shared";
 import {
@@ -598,11 +594,7 @@ describe("portSystem", () => {
 
   it("leaves a structure at the port", () => {
     const { world, id } = building();
-    const type =
-      structureTypes.find(
-        (tpe): tpe is Exclude<StructureType, ConduitType> =>
-          !encConduitType.guard(tpe)
-      ) ?? raise(new Error("Only conduits are structures"));
+    const [type] = plantTypes;
     world.structures.addStructureAt(portIn, { type });
 
     run(world, portSystem);

@@ -11,6 +11,7 @@ import { fog } from "./fog.ts";
 import { items } from "./items.ts";
 import { piles } from "./piles.ts";
 import { pipes } from "./pipes.ts";
+import { pumps } from "./pumps.ts";
 import { structures } from "./structures.ts";
 import { terrain } from "./terrain.ts";
 import { ui } from "./ui.ts";
@@ -23,6 +24,7 @@ export const SPRITES: Sprite[] = [
   ...piles,
   ...conveyors,
   ...pipes,
+  ...pumps,
   ...entities,
   ...structures,
   ...buildings,

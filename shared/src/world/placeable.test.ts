@@ -29,12 +29,9 @@ import {
 } from "./placeable.ts";
 import type { PlacedKind } from "./placed-kind.ts";
 import { worldPosToRegionIds } from "./space/region.ts";
+import { plantTypes } from "./structure/growing.ts";
 import type { ConduitLeg } from "./structure/helpers.ts";
-import {
-  conduitTypes,
-  encConduitType,
-  structureTypes,
-} from "./structure/types.ts";
+import { conduitTypes } from "./structure/types.ts";
 import { tiles, tileToId, type Tile } from "./terrain/types.ts";
 import { World } from "./world.ts";
 
@@ -58,15 +55,14 @@ const otherGround =
   tiles.find(tile => tile !== ground) ??
   raise(new Error("Only one tile exists"));
 const [building] = buildingTypes;
-const otherStructure =
-  structureTypes.find(type => !encConduitType.guard(type)) ??
-  raise(new Error("Only conduits are structures"));
+const [otherStructure] = plantTypes;
 
 const robotKind: PlacedKind = { domain: "entity", type: "robot" };
 const pileKind: PlacedKind = { domain: "entity", type: "pile" };
 const buildingKind: PlacedKind = { domain: "entity", type: building };
 const [conduit] = conduitTypes;
 const conduitKind: PlacedKind = { domain: "structure", type: conduit };
+const pumpKind: PlacedKind = { domain: "pump", type: "pump" };
 const inputKind: PlacedKind = { domain: "port", type: "input" };
 const outputKind: PlacedKind = { domain: "port", type: "output" };
 
@@ -157,6 +153,7 @@ describe("placementAt", () => {
     placingOnly(placing([], 3));
 
     expect(placementAt(worldOf(), robotKind, spot)).toEqual({
+      type: "entity",
       kind: robotKind,
       position: spot,
       needs: [{ type: itemType, count: 3 }],
@@ -314,6 +311,7 @@ describe("placementAt for a building", () => {
     buildingUnder([]);
 
     expect(placementAt(worldOf(), buildingKind, spot)).toEqual({
+      type: "entity",
       kind: buildingKind,
       position: placedAt(buildingKind, spot).position,
       needs: termsOf(buildingKind)?.needs,
@@ -454,6 +452,39 @@ describe("placementAt for a run of belt", () => {
   });
 });
 
+describe("placementAt for a pump", () => {
+  // The default config, placing a pump under `rules`.
+  const pumpUnder = (rules: PlacementRule[] = []) => {
+    placingOnly({ kind: pumpKind, cost: 1, rules });
+  };
+
+  it("puts it on the tile pointed at, facing up", () => {
+    pumpUnder();
+
+    expect(placementAt(worldOf(), pumpKind, spot)).toEqual({
+      type: "pump",
+      position: centre,
+      facing: "up",
+      needs: termsOf(pumpKind)?.needs,
+    });
+  });
+
+  it("faces as it is asked to", () => {
+    pumpUnder();
+    const facings = { from: "left", to: "left" } as const;
+
+    expect(placementAt(worldOf(), pumpKind, spot, spot, facings)).toMatchObject(
+      { facing: "left" }
+    );
+  });
+
+  it("gives nothing where a rule refuses the tile", () => {
+    pumpUnder([{ type: "allowedTiles", tiles: [ground] }]);
+
+    expect(placementAt(worldOf(otherGround), pumpKind, spot)).toBeNull();
+  });
+});
+
 describe("placementAt for a port", () => {
   const edge: PortSpot = { tile: [0, 0], side: "left" };
   const elsewhere: PortSpot = { tile: [1, 1], side: "right" };
@@ -480,6 +511,7 @@ describe("placementAt for a port", () => {
     const { world, id, bounds } = withBuilding();
 
     expect(placementAt(world, inputKind, spot)).toEqual({
+      type: "port",
       kind: inputKind,
       building: id,
       spot: edge,
@@ -600,7 +632,11 @@ describe("place", () => {
   it("takes what is needed, and puts a robot where it is placed", () => {
     const world = new World();
 
-    place(world, { kind: robotKind, position: spot, needs }, inventory);
+    place(
+      world,
+      { type: "entity", kind: robotKind, position: spot, needs },
+      inventory
+    );
 
     expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
       inventory,
@@ -613,7 +649,11 @@ describe("place", () => {
   it("takes what is needed, and puts a pile where it is placed", () => {
     const world = new World();
 
-    place(world, { kind: pileKind, position: centre, needs }, inventory);
+    place(
+      world,
+      { type: "entity", kind: pileKind, position: centre, needs },
+      inventory
+    );
 
     expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
       inventory,
@@ -626,7 +666,11 @@ describe("place", () => {
   it("starts a building as its site", () => {
     const world = new World();
 
-    place(world, { kind: buildingKind, position: centre, needs }, inventory);
+    place(
+      world,
+      { type: "entity", kind: buildingKind, position: centre, needs },
+      inventory
+    );
 
     expect(createSite).toHaveBeenCalledExactlyOnceWith(
       world,
@@ -651,7 +695,11 @@ describe("place", () => {
       const kind = { domain: "structure", type } as const;
       const facings = { from: "right", to: "right" } as const;
 
-      place(world, { kind, legs: [leg], facings, needs }, inventory);
+      place(
+        world,
+        { type: "run", kind, legs: [leg], facings, needs },
+        inventory
+      );
 
       expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
         inventory,
@@ -682,13 +730,45 @@ describe("place", () => {
     };
     const facings = { from: "right", to: "right" } as const;
 
-    place(world, { kind: conduitKind, legs: [leg], facings, needs }, inventory);
+    place(
+      world,
+      { type: "run", kind: conduitKind, legs: [leg], facings, needs },
+      inventory
+    );
 
     expect(world.structures.structureAt([20.5, 6.5])?.type).toBe(conduit);
     expect(world.structures.structureAt([20.5, 9.5])?.type).toBe(
       otherStructure
     );
     expect(world.entities.optGet(lying, "type")).toBe("item");
+  });
+
+  it("takes what is needed, and puts down a pump facing its way", () => {
+    const world = new World();
+
+    place(
+      world,
+      { type: "pump", position: centre, facing: "left", needs },
+      inventory
+    );
+
+    expect(takeFromInventory).toHaveBeenCalledExactlyOnceWith(
+      inventory,
+      itemType,
+      3
+    );
+    expect(world.structures.structureAt(centre, "pump")?.data).toEqual({
+      facing: "left",
+    });
+  });
+
+  it("throws on a placement it does not know", () => {
+    // as-never-needed: it has to be outside `Placement`, so no typed value fits.
+    const unknownPlacement = { type: "unknown", needs } as never;
+
+    expect(() => {
+      place(new World(), unknownPlacement, inventory);
+    }).toThrow("Value not exhausted");
   });
 
   describe("a port", () => {
@@ -706,7 +786,11 @@ describe("place", () => {
         bounds: TILE_BOUNDS,
         ...(ports != null && { ports }),
       });
-      place(world, { kind, building: id, spot: spotB, needs }, inventory);
+      place(
+        world,
+        { type: "port", kind, building: id, spot: spotB, needs },
+        inventory
+      );
       return world.entities.optGet(id, "ports");
     };
 
@@ -755,6 +839,10 @@ describe("placedName", () => {
 
   it("names a structure from the structure names", () => {
     expect(placedName(conduitKind)).toBe(localisation.structures[conduit]);
+  });
+
+  it("names a pump from the structure names", () => {
+    expect(placedName(pumpKind)).toBe(localisation.structures.pump);
   });
 
   it("names a port from the item names", () => {

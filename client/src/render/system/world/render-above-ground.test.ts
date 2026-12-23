@@ -33,7 +33,10 @@ import { getAtlas } from "../../atlas.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
 import { portSpriteName, portSpriteNames } from "../../sprites/port-sprites.ts";
 import { variantIndex } from "../../sprites/sprite.ts";
-import { conduitSpriteName } from "../../sprites/structure-sprites.ts";
+import {
+  conduitSpriteName,
+  pumpSpriteName,
+} from "../../sprites/structure-sprites.ts";
 import { renderAboveGround } from "./render-above-ground.ts";
 import {
   atlasOf,
@@ -91,6 +94,7 @@ const spriteNames = [
     FACINGS.map(dir => conduitSpriteName(type, dir))
   ),
   ...entitySprites,
+  ...FACINGS.map(pumpSpriteName),
   ...itemTypes.map(tpe => `item_${tpe}`),
   PILE_SPRITE,
   `carpenter_${buildingTiers[0]}`,
@@ -128,7 +132,9 @@ const atlas = atlasOf(
         ...(name === `carpenter_${buildingTiers[0]}`
           ? { ground: down * TILE_SIZE, rows: down, cols: across }
           : {}),
-        ...(portSpriteNames.includes(name) ? { ground: TILE_SIZE } : {}),
+        ...(portSpriteNames.includes(name) || name === pumpSpriteName(facing)
+          ? { ground: TILE_SIZE }
+          : {}),
       }),
     ])
   )
@@ -499,6 +505,32 @@ describe("renderAboveGround", () => {
       expect(context.drawImage).not.toHaveBeenCalled();
       expect(painted).toHaveLength(1);
       expect(painted[0]?.style).toBeInstanceOf(FakePattern);
+    });
+
+    it("draws a pump the way it faces over its tile, to be clicked", () => {
+      const world = new World();
+      const { regionId, subTileId, pos } = structureAt(world, [30, 40], {
+        type: "pump",
+        data: { facing },
+      });
+
+      const { context, args } = run(world, pos, {
+        click: [middleX, middleY],
+      });
+
+      expect(drawnNames(context)).toEqual([pumpSpriteName(facing)]);
+      expect(context.drawImage.mock.calls[0]?.slice(5)).toEqual([
+        middleX - PX_PER_TILE / 2,
+        middleY - PX_PER_TILE / 2,
+        PX_PER_TILE,
+        PX_PER_TILE,
+      ]);
+      expect(args.pointerDetails.value.target).toEqual({
+        domain: "structure",
+        type: "pump",
+        regionId,
+        subTileId,
+      });
     });
 
     it("draws what is further up the screen first", () => {
