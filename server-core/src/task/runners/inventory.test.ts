@@ -260,7 +260,7 @@ describe("transferInventoryRunner.run", () => {
     expect(result).toEqual({ done: true });
     expect(held(id)).toBe(mine);
     expect(held(targetId)).toBe(theirs);
-    expect(world.entities.flushDirtyEntities()).toContain(targetId);
+    expect(world.entities.flushDirtyEntities().keys()).toContain(targetId);
   });
 
   it("moves only the items named, up to the count of each", () => {

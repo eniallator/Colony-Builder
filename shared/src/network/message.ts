@@ -11,12 +11,7 @@ import {
 } from "../encoding/index.ts";
 import { encTime } from "../system/time.ts";
 import { encTaskAction } from "../task/types.ts";
-import {
-  encEntityId,
-  encEntitySnapshot,
-  encRegionId,
-  encWorldSnapshot,
-} from "../world/index.ts";
+import { encEntityId, encRegionId, encWorldSnapshot } from "../world/index.ts";
 
 // Client
 
@@ -32,14 +27,6 @@ export const encUnloadMessage = encObjectOf({
 });
 export type UnloadMessage = EncodableType<typeof encUnloadMessage>;
 
-export const encUnloadEntitiesMessage = encObjectOf({
-  type: encExact("unloadEntities"),
-  ids: encNonEmptyArray(encEntityId),
-});
-export type UnloadEntitiesMessage = EncodableType<
-  typeof encUnloadEntitiesMessage
->;
-
 // Something done to the task list of an entity.
 export const encTaskActionMessage = encObjectOf({
   type: encExact("taskAction"),
@@ -51,7 +38,6 @@ export type TaskActionMessage = EncodableType<typeof encTaskActionMessage>;
 export const encClientMessage = encUnionOf(
   encMoveMessage,
   encUnloadMessage,
-  encUnloadEntitiesMessage,
   encTaskActionMessage
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;
@@ -66,22 +52,13 @@ export const encInitMessage = encObjectOf({
 });
 export type InitMessage = EncodableType<typeof encInitMessage>;
 
-export const encEntitiesMessage = encObjectOf({
-  type: encExact("entities"),
-  snapshot: encEntitySnapshot,
-  despawned: encSetOf(encEntityId, "u16"),
-});
-export type EntitiesMessage = EncodableType<typeof encEntitiesMessage>;
-
-export const encLoadMessage = encObjectOf({
-  type: encExact("load"),
+export const encRegionsMessage = encObjectOf({
+  type: encExact("regions"),
   snapshot: encWorldSnapshot,
+  // The entities to forget.
+  removed: encSetOf(encEntityId, "u16"),
 });
-export type LoadMessage = EncodableType<typeof encLoadMessage>;
+export type RegionsMessage = EncodableType<typeof encRegionsMessage>;
 
-export const encServerMessage = encUnionOf(
-  encInitMessage,
-  encEntitiesMessage,
-  encLoadMessage
-);
+export const encServerMessage = encUnionOf(encInitMessage, encRegionsMessage);
 export type ServerMessage = EncodableType<typeof encServerMessage>;

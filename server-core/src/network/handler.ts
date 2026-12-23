@@ -10,20 +10,13 @@ export const messageHandler = (
   message: ClientMessage
 ): void => {
   switch (message.type) {
-    case "unload":
-    case "unloadEntities": {
+    case "unload": {
       // A player who has gone has nothing to unload.
       const playerState = state.players.get(playerId);
       if (playerState == null) break;
-      const ids = new Set<bigint | number>(message.ids);
-
-      if (message.type === "unload") {
-        playerState.loadedRegions = playerState.loadedRegions.difference(ids);
-        // Regions to send again are found by going through them all.
-        playerState.cameraRegion = undefined;
-      } else {
-        playerState.loadedEntities = playerState.loadedEntities.difference(ids);
-      }
+      playerState.loadedRegions = playerState.loadedRegions.difference(
+        new Set(message.ids)
+      );
       break;
     }
 
@@ -33,6 +26,7 @@ export const messageHandler = (
       if (taskList == null) break;
       state.world.entities.add(playerId, "destination", message.position);
       taskList.tasks.clear();
+      state.world.entities.add(playerId, "taskList", taskList);
       break;
     }
 

@@ -8,6 +8,7 @@ import {
   EntityStore,
   type ComponentName,
   type EntityId,
+  type EntityOp,
 } from "./entity/index.ts";
 import {
   regionIdToPos,
@@ -20,7 +21,12 @@ import {
 import { TileIndex } from "./space/tile-index.ts";
 import { StructureStore } from "./structure/store.ts";
 import { TerrainStore } from "./terrain/store.ts";
-import type { WorldGenerator, WorldSnapshot } from "./types.ts";
+import type {
+  RegionSnapshot,
+  WorldChanges,
+  WorldGenerator,
+  WorldSnapshot,
+} from "./types.ts";
 
 export class World {
   private readonly entityStore: EntityStore;
@@ -59,9 +65,11 @@ export class World {
 
   // Files each of `ids` under the region it is in, or under none once it has
   // gone. By default these are the entities changed since the last flush.
+  // Returns the region each was filed under beforehand, if any.
   indexEntities(
     ids: Iterable<EntityId> = this.entityStore.peekDirtyEntities()
-  ): void {
+  ): Map<EntityId, RegionId> {
+    const previous = new Map<EntityId, RegionId>();
     for (const id of ids) {
       const position = this.entityStore.optGet(id, "position");
       const next =
@@ -69,6 +77,7 @@ export class World {
           ? regionPosToId(worldToRegionPos(position))
           : undefined;
       const last = this.entityToRegion.get(id);
+      if (last != null) previous.set(id, last);
       if (next === last) continue;
 
       if (last != null) {
@@ -84,6 +93,7 @@ export class World {
         this.entityToRegion.delete(id);
       }
     }
+    return previous;
   }
 
   entitiesAround(
@@ -100,35 +110,123 @@ export class World {
     return this.entityStore.queryWithIds(ids, "position", ...componentNames);
   }
 
+  // Every layer of each region, in full.
   takeSnapshot(ids: RegionId[]): WorldSnapshot {
     return new Map(
       ids.map(id =>
         tuple(id, {
           tiles: this.terrainStore.get(id),
-          structures: this.structureStore.get(id),
+          structures: {
+            type: "create",
+            structures: this.structureStore.get(id),
+          },
+          // Entities may not exist since they were filed, so re-querying
+          entities: new Map<EntityId, EntityOp>(
+            this.entityStore
+              .queryWithIds(
+                [...(this.regionToEntities.get(id) ?? [])],
+                "position"
+              )
+              .map(entityId => [
+                entityId,
+                { type: "create", components: this.entityStore.read(entityId) },
+              ])
+          ),
         })
       )
     );
   }
 
-  applySnapshot(snapshot: WorldSnapshot): void {
-    for (const [id, { tiles, structures }] of snapshot) {
-      this.terrainStore.add(id, tiles, false);
-      this.structureStore.add(id, structures, false);
+  // The `unsent` regions in full, what has changed in the `held` ones, and the
+  // entities which have gone from the latter. Expects the changed entities to
+  // have been indexed.
+  takeUpdate(
+    unsent: ReadonlySet<RegionId>,
+    held: ReadonlySet<RegionId>,
+    { structures, entities, previous }: WorldChanges
+  ): { snapshot: WorldSnapshot; removed: Set<EntityId> } {
+    const snapshot = this.takeSnapshot([...unsent]);
+    const kept = held.difference(unsent);
+    const removed = new Set<EntityId>();
+    const layersOf = (id: RegionId): RegionSnapshot => {
+      const layers = snapshot.get(id) ?? {};
+      snapshot.set(id, layers);
+      return layers;
+    };
+
+    for (const [id, update] of structures) {
+      if (kept.has(id)) layersOf(id).structures = update;
     }
+
+    for (const [id, update] of entities) {
+      const next = this.entityToRegion.get(id);
+      const last = previous.get(id);
+      if (next != null && kept.has(next)) {
+        const layers = layersOf(next);
+        layers.entities ??= new Map();
+        layers.entities.set(
+          id,
+          last != null && kept.has(last)
+            ? update
+            : { type: "create", components: this.entityStore.read(id) }
+        );
+      } else if (
+        last != null &&
+        held.has(last) &&
+        (next == null || !unsent.has(next))
+      ) {
+        removed.add(id);
+      }
+    }
+
+    return { snapshot, removed };
   }
 
-  loadWorld(pos: Pos, generator: WorldGenerator): RegionId[] {
+  // Changes to a region which isn't here are ignored. Returns the regions with an
+  // update to an entity which isn't here.
+  applySnapshot(snapshot: WorldSnapshot): RegionId[] {
+    const incomplete: RegionId[] = [];
+
+    for (const [id, { tiles, structures, entities }] of snapshot) {
+      if (tiles != null) this.terrainStore.add(id, tiles, false);
+      if (this.terrainStore.optGet(id) == null) continue;
+
+      const missed = [...(entities?.entries() ?? [])].filter(
+        ([entityId, op]) => !this.entityStore.apply(entityId, op)
+      );
+      if (missed.length > 0) incomplete.push(id);
+
+      if (structures?.type === "create") {
+        this.structureStore.add(id, structures.structures);
+      } else if (structures != null) {
+        for (const subTileId of structures.unset) {
+          this.structureStore.deleteStructure(id, subTileId);
+        }
+        for (const [subTileId, data] of structures.set) {
+          this.structureStore.addStructure(id, subTileId, data);
+        }
+      }
+    }
+
+    return incomplete;
+  }
+
+  loadWorldAround(pos: Pos, generator: WorldGenerator): RegionId[] {
     const { loadedSideLength } = getDataConfig().world;
     const ids = regionsAround(worldToRegionPos(pos), loadedSideLength);
+    this.loadRegions(ids, generator);
+    return ids;
+  }
+
+  // Generates whichever of the regions don't exist yet.
+  loadRegions(ids: Iterable<RegionId>, generator: WorldGenerator): void {
     for (const id of ids) {
       if (this.terrainStore.optGet(id) == null) {
         const { tiles, structures } = generator(id);
         this.terrainStore.add(id, tiles, false);
-        this.structureStore.add(id, structures, false);
+        this.structureStore.add(id, structures);
       }
     }
-    return ids;
   }
 
   // The `ids` whose region lies outside the square of regions centred on `center`.
@@ -147,6 +245,22 @@ export class World {
       .toArray();
   }
 
+  // Drops the regions, along with the entities in them.
+  unloadRegions(ids: ReadonlySet<RegionId>): void {
+    for (const id of ids) {
+      this.terrainStore.delete(id);
+      this.structureStore.delete(id);
+    }
+
+    const inside = this.entityStore.ids
+      .filter(id => {
+        const position = this.entityStore.get(id, "position");
+        return ids.has(regionPosToId(worldToRegionPos(position)));
+      })
+      .toArray();
+    for (const id of inside) this.entityStore.despawn(id);
+  }
+
   unloadOutside(center: RegionPos, sideLength: number): RegionId[] {
     const unloaded = this.idsOutside(
       this.terrainStore.ids,
@@ -155,10 +269,7 @@ export class World {
       sideLength
     );
 
-    for (const id of unloaded) {
-      this.terrainStore.delete(id);
-      this.structureStore.delete(id);
-    }
+    this.unloadRegions(new Set(unloaded));
 
     return unloaded;
   }
@@ -176,11 +287,5 @@ export class World {
     }
 
     return unloaded;
-  }
-
-  flushAllDirtyRegions(): RegionId[] {
-    return this.terrainStore
-      .flushDirtyRegions()
-      .concat(this.structureStore.flushDirtyRegions());
   }
 }

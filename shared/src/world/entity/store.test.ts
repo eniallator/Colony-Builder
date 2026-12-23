@@ -1,17 +1,10 @@
-import { raise } from "niall-utils/core";
 import { describe, expect, it, vi } from "vitest";
 
 import { TILE_BOUNDS } from "../../geometry/bounds/index.ts";
-import { itemTypes, type Inventory } from "../../item/types.ts";
 import { TileIndex } from "../index.ts";
 import { unsafeEntityId, type Components, type EntityId } from "./index.ts";
 import { EntityStore } from "./store.ts";
-import {
-  allEntityTypes,
-  componentNames,
-  encEntitySnapshot,
-  type EntitySnapshot,
-} from "./types.ts";
+import { allEntityTypes, componentNames } from "./types.ts";
 import { entityComponents } from "#test/entity";
 
 const a = unsafeEntityId(0);
@@ -19,7 +12,6 @@ const b = unsafeEntityId(1);
 const c = unsafeEntityId(2);
 
 const [typeA, typeB] = allEntityTypes;
-const [itemType] = itemTypes;
 const speed = 1;
 
 const component = (overrides: Partial<Components> = {}): Components =>
@@ -28,9 +20,6 @@ const component = (overrides: Partial<Components> = {}): Components =>
     position: [1, 2],
     ...overrides,
   });
-
-const snapshotOf = (...entities: [EntityId, Components][]): EntitySnapshot =>
-  new Map(entities);
 
 describe("EntityStore", () => {
   describe("add / optGet / get", () => {
@@ -163,84 +152,133 @@ describe("EntityStore", () => {
     });
   });
 
-  describe("takeSnapshot", () => {
-    const first = component();
-    const second = component({ type: typeB, speed });
-    const storeOfBoth = () => {
+  describe("read / apply", () => {
+    const held = () => {
       const store = new EntityStore(new TileIndex());
-      return { store, ids: [store.spawn(first), store.spawn(second)] };
+      const id = store.spawn({ type: typeA, position: [1, 2] });
+      return { store, id };
     };
 
-    it("captures the components of entities by id", () => {
-      const { store } = storeOfBoth();
+    it("reads every component an entity holds", () => {
+      const { store, id } = held();
 
-      expect(store.takeSnapshot([a, b])).toEqual(
-        snapshotOf([a, first], [b, second])
-      );
+      expect(store.read(id)).toEqual({ type: typeA, position: [1, 2] });
     });
 
-    it("only captures the requested ids", () => {
-      const { store } = storeOfBoth();
+    it("replaces every component of an entity with a create", () => {
+      const { store, id } = held();
 
-      expect([...store.takeSnapshot([b]).keys()]).toEqual([b]);
+      store.apply(id, { type: "create", components: component({ speed }) });
+
+      expect(store.read(id)).toEqual(component({ speed }));
     });
 
-    it("is empty when no ids are requested", () => {
-      expect(storeOfBoth().store.takeSnapshot([])).toEqual(new Map());
+    it("writes and removes only what changed", () => {
+      const { store, id } = held();
+      store.add(id, "speed", speed);
+
+      store.apply(id, {
+        type: "update",
+        set: { position: [3, 4] },
+        unset: new Set(["speed"]),
+      });
+
+      expect(store.read(id)).toEqual({ type: typeA, position: [3, 4] });
+      expect(store.optGet(id, "speed")).toBeUndefined();
     });
 
-    it("can be applied to another EntityStore", () => {
-      const { store, ids } = storeOfBoth();
-      const other = new EntityStore(new TileIndex());
+    it("ignores an update to an entity which isn't here", () => {
+      const store = new EntityStore(new TileIndex());
 
-      other.applySnapshot(store.takeSnapshot(ids));
+      const applied = store.apply(a, {
+        type: "update",
+        set: { speed },
+        unset: new Set(),
+      });
 
-      expect(other.takeSnapshot(ids)).toEqual(store.takeSnapshot(ids));
+      expect(applied).toBe(false);
+      expect(store.optGet(a, "speed")).toBeUndefined();
+    });
+
+    it("creates an entity from a create", () => {
+      const store = new EntityStore(new TileIndex());
+
+      const applied = store.apply(a, {
+        type: "create",
+        components: component(),
+      });
+
+      expect(applied).toBe(true);
+      expect(store.read(a)).toEqual(component());
+    });
+
+    it("does not mark what it applies as dirty", () => {
+      const store = new EntityStore(new TileIndex());
+
+      store.apply(a, { type: "create", components: component() });
+
+      expect(store.flushDirtyEntities()).toEqual(new Map());
     });
   });
 
   describe("dirty entities", () => {
+    const spawned: Partial<Components> = { type: typeA, position: [1, 2] };
     const stored = () => {
       const store = new EntityStore(new TileIndex());
-      const id = store.spawn(component());
+      const id = store.spawn(spawned);
       store.flushDirtyEntities();
       return { store, id };
     };
+    const changes = (
+      id: EntityId,
+      set: Partial<Components> = {},
+      unset: (keyof Components)[] = []
+    ) => new Map([[id, { type: "update", set, unset: new Set(unset) }]]);
 
-    it("includes a spawned entity", () => {
+    it("lists every component of a spawned entity", () => {
       const store = new EntityStore(new TileIndex());
 
-      const id = store.spawn(component());
+      const id = store.spawn(spawned);
 
-      expect(store.flushDirtyEntities()).toEqual([id]);
+      expect(store.flushDirtyEntities()).toEqual(changes(id, spawned));
     });
 
-    it("includes an entity a component was added to", () => {
+    it("lists only the component which was added", () => {
       const { store, id } = stored();
 
       store.add(id, "speed", speed);
 
-      expect(store.flushDirtyEntities()).toEqual([id]);
+      expect(store.flushDirtyEntities()).toEqual(changes(id, { speed }));
     });
 
-    it("includes an entity a component was replaced on", () => {
+    it("lists the latest value of a component changed more than once", () => {
       const { store, id } = stored();
-      store.add(id, "speed", speed);
-      store.flushDirtyEntities();
 
+      store.add(id, "speed", speed);
       store.add(id, "speed", speed + 1);
 
-      expect(store.flushDirtyEntities()).toEqual([id]);
+      expect(store.flushDirtyEntities()).toEqual(
+        changes(id, { speed: speed + 1 })
+      );
     });
 
-    it("includes an entity a component was deleted from", () => {
+    it("lists a deleted component as unset", () => {
       const { store, id } = stored();
       store.add(id, "speed", speed);
       store.flushDirtyEntities();
 
       store.delete(id, "speed");
 
-      expect(store.flushDirtyEntities()).toEqual([id]);
+      expect(store.flushDirtyEntities()).toEqual(changes(id, {}, ["speed"]));
+    });
+
+    it("lists a component deleted then added again as only set", () => {
+      const { store, id } = stored();
+
+      store.delete(id, "type");
+      store.add(id, "type", typeB);
+
+      expect(store.flushDirtyEntities()).toEqual(changes(id, { type: typeB }));
     });
 
     it("leaves out an entity when the component to delete was not there", () => {
@@ -248,15 +286,17 @@ describe("EntityStore", () => {
 
       store.delete(id, "speed");
 
-      expect(store.flushDirtyEntities()).toEqual([]);
+      expect(store.flushDirtyEntities()).toEqual(new Map());
     });
 
-    it("includes a despawned entity", () => {
+    it("lists every component of a despawned entity as unset", () => {
       const { store, id } = stored();
 
       store.despawn(id);
 
-      expect(store.flushDirtyEntities()).toEqual([id]);
+      expect(store.flushDirtyEntities()).toEqual(
+        changes(id, {}, ["type", "position"])
+      );
     });
 
     it("leaves out an entity that was only read", () => {
@@ -264,9 +304,9 @@ describe("EntityStore", () => {
 
       store.get(id, "position");
       store.query("position");
-      store.takeSnapshot([id]);
+      store.read(id);
 
-      expect(store.flushDirtyEntities()).toEqual([]);
+      expect(store.flushDirtyEntities()).toEqual(new Map());
     });
 
     describe("when not tracking changes", () => {
@@ -278,7 +318,7 @@ describe("EntityStore", () => {
         store.delete(id, "speed");
         store.despawn(id);
 
-        expect(store.flushDirtyEntities()).toEqual([]);
+        expect(store.flushDirtyEntities()).toEqual(new Map());
       });
     });
   });
@@ -300,14 +340,12 @@ describe("EntityStore", () => {
       expect(indexed).toHaveBeenCalledOnce();
     });
 
-    it("indexes each entity of an applied snapshot once", () => {
+    it("indexes an applied entity once", () => {
       const { store, indexed } = tracked();
 
-      store.applySnapshot(
-        snapshotOf([a, placed()], [b, placed({ position: [3, 4] })])
-      );
+      store.apply(a, { type: "create", components: placed() });
 
-      expect(indexed).toHaveBeenCalledTimes(2);
+      expect(indexed).toHaveBeenCalledOnce();
     });
 
     it("indexes an entity again when its position changes", () => {
@@ -328,157 +366,6 @@ describe("EntityStore", () => {
       store.add(id, "speed", speed);
 
       expect(indexed).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("applySnapshot", () => {
-    it("creates the described entities", () => {
-      const store = new EntityStore(new TileIndex());
-
-      store.applySnapshot(
-        snapshotOf(
-          [
-            a,
-            component({
-              destination: [7, 8],
-              speed,
-            }),
-          ],
-          [
-            b,
-            component({
-              type: typeB,
-              position: [3, 4],
-              conveyable: true,
-            }),
-          ]
-        )
-      );
-
-      expect(store.get(a, "type")).toBe(typeA);
-      expect(store.get(a, "position")).toEqual([1, 2]);
-      expect(store.get(a, "destination")).toEqual([7, 8]);
-      expect(store.get(a, "speed")).toBe(speed);
-      expect(store.optGet(a, "conveyable")).toBeUndefined();
-      expect(store.get(b, "type")).toBe(typeB);
-      expect(store.get(b, "position")).toEqual([3, 4]);
-      expect(store.get(b, "conveyable")).toBe(true);
-      expect(store.optGet(b, "speed")).toBeUndefined();
-    });
-
-    it("updates existing entities in place", () => {
-      const store = new EntityStore(new TileIndex());
-      store.applySnapshot(snapshotOf([a, component()]));
-
-      store.applySnapshot(snapshotOf([a, component({ position: [9, 9] })]));
-
-      expect(store.get(a, "position")).toEqual([9, 9]);
-    });
-
-    // A snapshot only holds the entities that changed, so it never removes any.
-    it("keeps every component of an entity missing from the snapshot", () => {
-      const store = new EntityStore(new TileIndex());
-      store.applySnapshot(
-        snapshotOf(
-          [a, component()],
-          [
-            b,
-            component({
-              destination: [7, 8],
-              speed,
-              conveyable: true,
-            }),
-          ]
-        )
-      );
-
-      store.applySnapshot(snapshotOf([a, component()]));
-
-      expect([...store.query("position")]).toEqual([a, b]);
-      expect(store.get(b, "type")).toBe(typeA);
-      expect(store.get(b, "destination")).toEqual([7, 8]);
-      expect(store.get(b, "speed")).toBe(speed);
-      expect(store.get(b, "conveyable")).toBe(true);
-    });
-
-    it("does not mark the entities it applies as dirty", () => {
-      const store = new EntityStore(new TileIndex());
-
-      store.applySnapshot(snapshotOf([a, component()]));
-
-      expect(store.flushDirtyEntities()).toEqual([]);
-    });
-
-    describe("components missing from the snapshot", () => {
-      const populated = () => {
-        const store = new EntityStore(new TileIndex());
-        store.applySnapshot(
-          snapshotOf(
-            [
-              a,
-              component({
-                destination: [7, 8],
-                speed,
-              }),
-            ],
-            [b, component({ type: typeB, conveyable: true })]
-          )
-        );
-        return store;
-      };
-
-      it("clears a destination the snapshot no longer has", () => {
-        const store = populated();
-
-        store.applySnapshot(snapshotOf([a, component({ speed })]));
-
-        expect([...store.query("destination")]).toEqual([]);
-        expect(store.get(a, "speed")).toBe(speed);
-      });
-
-      it("clears a speed the snapshot no longer has", () => {
-        const store = populated();
-
-        store.applySnapshot(
-          snapshotOf([a, component({ destination: [7, 8] })])
-        );
-
-        expect([...store.query("speed")]).toEqual([]);
-        expect(store.get(a, "destination")).toEqual([7, 8]);
-      });
-
-      it("clears a conveyable the snapshot no longer has", () => {
-        const store = populated();
-
-        store.applySnapshot(snapshotOf([b, component({ type: typeB })]));
-
-        expect([...store.query("conveyable")]).toEqual([]);
-      });
-
-      it("stores and then clears an inventory", () => {
-        const store = populated();
-        const inventory: Inventory = { items: { [itemType]: { count: 2 } } };
-
-        store.applySnapshot(
-          snapshotOf([b, component({ type: typeB, inventory })])
-        );
-        expect(store.get(b, "inventory")).toEqual(inventory);
-
-        store.applySnapshot(snapshotOf([b, component({ type: typeB })]));
-        expect([...store.query("inventory")]).toEqual([]);
-      });
-
-      it("clears components omitted from a decoded snapshot", () => {
-        const store = populated();
-        const decoded = encEntitySnapshot.decode(
-          encEntitySnapshot.encode(snapshotOf([a, component()]))
-        );
-
-        store.applySnapshot(decoded ?? raise(new Error("Did not decode")));
-
-        expect([...store.query("destination")]).toEqual([]);
-        expect([...store.query("speed")]).toEqual([]);
-      });
     });
   });
 });

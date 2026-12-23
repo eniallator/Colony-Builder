@@ -12,14 +12,17 @@ export const messageHandler = (state: State, message: ServerMessage): void => {
       state.camera.zoom = message.config.camera.initialZoom;
       break;
 
-    case "entities":
-      state.world.entities.applySnapshot(message.snapshot);
-      for (const id of message.despawned) state.world.entities.despawn(id);
-      break;
+    case "regions": {
+      const [first, ...others] = state.world.applySnapshot(message.snapshot);
+      for (const id of message.removed) state.world.entities.despawn(id);
 
-    case "load":
-      state.world.applySnapshot(message.snapshot);
+      // Incomplete regions are dropped, to be sent again in full.
+      if (first != null) {
+        state.world.unloadRegions(new Set([first, ...others]));
+        state.send({ type: "unload", ids: [first, ...others] });
+      }
       break;
+    }
 
     default:
       return checkExhausted(message);

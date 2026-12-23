@@ -6,7 +6,9 @@ import { subTilePosToId, unsafeSubTilePos } from "../space/sub-tile.ts";
 import {
   encConduitLength,
   encRegionStructures,
+  encStructuresOp,
   type RegionStructures,
+  type StructuresOp,
 } from "./types.ts";
 
 describe("encConduitLength", () => {
@@ -27,6 +29,18 @@ describe("encConduitLength", () => {
     expect(encConduitLength.decode(encConduitLength.encode(longest))).toBe(
       longest
     );
+  });
+});
+
+describe("encStructuresOp", () => {
+  const sub = subTilePosToId(unsafeSubTilePos([1, 2]));
+  const structures: RegionStructures = new Map([[sub, { type: "tree" }]]);
+
+  it.each<StructuresOp>([
+    { type: "create", structures },
+    { type: "update", set: structures, unset: new Set([sub]) },
+  ])("round-trips $type structures", op => {
+    expect(encStructuresOp.decode(encStructuresOp.encode(op))).toEqual(op);
   });
 });
 

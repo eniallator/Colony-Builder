@@ -207,8 +207,8 @@ describe("init", () => {
     state.world.entities.spawn();
     state.world.terrain.add(regionPosToId(unsafeRegionPos([0, 0])), flatRegion);
 
-    expect(state.world.entities.flushDirtyEntities()).toEqual([]);
-    expect(state.world.flushAllDirtyRegions()).toEqual([]);
+    expect(state.world.entities.flushDirtyEntities()).toEqual(new Map());
+    expect(state.world.terrain.flushDirtyRegions()).toEqual([]);
   });
 
   describe("send", () => {
@@ -550,7 +550,7 @@ describe("frame", () => {
       0,
     ];
 
-    it("drops entities outside the unload square and tells the server", () => {
+    it("drops entities outside the unload square without telling the server", () => {
       const state = createState();
       const far = state.world.entities.spawn({ position: atRegion(half) });
       const near = state.world.entities.spawn({ position: atRegion(0) });
@@ -559,10 +559,7 @@ describe("frame", () => {
 
       expect(state.world.entities.optGet(far, "position")).toBeUndefined();
       expect(state.world.entities.optGet(near, "position")).toBeDefined();
-      expect(state.send).toHaveBeenCalledExactlyOnceWith({
-        type: "unloadEntities",
-        ids: [far],
-      });
+      expect(state.send).not.toHaveBeenCalled();
     });
 
     it("keeps entities on the inclusive lower and exclusive upper edge", () => {
@@ -588,18 +585,7 @@ describe("frame", () => {
 
       frame(state);
 
-      expect(state.send).toHaveBeenCalledExactlyOnceWith({
-        type: "unloadEntities",
-        ids: [behind],
-      });
-    });
-
-    it("sends nothing when there is nothing to unload", () => {
-      const state = createState();
-
-      frame(state);
-
-      expect(state.send).not.toHaveBeenCalled();
+      expect(state.world.entities.optGet(behind, "position")).toBeUndefined();
     });
   });
 

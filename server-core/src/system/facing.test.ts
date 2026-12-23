@@ -32,7 +32,7 @@ describe("facingSystem", () => {
         players: new Map(),
         lastPositions,
       });
-      return world.entities.flushDirtyEntities();
+      return [...world.entities.flushDirtyEntities().keys()];
     };
     return { world, lastPositions, tick };
   };

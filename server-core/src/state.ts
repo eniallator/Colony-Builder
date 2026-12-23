@@ -10,7 +10,6 @@ import type {
 interface PlayerState {
   send: (message: ServerMessage) => void;
   loadedRegions: Set<RegionId>;
-  loadedEntities: Set<EntityId>;
   // The region the camera is in, once the player has been streamed to.
   cameraRegion?: RegionId;
 }

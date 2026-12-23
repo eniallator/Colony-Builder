@@ -1,7 +1,7 @@
 import { raise, type ReadonlyNonEmptyArray } from "niall-utils/core";
 import { typedFromEntries, typedToEntries } from "niall-utils/data";
 
-import { DirtyTracker } from "../../lib/dirty.ts";
+import { DirtyKeyTracker } from "../../lib/dirty.ts";
 import type { TileIndex } from "../space/tile-index.ts";
 import {
   componentNames,
@@ -9,7 +9,8 @@ import {
   type ComponentName,
   type Components,
   type EntityId,
-  type EntitySnapshot,
+  type EntityOp,
+  type EntityUpdate,
   type RequiredComponentName,
   type StoreComponents,
 } from "./types.ts";
@@ -19,12 +20,12 @@ export class EntityStore {
   private readonly stores: {
     [C in ComponentName]: Map<EntityId, StoreComponents[C]>;
   } = typedFromEntries(componentNames.map(name => [name, new Map()]));
-  private readonly dirtyEntities: DirtyTracker<EntityId>;
+  private readonly dirtyEntities: DirtyKeyTracker<EntityId, ComponentName>;
 
   private readonly tileIndex: TileIndex;
 
   constructor(tileIndex: TileIndex, trackChanges: boolean = true) {
-    this.dirtyEntities = new DirtyTracker(trackChanges);
+    this.dirtyEntities = new DirtyKeyTracker(trackChanges);
     this.tileIndex = tileIndex;
   }
 
@@ -39,7 +40,7 @@ export class EntityStore {
   ): void {
     this.stores[name].set(entity, component);
     if (name === "position" || name === "bounds") this.index(entity);
-    this.dirtyEntities.mark(entity);
+    this.dirtyEntities.mark(entity, name);
   }
 
   optGet<C extends ComponentName>(
@@ -60,7 +61,7 @@ export class EntityStore {
     const deleted = this.stores[name].delete(id);
     if (deleted) {
       this.index(id);
-      this.dirtyEntities.mark(id);
+      this.dirtyEntities.mark(id, name);
     }
     return deleted;
   }
@@ -82,48 +83,68 @@ export class EntityStore {
     for (const [name, value] of typedToEntries(components)) {
       // A union of names picks no particular map, so any is written to.
       const store: Map<EntityId, unknown> = this.stores[name];
-      if (value !== undefined) store.set(id, value);
+      if (value !== undefined) {
+        store.set(id, value);
+        this.dirtyEntities.mark(id, name);
+      }
     }
     this.index(id);
-    this.dirtyEntities.mark(id);
     return id;
   }
 
   despawn(id: EntityId): void {
-    for (const name of componentNames) this.stores[name].delete(id);
+    for (const name of componentNames) {
+      if (this.stores[name].delete(id)) this.dirtyEntities.mark(id, name);
+    }
     this.index(id);
-    this.dirtyEntities.mark(id);
   }
 
-  takeSnapshot(ids: EntityId[]): EntitySnapshot {
-    return new Map(
-      ids.map(id => [
-        id,
-        typedFromEntries(
-          componentNames.map(name => [name, this.stores[name].get(id)])
-        ),
-      ])
+  // Every component the entity holds.
+  read(id: EntityId): Components {
+    return typedFromEntries(
+      componentNames.map(name => [name, this.stores[name].get(id)])
     );
   }
 
-  applySnapshot(snapshot: EntitySnapshot): void {
-    for (const [id, components] of snapshot) {
-      for (const name of componentNames) {
-        const value = components[name];
-        const store: Map<EntityId, unknown> = this.stores[name];
-        if (value !== undefined) store.set(id, value);
-        else store.delete(id);
-      }
-      this.index(id);
+  // Returns whether it applied: an update to an entity which isn't here doesn't.
+  apply(id: EntityId, op: EntityOp): boolean {
+    if (op.type === "update" && this.optGet(id, "position") == null)
+      return false;
+
+    const written = op.type === "create" ? op.components : op.set;
+    const names =
+      op.type === "create"
+        ? componentNames
+        : [...typedToEntries(op.set).map(([name]) => name), ...op.unset];
+    for (const name of names) {
+      // A union of names picks no particular map, so any is written to.
+      const store: Map<EntityId, unknown> = this.stores[name];
+      const value = written[name];
+      if (value !== undefined) store.set(id, value);
+      else store.delete(id);
     }
+    this.index(id);
+    return true;
   }
 
   peekDirtyEntities(): EntityId[] {
     return this.dirtyEntities.peek();
   }
 
-  flushDirtyEntities(): EntityId[] {
-    return this.dirtyEntities.flush();
+  // What each changed entity now holds, and no longer holds, of what changed.
+  flushDirtyEntities(): Map<EntityId, EntityUpdate> {
+    return new Map(
+      Array.from(this.dirtyEntities.flush(), ([id, names]) => {
+        const held = [...names].filter(name => this.stores[name].has(id));
+        const set: Partial<Components> = typedFromEntries(
+          held.map(name => [name, this.stores[name].get(id)])
+        );
+        return [
+          id,
+          { type: "update", set, unset: names.difference(new Set(held)) },
+        ];
+      })
+    );
   }
 
   // An entity takes up room once it has both a position and bounds.

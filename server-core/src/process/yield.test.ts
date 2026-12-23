@@ -47,7 +47,7 @@ describe("yieldItems", () => {
       [type]: { count: 3 },
       [otherType]: { count: 1 },
     });
-    expect(world.entities.flushDirtyEntities()).toContain(id);
+    expect(world.entities.flushDirtyEntities().keys()).toContain(id);
     expect(dropItem).not.toHaveBeenCalled();
   });
 

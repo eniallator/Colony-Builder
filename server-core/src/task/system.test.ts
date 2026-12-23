@@ -245,7 +245,9 @@ describe("taskSystem", () => {
   });
 
   describe("changed entities", () => {
-    const flushed = (world: World) => world.entities.flushDirtyEntities();
+    const flushed = (world: World) => [
+      ...world.entities.flushDirtyEntities().keys(),
+    ];
 
     it("marks the entity dirty when its task changes", () => {
       vi.mocked(dropInventoryRun).mockReturnValue({

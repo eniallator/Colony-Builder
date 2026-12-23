@@ -1,15 +1,19 @@
 import { isOneOf } from "deep-guards";
 import { tuple } from "niall-utils/core";
-import { typedKeys } from "niall-utils/data";
+import { mapObject, typedKeys } from "niall-utils/data";
 
 import {
-  encMapOf,
+  encExact,
   encNumber,
   encObjectOf,
   encOneOf,
   encOptional,
+  encSetOf,
   encTupleOf,
+  encUnionOf,
+  type BinaryEncodable,
   type EncodableType,
+  type OptionalEncodable,
 } from "../../encoding/index.ts";
 import { encBounds } from "../../geometry/bounds/types.ts";
 import { encFacing } from "../../geometry/facing.ts";
@@ -85,5 +89,31 @@ export const requiredComponentNames = componentNames.filter(
 );
 export const isRequiredComponentName = isOneOf(...requiredComponentNames);
 
-export const encEntitySnapshot = encMapOf(encEntityId, encComponents);
-export type EntitySnapshot = EncodableType<typeof encEntitySnapshot>;
+type ComponentEncs = typeof componentEncs;
+// Every component, any of which may be left out.
+const encPartialComponents = encObjectOf(
+  mapObject<
+    ComponentEncs,
+    { [C in ComponentName]: OptionalEncodable<EncodableType<ComponentEncs[C]>> }
+  >(componentEncs, ([name, enc]) => [
+    name,
+    "optional" in enc ? enc : encOptional(enc as BinaryEncodable),
+  ])
+);
+
+export const encEntityCreate = encObjectOf({
+  type: encExact("create"),
+  components: encComponents,
+});
+export type EntityCreate = EncodableType<typeof encEntityCreate>;
+
+const encEntityUpdate = encObjectOf({
+  type: encExact("update"),
+  set: encPartialComponents,
+  unset: encSetOf(encOneOf(componentNames), "u8"),
+});
+export type EntityUpdate = EncodableType<typeof encEntityUpdate>;
+
+// An entity as a whole, or only what changed on it.
+export const encEntityOp = encUnionOf(encEntityCreate, encEntityUpdate);
+export type EntityOp = EncodableType<typeof encEntityOp>;

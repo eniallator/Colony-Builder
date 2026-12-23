@@ -116,7 +116,7 @@ describe("handleTaskAction", () => {
 
       add(robot, drop(1));
 
-      expect(world.entities.flushDirtyEntities()).toEqual([robot]);
+      expect([...world.entities.flushDirtyEntities().keys()]).toEqual([robot]);
     });
 
     it("asks whether each task can be carried out by the entity", () => {
@@ -307,7 +307,7 @@ describe("handleTaskAction", () => {
       act(robot, { type: "setMode", mode });
 
       expect(listOf(robot).mode).toBe(mode);
-      expect(world.entities.flushDirtyEntities()).toEqual([robot]);
+      expect([...world.entities.flushDirtyEntities().keys()]).toEqual([robot]);
     });
 
     it("sets it on the player's own list", () => {
@@ -373,7 +373,7 @@ describe("handleTaskAction", () => {
 
       expect([...listOf(other).tasks]).toEqual(tasks);
       expect(listOf(other).mode).toBe(mode);
-      expect(world.entities.flushDirtyEntities()).toEqual([]);
+      expect(world.entities.flushDirtyEntities().size).toBe(0);
     }
   );
 
@@ -385,7 +385,7 @@ describe("handleTaskAction", () => {
     add(id, drop(1));
 
     expect(world.entities.optGet(id, "taskList")).toBeUndefined();
-    expect(world.entities.flushDirtyEntities()).toEqual([]);
+    expect(world.entities.flushDirtyEntities().size).toBe(0);
   });
 
   it("throws for an action it doesn't know", () => {

@@ -107,6 +107,18 @@ describe("StructureStore", () => {
 
       expect(store.get(origin).size).toBe(2);
     });
+
+    it("leaves nothing of a structure it replaces in the tile index", () => {
+      const tileIndex = new TileIndex();
+      const store = new StructureStore(tileIndex);
+      const sub = subTilePosToId(unsafeSubTilePos([0, 0]));
+      store.addStructure(origin, sub, belt(1));
+
+      store.addStructure(origin, sub, structure);
+
+      expect(tileIndex.reaching(other)).toEqual([]);
+      expect(tileIndex.overlapping([2, 0], unsafeBounds([1, 1]))).toEqual([]);
+    });
   });
 
   describe("addStructureAt", () => {
@@ -389,95 +401,106 @@ describe("StructureStore", () => {
     });
   });
 
-  describe("dirty regions", () => {
+  describe("dirty structures", () => {
     const sub = subTilePosToId(unsafeSubTilePos([1, 2]));
+    const otherSub = subTilePosToId(unsafeSubTilePos([3, 4]));
 
     const cleanStoreWith = (
       ...entries: [reg: typeof origin, structures: RegionStructures][]
     ) => {
       const store = new StructureStore(new TileIndex());
       for (const [reg, structures] of entries) store.add(reg, structures);
-      store.flushDirtyRegions();
       return store;
     };
+    const changes = (
+      set: [typeof sub, StructureData][] = [],
+      unset: (typeof sub)[] = []
+    ) => ({ type: "update", set: new Map(set), unset: new Set(unset) });
 
-    it("marks a region dirty when it is added", () => {
-      const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([[1, 2], structure]));
-
-      expect(store.flushDirtyRegions()).toEqual([origin]);
-    });
-
-    it("marks a region dirty when it replaces an existing one", () => {
-      const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
-      store.add(origin, regionWith([[3, 4], otherStructure]));
-
-      expect(store.flushDirtyRegions()).toEqual([origin]);
-    });
-
-    it("leaves a region clean when it is added as not dirty", () => {
-      const store = new StructureStore(new TileIndex());
-      const structures = regionWith([[1, 2], structure]);
-      store.add(origin, structures, false);
-
-      expect(store.flushDirtyRegions()).toEqual([]);
-      expect(store.get(origin)).toBe(structures);
-    });
-
-    it("keeps a region dirty that is added as not dirty over a dirty one", () => {
-      const store = new StructureStore(new TileIndex());
-      store.add(origin, regionWith([[1, 2], structure]));
-      store.add(origin, regionWith([[3, 4], otherStructure]), false);
-
-      expect(store.flushDirtyRegions()).toEqual([origin]);
-    });
-
-    it("marks only the region a structure is added to", () => {
-      const store = cleanStoreWith([origin, new Map()], [other, new Map()]);
+    it("lists only what was added, under its region", () => {
+      const store = cleanStoreWith([other, regionWith([[3, 4], structure])]);
       store.addStructure(other, sub, structure);
 
-      expect(store.flushDirtyRegions()).toEqual([other]);
+      expect(store.flushDirtyStructures()).toEqual(
+        new Map([[other, changes([[sub, structure]])]])
+      );
     });
 
-    it("marks a region that did not exist when a structure is added to it", () => {
+    it("lists a structure added by world position", () => {
       const store = new StructureStore(new TileIndex());
-      store.addStructure(other, sub, structure);
+      const pos: Pos = [-0.5, 2 * defaultDataConfig.world.regionSideLength];
+      store.addStructureAt(pos, structure);
 
-      expect(store.flushDirtyRegions()).toEqual([other]);
+      const [region, subTile] = worldPosToRegionIds(pos);
+      expect(store.flushDirtyStructures()).toEqual(
+        new Map([[region, changes([[subTile, structure]])]])
+      );
     });
 
-    it("marks the region a structure is added to by world position", () => {
-      const store = cleanStoreWith([origin, new Map()], [other, new Map()]);
-      store.addStructureAt(
-        [-0.5, 2 * defaultDataConfig.world.regionSideLength + 0.5],
-        structure
-      );
-
-      expect(store.flushDirtyRegions()).toEqual([other]);
-    });
-
-    it("marks a region dirty when one of its structures is deleted", () => {
-      const store = cleanStoreWith(
-        [origin, regionWith([[1, 2], structure])],
-        [other, regionWith([[1, 2], structure])]
-      );
+    it("lists a deleted structure as unset", () => {
+      const store = cleanStoreWith([
+        origin,
+        regionWith([[1, 2], structure], [[3, 4], otherStructure]),
+      ]);
       store.deleteStructure(origin, sub);
 
-      expect(store.flushDirtyRegions()).toEqual([origin]);
+      expect(store.flushDirtyStructures()).toEqual(
+        new Map([[origin, changes([], [sub])]])
+      );
     });
 
-    it("marks a region dirty when it is deleted", () => {
+    it("gathers the changes to a region", () => {
       const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
+      store.deleteStructure(origin, sub);
+      store.addStructure(origin, otherSub, otherStructure);
+
+      expect(store.flushDirtyStructures()).toEqual(
+        new Map([[origin, changes([[otherSub, otherStructure]], [sub])]])
+      );
+    });
+
+    it("lists a structure deleted then added again as only set", () => {
+      const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
+      store.deleteStructure(origin, sub);
+      store.addStructure(origin, sub, otherStructure);
+
+      expect(store.flushDirtyStructures()).toEqual(
+        new Map([[origin, changes([[sub, otherStructure]])]])
+      );
+    });
+
+    it("lists a structure whose region has since been deleted as unset", () => {
+      const store = new StructureStore(new TileIndex());
+      store.addStructure(origin, sub, structure);
       store.delete(origin);
 
-      expect(store.flushDirtyRegions()).toEqual([origin]);
+      expect(store.flushDirtyStructures()).toEqual(
+        new Map([[origin, changes([], [sub])]])
+      );
     });
 
-    it("marks nothing dirty when deleting a region that does not exist", () => {
+    it("lists nothing for whole regions added or deleted", () => {
       const store = cleanStoreWith([origin, regionWith([[1, 2], structure])]);
+      store.add(origin, regionWith([[3, 4], otherStructure]));
+      store.delete(origin);
 
-      expect(store.delete(other)).toBe(false);
-      expect(store.flushDirtyRegions()).toEqual([]);
+      expect(store.flushDirtyStructures()).toEqual(new Map());
+    });
+
+    it("lists nothing after a flush", () => {
+      const store = new StructureStore(new TileIndex());
+      store.addStructure(origin, sub, structure);
+      store.flushDirtyStructures();
+
+      expect(store.flushDirtyStructures()).toEqual(new Map());
+    });
+
+    it("lists nothing when not tracking changes", () => {
+      const store = new StructureStore(new TileIndex(), false);
+      store.addStructure(origin, sub, structure);
+      store.deleteStructure(origin, sub);
+
+      expect(store.flushDirtyStructures()).toEqual(new Map());
     });
 
     it("marks nothing dirty when deleting a structure that is not there", () => {
@@ -487,7 +510,7 @@ describe("StructureStore", () => {
         store.deleteStructure(origin, subTilePosToId(unsafeSubTilePos([9, 9])))
       ).toBe(false);
       expect(store.deleteStructure(other, sub)).toBe(false);
-      expect(store.flushDirtyRegions()).toEqual([]);
+      expect(store.flushDirtyStructures()).toEqual(new Map());
     });
 
     it("does not mark anything dirty when reading", () => {
@@ -500,7 +523,7 @@ describe("StructureStore", () => {
       store.structureAt([1.5, 1.5]);
       store.ids.toArray();
 
-      expect(store.flushDirtyRegions()).toEqual([]);
+      expect(store.flushDirtyStructures()).toEqual(new Map());
     });
   });
 });

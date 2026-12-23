@@ -6,10 +6,10 @@ import {
   allEntityTypes,
   encComponents,
   encEntityId,
-  encEntitySnapshot,
+  encEntityOp,
   encEntityType,
   unsafeEntityId,
-  type EntitySnapshot,
+  type EntityOp,
 } from "./types.ts";
 import { entityComponents } from "#test/entity";
 
@@ -153,26 +153,26 @@ describe("encComponents", () => {
   });
 });
 
-describe("encEntitySnapshot", () => {
-  const entities: EntitySnapshot = new Map([
-    [unsafeEntityId(1), player],
-    [unsafeEntityId(2), item],
-  ]);
-
-  it("round-trips entities keyed by id", () => {
-    expect(
-      encEntitySnapshot.decode(encEntitySnapshot.encode(entities))
-    ).toEqual(entities);
+describe("encEntityOp", () => {
+  it.each<EntityOp>([
+    { type: "create", components: player },
+    {
+      type: "update",
+      set: { position: [1, 2], speed: 3 },
+      unset: new Set(["destination", "taskList"]),
+    },
+    { type: "update", set: {}, unset: new Set() },
+  ])("round-trips a $type entity", op => {
+    expect(encEntityOp.decode(encEntityOp.encode(op))).toEqual(op);
   });
 
-  it("round-trips an empty snapshot", () => {
+  it("rejects an unset name which is not a component", () => {
     expect(
-      encEntitySnapshot.decode(encEntitySnapshot.encode(new Map()))
-    ).toEqual(new Map());
-  });
-
-  it("rejects an invalid entity id", () => {
-    expect(encEntitySnapshot.guard(new Map([[-1, item]]))).toBe(false);
-    expect(encEntitySnapshot.guard(new Map([[1.5, item]]))).toBe(false);
+      encEntityOp.guard({
+        type: "update",
+        set: {},
+        unset: new Set(["not a component"]),
+      })
+    ).toBe(false);
   });
 });

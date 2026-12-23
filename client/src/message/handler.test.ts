@@ -35,10 +35,7 @@ const region = (tile: Tile): RegionTiles =>
     tileToId(tile)
   );
 
-const loaded = (regionTiles: RegionTiles) => ({
-  tiles: regionTiles,
-  structures: new Map(),
-});
+const loaded = (regionTiles: RegionTiles) => ({ tiles: regionTiles });
 
 const [firstTile, secondTile] = tiles;
 
@@ -96,49 +93,13 @@ describe("messageHandler", () => {
     expect(state.camera.zoom).toBe(config.camera.initialZoom);
   });
 
-  it("applies the entities from an entities message", () => {
-    const server = new World();
-    const first = server.entities.spawn({ position: [1, 2] });
-    const second = server.entities.spawn({ position: [3, 4] });
+  it("ignores a removed entity it does not have", () => {
     const state = createState();
 
     messageHandler(state, {
-      type: "entities",
-      snapshot: server.entities.takeSnapshot([first, second]),
-      despawned: new Set(),
-    });
-
-    expect(state.world.entities.get(first, "position")).toEqual([1, 2]);
-    expect(state.world.entities.get(second, "position")).toEqual([3, 4]);
-    expect(state.playerId).toBeUndefined();
-  });
-
-  it("removes the entities an entities message despawns", () => {
-    const server = new World();
-    const entity = server.entities.spawn({ position: [0, 0] });
-    const state = createState();
-    messageHandler(state, {
-      type: "entities",
-      snapshot: server.entities.takeSnapshot([entity]),
-      despawned: new Set(),
-    });
-
-    messageHandler(state, {
-      type: "entities",
+      type: "regions",
       snapshot: new Map(),
-      despawned: new Set([entity]),
-    });
-
-    expect([...state.world.entities.query("position")]).toEqual([]);
-  });
-
-  it("ignores a despawned entity it does not have", () => {
-    const state = createState();
-
-    messageHandler(state, {
-      type: "entities",
-      snapshot: new Map(),
-      despawned: new Set([unsafeEntityId(5)]),
+      removed: new Set([unsafeEntityId(5)]),
     });
 
     expect([...state.world.entities.query("position")]).toEqual([]);
@@ -149,10 +110,11 @@ describe("messageHandler", () => {
     const first = region(firstTile);
 
     messageHandler(state, {
-      type: "load",
+      type: "regions",
       snapshot: new Map([
         [regionPosToId(unsafeRegionPos([2, -3])), loaded(first)],
       ]),
+      removed: new Set(),
     });
 
     expect(
@@ -165,17 +127,19 @@ describe("messageHandler", () => {
     const first = region(firstTile);
     const second = region(secondTile);
     messageHandler(state, {
-      type: "load",
+      type: "regions",
       snapshot: new Map([
         [regionPosToId(unsafeRegionPos([0, 0])), loaded(first)],
       ]),
+      removed: new Set(),
     });
 
     messageHandler(state, {
-      type: "load",
+      type: "regions",
       snapshot: new Map([
         [regionPosToId(unsafeRegionPos([1, 0])), loaded(second)],
       ]),
+      removed: new Set(),
     });
 
     expect(
@@ -186,6 +150,51 @@ describe("messageHandler", () => {
     ).toBe(second);
   });
 
+  it("forgets the entities a regions message removes", () => {
+    const state = createState();
+    const gone = state.world.entities.spawn({ position: [0, 0] });
+    const kept = state.world.entities.spawn({ position: [1, 1] });
+
+    messageHandler(state, {
+      type: "regions",
+      snapshot: new Map(),
+      removed: new Set([gone]),
+    });
+
+    expect([...state.world.entities.query("position")]).toEqual([kept]);
+  });
+
+  it("drops and asks again for regions which couldn't be applied in full", () => {
+    const state = createState();
+    const id = regionPosToId(unsafeRegionPos([0, 0]));
+    vi.spyOn(state.world, "applySnapshot").mockReturnValue([id]);
+    const unload = vi.spyOn(state.world, "unloadRegions");
+
+    messageHandler(state, {
+      type: "regions",
+      snapshot: new Map(),
+      removed: new Set(),
+    });
+
+    expect(unload).toHaveBeenCalledExactlyOnceWith(new Set([id]));
+    expect(state.send).toHaveBeenCalledExactlyOnceWith({
+      type: "unload",
+      ids: [id],
+    });
+  });
+
+  it("asks for nothing when a regions message applies in full", () => {
+    const state = createState();
+
+    messageHandler(state, {
+      type: "regions",
+      snapshot: new Map(),
+      removed: new Set(),
+    });
+
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
   const messages: ServerMessage[] = [
     {
       type: "init",
@@ -193,8 +202,7 @@ describe("messageHandler", () => {
       time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
       config: defaultDataConfig,
     },
-    { type: "entities", snapshot: new Map(), despawned: new Set() },
-    { type: "load", snapshot: new Map() },
+    { type: "regions", snapshot: new Map(), removed: new Set() },
   ];
 
   it.each(messages)(
@@ -210,22 +218,6 @@ describe("messageHandler", () => {
       expect(setPicking).not.toHaveBeenCalled();
     }
   );
-
-  it("keeps its own player id when another player arrives", () => {
-    const server = new World();
-    const own = unsafeEntityId(3);
-    const other = server.entities.spawn({ type: "player", position: [0, 0] });
-    const state = createState();
-    state.playerId = own;
-
-    messageHandler(state, {
-      type: "entities",
-      snapshot: server.entities.takeSnapshot([other]),
-      despawned: new Set(),
-    });
-
-    expect(state.playerId).toBe(own);
-  });
 
   it("throws on a message it does not know", () => {
     expect(() => {

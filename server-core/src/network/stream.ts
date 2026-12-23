@@ -4,73 +4,56 @@ import {
   regionsAround,
   worldToRegionPos,
   type EntityId,
+  type RegionId,
+  type WorldChanges,
   type WorldGenerator,
 } from "@colony-builder/shared";
-import { mapFilter } from "niall-utils/functional";
 
 import type { State } from "../state.ts";
 
 export const streamToPlayers = (
   { world, players }: State,
   worldGenerator: WorldGenerator,
-  dirtyEntities: ReadonlySet<EntityId>
+  changes: WorldChanges,
+  dirtyTerrain: ReadonlySet<RegionId>
 ): void => {
   const { loadedSideLength } = getDataConfig().world;
+  const regionOf = (id: EntityId) =>
+    regionPosToId(worldToRegionPos(world.entities.get(id, "position")));
 
   for (const [id, player] of players) {
     const position = world.entities.get(id, "position");
 
-    // The regions are only gone through again once the camera is in another.
+    // The world is only loaded again once the camera is in another region.
     // For now the camera is wherever the player is.
-    const cameraRegion = regionPosToId(worldToRegionPos(position));
+    const cameraRegion = regionOf(id);
     const moved = player.cameraRegion !== cameraRegion;
     player.cameraRegion = cameraRegion;
     const around = moved
-      ? world.loadWorld(position, worldGenerator)
+      ? world.loadWorldAround(position, worldGenerator)
       : regionsAround(worldToRegionPos(position), loadedSideLength);
-    // Whatever reaches into those regions from outside is sent as well.
-    const reaching = around.flatMap(region => world.lookup.reaching(region));
+    // The regions of whatever reaches into those from outside are wanted too.
+    const reaching = around
+      .flatMap(region => world.lookup.reaching(region))
+      .map(occupant =>
+        occupant.domain === "structure"
+          ? occupant.regionId
+          : regionOf(occupant.id)
+      );
 
-    if (moved) {
-      const unsent = new Set([
-        ...around,
-        ...mapFilter(reaching, occupant =>
-          occupant.domain === "structure" ? occupant.regionId : null
-        ),
-      ]).difference(player.loadedRegions);
+    const unsent = new Set([...around, ...reaching])
+      .difference(player.loadedRegions)
+      .union(player.loadedRegions.intersection(dirtyTerrain));
+    world.loadRegions(unsent, worldGenerator);
 
-      if (unsent.size > 0) {
-        player.send({
-          type: "load",
-          snapshot: world.takeSnapshot([...unsent]),
-        });
-        player.loadedRegions = player.loadedRegions.union(unsent);
-      }
-    }
-
-    // Entities the client has that changed since it was sent them
-    const changed = player.loadedEntities.intersection(dirtyEntities);
-    const despawned = new Set(
-      changed
-        .values()
-        .filter(id => world.entities.optGet(id, "position") == null)
+    const { snapshot, removed } = world.takeUpdate(
+      unsent,
+      player.loadedRegions,
+      changes
     );
-    const upToDate = player.loadedEntities.difference(dirtyEntities);
-
-    const unsentEntities = new Set([
-      ...world.entitiesAround(position, loadedSideLength),
-      ...mapFilter(reaching, occupant =>
-        occupant.domain === "entity" ? occupant.id : null
-      ),
-    ]).difference(upToDate);
-
-    if (unsentEntities.size > 0 || despawned.size > 0) {
-      player.send({
-        type: "entities",
-        snapshot: world.entities.takeSnapshot([...unsentEntities]),
-        despawned,
-      });
+    if (snapshot.size > 0 || removed.size > 0) {
+      player.send({ type: "regions", snapshot, removed });
     }
-    player.loadedEntities = upToDate.union(unsentEntities);
+    player.loadedRegions = player.loadedRegions.union(unsent);
   }
 };

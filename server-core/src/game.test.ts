@@ -3,13 +3,11 @@ import {
   encClientMessage,
   encServerMessage,
   getDataConfig,
-  regionPosToId,
-  unsafeRegionPos,
+  tiles,
+  tileToId,
   worldPosToRegionIds,
   type ClientMessage,
   type DataConfig,
-  type EntityId,
-  type RegionId,
   type ServerMessage,
 } from "@colony-builder/shared";
 import { flatGenerator, timeStep } from "@colony-builder/shared/testing";
@@ -85,6 +83,7 @@ describe("createGame", () => {
       expect(streamToPlayers).toHaveBeenCalledWith(
         expect.anything(),
         flatGenerator,
+        expect.anything(),
         expect.any(Set)
       );
     });
@@ -253,9 +252,9 @@ describe("createGame", () => {
         state,
       } = pair();
       const message: ServerMessage = {
-        type: "entities",
+        type: "regions",
         snapshot: new Map(),
-        despawned: new Set([first.id]),
+        removed: new Set([first.id]),
       };
 
       state.players.get(first.id)?.send(message);
@@ -355,76 +354,32 @@ describe("createGame", () => {
 
       const [first, second] = vi
         .mocked(streamToPlayers)
-        .mock.calls.map(([, , dirty]) => dirty);
+        .mock.calls.map(([, , changes]) => changes.entities);
       expect(first?.has(id)).toBe(true);
       expect(second?.has(id)).toBe(false);
     });
 
-    describe("changed regions", () => {
+    it("streams the structures and terrain which changed in the tick", () => {
+      const game = createGame(flatGenerator);
       const changedAt = [30, 40] as const;
-      const [changedRegion] = worldPosToRegionIds([...changedAt]);
-      const untouched = regionPosToId(unsafeRegionPos([5, 5]));
-
-      // A player who has been sent both regions, as of the first tick.
-      const sent = () => {
-        const game = createGame(flatGenerator);
-        const { send } = connection();
-        game.connect(send);
-        const loaded = new Map<EntityId, Set<RegionId>>();
-        vi.mocked(streamToPlayers).mockImplementation(({ players }) => {
-          for (const [id, player] of players) {
-            if (!loaded.has(id)) {
-              player.loadedRegions = new Set([changedRegion, untouched]);
-              player.cameraRegion = untouched;
-            }
-            loaded.set(id, new Set(player.loadedRegions));
-          }
-        });
-        game.tick(timeStep(0));
-        return { game, loaded };
-      };
-
-      it("forgets a region which changed, and has the regions gone through again", () => {
-        const { game } = sent();
-        const [system] = serverSystems;
-        vi.mocked(
-          system ?? raise(new Error("No systems"))
-        ).mockImplementationOnce(state => {
-          state.world.structures.addStructureAt([...changedAt], {
-            type: "tree",
-          });
-        });
-        let seen: { loaded: Set<RegionId>; camera?: RegionId } | undefined;
-        vi.mocked(streamToPlayers).mockImplementationOnce(({ players }) => {
-          const [player] = players.values();
-          seen = {
-            loaded: new Set(player?.loadedRegions),
-            camera: player?.cameraRegion,
-          };
-        });
-
-        game.tick(timeStep(0));
-
-        expect(seen?.loaded).toEqual(new Set([untouched]));
-        expect(seen?.camera).toBeUndefined();
+      const [region, subTile] = worldPosToRegionIds([...changedAt]);
+      const [system] = serverSystems;
+      vi.mocked(
+        system ?? raise(new Error("No systems"))
+      ).mockImplementationOnce(state => {
+        state.world.structures.addStructureAt([...changedAt], { type: "tree" });
+        state.world.terrain.addTile([...changedAt], tileToId(tiles[1]));
       });
 
-      it("keeps the regions, and the camera, when none changed", () => {
-        const { game } = sent();
-        let seen: { loaded: Set<RegionId>; camera?: RegionId } | undefined;
-        vi.mocked(streamToPlayers).mockImplementationOnce(({ players }) => {
-          const [player] = players.values();
-          seen = {
-            loaded: new Set(player?.loadedRegions),
-            camera: player?.cameraRegion,
-          };
-        });
+      game.tick(timeStep(0));
 
-        game.tick(timeStep(0));
-
-        expect(seen?.loaded).toEqual(new Set([changedRegion, untouched]));
-        expect(seen?.camera).toBe(untouched);
-      });
+      const [, , changes, terrain] =
+        vi.mocked(streamToPlayers).mock.lastCall ??
+        raise(new Error("Nothing was streamed"));
+      expect([...(changes.structures.get(region)?.set.keys() ?? [])]).toEqual([
+        subTile,
+      ]);
+      expect(terrain).toEqual(new Set([region]));
     });
   });
 });

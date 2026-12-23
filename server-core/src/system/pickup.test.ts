@@ -190,7 +190,7 @@ describe("pickupSystem", () => {
 
     runPickup(world);
 
-    expect(world.entities.flushDirtyEntities()).toContain(player);
+    expect(world.entities.flushDirtyEntities().keys()).toContain(player);
   });
 
   it("leaves what the player has no room for where it lies", () => {
@@ -204,7 +204,7 @@ describe("pickupSystem", () => {
     runPickup(world);
 
     expect(heldBy(world, item)).toEqual(contentsOf(1));
-    expect(world.entities.flushDirtyEntities()).toEqual([]);
+    expect(world.entities.flushDirtyEntities().size).toBe(0);
   });
 
   it("takes what the player has room for, leaving the rest where it lies", () => {
@@ -232,7 +232,7 @@ describe("pickupSystem", () => {
 
     runPickup(world);
 
-    expect(world.entities.flushDirtyEntities()).toEqual([]);
+    expect(world.entities.flushDirtyEntities().size).toBe(0);
   });
 
   describe("of what a belt carries", () => {

@@ -423,7 +423,7 @@ describe("workProcessRunner.run", () => {
       );
       // The action is spent, and the list marked changed for it.
       expect(task.action).toBeUndefined();
-      expect(world.entities.flushDirtyEntities()).toContain(worker);
+      expect(world.entities.flushDirtyEntities().keys()).toContain(worker);
     });
 
     it("does none of the work under way once it has ended it", () => {

@@ -8,6 +8,7 @@ import {
   unsafeRegionPos,
   type RegionId,
 } from "./space/region.ts";
+import { subTilePosToId, unsafeSubTilePos } from "./space/sub-tile.ts";
 import { StructureStore } from "./structure/index.ts";
 import {
   TerrainStore,
@@ -132,13 +133,35 @@ describe("World", () => {
 
       expect(world.entitiesAround([0, 0], 3)).toEqual([changed]);
     });
+
+    it("returns where each entity was filed beforehand", () => {
+      const world = new World();
+      const mover = world.entities.spawn({ position: [1, 1] });
+      const stayer = world.entities.spawn({ position: [2, 2] });
+      const gone = world.entities.spawn({ position: [3, 3] });
+      world.indexEntities();
+      world.entities.add(mover, "position", farAway);
+      world.entities.despawn(gone);
+      const spawned = world.entities.spawn({ position: [4, 4] });
+
+      const previous = world.indexEntities([mover, stayer, gone, spawned]);
+
+      const start = regionPosToId(unsafeRegionPos([0, 0]));
+      expect(previous).toEqual(
+        new Map([
+          [mover, start],
+          [stayer, start],
+          [gone, start],
+        ])
+      );
+    });
   });
 
-  describe("loadWorld", () => {
+  describe("loadWorldAround", () => {
     const half = defaultDataConfig.world.loadedSideLength / 2;
 
     it("returns the ids of the square of regions around the position", () => {
-      const ids = new World().loadWorld([0, 0], flatGenerator);
+      const ids = new World().loadWorldAround([0, 0], flatGenerator);
 
       expect(ids).toHaveLength(defaultDataConfig.world.loadedSideLength ** 2);
       expect(ids).toContain(regionPosToId(unsafeRegionPos([-half, -half])));
@@ -150,7 +173,7 @@ describe("World", () => {
     });
 
     it("centres the square on the region containing the position", () => {
-      const ids = new World().loadWorld(
+      const ids = new World().loadWorldAround(
         [
           2.5 * defaultDataConfig.world.regionSideLength,
           -0.5 * defaultDataConfig.world.regionSideLength,
@@ -170,7 +193,7 @@ describe("World", () => {
     it("loads the generated tiles of every region it returns", () => {
       const world = new World();
 
-      const ids = world.loadWorld([0, 0], flatGenerator);
+      const ids = world.loadWorldAround([0, 0], flatGenerator);
 
       expect(world.terrain.ids.toArray()).toEqual(ids);
       for (const id of ids) {
@@ -183,7 +206,7 @@ describe("World", () => {
       const existing = flatTiles(otherTile);
       world.terrain.add(regionPosToId(unsafeRegionPos([0, 0])), existing);
 
-      world.loadWorld([0, 0], flatGenerator);
+      world.loadWorldAround([0, 0], flatGenerator);
 
       expect(world.terrain.get(regionPosToId(unsafeRegionPos([0, 0])))).toBe(
         existing
@@ -198,7 +221,7 @@ describe("World", () => {
       );
       const generated: RegionId[] = [];
 
-      world.loadWorld([0, 0], id => {
+      world.loadWorldAround([0, 0], id => {
         generated.push(id);
         return flatGenerator(id);
       });
@@ -212,16 +235,16 @@ describe("World", () => {
     it("returns the same ids when called again", () => {
       const world = new World();
 
-      expect(world.loadWorld([0, 0], flatGenerator)).toEqual(
-        world.loadWorld([0, 0], flatGenerator)
+      expect(world.loadWorldAround([0, 0], flatGenerator)).toEqual(
+        world.loadWorldAround([0, 0], flatGenerator)
       );
     });
 
     it("only adds the new regions when the position moves", () => {
       const world = new World();
-      world.loadWorld([0, 0], flatGenerator);
+      world.loadWorldAround([0, 0], flatGenerator);
 
-      world.loadWorld(
+      world.loadWorldAround(
         [defaultDataConfig.world.regionSideLength, 0],
         flatGenerator
       );
@@ -233,91 +256,328 @@ describe("World", () => {
     });
   });
 
-  describe("flushAllDirtyRegions", () => {
-    const dirtyAfter = (world: World) => new Set(world.flushAllDirtyRegions());
+  describe("loadRegions", () => {
+    it("generates only the regions it is given", () => {
+      const world = new World();
+      const id = regionPosToId(unsafeRegionPos([5, 5]));
 
+      world.loadRegions([id], flatGenerator);
+
+      expect(world.terrain.ids.toArray()).toEqual([id]);
+    });
+  });
+
+  describe("loading regions", () => {
     it("leaves the regions it generates clean", () => {
       const world = new World();
-      world.loadWorld([0, 0], flatGenerator);
+      world.loadWorldAround([0, 0], flatGenerator);
 
-      expect(world.flushAllDirtyRegions()).toEqual([]);
-    });
-
-    it("keeps a region dirty when loading around it", () => {
-      const world = new World();
-      const id = regionPosToId(unsafeRegionPos([0, 0]));
-      world.terrain.add(id, flatTiles(otherTile));
-      world.loadWorld([0, 0], flatGenerator);
-
-      expect(dirtyAfter(world)).toEqual(new Set([id]));
-    });
-
-    it("includes the regions of both stores when they differ", () => {
-      const world = new World();
-      world.loadWorld([0, 0], flatGenerator);
-      world.terrain.addTile([1, 1], tileToId(otherTile));
-      world.structures.addStructureAt(
-        [defaultDataConfig.world.regionSideLength + 1.5, 1.5],
-        { type: "tree" }
-      );
-
-      expect(dirtyAfter(world)).toEqual(
-        new Set([
-          regionPosToId(unsafeRegionPos([0, 0])),
-          regionPosToId(unsafeRegionPos([1, 0])),
-        ])
-      );
-    });
-
-    it("clears both stores", () => {
-      const world = new World();
-      world.loadWorld([0, 0], flatGenerator);
-      world.terrain.addTile([1, 1], tileToId(otherTile));
-      world.structures.addStructureAt([1.5, 1.5], { type: "tree" });
-      world.flushAllDirtyRegions();
-
-      expect(world.flushAllDirtyRegions()).toEqual([]);
+      expect(world.terrain.flushDirtyRegions()).toEqual([]);
+      expect(world.structures.flushDirtyStructures()).toEqual(new Map());
     });
 
     it("leaves the regions of an applied snapshot clean", () => {
       const source = new World();
-      const ids = source.loadWorld([0, 0], flatGenerator);
+      const ids = source.loadWorldAround([0, 0], flatGenerator);
       const target = new World();
 
       target.applySnapshot(source.takeSnapshot(ids));
 
-      expect(target.flushAllDirtyRegions()).toEqual([]);
+      expect(target.terrain.flushDirtyRegions()).toEqual([]);
+      expect(target.structures.flushDirtyStructures()).toEqual(new Map());
       expect(target.terrain.ids.toArray()).toEqual(ids);
     });
+  });
 
-    it("includes the regions that were unloaded and not the ones kept", () => {
+  describe("takeSnapshot", () => {
+    it("holds the entities filed under each region which still exist", () => {
       const world = new World();
-      world.loadWorld([0, 0], flatGenerator);
-      world.flushAllDirtyRegions();
+      const ids = world.loadWorldAround([0, 0], flatGenerator);
+      const kept = world.entities.spawn({ position: [1, 1] });
+      const gone = world.entities.spawn({ position: [2, 2] });
+      world.indexEntities();
+      world.entities.despawn(gone);
 
-      const unloaded = world.unloadOutside(unsafeRegionPos([0, 0]), 2);
+      const snapshot = world.takeSnapshot(ids);
 
-      expect(unloaded.length).toBeGreaterThan(0);
-      expect(dirtyAfter(world)).toEqual(new Set(unloaded));
-      expect(world.terrain.ids.toArray().length).toBeGreaterThan(0);
+      const home = regionPosToId(unsafeRegionPos([0, 0]));
+      expect([...(snapshot.get(home)?.entities?.keys() ?? [])]).toEqual([kept]);
+    });
+  });
+
+  describe("takeUpdate", () => {
+    const { regionSideLength } = defaultDataConfig.world;
+    const regionAt = (x: number) => regionPosToId(unsafeRegionPos([x, 0]));
+    const posIn = (x: number): Pos => [x * regionSideLength + 1, 1];
+    const [first, second, third] = [regionAt(0), regionAt(1), regionAt(2)];
+
+    // A world whose entity has moved from one region to another.
+    const moved = (from: number, to: number) => {
+      const world = new World();
+      world.loadWorldAround([0, 0], flatGenerator);
+      const id = world.entities.spawn({ position: posIn(from) });
+      world.indexEntities();
+      world.entities.flushDirtyEntities();
+      world.entities.add(id, "position", posIn(to));
+      const previous = world.indexEntities();
+      const changes = {
+        structures: world.structures.flushDirtyStructures(),
+        entities: world.entities.flushDirtyEntities(),
+        previous,
+      };
+      return { world, id, changes };
+    };
+
+    it("sends what changed of an entity staying in held regions", () => {
+      const { world, id, changes } = moved(0, 1);
+
+      const { snapshot, removed } = world.takeUpdate(
+        new Set(),
+        new Set([first, second]),
+        changes
+      );
+
+      expect(snapshot).toEqual(
+        new Map([
+          [
+            second,
+            {
+              entities: new Map([
+                [
+                  id,
+                  {
+                    type: "update",
+                    set: { position: posIn(1) },
+                    unset: new Set(),
+                  },
+                ],
+              ]),
+            },
+          ],
+        ])
+      );
+      expect(removed).toEqual(new Set());
     });
 
-    it("keeps an unloaded region dirty when it is generated again", () => {
+    it("creates an entity arriving from a region not held", () => {
+      const { world, id, changes } = moved(0, 1);
+
+      const { snapshot } = world.takeUpdate(
+        new Set(),
+        new Set([second]),
+        changes
+      );
+
+      expect(snapshot.get(second)?.entities?.get(id)).toEqual({
+        type: "create",
+        components: world.entities.read(id),
+      });
+    });
+
+    it("removes an entity which leaves the held regions", () => {
+      const { world, id, changes } = moved(0, 2);
+
+      const { snapshot, removed } = world.takeUpdate(
+        new Set(),
+        new Set([first]),
+        changes
+      );
+
+      expect(snapshot).toEqual(new Map());
+      expect(removed).toEqual(new Set([id]));
+    });
+
+    it("leaves an entity to the unsent region it moves into", () => {
+      const { world, id, changes } = moved(0, 2);
+
+      const { snapshot, removed } = world.takeUpdate(
+        new Set([third]),
+        new Set([first]),
+        changes
+      );
+
+      expect(snapshot.get(third)?.entities?.has(id)).toBe(true);
+      expect(removed).toEqual(new Set());
+    });
+
+    it("removes a despawned entity", () => {
+      const { world, id, changes } = moved(0, 0);
+      world.entities.despawn(id);
+      const previous = world.indexEntities();
+
+      const { removed } = world.takeUpdate(new Set(), new Set([first]), {
+        ...changes,
+        entities: world.entities.flushDirtyEntities(),
+        previous,
+      });
+
+      expect(removed).toEqual(new Set([id]));
+    });
+
+    it("sends only the structures which changed in held regions", () => {
       const world = new World();
-      world.loadWorld([0, 0], flatGenerator);
-      world.flushAllDirtyRegions();
-      const unloaded = world.unloadOutside(unsafeRegionPos([0, 0]), 2);
+      world.loadWorldAround([0, 0], flatGenerator);
+      world.structures.addStructureAt(posIn(0), { type: "tree" });
+      world.structures.addStructureAt(posIn(1), { type: "tree" });
+      const structures = world.structures.flushDirtyStructures();
 
-      world.loadWorld([0, 0], flatGenerator);
+      const { snapshot } = world.takeUpdate(new Set(), new Set([first]), {
+        structures,
+        entities: new Map(),
+        previous: new Map(),
+      });
 
-      expect(dirtyAfter(world)).toEqual(new Set(unloaded));
+      expect(snapshot).toEqual(
+        new Map([[first, { structures: structures.get(first) }]])
+      );
+    });
+  });
+
+  describe("applySnapshot", () => {
+    const id = regionPosToId(unsafeRegionPos([0, 0]));
+    const changed = subTilePosToId(unsafeSubTilePos([1, 1]));
+    const removed = subTilePosToId(unsafeSubTilePos([3, 3]));
+    const loaded = () => {
+      const world = new World();
+      world.structures.addStructure(id, changed, { type: "tree" });
+      world.structures.addStructure(id, removed, { type: "tree" });
+      world.terrain.add(id, flatTiles(otherTile));
+      return world;
+    };
+
+    it("applies only the structures which changed", () => {
+      const world = loaded();
+
+      world.applySnapshot(
+        new Map([
+          [
+            id,
+            {
+              structures: {
+                type: "update",
+                set: new Map([[changed, { type: "cactus" }]]),
+                unset: new Set([removed]),
+              },
+            },
+          ],
+        ])
+      );
+
+      expect(world.structures.get(id)).toEqual(
+        new Map([[changed, { type: "cactus" }]])
+      );
+    });
+
+    it("applies the entities of a region", () => {
+      const world = loaded();
+      const mover = world.entities.spawn({ position: [1, 1] });
+
+      world.applySnapshot(
+        new Map([
+          [
+            id,
+            {
+              entities: new Map([
+                [
+                  mover,
+                  {
+                    type: "update",
+                    set: { position: [2, 2] },
+                    unset: new Set(),
+                  },
+                ],
+              ]),
+            },
+          ],
+        ])
+      );
+
+      expect(world.entities.get(mover, "position")).toEqual([2, 2]);
+    });
+
+    it("returns the regions with a change to an entity which isn't here", () => {
+      const source = new World();
+      const missing = source.entities.spawn({ position: [1, 1] });
+      const world = loaded();
+
+      const incomplete = world.applySnapshot(
+        new Map([
+          [
+            id,
+            {
+              entities: new Map([
+                [
+                  missing,
+                  {
+                    type: "update",
+                    set: { position: [2, 2] },
+                    unset: new Set(),
+                  },
+                ],
+              ]),
+            },
+          ],
+        ])
+      );
+
+      expect(incomplete).toEqual([id]);
+    });
+
+    it("ignores changes to a region which isn't here", () => {
+      const world = new World();
+
+      world.applySnapshot(
+        new Map([
+          [
+            id,
+            {
+              structures: {
+                type: "update",
+                set: new Map([[changed, { type: "cactus" }]]),
+                unset: new Set(),
+              },
+            },
+          ],
+        ])
+      );
+
+      expect(world.structures.optGet(id)).toBeUndefined();
+    });
+
+    it("keeps the layers which are left out", () => {
+      const world = loaded();
+      const tiles = world.terrain.get(id);
+      const structures = world.structures.get(id);
+
+      world.applySnapshot(new Map([[id, {}]]));
+
+      expect(world.terrain.get(id)).toBe(tiles);
+      expect(world.structures.get(id)).toBe(structures);
+    });
+  });
+
+  describe("unloadRegions", () => {
+    it("drops the regions along with the entities in them", () => {
+      const world = new World();
+      const id = regionPosToId(unsafeRegionPos([0, 0]));
+      world.terrain.add(id, flatTiles(otherTile));
+      world.structures.addStructureAt([1, 1], { type: "tree" });
+      const inside = world.entities.spawn({ position: [1, 1] });
+      const outside = world.entities.spawn({ position: [-1, -1] });
+
+      world.unloadRegions(new Set([id]));
+
+      expect(world.terrain.optGet(id)).toBeUndefined();
+      expect(world.structures.optGet(id)).toBeUndefined();
+      expect(world.entities.optGet(inside, "position")).toBeUndefined();
+      expect(world.entities.optGet(outside, "position")).toBeDefined();
     });
   });
 
   describe("trackChanges", () => {
     const changeEverything = (world: World) => {
       world.entities.spawn({ position: [0, 0] });
-      world.loadWorld([0, 0], flatGenerator);
+      world.loadWorldAround([0, 0], flatGenerator);
       world.terrain.addTile([0, 0], tileToId(otherTile));
       world.structures.addStructureAt([1, 1], { type: "tree" });
     };
@@ -327,9 +587,9 @@ describe("World", () => {
 
       changeEverything(world);
 
-      expect(world.entities.flushDirtyEntities()).toHaveLength(1);
+      expect(world.entities.flushDirtyEntities().size).toBe(1);
       expect(world.terrain.flushDirtyRegions()).toHaveLength(1);
-      expect(world.structures.flushDirtyRegions()).toHaveLength(1);
+      expect(world.structures.flushDirtyStructures().size).toBe(1);
     });
 
     it("tracks nothing in any store when turned off", () => {
@@ -337,8 +597,9 @@ describe("World", () => {
 
       changeEverything(world);
 
-      expect(world.entities.flushDirtyEntities()).toEqual([]);
-      expect(world.flushAllDirtyRegions()).toEqual([]);
+      expect(world.entities.flushDirtyEntities()).toEqual(new Map());
+      expect(world.terrain.flushDirtyRegions()).toEqual([]);
+      expect(world.structures.flushDirtyStructures()).toEqual(new Map());
     });
   });
 });

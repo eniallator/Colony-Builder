@@ -3,7 +3,8 @@ import {
   regionPosToId,
   setDataConfig,
   subTilePosToId,
-  unsafeEntityId,
+  tiles,
+  tileToId,
   unsafeRegionPos,
   unsafeSubTilePos,
   World,
@@ -33,8 +34,11 @@ beforeAll(() => {
 });
 
 const origin: Pos = [0, 0];
+const home = regionPosToId(unsafeRegionPos([0, 0]));
 // Well outside what a player at the origin has loaded.
-const faraway: Pos = [regionSideLength * (half + 2), 0];
+const farRegionPos = unsafeRegionPos([half + 3, 0]);
+const farRegion = regionPosToId(farRegionPos);
+const faraway: Pos = vector.multiply(farRegionPos, regionSideLength);
 
 // A world with a way to connect players to it and stream to them.
 const setup = () => {
@@ -49,31 +53,40 @@ const setup = () => {
   const connect = (at: Pos = origin) => {
     const id = world.entities.spawn({ position: at });
     const send = vi.fn<(message: ServerMessage) => void>();
-    state.players.set(id, {
-      send,
-      loadedRegions: new Set<RegionId>(),
-      loadedEntities: new Set<EntityId>(),
-    });
+    state.players.set(id, { send, loadedRegions: new Set<RegionId>() });
     const playerState =
       state.players.get(id) ?? raise(new Error("The player is not connected"));
-    const of = <T extends ServerMessage["type"]>(type: T) =>
+    const sent = () =>
       send.mock.calls
         .map(([message]) => message)
-        .filter(
-          (message): message is Extract<ServerMessage, { type: T }> =>
-            message.type === type
-        );
-    const messageTypes = () => send.mock.calls.map(([{ type }]) => type);
-    return { id, playerState, of, messageTypes };
+        .filter(message => message.type === "regions");
+    return { id, playerState, sent };
   };
 
-  const stream = (dirty: EntityId[] = []) => {
-    world.indexEntities();
-    streamToPlayers(state, flatGenerator, new Set(dirty));
+  const stream = () => {
+    const previous = world.indexEntities();
+    streamToPlayers(
+      state,
+      flatGenerator,
+      {
+        previous,
+        structures: world.structures.flushDirtyStructures(),
+        entities: world.entities.flushDirtyEntities(),
+      },
+      new Set(world.terrain.flushDirtyRegions())
+    );
   };
 
   return { world, connect, stream };
 };
+
+// Every entity in a message, whichever region it is under.
+const entitiesOf = (
+  message: Extract<ServerMessage, { type: "regions" }> | undefined
+): EntityId[] =>
+  [...(message?.snapshot.values() ?? [])].flatMap(layers => [
+    ...(layers.entities?.keys() ?? []),
+  ]);
 
 describe("streamToPlayers", () => {
   describe("regions", () => {
@@ -83,44 +96,24 @@ describe("streamToPlayers", () => {
 
       stream();
 
-      const [load] = player.of("load");
+      const [first] = player.sent();
       const has = (x: number, y: number) =>
-        load?.snapshot.has(regionPosToId(unsafeRegionPos([x, y])));
-      expect(load?.snapshot.size).toBe(loadedSideLength ** 2);
+        first?.snapshot.has(regionPosToId(unsafeRegionPos([x, y])));
+      expect(first?.snapshot.size).toBe(loadedSideLength ** 2);
       expect(has(-half, -half)).toBe(true);
       expect(has(half - 1, half - 1)).toBe(true);
       expect(has(half, 0)).toBe(false);
     });
 
-    it("sends the regions before the entities", () => {
-      const { connect, stream } = setup();
-      const player = connect();
-
-      stream();
-
-      expect(player.messageTypes()).toEqual(["load", "entities"]);
-    });
-
-    it("does not resend regions the player already has", () => {
+    it("sends nothing again while nothing changes", () => {
       const { connect, stream } = setup();
       const player = connect();
 
       stream();
       stream();
 
-      expect(player.of("load")).toHaveLength(1);
-    });
-
-    it("sends each player their own regions", () => {
-      const { connect, stream } = setup();
-      const early = connect();
-      stream();
-      const late = connect();
-      stream();
-
-      expect(early.of("load")).toHaveLength(1);
-      expect(late.of("load")).toHaveLength(1);
-      expect(late.of("load")[0]?.snapshot.size).toBe(loadedSideLength ** 2);
+      expect(player.sent()).toHaveLength(1);
+      expect(player.playerState.loadedRegions.size).toBe(loadedSideLength ** 2);
     });
 
     it("sends only the newly in-range regions when the player crosses into a new region", () => {
@@ -131,236 +124,114 @@ describe("streamToPlayers", () => {
       world.entities.add(player.id, "position", [regionSideLength, 0]);
       stream();
 
-      const [first, second] = player.of("load");
-      const before = new Set(first?.snapshot.keys());
-      expect(second?.snapshot.size).toBe(loadedSideLength);
-      for (const id of second?.snapshot.keys() ?? []) {
-        expect(before.has(id)).toBe(false);
-      }
+      const [first, second] = player.sent();
+      const whole = [...(second?.snapshot ?? [])].filter(
+        ([, layers]) => layers.tiles != null
+      );
+      expect(whole).toHaveLength(loadedSideLength);
+      for (const [id] of whole) expect(first?.snapshot.has(id)).toBe(false);
     });
 
-    it("does not go through the regions again while the camera stays in one", () => {
+    it("sends again a region the player no longer has", () => {
+      const { connect, stream } = setup();
+      const player = connect();
+      stream();
+
+      player.playerState.loadedRegions.delete(home);
+      stream();
+
+      const [, second] = player.sent();
+      expect([...(second?.snapshot.keys() ?? [])]).toEqual([home]);
+    });
+
+    it("sends again a held region whose terrain changed", () => {
       const { world, connect, stream } = setup();
       const player = connect();
       stream();
 
-      world.entities.add(player.id, "position", [1, 1]);
+      world.terrain.addTile(origin, tileToId(tiles[1]));
       stream();
 
-      expect(player.of("load")).toHaveLength(1);
-    });
-
-    it("sends nothing when the camera is reset and the player has every region", () => {
-      const { connect, stream } = setup();
-      const player = connect();
-      stream();
-      player.playerState.cameraRegion = undefined;
-
-      stream();
-
-      expect(player.of("load")).toHaveLength(1);
-    });
-
-    it("sends again a region the player no longer has, once the camera is reset", () => {
-      const { connect, stream } = setup();
-      const player = connect();
-      stream();
-      const [dropped] = player.playerState.loadedRegions;
-      if (dropped != null) player.playerState.loadedRegions.delete(dropped);
-      player.playerState.cameraRegion = undefined;
-
-      stream();
-
-      const [, second] = player.of("load");
-      expect([...(second?.snapshot.keys() ?? [])]).toEqual([dropped]);
+      const [, second] = player.sent();
+      expect([...(second?.snapshot.keys() ?? [])]).toEqual([home]);
+      expect(second?.snapshot.get(home)?.tiles).toBeDefined();
     });
 
     it("sends the regions which structures reaching into its regions are in", () => {
       const { world, connect, stream } = setup();
       const player = connect();
-      const outsidePos = unsafeRegionPos([half + 3, half + 3]);
-      const outside = regionPosToId(outsidePos);
-      world.loadWorld(
-        vector.multiply(outsidePos, regionSideLength),
-        flatGenerator
-      );
       vi.spyOn(world.lookup, "reaching").mockReturnValue([
         {
           domain: "structure",
-          regionId: outside,
+          regionId: farRegion,
           subTileId: subTilePosToId(unsafeSubTilePos([0, 0])),
         },
-        { domain: "entity", id: world.entities.spawn({ position: origin }) },
       ]);
 
       stream();
 
-      expect(player.of("load")[0]?.snapshot.has(outside)).toBe(true);
-    });
-  });
-
-  describe("between players", () => {
-    it("sends the regions one player moves into to that player alone", () => {
-      const { world, connect, stream } = setup();
-      const [mover, stayer] = [connect(), connect()];
-      stream();
-
-      world.entities.add(mover.id, "position", [regionSideLength, 0]);
-      stream([mover.id]);
-
-      expect(mover.of("load")).toHaveLength(2);
-      expect(stayer.of("load")).toHaveLength(1);
+      expect(player.sent()[0]?.snapshot.has(farRegion)).toBe(true);
     });
 
-    it("sends again only what the player who dropped it no longer has", () => {
-      const { connect, stream } = setup();
-      const [dropper, other] = [connect(), connect()];
-      stream();
-
-      dropper.playerState.loadedRegions.clear();
-      dropper.playerState.cameraRegion = undefined;
-      dropper.playerState.loadedEntities.clear();
-      stream();
-
-      expect(dropper.messageTypes()).toEqual([
-        "load",
-        "entities",
-        "load",
-        "entities",
-      ]);
-      expect(other.messageTypes()).toEqual(["load", "entities"]);
-    });
-
-    it("sends each player's inventory under their own id", () => {
-      const { world, connect, stream } = setup();
-      const players = [connect(), connect()];
-      const inventories = players.map(({ id }, idx) => {
-        const inventory = { items: {}, readonly: idx === 0 };
-        world.entities.add(id, "inventory", inventory);
-        return [id, inventory] as const;
-      });
-
-      stream();
-
-      for (const player of players) {
-        const [sent] = player.of("entities");
-        for (const [id, inventory] of inventories) {
-          expect(sent?.snapshot.get(id)?.inventory).toBe(inventory);
-        }
-      }
-    });
-  });
-
-  describe("entities", () => {
-    it("sends the entities near a player on the first go, themselves included", () => {
-      const { world, connect, stream } = setup();
-      const player = connect();
-      const near = world.entities.spawn({ position: [1, 1] });
-
-      stream();
-
-      const [sent] = player.of("entities");
-      expect(new Set(sent?.snapshot.keys())).toEqual(
-        new Set([player.id, near])
-      );
-    });
-
-    it("only sends the entities near the player", () => {
-      const { world, connect, stream } = setup();
-      const player = connect();
-      const far = world.entities.spawn({ position: faraway });
-
-      stream();
-
-      expect(player.of("entities")[0]?.snapshot.has(far)).toBe(false);
-    });
-
-    it("sends nothing again while nothing changes", () => {
-      const { connect, stream } = setup();
-      const player = connect();
-
-      stream();
-      stream();
-
-      expect(player.of("entities")).toHaveLength(1);
-    });
-
-    it("sends only the entities which changed", () => {
-      const { world, connect, stream } = setup();
-      const player = connect();
-      const other = world.entities.spawn({ position: [1, 1] });
-      stream();
-
-      stream([other]);
-
-      const [, second] = player.of("entities");
-      expect([...(second?.snapshot.keys() ?? [])]).toEqual([other]);
-    });
-
-    it("sends a change to every player who has the entity", () => {
-      const { world, connect, stream } = setup();
-      const [first, second] = [connect(), connect()];
-      const other = world.entities.spawn({ position: [1, 1] });
-      stream();
-
-      stream([other]);
-
-      expect(first.of("entities")).toHaveLength(2);
-      expect(second.of("entities")).toHaveLength(2);
-    });
-
-    it("sends again an entity the player no longer has", () => {
-      const { connect, stream } = setup();
-      const [player, other] = [connect(), connect()];
-      stream();
-
-      player.playerState.loadedEntities.delete(other.id);
-      stream();
-
-      const [, second] = player.of("entities");
-      expect([...(second?.snapshot.keys() ?? [])]).toEqual([other.id]);
-      expect(other.of("entities")).toHaveLength(1);
-    });
-
-    it("sends the entities which reach into the player's regions", () => {
+    it("generates and sends the region of an entity reaching into its regions", () => {
       const { world, connect, stream } = setup();
       const player = connect();
       const reaching = world.entities.spawn({ position: faraway });
       vi.spyOn(world.lookup, "reaching").mockReturnValue([
-        {
-          domain: "structure",
-          regionId: regionPosToId(unsafeRegionPos([0, 0])),
-          subTileId: subTilePosToId(unsafeSubTilePos([0, 0])),
-        },
         { domain: "entity", id: reaching },
       ]);
 
       stream();
 
-      expect(player.of("entities")[0]?.snapshot.has(reaching)).toBe(true);
+      const layers = player.sent()[0]?.snapshot.get(farRegion);
+      expect(layers?.tiles).toBeDefined();
+      expect(layers?.entities?.has(reaching)).toBe(true);
     });
+  });
 
-    it("tells the player of an entity it had which has gone", () => {
+  describe("changes", () => {
+    const watching = () => {
       const { world, connect, stream } = setup();
       const player = connect();
       const other = world.entities.spawn({ position: [1, 1] });
       stream();
+      return { world, player, other, connect, stream };
+    };
 
-      world.entities.despawn(other);
-      stream([other]);
+    it("sends only what changed of an entity the player has", () => {
+      const { world, player, other, stream } = watching();
 
-      const [, second] = player.of("entities");
-      expect([...(second?.despawned ?? [])]).toEqual([other]);
-    });
-
-    it("does not tell the player of the despawn of an entity it never had", () => {
-      const { connect, stream } = setup();
-      const player = connect();
+      world.entities.add(other, "position", [2, 2]);
       stream();
 
-      stream([unsafeEntityId(9.9999e4)]);
+      const [, second] = player.sent();
+      expect(entitiesOf(second)).toEqual([other]);
+      expect(second?.snapshot.get(home)?.tiles).toBeUndefined();
+      expect(second?.snapshot.get(home)?.entities?.get(other)?.type).toBe(
+        "update"
+      );
+    });
 
-      expect(player.of("entities")).toHaveLength(1);
+    it("tells the player of an entity it had which has gone", () => {
+      const { world, player, other, stream } = watching();
+
+      world.entities.despawn(other);
+      stream();
+
+      const [, second] = player.sent();
+      expect([...(second?.removed ?? [])]).toEqual([other]);
+    });
+
+    it("sends each player their own regions", () => {
+      const { player, connect, stream } = watching();
+      const late = connect();
+
+      stream();
+
+      expect(late.sent()[0]?.snapshot.size).toBe(loadedSideLength ** 2);
+      // The first player only hears of the one who joined.
+      const [, second] = player.sent();
+      expect(entitiesOf(second)).toEqual([late.id]);
     });
   });
 });

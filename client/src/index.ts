@@ -109,13 +109,8 @@ export const frame = (
       send({ type: "unload", ids: [firstReg, ...otherRegs] });
     }
 
-    const [firstEnt, ...otherEnts] = world.unloadEntitiesOutside(
-      regionPos,
-      unloadedSideLength
-    );
-    if (firstEnt != null) {
-      send({ type: "unloadEntities", ids: [firstEnt, ...otherEnts] });
-    }
+    // Any which have been moved out by the client itself.
+    world.unloadEntitiesOutside(regionPos, unloadedSideLength);
   }
 
   const systemCtx: ClientSystemContext = {

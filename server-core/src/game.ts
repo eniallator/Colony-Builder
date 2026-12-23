@@ -48,7 +48,7 @@ export const createGame = (
     lastPositions: new Map(),
   };
 
-  state.world.loadWorld([0, 0], worldGenerator);
+  state.world.loadWorldAround([0, 0], worldGenerator);
 
   return {
     connect: connectionSend => {
@@ -60,7 +60,6 @@ export const createGame = (
       state.players.set(playerId, {
         send,
         loadedRegions: new Set(),
-        loadedEntities: new Set(),
       });
       send({ type: "init", id: playerId, time: state.time, config });
 
@@ -82,19 +81,17 @@ export const createGame = (
       for (const system of serverSystems) system(state);
 
       // Before the changes are flushed, so it files what changed this tick.
-      state.world.indexEntities();
-      const dirtyRegions = new Set(state.world.flushAllDirtyRegions());
-      const dirtyEntities = new Set(state.world.entities.flushDirtyEntities());
-      state.players.forEach(player => {
-        const kept = player.loadedRegions.difference(dirtyRegions);
-        // Regions to send again are found by going through them all.
-        if (kept.size < player.loadedRegions.size) {
-          player.cameraRegion = undefined;
-        }
-        player.loadedRegions = kept;
-      });
-
-      streamToPlayers(state, worldGenerator, dirtyEntities);
+      const previous = state.world.indexEntities();
+      streamToPlayers(
+        state,
+        worldGenerator,
+        {
+          previous,
+          structures: state.world.structures.flushDirtyStructures(),
+          entities: state.world.entities.flushDirtyEntities(),
+        },
+        new Set(state.world.terrain.flushDirtyRegions())
+      );
     },
   };
 };

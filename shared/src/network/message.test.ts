@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "../config/index.ts";
 import { encDataConfig } from "../config/types.ts";
-import { itemTypes } from "../item/types.ts";
 import type { ProcessAction } from "../process/types.ts";
 import { encTime, type Time } from "../system/time.ts";
 import { unsafeTaskId, type TaskAction } from "../task/types.ts";
@@ -12,50 +11,21 @@ import {
   tileToId,
   unsafeEntityId,
   unsafeRegionPos,
-  type EntitySnapshot,
   type RegionTiles,
   type TileId,
   type WorldSnapshot,
 } from "../world/index.ts";
 import {
   encClientMessage,
-  encEntitiesMessage,
   encInitMessage,
-  encLoadMessage,
   encMoveMessage,
+  encRegionsMessage,
   encServerMessage,
   encUnloadMessage,
   type ClientMessage,
   type ServerMessage,
 } from "./message.ts";
-import { entityComponents } from "#test/entity";
 import { findRecipeId } from "#test/recipe";
-
-const playerId = unsafeEntityId(1);
-const itemEntityId = unsafeEntityId(2);
-
-const [heldItem] = itemTypes;
-
-const player = entityComponents({
-  type: "player",
-  position: [1.5, -2.25],
-  facing: "left",
-  destination: [4, 8],
-  speed: 3,
-  inventory: { items: { [heldItem]: { count: 5 } } },
-});
-
-const item = entityComponents({
-  type: "item",
-  canPickup: true,
-  pickupDenied: playerId,
-  conveyable: true,
-});
-
-const entities: EntitySnapshot = new Map([
-  [playerId, player],
-  [itemEntityId, item],
-]);
 
 const REGION_TILE_COUNT = defaultDataConfig.world.regionSideLength ** 2;
 
@@ -69,14 +39,8 @@ const uniform = region(() => firstTile);
 const checkerboard = region(i => (i % 2 ? secondTile : firstTile));
 
 const terrain: WorldSnapshot = new Map([
-  [
-    regionPosToId(unsafeRegionPos([0, 0])),
-    { tiles: uniform, structures: new Map() },
-  ],
-  [
-    regionPosToId(unsafeRegionPos([-3, 7])),
-    { tiles: checkerboard, structures: new Map() },
-  ],
+  [regionPosToId(unsafeRegionPos([0, 0])), { tiles: uniform }],
+  [regionPosToId(unsafeRegionPos([-3, 7])), { tiles: checkerboard }],
 ]);
 
 describe("encClientMessage", () => {
@@ -101,11 +65,8 @@ describe("encClientMessage", () => {
     );
   });
 
-  it.each([
-    { type: "unload", ids: [] },
-    { type: "unloadEntities", ids: [] },
-  ])("rejects an empty $type message", message => {
-    expect(encClientMessage.guard(message)).toBe(false);
+  it("rejects an empty unload message", () => {
+    expect(encClientMessage.guard({ type: "unload", ids: [] })).toBe(false);
   });
 
   it.each([
@@ -119,17 +80,6 @@ describe("encClientMessage", () => {
         action,
       })
     ).toBe(false);
-  });
-
-  it("round-trips an unload entities message", () => {
-    const unloadEntities: ClientMessage = {
-      type: "unloadEntities",
-      ids: [unsafeEntityId(3), unsafeEntityId(8)],
-    };
-
-    expect(
-      encClientMessage.decode(encClientMessage.encode(unloadEntities))
-    ).toEqual(unloadEntities);
   });
 
   const taskActions: TaskAction[] = [
@@ -228,23 +178,16 @@ describe("encServerMessage", () => {
     time,
     config,
   };
-  const entitiesMessage: ServerMessage = {
-    type: "entities",
-    snapshot: entities,
-    despawned: new Set([unsafeEntityId(9)]),
+  const terrainMessage: ServerMessage = {
+    type: "regions",
+    snapshot: terrain,
+    removed: new Set([unsafeEntityId(4)]),
   };
-  const terrainMessage: ServerMessage = { type: "load", snapshot: terrain };
 
   it("round-trips an init message", () => {
     expect(encServerMessage.decode(encServerMessage.encode(init))).toEqual(
       init
     );
-  });
-
-  it("round-trips an entities message", () => {
-    expect(
-      encServerMessage.decode(encServerMessage.encode(entitiesMessage))
-    ).toEqual(entitiesMessage);
   });
 
   it("round-trips a terrain message", () => {
@@ -254,7 +197,7 @@ describe("encServerMessage", () => {
   });
 
   it("distinguishes message kinds by their tag", () => {
-    const tags = [init, entitiesMessage, terrainMessage].map(
+    const tags = [init, terrainMessage].map(
       message => encServerMessage.encode(message)[0]
     );
 
@@ -275,23 +218,21 @@ describe("encServerMessage", () => {
     expect(encInitMessage.guard(init)).toBe(true);
   });
 
-  it("round-trips an entities message that despawns nothing", () => {
-    const nothingDespawned: ServerMessage = {
-      type: "entities",
-      snapshot: entities,
-      despawned: new Set(),
+  it("round-trips a regions message that removes nothing", () => {
+    const nothingRemoved: ServerMessage = {
+      type: "regions",
+      snapshot: terrain,
+      removed: new Set(),
     };
 
     expect(
-      encServerMessage.decode(encServerMessage.encode(nothingDespawned))
-    ).toEqual(nothingDespawned);
+      encServerMessage.decode(encServerMessage.encode(nothingRemoved))
+    ).toEqual(nothingRemoved);
   });
 
   it("has a guard per message kind", () => {
-    expect(encEntitiesMessage.guard(entitiesMessage)).toBe(true);
-    expect(encLoadMessage.guard(terrainMessage)).toBe(true);
-    expect(encEntitiesMessage.guard(terrainMessage)).toBe(false);
-    expect(encLoadMessage.guard(init)).toBe(false);
+    expect(encRegionsMessage.guard(terrainMessage)).toBe(true);
+    expect(encRegionsMessage.guard(init)).toBe(false);
   });
 
   it("rejects an unknown tag and truncated messages", () => {

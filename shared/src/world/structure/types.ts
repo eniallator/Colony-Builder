@@ -8,6 +8,7 @@ import {
   encObjectOf,
   encOneOf,
   encOptional,
+  encSetOf,
   encTransform,
   encUnionOf,
   isIntegerIn,
@@ -102,6 +103,26 @@ export type StructureData = EncodableType<typeof encStructureData>;
 
 export const encRegionStructures = encMapOf(encSubTileId, encStructureData);
 export type RegionStructures = EncodableType<typeof encRegionStructures>;
+
+export const encStructuresCreate = encObjectOf({
+  type: encExact("create"),
+  structures: encRegionStructures,
+});
+export type StructuresCreate = EncodableType<typeof encStructuresCreate>;
+
+const encStructuresUpdate = encObjectOf({
+  type: encExact("update"),
+  set: encRegionStructures,
+  unset: encSetOf(encSubTileId),
+});
+export type StructuresUpdate = EncodableType<typeof encStructuresUpdate>;
+
+// A region's structures as a whole, or only what changed in them.
+export const encStructuresOp = encUnionOf(
+  encStructuresCreate,
+  encStructuresUpdate
+);
+export type StructuresOp = EncodableType<typeof encStructuresOp>;
 
 export type Structure = StructureData & {
   // Its centre.

@@ -4,7 +4,7 @@ import { vector } from "vectyped/functional";
 
 import { getDataConfig } from "../../config/index.ts";
 import type { Pos } from "../../geometry/pos.ts";
-import { DirtyTracker } from "../../lib/dirty.ts";
+import { DirtyKeyTracker } from "../../lib/dirty.ts";
 import type { StructureRef } from "../game-ref.ts";
 import {
   regionIdsToWorldPos,
@@ -23,6 +23,7 @@ import {
   type Structure,
   type StructureData,
   type StructureOf,
+  type StructuresUpdate,
   type StructureType,
 } from "./types.ts";
 
@@ -33,11 +34,11 @@ type LocatedStructureOf<T extends StructureType> = StructureOf<T> &
 
 export class StructureStore {
   private readonly regions: Map<RegionId, RegionStructures> = new Map();
-  private readonly dirtyRegions: DirtyTracker<RegionId>;
+  private readonly dirtyStructures: DirtyKeyTracker<RegionId, SubTileId>;
   private readonly tileIndex: TileIndex;
 
   constructor(tileIndex: TileIndex, trackChanges: boolean = true) {
-    this.dirtyRegions = new DirtyTracker(trackChanges);
+    this.dirtyStructures = new DirtyKeyTracker(trackChanges);
     this.tileIndex = tileIndex;
   }
 
@@ -54,11 +55,10 @@ export class StructureStore {
     );
   }
 
-  add(id: RegionId, structures: RegionStructures, addToDirty: boolean = true) {
+  add(id: RegionId, structures: RegionStructures) {
     this.regions.set(id, structures);
     this.tileIndex.deleteRegion(id);
     for (const [subTileId, data] of structures) this.index(id, subTileId, data);
-    if (addToDirty) this.dirtyRegions.mark(id);
   }
 
   addStructure(reg: RegionId, sub: SubTileId, data: StructureData): void {
@@ -67,7 +67,7 @@ export class StructureStore {
     structures.set(sub, data);
     this.regions.set(reg, structures);
     this.index(reg, sub, data);
-    this.dirtyRegions.mark(reg);
+    this.dirtyStructures.mark(reg, sub);
   }
 
   addStructureAt(pos: Pos, data: StructureData): void {
@@ -160,10 +160,7 @@ export class StructureStore {
 
   delete(id: RegionId): boolean {
     const deleted = this.regions.delete(id);
-    if (deleted) {
-      this.tileIndex.deleteRegion(id);
-      this.dirtyRegions.mark(id);
-    }
+    if (deleted) this.tileIndex.deleteRegion(id);
     return deleted;
   }
 
@@ -175,12 +172,24 @@ export class StructureStore {
         regionId: reg,
         subTileId: sub,
       });
-      this.dirtyRegions.mark(reg);
+      this.dirtyStructures.mark(reg, sub);
     }
     return deleted;
   }
 
-  flushDirtyRegions(): RegionId[] {
-    return this.dirtyRegions.flush();
+  // What each changed region now holds, and no longer holds, of what changed.
+  flushDirtyStructures(): Map<RegionId, StructuresUpdate> {
+    return new Map(
+      Array.from(this.dirtyStructures.flush(), ([id, subTileIds]) => {
+        const set = new Map<SubTileId, StructureData>();
+        const unset = new Set<SubTileId>();
+        for (const subTileId of subTileIds) {
+          const data = this.regions.get(id)?.get(subTileId);
+          if (data != null) set.set(subTileId, data);
+          else unset.add(subTileId);
+        }
+        return [id, { type: "update", set, unset }];
+      })
+    );
   }
 }

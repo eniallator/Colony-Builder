@@ -1,6 +1,5 @@
 import {
   regionPosToId,
-  unsafeEntityId,
   unsafeRegionPos,
   World,
   type EntityId,
@@ -44,7 +43,6 @@ const stateWith = (
       {
         send: vi.fn(),
         loadedRegions: new Set(regions),
-        loadedEntities: new Set(),
       },
     ])
   ),
@@ -75,6 +73,23 @@ describe("messageHandler", () => {
       });
 
       expect(world.entities.get(player, "taskList").tasks.size).toBe(0);
+    });
+
+    it("marks the task list as changed", () => {
+      const world = new World();
+      const player = spawnPlayer(world);
+      const add = vi.spyOn(world.entities, "add");
+
+      messageHandler(stateWith(world, [player, []]), player, {
+        type: "move",
+        position: [3, 4],
+      });
+
+      expect(add).toHaveBeenCalledWith(
+        player,
+        "taskList",
+        world.entities.get(player, "taskList")
+      );
     });
 
     it("leaves a player who has gone gone", () => {
@@ -120,18 +135,6 @@ describe("messageHandler", () => {
       expect(loadedOf(state, player)).toEqual([east]);
     });
 
-    it("has the regions gone through again to be sent", () => {
-      const world = new World();
-      const player = spawnPlayer(world);
-      const state = stateWith(world, [player, [origin]]);
-      const playerState = state.players.get(player);
-      if (playerState != null) playerState.cameraRegion = origin;
-
-      messageHandler(state, player, { type: "unload", ids: [origin] });
-
-      expect(playerState?.cameraRegion).toBeUndefined();
-    });
-
     it("ignores ids the player has not loaded", () => {
       const world = new World();
       const player = spawnPlayer(world);
@@ -166,83 +169,6 @@ describe("messageHandler", () => {
         messageHandler(stateWith(world), player, {
           type: "unload",
           ids: [origin],
-        });
-      }).not.toThrow();
-    });
-  });
-
-  describe("unloadEntities", () => {
-    const first = unsafeEntityId(1);
-    const second = unsafeEntityId(2);
-    const third = unsafeEntityId(3);
-
-    // A connected player that the server has already sent `entities` to.
-    const stateWithLoaded = (
-      world: World,
-      ...players: [EntityId, EntityId[]][]
-    ): State => {
-      const state = stateWith(world);
-      for (const [id, entities] of players) {
-        state.players.set(id, {
-          send: vi.fn(),
-          loadedRegions: new Set(),
-          loadedEntities: new Set(entities),
-        });
-      }
-      return state;
-    };
-
-    const loadedEntitiesOf = (state: State, id: EntityId) => [
-      ...(state.players.get(id)?.loadedEntities ?? []),
-    ];
-
-    it("forgets the unloaded entities of the player", () => {
-      const world = new World();
-      const player = spawnPlayer(world);
-      const state = stateWithLoaded(world, [player, [first, second, third]]);
-
-      messageHandler(state, player, {
-        type: "unloadEntities",
-        ids: [first, third],
-      });
-
-      expect(loadedEntitiesOf(state, player)).toEqual([second]);
-    });
-
-    it("ignores ids the player has not loaded", () => {
-      const world = new World();
-      const player = spawnPlayer(world);
-      const state = stateWithLoaded(world, [player, [first]]);
-
-      messageHandler(state, player, { type: "unloadEntities", ids: [second] });
-
-      expect(loadedEntitiesOf(state, player)).toEqual([first]);
-    });
-
-    it("only affects the given player", () => {
-      const world = new World();
-      const player = spawnPlayer(world);
-      const other = spawnPlayer(world);
-      const state = stateWithLoaded(
-        world,
-        [player, [first, second]],
-        [other, [first, second]]
-      );
-
-      messageHandler(state, player, { type: "unloadEntities", ids: [first] });
-
-      expect(loadedEntitiesOf(state, player)).toEqual([second]);
-      expect(loadedEntitiesOf(state, other)).toEqual([first, second]);
-    });
-
-    it("ignores a player that is not connected", () => {
-      const world = new World();
-      const player = spawnPlayer(world);
-
-      expect(() => {
-        messageHandler(stateWith(world), player, {
-          type: "unloadEntities",
-          ids: [first],
         });
       }).not.toThrow();
     });
