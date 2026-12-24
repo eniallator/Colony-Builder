@@ -2,13 +2,12 @@ import { encDataConfig } from "../config/types.ts";
 import {
   encExact,
   encNonEmptyArray,
-  encNumber,
   encObjectOf,
   encSetOf,
-  encTupleOf,
   encUnionOf,
   type EncodableType,
 } from "../encoding/index.ts";
+import { encPos } from "../geometry/pos";
 import { encTime } from "../system/time.ts";
 import { encTaskAction } from "../task/types.ts";
 import { encEntityId, encRegionId, encWorldSnapshot } from "../world/index.ts";
@@ -17,7 +16,7 @@ import { encEntityId, encRegionId, encWorldSnapshot } from "../world/index.ts";
 
 export const encMoveMessage = encObjectOf({
   type: encExact("move"),
-  position: encTupleOf(encNumber("f64"), encNumber("f64")),
+  position: encPos,
 });
 export type MoveMessage = EncodableType<typeof encMoveMessage>;
 

@@ -1,10 +1,13 @@
-import { isNumber, isTupleOf, type TypeFromGuard } from "deep-guards";
 import { simplePipeable } from "niall-utils/functional";
 
-export const isPos = isTupleOf(isNumber, isNumber);
+import {
+  encNumber,
+  encTupleOf,
+  type EncodableType,
+} from "../encoding/index.ts";
 
-// A two-dimensional position, readonly so it is replaced rather than changed in place.
-export type Pos = Readonly<TypeFromGuard<typeof isPos>>;
+export const encPos = encTupleOf(encNumber("f64"), encNumber("f64"));
+export type Pos = EncodableType<typeof encPos>;
 
 // The position of the `idx`th cell of a grid `width` cells wide, counted along each row in turn.
 export const idxToPos = simplePipeable((idx: number, width: number): Pos => [

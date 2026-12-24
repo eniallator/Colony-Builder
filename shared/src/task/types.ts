@@ -13,12 +13,12 @@ import {
   encOneOf,
   encOptional,
   encTagged,
-  encTupleOf,
   encUnionOf,
   type EncodableType,
   type EncodableWritableType,
 } from "../encoding/index.ts";
 import { encFacing } from "../geometry/facing.ts";
+import { encPos } from "../geometry/pos.ts";
 import { encItem } from "../item/types.ts";
 import { encProcessAction } from "../process/types.ts";
 import { encEntityId } from "../world/entity/id.ts";
@@ -43,7 +43,7 @@ export type Gather = EncodableWritableType<typeof encGather>;
 export const encDropInventory = encObjectOf({
   type: encExact("dropInventory"),
   // Left out, it drops wherever the entity is.
-  target: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
+  target: encOptional(encPos),
   // Up to the count of each. Everything, if left out.
   items: encOptional(encArrayOf(encItem)),
 });
@@ -68,9 +68,9 @@ export type TransferInventory = EncodableWritableType<
 export const encPlace = encObjectOf({
   type: encExact("place"),
   kind: encPlacedKind,
-  target: encTupleOf(encNumber("f64"), encNumber("f64")),
+  target: encPos,
   // Where a run of belt ends: where it starts, if left out.
-  end: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
+  end: encOptional(encPos),
   // Which ways the ends of a run face: the most natural, if left out.
   facings: encOptional(encObjectOf({ from: encFacing, to: encFacing })),
 });

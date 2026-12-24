@@ -266,6 +266,7 @@ export const encDataConfig = encObjectOf({
   }),
 
   generation: encObjectOf({
+    seed: encString("u8"),
     lake: encObjectOf({
       noise: encFbm,
       // Below this the noise is a lake.

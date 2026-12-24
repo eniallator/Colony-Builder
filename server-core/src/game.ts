@@ -8,7 +8,6 @@ import {
   type DataConfig,
   type ServerMessage,
   type Time,
-  type WorldGenerator,
 } from "@colony-builder/shared";
 
 import { messageHandler, streamToPlayers } from "./network/index.ts";
@@ -29,15 +28,10 @@ export interface Game {
 }
 
 /**
- * Creates a game from a `worldGenerator`. The `config` is what the game runs
- * on and what each player is sent.
+ * Creates a game from a `config`, which is what the game runs on and what each
+ * player is sent.
  */
-export const createGame = (
-  worldGenerator: WorldGenerator = createWorldGenerator(
-    Math.random().toString(36).slice(2)
-  ),
-  config: DataConfig = defaultDataConfig
-): Game => {
+export const createGame = (config: DataConfig = defaultDataConfig): Game => {
   setDataConfig(config);
   // A player who connects before the first tick is told the time as it is.
   const now = Date.now() / 1000;
@@ -47,6 +41,8 @@ export const createGame = (
     players: new Map(),
     lastPositions: new Map(),
   };
+
+  const worldGenerator = createWorldGenerator(config.generation.seed);
 
   state.world.loadWorldAround([0, 0], worldGenerator);
 

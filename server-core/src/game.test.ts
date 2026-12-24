@@ -61,22 +61,26 @@ const stateOf = (): State =>
 
 describe("createGame", () => {
   describe("the world", () => {
-    it("is made by the world generator by default", () => {
-      createGame();
+    it("is made by a world generator seeded from the config", () => {
+      const config: DataConfig = {
+        ...defaultDataConfig,
+        generation: { ...defaultDataConfig.generation, seed: "a seed" },
+      };
 
-      expect(createWorldGenerator).toHaveBeenCalledOnce();
+      createGame(config);
+
+      expect(createWorldGenerator).toHaveBeenCalledExactlyOnceWith("a seed");
     });
 
-    it("is loaded around the origin by the generator it is given", () => {
-      const game = createGame(flatGenerator);
+    it("is loaded around the origin by the generator", () => {
+      const game = createGame();
       game.tick(timeStep(0));
 
-      expect(createWorldGenerator).not.toHaveBeenCalled();
       expect(stateOf().world.terrain.optTileAt([0, 0])).toBeDefined();
     });
 
-    it("is streamed to the players with the same generator, as it is given", () => {
-      const game = createGame(flatGenerator);
+    it("is streamed to the players with the same generator", () => {
+      const game = createGame();
 
       game.tick(timeStep(0));
 
@@ -97,7 +101,7 @@ describe("createGame", () => {
       };
       const { received, send } = connection();
 
-      createGame(flatGenerator, config).connect(send);
+      createGame(config).connect(send);
 
       expect(received).toHaveLength(1);
       expect(received[0]).toMatchObject({ type: "init", config });
@@ -109,7 +113,7 @@ describe("createGame", () => {
         player: { speed: defaultDataConfig.player.speed + 1 },
       };
 
-      createGame(flatGenerator, config);
+      createGame(config);
 
       expect(getDataConfig()).toBe(config);
     });
@@ -118,7 +122,7 @@ describe("createGame", () => {
       const before = Date.now() / 1000;
       const { received, send } = connection();
 
-      createGame(flatGenerator).connect(send);
+      createGame().connect(send);
 
       const [init] = received;
       expect(init?.type === "init" && init.time.now).toBeGreaterThanOrEqual(
@@ -127,7 +131,7 @@ describe("createGame", () => {
     });
 
     it("tells a player who connects later how far the game has got", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const time = { ...timeStep(0), now: 7 };
       game.tick(time);
       const { received, send } = connection();
@@ -139,7 +143,7 @@ describe("createGame", () => {
     });
 
     it("gives each player a different id", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const [first, second] = [connection(), connection()];
 
       game.connect(first.send);
@@ -149,7 +153,7 @@ describe("createGame", () => {
     });
 
     it("adds the player to the world, to be streamed to", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const { received, send } = connection();
       game.connect(send);
 
@@ -164,7 +168,7 @@ describe("createGame", () => {
 
   describe("receive", () => {
     const connected = () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const { received, send } = connection();
       const session = game.connect(send);
       game.tick(timeStep(0));
@@ -195,7 +199,7 @@ describe("createGame", () => {
 
   describe("disconnect", () => {
     it("removes the player, and their entity", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const { received, send } = connection();
       const session = game.connect(send);
       const id = playerIdOf(received);
@@ -209,7 +213,7 @@ describe("createGame", () => {
     });
 
     it("leaves the other players", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const [leaver, stayer] = [connection(), connection()];
       const session = game.connect(leaver.send);
       game.connect(stayer.send);
@@ -226,7 +230,7 @@ describe("createGame", () => {
   describe("between players", () => {
     // Two players in one game, each with a connection of their own.
     const pair = () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const join = () => {
         const { received, send } = connection();
         const session = game.connect(send);
@@ -294,7 +298,7 @@ describe("createGame", () => {
     });
 
     it("sends each message in bytes which no other message shares", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const sent: Uint8Array[] = [];
       game.connect(bytes => sent.push(bytes));
       const [welcome] = sent;
@@ -322,7 +326,7 @@ describe("createGame", () => {
 
   describe("tick", () => {
     it("sets the time, and runs each system on the state in order", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const time = { ...timeStep(1), now: 3 };
 
       game.tick(time);
@@ -338,7 +342,7 @@ describe("createGame", () => {
     });
 
     it("streams the entities which changed in the tick, once", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const { received, send } = connection();
       game.connect(send);
       const id = playerIdOf(received);
@@ -360,7 +364,7 @@ describe("createGame", () => {
     });
 
     it("streams the structures and terrain which changed in the tick", () => {
-      const game = createGame(flatGenerator);
+      const game = createGame();
       const changedAt = [30, 40] as const;
       const [region, subTile] = worldPosToRegionIds([...changedAt]);
       const [system] = serverSystems;

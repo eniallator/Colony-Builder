@@ -9,7 +9,6 @@ import {
   encOneOf,
   encOptional,
   encSetOf,
-  encTupleOf,
   encUnionOf,
   type BinaryEncodable,
   type EncodableType,
@@ -17,6 +16,7 @@ import {
 } from "../../encoding/index.ts";
 import { encBounds } from "../../geometry/bounds/types.ts";
 import { encFacing } from "../../geometry/facing.ts";
+import { encPos } from "../../geometry/pos";
 import { encInventory } from "../../item/types.ts";
 import { encBuildingPorts, encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";
@@ -44,13 +44,13 @@ const componentEncs = {
   // What kind of entity this is.
   type: encEntityType,
   // World-space location of the entity's centre.
-  position: encTupleOf(encNumber("f64"), encNumber("f64")),
+  position: encPos,
   // How much room the entity takes up.
   bounds: encBounds,
   // Which way an entity is looking.
   facing: encOptional(encFacing),
   // Point the entity is walking towards.
-  destination: encOptional(encTupleOf(encNumber("f64"), encNumber("f64"))),
+  destination: encOptional(encPos),
   // Movement speed towards the destination.
   speed: encOptional(encNumber("f32")),
   // Marks an item entity that a nearby player can pick up.

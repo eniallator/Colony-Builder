@@ -407,6 +407,7 @@ export const defaultDataConfig: DataConfig = {
     },
   },
   generation: {
+    seed: Math.random().toString(36).slice(2),
     lake: {
       noise: { scale: 0.015, octaves: 2, lacunarity: 2, persistence: 0.5 },
       level: -0.6,
