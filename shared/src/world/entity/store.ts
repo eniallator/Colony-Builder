@@ -108,8 +108,9 @@ export class EntityStore {
 
   // Returns whether it applied: an update to an entity which isn't here doesn't.
   apply(id: EntityId, op: EntityOp): boolean {
-    if (op.type === "update" && this.optGet(id, "position") == null)
+    if (op.type === "update" && this.optGet(id, "position") == null) {
       return false;
+    }
 
     const written = op.type === "create" ? op.components : op.set;
     const names =

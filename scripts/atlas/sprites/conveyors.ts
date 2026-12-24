@@ -5,9 +5,9 @@
 //
 // A belt is raised, so a side facing the viewer shows its front face. On a belt
 // going sideways that is the rollers under it seen side-on, between its top run
-// and its return run; round the outside of a corner it is a plain shadow under
-// one curved edge. It is painted after the belt is rotated, since which sides
-// face the viewer depends on the facing.
+// and its return run, carried on round the outside of a corner under one curved
+// edge. It is painted after the belt is rotated, since which sides face the
+// viewer depends on the facing.
 
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
@@ -244,7 +244,7 @@ const STRAIGHT_BEAMS: Beam[] = Array.from({ length: TILE }, (_, y) =>
   ])
 ).flat(2);
 
-// A turn's beams show no rollers: `shadeCurvedFace` draws the side of a curve
+// A turn's beams face no one way: `drawCurvedFace` draws the side of a curve
 // that faces the viewer.
 const TURNING_BEAMS = Array.from({ length: TILE ** 2 }, (_, i) =>
   idxToPos(i, TILE)
@@ -254,9 +254,14 @@ const TURNING_BEAMS = Array.from({ length: TILE ** 2 }, (_, i) =>
  * Redraws the outer side of a corner which faces the viewer, round the inner
  * corner at (`centreX`, 0): a single lit edge sweeping from the lit top of the
  * beam going away to the lip above the front face of the belt going sideways,
- * with that face in shadow under it.
+ * with that face's rollers carried on round under it.
  */
-const shadeCurvedFace = (s: Pixels, centreX: number) => {
+const drawCurvedFace = (
+  s: Pixels,
+  centreX: number,
+  frame: number,
+  clockwise: boolean
+) => {
   // Whether a pixel, `offset` from the centre, is on top of the belt.
   const onTop = (offset: Pos) =>
     vector.getMagnitude(vector.divide(offset, [TILE - 1, TILE - RAIL_PX])) <= 1;
@@ -271,8 +276,17 @@ const shadeCurvedFace = (s: Pixels, centreX: number) => {
       vector.sub([centreX, 0]),
       vector.abs
     );
-    if (!onTop(offset)) put(s, at, rail);
-    else if (
+    if (!onTop(offset)) {
+      // How far down the face the pixel is, in its column.
+      const depth = Array.from({ length: RAIL_PX }, (_, row) => row).find(row =>
+        onTop(vector.sub(offset, [0, row + 1]))
+      );
+      put(
+        s,
+        at,
+        depth != null ? rollerAt(at[0], depth, frame, clockwise) : rail
+      );
+    } else if (
       !onTop(vector.add(offset, [1, 0])) ||
       !onTop(vector.add(offset, [0, 1]))
     ) {
@@ -379,7 +393,12 @@ const sprite = (
         if (front) put(out, at, rollerAt(at[0], depth ?? 0, frame, clockwise));
       }
       if (curve != null) {
-        if (origin[1] === 0) shadeCurvedFace(out, origin[0] === 0 ? 0 : TILE);
+        if (origin[1] === 0) {
+          // The face is along the sideways end, so it turns the way that moves.
+          const rightwards = direction([1, -1])[0] > 0;
+          const centreX = origin[0] === 0 ? 0 : TILE;
+          drawCurvedFace(out, centreX, frame, rightwards);
+        }
         for (const [at, colour] of curve(frame)) {
           put(out, vector.sub(place(at), [0, 1]), colour);
         }

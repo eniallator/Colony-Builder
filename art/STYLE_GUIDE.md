@@ -243,8 +243,8 @@ A tile is built in three layers, in this order:
   as one flat piece, so they have **no shadow**.
 - The bed is plain, with **one chevron a tile** that crosses a tile in an
   8-frame loop, on corners as on straights.
-- A side facing the viewer shows a front face: turning rollers under a straight
-  belt, and plain shadow round a corner. Either way the belt has a **single lit
+- A side facing the viewer shows a front face: turning rollers, under a straight
+  belt and carried on round a corner. Either way the belt has a **single lit
   edge**, which on a corner is one curve.
 - A belt is drawn once going up, and the generator rotates it for the other
   facings. A corner is drawn once for a belt coming in from the left (it turns
