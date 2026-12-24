@@ -95,6 +95,15 @@ describe("sproutSystem", () => {
     );
   });
 
+  it("looks for what can grow on the terrain of the world", () => {
+    const { world, tick } = scene();
+
+    tick();
+
+    const [, tileAt] = vi.mocked(lakesideGrowths).mock.calls[0] ?? [];
+    expect(tileAt?.(centre)).toEqual(world.terrain.optTileAt(centre));
+  });
+
   it("does nothing between intervals", () => {
     const { tick } = scene();
 

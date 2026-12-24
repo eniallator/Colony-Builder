@@ -63,7 +63,7 @@ const setup = () => {
     return { id, playerState, sent };
   };
 
-  const stream = () => {
+  const stream = (isReady: (region: RegionId) => boolean = () => true) => {
     const previous = world.indexEntities();
     streamToPlayers(
       state,
@@ -73,7 +73,8 @@ const setup = () => {
         structures: world.structures.flushDirtyStructures(),
         entities: world.entities.flushDirtyEntities(),
       },
-      new Set(world.terrain.flushDirtyRegions())
+      new Set(world.terrain.flushDirtyRegions()),
+      isReady
     );
   };
 
@@ -103,6 +104,18 @@ describe("streamToPlayers", () => {
       expect(has(-half, -half)).toBe(true);
       expect(has(half - 1, half - 1)).toBe(true);
       expect(has(half, 0)).toBe(false);
+    });
+
+    it("neither generates nor sends a region until it is ready", () => {
+      const { world, connect, stream } = setup();
+      const player = connect();
+
+      stream(region => region !== home);
+      expect(world.terrain.optGet(home)).toBeUndefined();
+      expect(player.sent()[0]?.snapshot.has(home)).toBe(false);
+
+      stream();
+      expect([...(player.sent()[1]?.snapshot.keys() ?? [])]).toEqual([home]);
     });
 
     it("sends nothing again while nothing changes", () => {

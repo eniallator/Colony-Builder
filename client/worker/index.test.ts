@@ -1,21 +1,38 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { serveGame } from "./serve.ts";
+import { opfsStorage } from "./storage.ts";
+
+vi.mock("./serve.ts", () => ({ serveGame: vi.fn() }));
+vi.mock("./storage.ts", () => ({ opfsStorage: vi.fn() }));
+
+const storage = {
+  read: () => Promise.resolve(undefined),
+  write: () => Promise.resolve(),
+};
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.resetModules();
+  vi.mocked(serveGame).mockReset();
+  vi.mocked(opfsStorage).mockReset().mockReturnValue(storage);
 });
 
 afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-it("serves the game on the worker's own scope", async () => {
-  const postMessage = vi
-    .spyOn(self, "postMessage")
-    .mockImplementation(() => undefined);
+describe("the worker", () => {
+  it.each([
+    [true, storage],
+    [false, undefined],
+  ])(
+    "serves a game on its own scope, when its context is secure: %s",
+    async (isSecureContext, saved) => {
+      vi.stubGlobal("isSecureContext", isSecureContext);
 
-  await import("./index.ts");
+      await import("./index.ts");
 
-  expect(postMessage).toHaveBeenCalled();
-  expect(postMessage.mock.calls[0]?.[0]).toBeInstanceOf(Uint8Array);
+      expect(serveGame).toHaveBeenCalledExactlyOnceWith(self, saved);
+    }
+  );
 });

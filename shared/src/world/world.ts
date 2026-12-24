@@ -110,6 +110,15 @@ export class World {
     return this.entityStore.queryWithIds(ids, "position", ...componentNames);
   }
 
+  // The entities of a region, as last indexed.
+  entitiesIn(id: RegionId): EntityId[] {
+    // Entities may not exist since they were filed, so re-querying
+    return this.entityStore.queryWithIds(
+      [...(this.regionToEntities.get(id) ?? [])],
+      "position"
+    );
+  }
+
   // Every layer of each region, in full.
   takeSnapshot(ids: RegionId[]): WorldSnapshot {
     return new Map(
@@ -120,17 +129,11 @@ export class World {
             type: "create",
             structures: this.structureStore.get(id),
           },
-          // Entities may not exist since they were filed, so re-querying
           entities: new Map<EntityId, EntityOp>(
-            this.entityStore
-              .queryWithIds(
-                [...(this.regionToEntities.get(id) ?? [])],
-                "position"
-              )
-              .map(entityId => [
-                entityId,
-                { type: "create", components: this.entityStore.read(entityId) },
-              ])
+            this.entitiesIn(id).map(entityId => [
+              entityId,
+              { type: "create", components: this.entityStore.read(entityId) },
+            ])
           ),
         })
       )

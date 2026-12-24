@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { createGame } from "@colony-builder/server-core";
 import {
   advanceTime,
@@ -7,13 +8,17 @@ import {
 } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
+import { fileStorage } from "./storage.ts";
+
 // The most bytes a client may send in one message.
 const MAX_MESSAGE_BYTES = 64 * 1024;
 
 // The most players connected at once.
 const MAX_CONNECTIONS = 32;
 
-const game = createGame();
+const game = await createGame(
+  fileStorage(fileURLToPath(new URL("../save", import.meta.url)))
+);
 const server = new WebSocketServer({
   port: SOCKET_PORT,
   maxPayload: MAX_MESSAGE_BYTES,
@@ -64,3 +69,15 @@ const tick = () => {
   setTimeout(tick, 1000 / getDataConfig().time.tps);
 };
 tick();
+
+// The game is saved before the server ends.
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => {
+    void game
+      .save()
+      .catch((error: unknown) => {
+        console.error(error);
+      })
+      .finally(() => process.exit());
+  });
+}

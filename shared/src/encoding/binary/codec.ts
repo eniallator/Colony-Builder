@@ -128,6 +128,31 @@ const assertFits = (cursor: Cursor, length: number, name: string): void => {
   }
 };
 
+const UUID_WORDS = [0, 1, 2, 3] as const;
+
+// A UUID as its 16 bytes, in the order they are written in its text.
+export const codUuid: BinaryCodec<string> = {
+  size: () => 16,
+  write: (cursor, value) => {
+    const hex = value.replaceAll("-", "");
+    for (const word of UUID_WORDS) {
+      cursor.view.setUint32(
+        cursor.pos,
+        parseInt(hex.slice(8 * word, 8 * word + 8), 16)
+      );
+      cursor.pos += 4;
+    }
+  },
+  read: cursor => {
+    const hex = UUID_WORDS.map(() => {
+      const word = cursor.view.getUint32(cursor.pos);
+      cursor.pos += 4;
+      return word.toString(16).padStart(8, "0");
+    }).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  },
+};
+
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder("utf-8", { fatal: true });
 

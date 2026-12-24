@@ -39,6 +39,7 @@ const { servers, game, sessions } = vi.hoisted(() => {
       return session;
     }),
     tick: vi.fn((_time: Time) => undefined),
+    save: vi.fn<() => Promise<void>>(),
   };
   return { servers, game, sessions };
 });
@@ -60,7 +61,10 @@ vi.mock("ws", async () => {
 });
 
 // What the game does is not under test here, only how it is served.
-vi.mock("@colony-builder/server-core", () => ({ createGame: () => game }));
+vi.mock("@colony-builder/server-core", () => ({
+  createGame: () => Promise.resolve(game),
+}));
+vi.mock("./storage.ts", () => ({ fileStorage: vi.fn() }));
 
 class FakeSocket extends EventEmitter {
   readonly OPEN = 1;
@@ -92,6 +96,10 @@ beforeEach(() => {
   sessions.length = 0;
   game.connect.mockClear();
   game.tick.mockClear();
+  game.save.mockReset().mockResolvedValue(undefined);
+  // Only the listeners each load adds are wanted.
+  process.removeAllListeners("SIGINT");
+  process.removeAllListeners("SIGTERM");
   vi.resetModules();
   vi.useFakeTimers();
 });
@@ -128,6 +136,44 @@ describe("server", () => {
 
     expect(log).toHaveBeenCalledWith(error);
     log.mockRestore();
+  });
+});
+
+describe("shutting down", () => {
+  // Stands in for ending the process, which the test has to outlive.
+  const stubExit = () =>
+    vi.spyOn(process, "exit").mockImplementation(() => {
+      // as-never-needed: a mock of `exit` must be typed to never return
+      return undefined as never;
+    });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(["SIGINT", "SIGTERM"])("saves the game on %s", async signal => {
+    const exit = stubExit();
+    await load();
+
+    process.emit(signal);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(game.save).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledOnce();
+  });
+
+  it("ends even when the save fails", async () => {
+    const exit = stubExit();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = new Error("Disk full");
+    game.save.mockRejectedValue(error);
+    await load();
+
+    process.emit("SIGINT");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(log).toHaveBeenCalledWith(error);
+    expect(exit).toHaveBeenCalledOnce();
   });
 });
 

@@ -1,4 +1,4 @@
-import { createGame } from "@colony-builder/server-core";
+import { createGame, type SaveStorage } from "@colony-builder/server-core";
 import { advanceTime, getDataConfig, type Time } from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 
@@ -16,21 +16,29 @@ export interface WorkerScope {
 }
 
 // Runs one game with the scope's page as its only client.
-export const serveGame = (scope: WorkerScope): void => {
-  const game = createGame();
-  const session = game.connect(bytes => {
-    scope.postMessage(bytes, [bytes.buffer]);
+export const serveGame = (scope: WorkerScope, storage?: SaveStorage): void => {
+  const session = createGame(storage).then(game => {
+    const connected = game.connect(bytes => {
+      scope.postMessage(bytes, [bytes.buffer]);
+    });
+
+    const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
+    const tick = () => {
+      advanceTime(time, Date.now());
+      game.tick(time);
+      setTimeout(tick, 1000 / getDataConfig().time.tps);
+    };
+    tick();
+
+    return connected;
   });
 
+  // Listening from the start, as messages sent before then would be lost.
   scope.addEventListener("message", ({ data }) => {
-    if (isBytes(data)) session.receive(data);
-  });
+    if (!isBytes(data)) return;
 
-  const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
-  const tick = () => {
-    advanceTime(time, Date.now());
-    game.tick(time);
-    setTimeout(tick, 1000 / getDataConfig().time.tps);
-  };
-  tick();
+    void session.then(({ receive }) => {
+      receive(data);
+    });
+  });
 };

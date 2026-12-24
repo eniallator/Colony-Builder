@@ -70,6 +70,8 @@ const lastSocket = () =>
 class FakeWorker extends EventTarget {
   static instances: FakeWorker[] = [];
 
+  readonly postMessage = vi.fn();
+
   constructor() {
     super();
     FakeWorker.instances.push(this);
@@ -211,9 +213,51 @@ describe("init", () => {
     expect(state.world.terrain.flushDirtyRegions()).toEqual([]);
   });
 
+  describe("joining", () => {
+    // The ids of the players the socket has been asked to join as.
+    const joinedAs = () =>
+      lastSocket().send.mock.calls.flatMap(([bytes]) => {
+        const sent = encClientMessage.decode(bytes as Uint8Array);
+        return sent?.type === "join" ? [sent.playerId] : [];
+      });
+
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    it("asks to join once the connection opens", () => {
+      init(createAppContext());
+
+      expect(joinedAs()).toHaveLength(1);
+    });
+
+    it("joins as the same player again", () => {
+      init(createAppContext());
+      const first = joinedAs();
+
+      init(createAppContext());
+
+      expect(joinedAs()).toEqual(first);
+    });
+
+    it("replaces a stored id which is not one", () => {
+      init(createAppContext());
+      const [first] = joinedAs();
+      for (const key of Object.keys(localStorage)) {
+        localStorage.setItem(key, "nobody");
+      }
+
+      init(createAppContext());
+
+      expect(joinedAs()).toHaveLength(1);
+      expect(joinedAs()).not.toEqual([first]);
+    });
+  });
+
   describe("send", () => {
     it("encodes client messages onto the socket", () => {
       const state = init(createAppContext());
+      lastSocket().send.mockClear();
       const unload: ClientMessage = {
         type: "unload",
         ids: [regionPosToId(unsafeRegionPos([3, -4]))],
@@ -286,6 +330,7 @@ describe("init", () => {
     it("sends the right-clicked world position as the destination", () => {
       const ctx = createAppContext();
       const state = init(ctx);
+      lastSocket().send.mockClear();
 
       ctx.canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
@@ -305,6 +350,7 @@ describe("init", () => {
       const state = init(ctx);
       state.camera.center = [100, 100];
       state.camera.zoom = 1;
+      lastSocket().send.mockClear();
 
       ctx.canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
@@ -345,6 +391,7 @@ describe("init", () => {
     it.each([0, 1])("ignores mouse button %d", button => {
       const ctx = createAppContext();
       init(ctx);
+      lastSocket().send.mockClear();
 
       ctx.canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button })

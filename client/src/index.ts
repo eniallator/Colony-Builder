@@ -1,10 +1,13 @@
 import {
   encClientMessage,
+  encPlayerId,
   encServerMessage,
   getDataConfig,
   hasDataConfig,
+  uuidV7,
   World,
   worldToRegionPos,
+  type PlayerId,
 } from "@colony-builder/shared";
 import { clamp } from "niall-utils/math";
 import { addListener } from "niall-utils/ui";
@@ -25,6 +28,9 @@ import {
   type Dialog,
 } from "./ui/index.ts";
 import { setupUiScale } from "./ui/ui-textures.ts";
+
+// Where the browser keeps who its player is.
+const PLAYER_ID_KEY = "player-id";
 
 const ZOOM_STEPS: Partial<Record<string, number>> = {
   Equal: 1,
@@ -57,6 +63,14 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   });
   transport.onStatusChange(status => {
     if (status === "closed") showScreen("disconnected");
+    if (status === "open") {
+      const stored = localStorage.getItem(PLAYER_ID_KEY);
+      const playerId = encPlayerId.guard(stored)
+        ? stored
+        : (uuidV7() as PlayerId);
+      localStorage.setItem(PLAYER_ID_KEY, playerId);
+      state.send({ type: "join", playerId });
+    }
   });
 
   buildDialog();

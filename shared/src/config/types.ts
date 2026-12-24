@@ -91,11 +91,27 @@ const encPlaceable = encObjectOf({
 });
 export type Placeable = EncodableType<typeof encPlaceable>;
 
+// A semantic version: major, minor and patch.
+export const encSemver = encTupleOf(
+  encNumber("u16"),
+  encNumber("u16"),
+  encNumber("u16")
+);
+export type Semver = EncodableType<typeof encSemver>;
+
 /**
  * Every tunable value of the game, by domain. The server owns it and sends it
  * to each client on connecting.
  */
 export const encDataConfig = encObjectOf({
+  // Kept first, so that it can be read from the start of an encoded config.
+  version: encSemver,
+
+  save: encObjectOf({
+    // Seconds between saves.
+    interval: encFloat,
+  }),
+
   time: encObjectOf({
     // Server ticks per second.
     tps: encNumber("u8"),

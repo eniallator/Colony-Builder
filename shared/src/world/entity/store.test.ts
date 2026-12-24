@@ -368,4 +368,25 @@ describe("EntityStore", () => {
       expect(indexed).not.toHaveBeenCalled();
     });
   });
+
+  describe("reserveIds", () => {
+    it("spawns from the reserved id on", () => {
+      const store = new EntityStore(new TileIndex());
+
+      store.reserveIds(c);
+
+      expect(store.nextId).toBe(c);
+      expect(store.spawn()).toBe(c);
+    });
+
+    it("never goes back to an id already spawned", () => {
+      const store = new EntityStore(new TileIndex());
+      store.spawn();
+      store.spawn();
+
+      store.reserveIds(a);
+
+      expect(store.nextId).toBe(c);
+    });
+  });
 });

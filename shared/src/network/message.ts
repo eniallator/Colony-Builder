@@ -7,12 +7,20 @@ import {
   encUnionOf,
   type EncodableType,
 } from "../encoding/index.ts";
-import { encPos } from "../geometry/pos";
+import { encPos } from "../geometry/pos.ts";
 import { encTime } from "../system/time.ts";
 import { encTaskAction } from "../task/types.ts";
 import { encEntityId, encRegionId, encWorldSnapshot } from "../world/index.ts";
+import { encPlayerId } from "./player-id.ts";
 
 // Client
+
+// Asks to play, as the first message of a connection.
+export const encJoinMessage = encObjectOf({
+  type: encExact("join"),
+  playerId: encPlayerId,
+});
+export type JoinMessage = EncodableType<typeof encJoinMessage>;
 
 export const encMoveMessage = encObjectOf({
   type: encExact("move"),
@@ -37,7 +45,8 @@ export type TaskActionMessage = EncodableType<typeof encTaskActionMessage>;
 export const encClientMessage = encUnionOf(
   encMoveMessage,
   encUnloadMessage,
-  encTaskActionMessage
+  encTaskActionMessage,
+  encJoinMessage
 );
 export type ClientMessage = EncodableType<typeof encClientMessage>;
 

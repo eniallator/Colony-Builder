@@ -18,6 +18,7 @@ import {
   codTupleOf,
   codUInt,
   codUnionOf,
+  codUuid,
   uIntChoose,
   type BinaryCodec,
   type CodecValue,
@@ -35,6 +36,27 @@ const read = <T extends CodecValue>(codec: BinaryCodec<T>, bytes: number[]) => {
   const cursor = { view: new DataView(new Uint8Array(bytes).buffer), pos: 0 };
   return { value: codec.read(cursor), pos: cursor.pos };
 };
+
+describe("codUuid", () => {
+  const uuid = "01234567-89ab-7def-8001-02030405060f";
+  const bytes = [
+    0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0x7d, 0xef, 0x80, 0x01, 0x02, 0x03,
+    0x04, 0x05, 0x06, 0x0f,
+  ];
+
+  it("writes the sixteen bytes in the order of the text", () => {
+    expect(write(codUuid, uuid)).toEqual(bytes);
+    expect(codUuid.size(uuid)).toBe(bytes.length);
+  });
+
+  it("reads them back, past every byte", () => {
+    expect(read(codUuid, bytes)).toEqual({ value: uuid, pos: bytes.length });
+  });
+
+  it("throws when reading past the end of the buffer", () => {
+    expect(() => read(codUuid, bytes.slice(1))).toThrow(RangeError);
+  });
+});
 
 describe("codNumber", () => {
   it("has a codec as wide as each name says", () => {

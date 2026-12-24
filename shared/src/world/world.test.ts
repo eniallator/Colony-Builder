@@ -37,6 +37,24 @@ describe("World", () => {
     expect(world.structures).toBeInstanceOf(StructureStore);
   });
 
+  describe("entitiesIn", () => {
+    it("returns the entities of a region which are still there", () => {
+      const world = new World();
+      const gone = world.entities.spawn({ position: [1, 1] });
+      const kept = world.entities.spawn({ position: [2, 2] });
+      world.entities.spawn({
+        position: [defaultDataConfig.world.regionSideLength * 10, 0],
+      });
+      world.indexEntities();
+
+      world.entities.despawn(gone);
+
+      expect(world.entitiesIn(regionPosToId(unsafeRegionPos([0, 0])))).toEqual([
+        kept,
+      ]);
+    });
+  });
+
   describe("entitiesAround", () => {
     it("returns the indexed entities near the position", () => {
       const world = new World();

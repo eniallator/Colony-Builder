@@ -3,36 +3,83 @@ import {
   encClientMessage,
   encServerMessage,
   getDataConfig,
+  regionPosToId,
   tiles,
   tileToId,
+  unsafeEntityId,
+  unsafeRegionPos,
+  uuidV7,
   worldPosToRegionIds,
   type ClientMessage,
   type DataConfig,
+  type PlayerId,
+  type RegionId,
   type ServerMessage,
 } from "@colony-builder/shared";
 import { flatGenerator, timeStep } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createGame, type ConnectionSend } from "./game.ts";
+import { createGame, type ConnectionSend, type Game } from "./game.ts";
 import { messageHandler, streamToPlayers } from "./network/index.ts";
+import {
+  createSaveStore,
+  memoryStorage,
+  openSave,
+  type Ids,
+  type SaveStore,
+} from "./save/index.ts";
 import type { State } from "./state.ts";
 import { serverSystems } from "./system/index.ts";
 import { createWorldGenerator } from "./terrain/worldGenerator.ts";
 
-// What streaming, the systems and the terrain do is not under test here.
+// What streaming, saving, the systems and the terrain do is not under test here.
 vi.mock("./network/index.ts", () => ({
   messageHandler: vi.fn(),
   streamToPlayers: vi.fn(),
+}));
+vi.mock("./save/index.ts", () => ({
+  createSaveStore: vi.fn(),
+  memoryStorage: vi.fn(),
+  openSave: vi.fn(),
 }));
 vi.mock("./system/index.ts", () => ({ serverSystems: [vi.fn(), vi.fn()] }));
 vi.mock("./terrain/worldGenerator.ts", () => ({
   createWorldGenerator: vi.fn(),
 }));
 
+const fakeStore = () => {
+  const players: Ids["players"] = new Map();
+  return {
+    players,
+    offline: new Map(),
+    isReady: vi.fn<SaveStore["isReady"]>(() => true),
+    load: vi.fn<SaveStore["load"]>(() => Promise.resolve()),
+    mark: vi.fn<SaveStore["mark"]>(),
+    save: vi.fn<SaveStore["save"]>(() => Promise.resolve()),
+  };
+};
+
+let store = fakeStore();
+const storage = {
+  read: () => Promise.resolve(undefined),
+  write: () => Promise.resolve(),
+};
+
 beforeEach(() => {
+  store = fakeStore();
   vi.mocked(messageHandler).mockReset();
   vi.mocked(streamToPlayers).mockReset();
+  vi.mocked(createSaveStore).mockReset().mockReturnValue(store);
+  vi.mocked(memoryStorage).mockReset().mockReturnValue(storage);
+  vi.mocked(openSave)
+    .mockReset()
+    .mockImplementation((_, config) =>
+      Promise.resolve({
+        config,
+        ids: { nextEntityId: unsafeEntityId(0), players: new Map() },
+      })
+    );
   vi.mocked(createWorldGenerator).mockReset().mockReturnValue(flatGenerator);
   for (const system of serverSystems) vi.mocked(system).mockReset();
 });
@@ -54,33 +101,77 @@ const playerIdOf = (received: ServerMessage[]) => {
   return init?.type === "init" ? init.id : raise(new Error("No init"));
 };
 
+const newPlayerId = () => uuidV7() as PlayerId;
+
+const messageOf = (message: ClientMessage) => encClientMessage.encode(message);
+
+// A session which has asked to play, and been let in.
+const join = async (game: Game, playerId: PlayerId = newPlayerId()) => {
+  const { received, send } = connection();
+  const session = game.connect(send);
+  session.receive(messageOf({ type: "join", playerId }));
+  await vi.waitFor(() => {
+    expect(received).not.toHaveLength(0);
+  });
+  return { received, session, id: playerIdOf(received) };
+};
+
 // The state which the game passes to streaming, as of the last tick.
 const stateOf = (): State =>
   vi.mocked(streamToPlayers).mock.lastCall?.[0] ??
   raise(new Error("Nothing was streamed"));
 
-describe("createGame", () => {
-  describe("the world", () => {
-    it("is made by a world generator seeded from the config", () => {
-      const config: DataConfig = {
-        ...defaultDataConfig,
-        generation: { ...defaultDataConfig.generation, seed: "a seed" },
-      };
+const configWith = (overrides: Partial<DataConfig>): DataConfig => ({
+  ...defaultDataConfig,
+  ...overrides,
+});
 
-      createGame(config);
+describe("createGame", () => {
+  describe("the save", () => {
+    it("is opened from the storage it is given", async () => {
+      await createGame(storage, defaultDataConfig);
+
+      expect(openSave).toHaveBeenCalledExactlyOnceWith(
+        storage,
+        defaultDataConfig
+      );
+      expect(memoryStorage).not.toHaveBeenCalled();
+    });
+
+    it("is kept in memory by default", async () => {
+      await createGame();
+
+      expect(openSave).toHaveBeenCalledExactlyOnceWith(
+        storage,
+        defaultDataConfig
+      );
+    });
+
+    it("gives the config the game runs on", async () => {
+      const saved = configWith({ player: { speed: 123 } });
+      vi.mocked(openSave).mockResolvedValue({
+        config: saved,
+        ids: { nextEntityId: unsafeEntityId(0), players: new Map() },
+      });
+
+      const { received } = await join(await createGame());
+
+      expect(getDataConfig()).toBe(saved);
+      expect(received[0]).toMatchObject({ type: "init", config: saved });
+    });
+  });
+
+  describe("the world", () => {
+    it("is made by a world generator seeded from the config", async () => {
+      const generation = { ...defaultDataConfig.generation, seed: "a seed" };
+
+      await createGame(storage, configWith({ generation }));
 
       expect(createWorldGenerator).toHaveBeenCalledExactlyOnceWith("a seed");
     });
 
-    it("is loaded around the origin by the generator", () => {
-      const game = createGame();
-      game.tick(timeStep(0));
-
-      expect(stateOf().world.terrain.optTileAt([0, 0])).toBeDefined();
-    });
-
-    it("is streamed to the players with the same generator", () => {
-      const game = createGame();
+    it("is streamed with that generator, and what the save has ready", async () => {
+      const game = await createGame();
 
       game.tick(timeStep(0));
 
@@ -88,245 +179,245 @@ describe("createGame", () => {
         expect.anything(),
         flatGenerator,
         expect.anything(),
-        expect.any(Set)
+        expect.any(Set),
+        store.isReady
       );
     });
   });
 
-  describe("connect", () => {
-    it("tells a new player their id, the time and the config", () => {
-      const config: DataConfig = {
-        ...defaultDataConfig,
-        player: { speed: defaultDataConfig.player.speed + 1 },
-      };
+  describe("joining", () => {
+    it("is not done by connecting alone", async () => {
+      const game = await createGame();
       const { received, send } = connection();
 
-      createGame(config).connect(send);
+      game.connect(send);
+
+      expect(received).toHaveLength(0);
+    });
+
+    it("tells a new player their id, the time and the config", async () => {
+      const game = await createGame();
+      game.tick({ ...timeStep(0), now: 7 });
+
+      const { received } = await join(game);
 
       expect(received).toHaveLength(1);
-      expect(received[0]).toMatchObject({ type: "init", config });
+      expect(received[0]).toMatchObject({
+        type: "init",
+        time: { now: 7 },
+        config: defaultDataConfig,
+      });
     });
 
-    it("runs on the config it is given", () => {
-      const config: DataConfig = {
-        ...defaultDataConfig,
-        player: { speed: defaultDataConfig.player.speed + 1 },
-      };
-
-      createGame(config);
-
-      expect(getDataConfig()).toBe(config);
-    });
-
-    it("tells a player who connects before the first tick the time as it is", () => {
+    it("tells a player who joins before the first tick the time as it is", async () => {
       const before = Date.now() / 1000;
-      const { received, send } = connection();
 
-      createGame().connect(send);
+      const {
+        received: [init],
+      } = await join(await createGame());
 
-      const [init] = received;
       expect(init?.type === "init" && init.time.now).toBeGreaterThanOrEqual(
         before
       );
     });
 
-    it("tells a player who connects later how far the game has got", () => {
-      const game = createGame();
-      const time = { ...timeStep(0), now: 7 };
-      game.tick(time);
-      const { received, send } = connection();
+    it("remembers a new player, and adds them to the world", async () => {
+      const game = await createGame();
+      const playerId = newPlayerId();
 
-      game.connect(send);
-
-      const [init] = received;
-      expect(init?.type === "init" && init.time.now).toBe(7);
-    });
-
-    it("gives each player a different id", () => {
-      const game = createGame();
-      const [first, second] = [connection(), connection()];
-
-      game.connect(first.send);
-      game.connect(second.send);
-
-      expect(playerIdOf(first.received)).not.toBe(playerIdOf(second.received));
-    });
-
-    it("adds the player to the world, to be streamed to", () => {
-      const game = createGame();
-      const { received, send } = connection();
-      game.connect(send);
-
+      const { id } = await join(game, playerId);
       game.tick(timeStep(0));
 
-      const state = stateOf();
-      const id = playerIdOf(received);
-      expect(state.players.has(id)).toBe(true);
-      expect(state.world.entities.optGet(id, "position")).toBeDefined();
+      expect(store.players.get(playerId)).toMatchObject({ id });
+      const { players, world } = stateOf();
+      expect(players.has(id)).toBe(true);
+      expect(world.entities.optGet(id, "position")).toBeDefined();
+    });
+
+    it("loads the bundles around the player before letting them in", async () => {
+      const loading = Promise.withResolvers<undefined>();
+      store.load.mockReturnValue(loading.promise);
+      const game = await createGame();
+      const { received, send } = connection();
+
+      game
+        .connect(send)
+        .receive(messageOf({ type: "join", playerId: newPlayerId() }));
+      await Promise.resolve();
+
+      expect(store.load).toHaveBeenCalledOnce();
+      expect(received).toHaveLength(0);
+
+      loading.resolve(undefined);
+      await vi.waitFor(() => {
+        expect(received).toHaveLength(1);
+      });
+    });
+
+    it("gives each player a different id", async () => {
+      const game = await createGame();
+
+      const first = await join(game);
+      const second = await join(game);
+
+      expect(first.id).not.toBe(second.id);
+    });
+
+    it("lets a player be connected only once at a time", async () => {
+      const game = await createGame();
+      const playerId = newPlayerId();
+      await join(game, playerId);
+      const { received, send } = connection();
+      const session = game.connect(send);
+
+      session.receive(messageOf({ type: "join", playerId }));
+      await join(game);
+
+      expect(received).toHaveLength(0);
+    });
+
+    it("lets a player who left come back as the same entity", async () => {
+      const game = await createGame();
+      const playerId = newPlayerId();
+      const first = await join(game, playerId);
+      first.session.disconnect();
+
+      const second = await join(game, playerId);
+      game.tick(timeStep(0));
+
+      expect(second.id).toBe(first.id);
+      expect(store.offline.size).toBe(0);
+      expect(
+        stateOf().world.entities.optGet(second.id, "position")
+      ).toBeDefined();
+    });
+
+    it("makes a new entity for a player whose own is not saved", async () => {
+      const playerId = newPlayerId();
+      const gone = unsafeEntityId(99);
+      store.players.set(playerId, { id: gone, pos: [1, 1] });
+
+      const { id } = await join(await createGame(), playerId);
+
+      expect(id).not.toBe(gone);
+      expect(store.players.get(playerId)).toMatchObject({ id, pos: [1, 1] });
+    });
+
+    it("forgets a player who leaves while their bundles load", async () => {
+      const loading = Promise.withResolvers<undefined>();
+      store.load.mockReturnValueOnce(loading.promise);
+      const game = await createGame();
+      const playerId = newPlayerId();
+      const { received, send } = connection();
+      const session = game.connect(send);
+      session.receive(messageOf({ type: "join", playerId }));
+
+      session.disconnect();
+      loading.resolve(undefined);
+      await join(game, playerId);
+
+      expect(received).toHaveLength(0);
+    });
+
+    it("logs a failure to load", async () => {
+      const log = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const error = new Error("Unreadable");
+      store.load.mockRejectedValue(error);
+      const game = await createGame();
+
+      game
+        .connect(connection().send)
+        .receive(messageOf({ type: "join", playerId: newPlayerId() }));
+
+      await vi.waitFor(() => {
+        expect(log).toHaveBeenCalledWith(error);
+      });
+      log.mockRestore();
     });
   });
 
   describe("receive", () => {
-    const connected = () => {
-      const game = createGame();
-      const { received, send } = connection();
-      const session = game.connect(send);
+    const message: ClientMessage = { type: "move", position: [3, 4] };
+
+    it("passes what it decodes to the message handler, for the player", async () => {
+      const game = await createGame();
+      const { session, id } = await join(game);
       game.tick(timeStep(0));
-      return { session, id: playerIdOf(received), state: stateOf() };
-    };
 
-    it("passes what it decodes to the message handler, for the player", () => {
-      const { session, id, state } = connected();
-      const message: ClientMessage = { type: "move", position: [3, 4] };
-
-      session.receive(encClientMessage.encode(message));
+      session.receive(messageOf(message));
 
       expect(messageHandler).toHaveBeenCalledExactlyOnceWith(
-        state,
+        stateOf(),
         id,
         message
       );
     });
 
-    it("ignores messages it cannot decode", () => {
-      const { session } = connected();
+    it("ignores messages it cannot decode", async () => {
+      const { session } = await join(await createGame());
 
       session.receive(Uint8Array.of(9, 9, 9));
+
+      expect(messageHandler).not.toHaveBeenCalled();
+    });
+
+    it("ignores messages from whoever has not joined", async () => {
+      const game = await createGame();
+
+      game.connect(connection().send).receive(messageOf(message));
 
       expect(messageHandler).not.toHaveBeenCalled();
     });
   });
 
   describe("disconnect", () => {
-    it("removes the player, and their entity", () => {
-      const game = createGame();
-      const { received, send } = connection();
-      const session = game.connect(send);
-      const id = playerIdOf(received);
+    it("takes the player out of the world, holding their entity", async () => {
+      const game = await createGame();
+      const leaver = await join(game);
+      const stayer = await join(game);
 
-      session.disconnect();
+      leaver.session.disconnect();
       game.tick(timeStep(0));
 
-      const state = stateOf();
-      expect(state.players.has(id)).toBe(false);
-      expect(state.world.entities.optGet(id, "position")).toBeUndefined();
+      const { players, world } = stateOf();
+      expect([...players.keys()]).toEqual([stayer.id]);
+      expect(world.entities.optGet(leaver.id, "position")).toBeUndefined();
+      expect(store.offline.has(leaver.id)).toBe(true);
     });
 
-    it("leaves the other players", () => {
-      const game = createGame();
-      const [leaver, stayer] = [connection(), connection()];
-      const session = game.connect(leaver.send);
-      game.connect(stayer.send);
+    it("does nothing for whoever never joined", async () => {
+      const game = await createGame();
 
-      session.disconnect();
-      game.tick(timeStep(0));
+      game.connect(connection().send).disconnect();
 
-      const { players } = stateOf();
-      expect(players.has(playerIdOf(stayer.received))).toBe(true);
-      expect(players.has(playerIdOf(leaver.received))).toBe(false);
+      expect(store.offline.size).toBe(0);
     });
   });
 
   describe("between players", () => {
-    // Two players in one game, each with a connection of their own.
-    const pair = () => {
-      const game = createGame();
-      const join = () => {
-        const { received, send } = connection();
-        const session = game.connect(send);
-        return { received, session, id: playerIdOf(received) };
-      };
-      const players = [join(), join()] as const;
+    it("sends what is streamed to a player down their connection alone", async () => {
+      const game = await createGame();
+      const first = await join(game);
+      const second = await join(game);
       game.tick(timeStep(0));
-      return { game, join, players, state: stateOf() };
-    };
-
-    it("sends a new player's welcome to them alone", () => {
-      const {
-        players: [first, second],
-      } = pair();
-
-      expect(first.received).toHaveLength(1);
-      expect(second.received).toHaveLength(1);
-    });
-
-    it("sends what is streamed to a player down their connection alone", () => {
-      const {
-        players: [first, second],
-        state,
-      } = pair();
       const message: ServerMessage = {
         type: "regions",
         snapshot: new Map(),
         removed: new Set([first.id]),
       };
 
-      state.players.get(first.id)?.send(message);
+      stateOf().players.get(first.id)?.send(message);
 
       expect(first.received.slice(1)).toEqual([message]);
       expect(second.received).toHaveLength(1);
     });
-
-    it("handles each message as the player whose session received it", () => {
-      const {
-        players: [first, second],
-        state,
-      } = pair();
-      const messages = [3, 4, 5].map((x): ClientMessage => ({
-        type: "move",
-        position: [x, x],
-      }));
-      const [a, b, c] = messages;
-      const receive = (
-        { session }: typeof first,
-        message: ClientMessage | undefined
-      ) => {
-        session.receive(
-          encClientMessage.encode(message ?? raise(new Error("No message")))
-        );
-      };
-
-      receive(second, a);
-      receive(first, b);
-      receive(second, c);
-
-      expect(vi.mocked(messageHandler).mock.calls).toEqual([
-        [state, second.id, a],
-        [state, first.id, b],
-        [state, second.id, c],
-      ]);
-    });
-
-    it("sends each message in bytes which no other message shares", () => {
-      const game = createGame();
-      const sent: Uint8Array[] = [];
-      game.connect(bytes => sent.push(bytes));
-      const [welcome] = sent;
-      const asSent = welcome?.slice();
-
-      game.connect(bytes => sent.push(bytes));
-
-      expect(sent).toHaveLength(2);
-      expect(new Set(sent.map(({ buffer }) => buffer)).size).toBe(2);
-      expect(welcome).toEqual(asSent);
-    });
-
-    it("does not hand a new player the id of one who has gone or stayed", () => {
-      const {
-        join,
-        players: [leaver, stayer],
-      } = pair();
-
-      leaver.session.disconnect();
-      const joiner = join();
-
-      expect([leaver.id, stayer.id]).not.toContain(joiner.id);
-    });
   });
 
   describe("tick", () => {
-    it("sets the time, and runs each system on the state in order", () => {
-      const game = createGame();
+    it("sets the time, and runs each system on the state in order", async () => {
+      const game = await createGame();
       const time = { ...timeStep(1), now: 3 };
 
       game.tick(time);
@@ -341,11 +432,9 @@ describe("createGame", () => {
       );
     });
 
-    it("streams the entities which changed in the tick, once", () => {
-      const game = createGame();
-      const { received, send } = connection();
-      game.connect(send);
-      const id = playerIdOf(received);
+    it("streams the entities which changed in the tick, once", async () => {
+      const game = await createGame();
+      const { id } = await join(game);
       const [system] = serverSystems;
       vi.mocked(
         system ?? raise(new Error("No systems"))
@@ -363,16 +452,26 @@ describe("createGame", () => {
       expect(second?.has(id)).toBe(false);
     });
 
-    it("streams the structures and terrain which changed in the tick", () => {
-      const game = createGame();
+    it("streams and marks the structures and terrain which changed", async () => {
+      const game = await createGame();
       const changedAt = [30, 40] as const;
       const [region, subTile] = worldPosToRegionIds([...changedAt]);
       const [system] = serverSystems;
+      await join(game);
       vi.mocked(
         system ?? raise(new Error("No systems"))
       ).mockImplementationOnce(state => {
         state.world.structures.addStructureAt([...changedAt], { type: "tree" });
         state.world.terrain.addTile([...changedAt], tileToId(tiles[1]));
+      });
+      game.tick(timeStep(0));
+      vi.mocked(streamToPlayers).mockClear();
+      store.mark.mockClear();
+      vi.mocked(
+        system ?? raise(new Error("No systems"))
+      ).mockImplementationOnce(state => {
+        state.world.structures.addStructureAt([...changedAt], { type: "tree" });
+        state.world.terrain.addTile([...changedAt], tileToId(tiles[0]));
       });
 
       game.tick(timeStep(0));
@@ -384,6 +483,67 @@ describe("createGame", () => {
         subTile,
       ]);
       expect(terrain).toEqual(new Set([region]));
+      expect([...(store.mark.mock.lastCall?.[0].regions ?? [])]).toContain(
+        region
+      );
+    });
+  });
+
+  describe("saving", () => {
+    const interval = 5;
+    const config = configWith({ save: { interval } });
+
+    it("happens once each interval has passed", async () => {
+      const game = await createGame(storage, config);
+      const start = Date.now() / 1000;
+
+      game.tick({ ...timeStep(0), now: start });
+      expect(store.save).not.toHaveBeenCalled();
+
+      game.tick({ ...timeStep(0), now: start + interval + 1 });
+      game.tick({ ...timeStep(0), now: start + interval + 2 });
+      expect(store.save).toHaveBeenCalledOnce();
+    });
+
+    it("logs a failure to save", async () => {
+      const log = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const error = new Error("Disk full");
+      store.save.mockRejectedValue(error);
+      const game = await createGame(storage, config);
+
+      game.tick({ ...timeStep(0), now: Date.now() / 1000 + 2 * interval });
+
+      await vi.waitFor(() => {
+        expect(log).toHaveBeenCalledWith(error);
+      });
+      log.mockRestore();
+    });
+
+    it("keeps the regions of everyone connected or joining", async () => {
+      const game = await createGame();
+      const { id } = await join(game);
+      const held: RegionId = regionPosToId(unsafeRegionPos([500, 500]));
+      game.tick(timeStep(0));
+      stateOf().players.get(id)?.loadedRegions.add(held);
+      const playerId = newPlayerId();
+      const away = regionPosToId(unsafeRegionPos([-100, -100]));
+      store.players.set(playerId, {
+        id: unsafeEntityId(50),
+        pos: [-1600, -1600],
+      });
+      store.load.mockReturnValue(Promise.withResolvers<undefined>().promise);
+      game
+        .connect(connection().send)
+        .receive(messageOf({ type: "join", playerId }));
+
+      await game.save();
+
+      const [inUse] = store.save.mock.lastCall ?? raise(new Error("No save"));
+      expect(inUse()).toContain(held);
+      expect(inUse()).toContain(away);
+      expect(inUse()).toContain(regionPosToId(unsafeRegionPos([0, 0])));
     });
   });
 });

@@ -39,6 +39,7 @@ import {
   codTransform,
   codTupleOf,
   codUnionOf,
+  codUuid,
   uIntChoose,
   type BinaryCodec,
   type CodecValue,
@@ -146,6 +147,14 @@ export const encString = (
   lengthPrecision?: Precision
 ): BinaryEncodable<string> =>
   binaryEncodable(isString, codStringOf(lengthPrecision));
+
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/;
+
+// A UUID in lower case.
+export const encUuid = binaryEncodable(
+  (value): value is string => isString(value) && UUID.test(value),
+  codUuid
+);
 
 export const encTransform = <
   const B extends CodecValue,

@@ -22,11 +22,27 @@ import {
   encTupleOf,
   encUndefined,
   encUnionOf,
+  encUuid,
   isIntegerIn,
 } from "./encodable.ts";
 
 const byte = binaryEncodable(isNumber, codNumber.u8);
 const text = encString();
+
+describe("encUuid", () => {
+  const uuid = "01234567-89ab-7def-8001-02030405060f";
+
+  it("round-trips a UUID", () => {
+    expect(encUuid.decode(encUuid.encode(uuid))).toBe(uuid);
+  });
+
+  it.each(["", "a name", `${uuid} `, uuid.toUpperCase(), 3])(
+    "rejects %j",
+    value => {
+      expect(encUuid.guard(value)).toBe(false);
+    }
+  );
+});
 
 describe("encString", () => {
   it("writes the length in bytes, then the text", () => {

@@ -3,24 +3,25 @@ import {
   encEntityId,
   encFixedArrayOf,
   encMapOf,
-  encNumber,
   encObjectOf,
   encOptional,
   encRegionStructures,
   encRegionTiles,
-  encTransform,
-  encTupleOf,
   I32_BITS,
+  idxToPos,
   packPos,
+  regionIdToPos,
+  regionPosToId,
   unpackPos,
   unsafeRegionPos,
+  type EncodableType,
   type Pos,
+  type RegionId,
   type RegionPos,
 } from "@colony-builder/shared";
 import { unsafeTag, type Tagged } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 
-const U64_LIMIT = 1n << 64n;
 export const bundleSideLength = 16;
 
 export type BundleId = Tagged<bigint, "BundleId">;
@@ -37,13 +38,20 @@ export const regionToBundlePos = (pos: RegionPos): BundlePos =>
 export const bundleToRegionPos = (pos: BundlePos): RegionPos =>
   unsafeRegionPos(vector.floor(vector.multiply(pos, bundleSideLength)));
 
-export const encBundleId = encTransform(
-  encTupleOf(encNumber("i32"), encNumber("i32")),
-  (value): value is BundleId =>
-    typeof value === "bigint" && value >= 0n && value < U64_LIMIT,
-  pos => bundlePosToId(unsafeBundlePos(pos)),
-  id => unpackPos(id, I32_BITS)
-);
+export const regionBundleId = (id: RegionId): BundleId =>
+  bundlePosToId(regionToBundlePos(regionIdToPos(id)));
+
+// The regions of a bundle, in the order they are saved in.
+export const bundleRegionIds = (id: BundleId): RegionId[] => {
+  const origin = bundleToRegionPos(bundleIdToPos(id));
+  return Array.from({ length: bundleSideLength ** 2 }, (_, idx) =>
+    regionPosToId(
+      unsafeRegionPos(vector.add(origin, idxToPos(idx, bundleSideLength)))
+    )
+  );
+};
+
+export const bundlePath = (id: BundleId): string => `bundle/${id}.data`;
 
 export const encRegionSave = encObjectOf({
   tiles: encRegionTiles,
@@ -55,3 +63,4 @@ export const encBundleSave = encFixedArrayOf(
   encOptional(encRegionSave),
   bundleSideLength ** 2
 );
+export type BundleSave = EncodableType<typeof encBundleSave>;

@@ -15,7 +15,8 @@ export const streamToPlayers = (
   { world, players }: State,
   worldGenerator: WorldGenerator,
   changes: WorldChanges,
-  dirtyTerrain: ReadonlySet<RegionId>
+  dirtyTerrain: ReadonlySet<RegionId>,
+  isReady: (region: RegionId) => boolean
 ): void => {
   const { loadedSideLength } = getDataConfig().world;
   const regionOf = (id: EntityId) =>
@@ -24,14 +25,11 @@ export const streamToPlayers = (
   for (const [id, player] of players) {
     const position = world.entities.get(id, "position");
 
-    // The world is only loaded again once the camera is in another region.
-    // For now the camera is wherever the player is.
-    const cameraRegion = regionOf(id);
-    const moved = player.cameraRegion !== cameraRegion;
-    player.cameraRegion = cameraRegion;
-    const around = moved
-      ? world.loadWorldAround(position, worldGenerator)
-      : regionsAround(worldToRegionPos(position), loadedSideLength);
+    const around = regionsAround(
+      worldToRegionPos(position),
+      loadedSideLength
+    ).filter(isReady);
+    world.loadRegions(around, worldGenerator);
     // The regions of whatever reaches into those from outside are wanted too.
     const reaching = around
       .flatMap(region => world.lookup.reaching(region))
@@ -39,7 +37,8 @@ export const streamToPlayers = (
         occupant.domain === "structure"
           ? occupant.regionId
           : regionOf(occupant.id)
-      );
+      )
+      .filter(isReady);
 
     const unsent = new Set([...around, ...reaching])
       .difference(player.loadedRegions)

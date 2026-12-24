@@ -33,6 +33,16 @@ export class EntityStore {
     return this.stores["position" satisfies RequiredComponentName].keys();
   }
 
+  // The id the next entity spawned takes.
+  get nextId(): EntityId {
+    return unsafeEntityId(this.entityCount);
+  }
+
+  // Keeps every id below `next` from being spawned.
+  reserveIds(next: EntityId): void {
+    this.entityCount = Math.max(this.entityCount, next);
+  }
+
   add<C extends ComponentName>(
     entity: EntityId,
     name: C,

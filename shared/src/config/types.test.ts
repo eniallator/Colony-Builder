@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import { defaultDataConfig } from "./defaults.ts";
-import { encDataConfig } from "./types.ts";
+import { encDataConfig, encSemver } from "./types.ts";
 
 describe("encDataConfig", () => {
   it("round-trips the default config", () => {
     expect(
       encDataConfig.decode(encDataConfig.encode(defaultDataConfig))
     ).toEqual(defaultDataConfig);
+  });
+
+  it("begins an encoded config with its version", () => {
+    const version = encSemver.encode(defaultDataConfig.version);
+
+    expect(
+      encDataConfig.encode(defaultDataConfig).subarray(0, version.length)
+    ).toEqual(version);
   });
 
   it("rejects a config missing a domain", () => {

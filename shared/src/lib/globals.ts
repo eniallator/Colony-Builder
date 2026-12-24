@@ -5,6 +5,16 @@
 declare global {
   function structuredClone<T>(value: T): T;
 
+  interface Console {
+    error(...data: unknown[]): void;
+  }
+  var console: Console;
+
+  interface Crypto {
+    getRandomValues<T extends ArrayBufferView>(array: T): T;
+  }
+  var crypto: Crypto;
+
   interface TextEncoder {
     encode(input?: string): Uint8Array<ArrayBuffer>;
   }

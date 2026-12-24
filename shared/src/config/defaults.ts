@@ -25,6 +25,9 @@ const dropConstant = (type: ItemType, value: number): Drop => ({
 
 // The configuration a server starts with unless it is given another.
 export const defaultDataConfig: DataConfig = {
+  // A change to the layout of anything saved bumps the major.
+  version: [0, 0, 0],
+  save: { interval: 30 },
   time: { tps: 20, maxDelta: 1 / 10 },
   world: {
     regionSideLength: 16,

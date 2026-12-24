@@ -4,10 +4,10 @@ import {
   setDataConfig,
   type Biome,
 } from "@colony-builder/shared";
-import { memoize } from "niall-utils/data";
+import { memoize, typedToEntries } from "niall-utils/data";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createBiomeAt } from "./biome.ts";
+import { biomeTile, createBiomeAt } from "./biome.ts";
 
 const EXTENT = 2000;
 const STEP = 64;
@@ -38,6 +38,17 @@ const sampleGrid = memoize(
   },
   seed => seed
 );
+
+describe("biomeTile", () => {
+  it("is the tile the config gives the biome", () => {
+    const { definitions } = defaultDataConfig.generation.biomes;
+    setDataConfig(defaultDataConfig);
+
+    for (const [biome, { tile }] of typedToEntries(definitions)) {
+      expect(biomeTile(biome)).toBe(tile);
+    }
+  });
+});
 
 describe("createBiomeAt", () => {
   afterEach(() => {

@@ -1,4 +1,8 @@
-import type { ClientMessage, EntityId } from "@colony-builder/shared";
+import type {
+  ClientMessage,
+  EntityId,
+  JoinMessage,
+} from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";
@@ -7,7 +11,7 @@ import { handleTaskAction } from "../task/index.ts";
 export const messageHandler = (
   state: State,
   playerId: EntityId,
-  message: ClientMessage
+  message: Exclude<ClientMessage, JoinMessage>
 ): void => {
   switch (message.type) {
     case "unload": {

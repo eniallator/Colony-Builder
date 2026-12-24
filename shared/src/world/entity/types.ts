@@ -16,7 +16,7 @@ import {
 } from "../../encoding/index.ts";
 import { encBounds } from "../../geometry/bounds/types.ts";
 import { encFacing } from "../../geometry/facing.ts";
-import { encPos } from "../../geometry/pos";
+import { encPos } from "../../geometry/pos.ts";
 import { encInventory } from "../../item/types.ts";
 import { encBuildingPorts, encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";

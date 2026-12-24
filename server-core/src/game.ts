@@ -3,14 +3,27 @@ import {
   defaultDataConfig,
   encClientMessage,
   encServerMessage,
+  getDataConfig,
+  regionsAround,
   setDataConfig,
   World,
+  worldToRegionPos,
   type DataConfig,
+  type EntityId,
+  type PlayerId,
+  type Pos,
+  type RegionId,
   type ServerMessage,
   type Time,
 } from "@colony-builder/shared";
 
 import { messageHandler, streamToPlayers } from "./network/index.ts";
+import {
+  createSaveStore,
+  memoryStorage,
+  openSave,
+  type SaveStorage,
+} from "./save/index.ts";
 import type { State } from "./state.ts";
 import { serverSystems } from "./system/index.ts";
 import { createWorldGenerator } from "./terrain/worldGenerator.ts";
@@ -25,14 +38,19 @@ export interface PlayerSession {
 export interface Game {
   connect: (connection: ConnectionSend) => PlayerSession;
   tick: (time: Time) => void;
+  save: () => Promise<void>;
 }
 
 /**
- * Creates a game from a `config`, which is what the game runs on and what each
- * player is sent.
+ * Creates the game saved in `storage`, or a new one on `config`. The config the
+ * game runs on is what each player is sent.
  */
-export const createGame = (config: DataConfig = defaultDataConfig): Game => {
-  setDataConfig(config);
+export const createGame = async (
+  storage: SaveStorage = memoryStorage(),
+  config: DataConfig = defaultDataConfig
+): Promise<Game> => {
+  const saved = await openSave(storage, config);
+  setDataConfig(saved.config);
   // A player who connects before the first tick is told the time as it is.
   const now = Date.now() / 1000;
   const state: State = {
@@ -41,31 +59,102 @@ export const createGame = (config: DataConfig = defaultDataConfig): Game => {
     players: new Map(),
     lastPositions: new Map(),
   };
+  const store = createSaveStore(state.world, storage, saved.ids);
+  const worldGenerator = createWorldGenerator(saved.config.generation.seed);
+  // Every player who is connected, and where those still joining are.
+  const connected = new Set<PlayerId>();
+  const joining = new Map<PlayerId, Pos>();
+  let savedAt = now;
 
-  const worldGenerator = createWorldGenerator(config.generation.seed);
+  // The regions a player at `position` has loaded.
+  const regionsAt = (position: Pos): RegionId[] =>
+    regionsAround(
+      worldToRegionPos(position),
+      getDataConfig().world.loadedSideLength
+    );
 
-  state.world.loadWorldAround([0, 0], worldGenerator);
+  const save = (): Promise<void> =>
+    store.save(
+      () =>
+        new Set([
+          ...[...state.players].flatMap(([id, { loadedRegions }]) => [
+            ...loadedRegions,
+            ...regionsAt(state.world.entities.get(id, "position")),
+          ]),
+          ...[...joining.values()].flatMap(regionsAt),
+        ])
+    );
 
   return {
     connect: connectionSend => {
-      const playerId = createPlayer(state.world);
+      let identity: PlayerId | undefined;
+      let playerId: EntityId | undefined;
+      let isGone = false;
       const send = (message: ServerMessage): void => {
         connectionSend(encServerMessage.encode(message));
       };
 
-      state.players.set(playerId, {
-        send,
-        loadedRegions: new Set(),
-      });
-      send({ type: "init", id: playerId, time: state.time, config });
+      const join = async (joiner: PlayerId): Promise<void> => {
+        if (identity != null || connected.has(joiner)) return;
+        identity = joiner;
+        connected.add(joiner);
+
+        const known = store.players.get(joiner);
+        const position = known?.pos ?? [0, 0];
+        joining.set(joiner, position);
+        await store.load(regionsAt(position));
+        // Whoever left while loading has been forgotten already.
+        if (isGone) return;
+        joining.delete(joiner);
+
+        const held = known != null ? store.offline.get(known.id) : undefined;
+        if (known != null && held != null) {
+          playerId = known.id;
+          store.offline.delete(playerId);
+          state.world.entities.apply(playerId, {
+            type: "create",
+            components: held,
+          });
+          // Marks it as changed, so that it is streamed to whoever is watching.
+          state.world.entities.add(playerId, "position", held.position);
+        } else {
+          playerId = createPlayer(state.world, position);
+          store.players.set(joiner, { id: playerId, pos: position });
+        }
+
+        state.world.loadWorldAround(position, worldGenerator);
+        state.players.set(playerId, { send, loadedRegions: new Set() });
+        send({
+          type: "init",
+          id: playerId,
+          time: state.time,
+          config: saved.config,
+        });
+      };
 
       return {
         receive: bytes => {
           const message = encClientMessage.decode(bytes);
-          if (message != null) messageHandler(state, playerId, message);
+          if (message == null) return;
+
+          if (message.type === "join") {
+            join(message.playerId).catch((error: unknown) => {
+              console.error(error);
+            });
+          } else if (playerId != null) {
+            messageHandler(state, playerId, message);
+          }
         },
         disconnect: () => {
+          isGone = true;
+          if (identity != null) {
+            connected.delete(identity);
+            joining.delete(identity);
+          }
+          if (playerId == null) return;
+
           state.players.delete(playerId);
+          store.offline.set(playerId, state.world.entities.read(playerId));
           state.world.entities.despawn(playerId);
         },
       };
@@ -78,16 +167,30 @@ export const createGame = (config: DataConfig = defaultDataConfig): Game => {
 
       // Before the changes are flushed, so it files what changed this tick.
       const previous = state.world.indexEntities();
+      const structures = state.world.structures.flushDirtyStructures();
+      const entities = state.world.entities.flushDirtyEntities();
+      const terrain = new Set(state.world.terrain.flushDirtyRegions());
       streamToPlayers(
         state,
         worldGenerator,
-        {
-          previous,
-          structures: state.world.structures.flushDirtyStructures(),
-          entities: state.world.entities.flushDirtyEntities(),
-        },
-        new Set(state.world.terrain.flushDirtyRegions())
+        { previous, structures, entities },
+        terrain,
+        store.isReady
       );
+      store.mark({
+        regions: [...terrain, ...structures.keys()],
+        previous: previous.values(),
+        entities: entities.keys(),
+      });
+
+      if (time.now - savedAt >= getDataConfig().save.interval) {
+        savedAt = time.now;
+        save().catch((error: unknown) => {
+          console.error(error);
+        });
+      }
     },
+
+    save,
   };
 };
