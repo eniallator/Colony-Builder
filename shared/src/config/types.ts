@@ -128,6 +128,8 @@ export const encDataConfig = encObjectOf({
     loadedSideLength: encNumber("u8"),
     // Regions along one side of what a player keeps before it is unloaded.
     unloadedSideLength: encNumber("u8"),
+    // Regions along one side of what is simulated around each player.
+    simulatedSideLength: encNumber("u8"),
   }),
 
   camera: encObjectOf({

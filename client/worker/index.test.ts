@@ -1,38 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { serveGame } from "./serve.ts";
-import { opfsStorage } from "./storage.ts";
 
+const { storage } = vi.hoisted(() => ({
+  storage: {
+    read: () => Promise.resolve(undefined),
+    write: () => Promise.resolve(),
+  },
+}));
 vi.mock("./serve.ts", () => ({ serveGame: vi.fn() }));
-vi.mock("./storage.ts", () => ({ opfsStorage: vi.fn() }));
+vi.mock("./storage.ts", () => ({ indexedDbStorage: () => storage }));
 
-const storage = {
-  read: () => Promise.resolve(undefined),
-  write: () => Promise.resolve(),
-};
+it("serves a saved game on the worker's own scope", async () => {
+  await import("./index.ts");
 
-beforeEach(() => {
-  vi.resetModules();
-  vi.mocked(serveGame).mockReset();
-  vi.mocked(opfsStorage).mockReset().mockReturnValue(storage);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-describe("the worker", () => {
-  it.each([
-    [true, storage],
-    [false, undefined],
-  ])(
-    "serves a game on its own scope, when its context is secure: %s",
-    async (isSecureContext, saved) => {
-      vi.stubGlobal("isSecureContext", isSecureContext);
-
-      await import("./index.ts");
-
-      expect(serveGame).toHaveBeenCalledExactlyOnceWith(self, saved);
-    }
-  );
+  expect(serveGame).toHaveBeenCalledExactlyOnceWith(self, storage);
 });

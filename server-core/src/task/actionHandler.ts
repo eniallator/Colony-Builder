@@ -10,6 +10,7 @@ import {
 import { checkExhausted } from "niall-utils/core";
 
 import { taskRunnerRegistry } from "./runners/index.ts";
+import { noteTarget } from "./targets.ts";
 
 // The id of the task being worked on, if any.
 const activeTaskId = ({ mode, tasks }: TaskList): TaskId | undefined =>
@@ -74,6 +75,7 @@ export const handleTaskAction = (
               })
             )
             .map(cleanTask);
+          for (const task of accepted) noteTarget(world, task);
           // A player only works on their latest order, unless it says where in
           // the list it goes.
           if (id === playerId && index == null && accepted.length > 0) {

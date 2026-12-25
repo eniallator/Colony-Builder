@@ -11,6 +11,7 @@ import { taskListOf, timeStep } from "@colony-builder/shared/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { taskSystem } from "./system.ts";
+import { isTargetLoaded, noteTarget } from "./targets.ts";
 import type { TaskRunner } from "./types.ts";
 
 const { dropInventoryRun, dropInventoryValidate, gatherRun, gatherValidate } =
@@ -35,9 +36,16 @@ vi.mock("./runners/index.ts", () => ({
   },
 }));
 
+vi.mock("./targets.ts", () => ({
+  isTargetLoaded: vi.fn(),
+  noteTarget: vi.fn(),
+}));
+
 const position: Pos = [5, 5];
 
 beforeEach(() => {
+  vi.mocked(isTargetLoaded).mockReset().mockReturnValue(true);
+  vi.mocked(noteTarget).mockReset();
   for (const run of [dropInventoryRun, gatherRun]) {
     run.mockReset().mockReturnValue({ done: true });
   }
@@ -85,6 +93,28 @@ describe("taskSystem", () => {
       world,
       time,
     });
+  });
+
+  it("waits on a task whose target isn't loaded, having noted it", () => {
+    vi.mocked(isTargetLoaded).mockReturnValue(false);
+    const world = new World();
+    const id = listed(world, [dropOnTile]);
+
+    runSystem(world);
+
+    expect(noteTarget).toHaveBeenCalledExactlyOnceWith(world, dropOnTile);
+    expect(dropInventoryRun).not.toHaveBeenCalled();
+    expect(tasksOf(world, id)).toEqual([dropOnTile]);
+  });
+
+  it("leaves alone an entity which isn't simulated", () => {
+    const world = new World();
+    listed(world, [dropOnTile]);
+    world.simulateAround([], 1);
+
+    runSystem(world);
+
+    expect(dropInventoryRun).not.toHaveBeenCalled();
   });
 
   it("runs the task of each entity", () => {

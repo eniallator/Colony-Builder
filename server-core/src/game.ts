@@ -163,6 +163,12 @@ export const createGame = async (
     tick: time => {
       state.time = time;
 
+      state.world.simulateAround(
+        Array.from(state.players.keys(), id =>
+          state.world.entities.get(id, "position")
+        ),
+        getDataConfig().world.simulatedSideLength
+      );
       for (const system of serverSystems) system(state);
 
       // Before the changes are flushed, so it files what changed this tick.

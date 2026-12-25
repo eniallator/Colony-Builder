@@ -33,10 +33,14 @@ const encEndsAt = encOptional(
   )
 );
 
+// Where the entity a task is aimed at was last seen, which the server keeps.
+const encSeenAt = encOptional(encPos);
+
 export const encGather = encObjectOf({
   type: encExact("gather"),
   target: encGameRef,
   endsAt: encEndsAt,
+  seenAt: encSeenAt,
 });
 export type Gather = EncodableWritableType<typeof encGather>;
 
@@ -56,6 +60,7 @@ export const encTransferInventory = encObjectOf({
   direction: encOneOf(["give", "take"]),
   // Up to the count of each. Everything, if left out.
   items: encOptional(encArrayOf(encItem)),
+  seenAt: encSeenAt,
 });
 export type TransferInventory = EncodableWritableType<
   typeof encTransferInventory
@@ -82,6 +87,7 @@ export const encWorkProcess = encObjectOf({
   processor: encEntityId,
   // Done to the process once the worker is there, before it starts work.
   action: encOptional(encProcessAction),
+  seenAt: encSeenAt,
 });
 export type WorkProcess = EncodableWritableType<typeof encWorkProcess>;
 

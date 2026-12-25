@@ -13,7 +13,7 @@ export const pickupSystem: ServerSystem = ({ world }) => {
   const { pickupSqrRadius } = getDataConfig().items;
 
   // Whoever dropped an item can pick it up again once they've left it.
-  for (const id of world.entities.query("pickupDenied", "position")) {
+  for (const id of world.querySimulated("pickupDenied", "position")) {
     const dropper = world.entities.optGet(
       world.entities.get(id, "pickupDenied"),
       "position"

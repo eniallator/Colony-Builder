@@ -26,7 +26,7 @@ import { yieldItems } from "./yield.ts";
  */
 export const processSystem: ServerSystem = ({ world, time }) => {
   const { radius } = getDataConfig().tasks;
-  for (const id of world.entities.query("process", "position")) {
+  for (const id of world.querySimulated("process", "position")) {
     let process = world.entities.get(id, "process");
     if (!isActiveProcess(process) && process.type !== "dismantling") continue;
 
@@ -99,7 +99,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
 export const outputSystem: ServerSystem = ({ world }) => {
   const { drops, processing } = getDataConfig();
 
-  for (const id of world.entities.query("ports", "process", "inventory")) {
+  for (const id of world.querySimulated("ports", "process", "inventory")) {
     const output = portsOfEntity(world, id).find(
       port => port.kind === "output"
     );
@@ -150,7 +150,7 @@ export const outputSystem: ServerSystem = ({ world }) => {
 export const portSystem: ServerSystem = ({ world }) => {
   const { portRuns } = getDataConfig().conveyor;
 
-  for (const id of world.entities.query("process", "inventory")) {
+  for (const id of world.querySimulated("process", "inventory")) {
     const process = world.entities.get(id, "process");
     // Only a recipe takes anything in.
     if (process.type !== "queued" && process.type !== "crafting") continue;

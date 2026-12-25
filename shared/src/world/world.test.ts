@@ -37,6 +37,42 @@ describe("World", () => {
     expect(world.structures).toBeInstanceOf(StructureStore);
   });
 
+  describe("simulating", () => {
+    const { regionSideLength } = defaultDataConfig.world;
+    const away: Pos = [regionSideLength * 10, 0];
+
+    it("takes in everywhere until limited", () => {
+      expect(new World().isSimulated(away)).toBe(true);
+    });
+
+    it("is limited to the squares around the centres", () => {
+      const world = new World();
+
+      world.simulateAround(
+        [
+          [0, 0],
+          [-away[0], 0],
+        ],
+        2
+      );
+
+      expect(world.isSimulated([0, 0])).toBe(true);
+      expect(world.isSimulated([-away[0], 0])).toBe(true);
+      expect(world.isSimulated(away)).toBe(false);
+    });
+
+    it("queries what has no position, or one which is simulated", () => {
+      const world = new World();
+      const near = world.entities.spawn({ position: [1, 1], speed: 1 });
+      world.entities.spawn({ position: away, speed: 1 });
+      const nowhere = world.entities.spawn({ speed: 1 });
+
+      world.simulateAround([[0, 0]], 2);
+
+      expect([...world.querySimulated("speed")]).toEqual([near, nowhere]);
+    });
+  });
+
   describe("entitiesIn", () => {
     it("returns the entities of a region which are still there", () => {
       const world = new World();

@@ -432,6 +432,18 @@ describe("createGame", () => {
       );
     });
 
+    it("simulates only around the players", async () => {
+      const game = await createGame();
+      await join(game);
+      const away = defaultDataConfig.world.regionSideLength * 100;
+
+      game.tick(timeStep(0));
+
+      const { world } = stateOf();
+      expect(world.isSimulated([0, 0])).toBe(true);
+      expect(world.isSimulated([away, 0])).toBe(false);
+    });
+
     it("streams the entities which changed in the tick, once", async () => {
       const game = await createGame();
       const { id } = await join(game);

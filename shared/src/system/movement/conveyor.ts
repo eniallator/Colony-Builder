@@ -103,7 +103,8 @@ export const conveyorMovementSystem: System = ({ world, time }) => {
         y >= corner[1] &&
         y < corner[1] + size[1]
     );
-    if (belt != null) {
+    // What isn't simulated stays where it is, still in the way of what comes.
+    if (belt != null && world.isSimulated([x, y])) {
       const sharing = carriedOn.get(belt) ?? [];
       sharing.push(carried);
       carriedOn.set(belt, sharing);

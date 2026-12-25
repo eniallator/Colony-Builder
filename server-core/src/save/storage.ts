@@ -4,7 +4,7 @@ export type SaveFiles = Map<string, Uint8Array<ArrayBuffer>>;
 export interface SaveStorage {
   // Resolves to `undefined` for a file which has never been written.
   read: (path: string) => Promise<Uint8Array | undefined>;
-  // Writes the files one after another, in the order of the map.
+  // Writes the files, either all at once or one by one in the order of the map.
   write: (files: SaveFiles) => Promise<void>;
 }
 

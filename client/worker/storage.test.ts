@@ -1,73 +1,117 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { opfsStorage } from "./storage.ts";
+import { indexedDbStorage } from "./storage.ts";
 
-// A file system held in memory, with as much of the API as is used.
-const fakeDirectory = () => {
-  const files = new Map<string, Uint8Array<ArrayBuffer>>();
-  const directories = new Set<string>();
-  const missing = () => new DOMException("No such entry", "NotFoundError");
+// A database held in memory, with as much of the API as is used.
+const fakeIndexedDb = () => {
+  const files = new Map<string, unknown>();
+  const stores: string[] = [];
+  const failing = { open: false, commit: false };
 
-  const directoryAt = (prefix: string): object => ({
-    getDirectoryHandle: (name: string, { create }: { create: boolean }) => {
-      const path = `${prefix}${name}/`;
-      if (create) directories.add(path);
-      return directories.has(path)
-        ? Promise.resolve(directoryAt(path))
-        : Promise.reject(missing());
+  const database = {
+    createObjectStore: (name: string) => {
+      stores.push(name);
     },
-    getFileHandle: (name: string, { create }: { create: boolean }) => {
-      const path = `${prefix}${name}`;
-      if (!create && !files.has(path)) return Promise.reject(missing());
-      return Promise.resolve({
-        getFile: () => Promise.resolve(new Blob([files.get(path) ?? ""])),
-        createWritable: () =>
-          Promise.resolve({
-            write: (bytes: Uint8Array<ArrayBuffer>) => {
-              files.set(path, bytes);
-              return Promise.resolve();
-            },
-            close: () => Promise.resolve(),
-          }),
+    transaction: () => {
+      const staged = new Map<string, unknown>();
+      const transaction = Object.assign(new EventTarget(), {
+        error: null,
+        objectStore: () => ({
+          get: (path: string) => ({ result: files.get(path) }),
+          put: (file: unknown, path: string) => staged.set(path, file),
+        }),
       });
+      queueMicrotask(() => {
+        if (!failing.commit) {
+          for (const [path, file] of staged) files.set(path, file);
+        }
+        transaction.dispatchEvent(
+          new Event(failing.commit ? "abort" : "complete")
+        );
+      });
+      return transaction;
     },
+  };
+
+  const open = vi.fn(() => {
+    const request = Object.assign(new EventTarget(), {
+      result: database,
+      error: null,
+    });
+    queueMicrotask(() => {
+      if (failing.open) {
+        request.dispatchEvent(new Event("error"));
+        return;
+      }
+      if (stores.length === 0) {
+        request.dispatchEvent(new Event("upgradeneeded"));
+      }
+      request.dispatchEvent(new Event("success"));
+    });
+    return request;
   });
 
-  return directoryAt("");
+  return { open, files, stores, failing };
 };
 
-const getDirectory = vi.fn();
+let fake = fakeIndexedDb();
 
 beforeEach(() => {
-  getDirectory.mockReset().mockResolvedValue(fakeDirectory());
-  vi.stubGlobal("navigator", { storage: { getDirectory } });
+  fake = fakeIndexedDb();
+  vi.stubGlobal("indexedDB", { open: fake.open });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("opfsStorage", () => {
-  it.each(["a.data", "a/b.data"])(
-    "reads nothing for %s, which was never written",
-    async path => {
-      await expect(opfsStorage().read(path)).resolves.toBeUndefined();
-    }
-  );
-
-  it("reads back what it wrote, in directories of its own", async () => {
-    const storage = opfsStorage();
-
-    await storage.write(new Map([["a/b.data", Uint8Array.of(1, 2)]]));
-
-    const read = await storage.read("a/b.data");
-    expect([...(read ?? [])]).toEqual([1, 2]);
+describe("indexedDbStorage", () => {
+  it("reads nothing for a file which was never written", async () => {
+    await expect(indexedDbStorage().read("a.data")).resolves.toBeUndefined();
   });
 
-  it("fails when the file system does", async () => {
-    const error = new Error("Not allowed");
-    getDirectory.mockRejectedValue(error);
+  it("reads back what was written, even by an earlier storage", async () => {
+    await indexedDbStorage().write(
+      new Map([["a/b.data", Uint8Array.of(1, 2)]])
+    );
 
-    await expect(opfsStorage().read("a.data")).rejects.toBe(error);
+    await expect(indexedDbStorage().read("a/b.data")).resolves.toEqual(
+      Uint8Array.of(1, 2)
+    );
+    expect(fake.stores).toHaveLength(1);
+  });
+
+  it("opens the database once", async () => {
+    const storage = indexedDbStorage();
+
+    await storage.read("a.data");
+    await storage.read("b.data");
+
+    expect(fake.open).toHaveBeenCalledOnce();
+  });
+
+  it("writes nothing of a save which is aborted", async () => {
+    fake.failing.commit = true;
+
+    await expect(
+      indexedDbStorage().write(new Map([["a.data", Uint8Array.of(1)]]))
+    ).rejects.toThrow("aborted");
+    expect(fake.files.size).toBe(0);
+  });
+
+  it("fails when the database cannot be opened", async () => {
+    fake.failing.open = true;
+
+    await expect(indexedDbStorage().read("a.data")).rejects.toThrow(
+      "Could not open"
+    );
+  });
+
+  it("fails on an entry which is not bytes", async () => {
+    fake.files.set("a.data", "text");
+
+    await expect(indexedDbStorage().read("a.data")).rejects.toThrow(
+      "not bytes"
+    );
   });
 });

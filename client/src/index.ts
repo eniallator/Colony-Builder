@@ -108,7 +108,7 @@ export const frame = (
   { canvas, ctx, time, mouse, keyboard }: AppContext
 ): void => {
   const { playerId, world, send } = state;
-  const { unloadedSideLength } = getDataConfig().world;
+  const { simulatedSideLength, unloadedSideLength } = getDataConfig().world;
 
   const playerPos =
     playerId != null ? world.entities.optGet(playerId, "position") : undefined;
@@ -125,6 +125,9 @@ export const frame = (
 
     // Any which have been moved out by the client itself.
     world.unloadEntitiesOutside(regionPos, unloadedSideLength);
+
+    // Only what the server moves is to be predicted.
+    world.simulateAround([playerPos], simulatedSideLength);
   }
 
   const systemCtx: ClientSystemContext = {

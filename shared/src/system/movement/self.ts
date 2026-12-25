@@ -3,8 +3,9 @@ import { vector } from "vectyped/functional";
 
 import type { System } from "../types.ts";
 
-export const selfMovementSystem: System = ({ world: { entities }, time }) => {
-  for (const id of entities.query("destination", "speed", "position")) {
+export const selfMovementSystem: System = ({ world, time }) => {
+  const { entities } = world;
+  for (const id of world.querySimulated("destination", "speed", "position")) {
     const des = entities.get(id, "destination");
     const speed = entities.get(id, "speed");
     const pos = entities.get(id, "position");

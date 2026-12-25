@@ -54,6 +54,7 @@ export const sproutSystem: ServerSystem = ({ world, time }) => {
   const tileAt = (pos: Pos) => world.terrain.optTileAt(pos);
   for (const id of world.terrain.ids) {
     const origin = regionToWorldPos(regionIdToPos(id));
+    if (!world.isSimulated(origin)) continue;
     for (let idx = 0; idx < regionSideLength ** 2; idx++) {
       // Rolled first, so most tiles are never looked at.
       const roll = Math.random();

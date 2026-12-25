@@ -2,10 +2,11 @@ import { cleanTask } from "@colony-builder/shared";
 
 import type { ServerSystem } from "../system/types.ts";
 import { taskRunnerRegistry } from "./runners/index.ts";
+import { isTargetLoaded, noteTarget } from "./targets.ts";
 import type { EntityParams } from "./types.ts";
 
 export const taskSystem: ServerSystem = ({ world, time }) => {
-  for (const id of world.entities.query("taskList", "position")) {
+  for (const id of world.querySimulated("taskList", "position")) {
     // Gone if another entity gathered it earlier in this tick.
     const taskList = world.entities.optGet(id, "taskList");
     if (taskList == null || taskList.mode === "rest") continue;
@@ -18,6 +19,9 @@ export const taskSystem: ServerSystem = ({ world, time }) => {
     const [first] = taskList.tasks;
     if (first == null) continue;
     const [taskId, task] = first;
+    noteTarget(world, task);
+    // It waits, as what isn't loaded can't be told from what has gone.
+    if (!isTargetLoaded(world, task)) continue;
     const result = taskRunnerRegistry[task.type].run({
       entity,
       task,

@@ -1,41 +1,58 @@
 import type { SaveStorage } from "@colony-builder/server-core";
+import { isInstance } from "deep-guards";
+import { raise } from "niall-utils/core";
 
-const fileAt = async (
-  path: string,
-  create: boolean
-): Promise<FileSystemFileHandle> => {
-  let directory = await navigator.storage.getDirectory();
-  for (const part of path.split("/").slice(0, -1)) {
-    directory = await directory.getDirectoryHandle(part, { create });
-  }
-  return directory.getFileHandle(path.slice(path.lastIndexOf("/") + 1), {
-    create,
+const DATABASE = "save";
+const FILES = "files";
+
+const isBytes = isInstance(Uint8Array);
+
+const openDatabase = (): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    const request = indexedDB.open(DATABASE, 1);
+    request.addEventListener("upgradeneeded", () => {
+      request.result.createObjectStore(FILES);
+    });
+    request.addEventListener("success", () => {
+      resolve(request.result);
+    });
+    request.addEventListener("error", () => {
+      reject(new Error("Could not open the save", { cause: request.error }));
+    });
   });
+
+// Resolves once everything asked of the transaction has been done.
+const committed = (transaction: IDBTransaction): Promise<void> =>
+  new Promise((resolve, reject) => {
+    transaction.addEventListener("complete", () => {
+      resolve();
+    });
+    transaction.addEventListener("abort", () => {
+      reject(new Error("The save was aborted", { cause: transaction.error }));
+    });
+  });
+
+// A save kept in the browser's database, as one entry for each file.
+export const indexedDbStorage = (): SaveStorage => {
+  let database: Promise<IDBDatabase> | undefined;
+  const open = () => (database ??= openDatabase());
+
+  return {
+    read: async path => {
+      const transaction = (await open()).transaction(FILES);
+      const request = transaction.objectStore(FILES).get(path);
+      await committed(transaction);
+
+      const file: unknown = request.result;
+      if (file === undefined) return undefined;
+      return isBytes(file) ? file : raise(new Error(`${path} is not bytes`));
+    },
+    // One transaction, so that either every file is written or none are.
+    write: async files => {
+      const transaction = (await open()).transaction(FILES, "readwrite");
+      const store = transaction.objectStore(FILES);
+      for (const [path, bytes] of files) store.put(bytes, path);
+      await committed(transaction);
+    },
+  };
 };
-
-const isMissing = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === "NotFoundError";
-
-// A save kept in the browser's private file system.
-export const opfsStorage = (): SaveStorage => ({
-  read: async path => {
-    let handle: FileSystemFileHandle;
-    try {
-      handle = await fileAt(path, false);
-    } catch (error: unknown) {
-      if (isMissing(error)) return undefined;
-      throw error;
-    }
-    const file = await handle.getFile();
-    return new Uint8Array(await file.arrayBuffer());
-  },
-  write: async files => {
-    for (const [path, bytes] of files) {
-      const handle = await fileAt(path, true);
-      // Nothing replaces the file until the stream is closed.
-      const writable = await handle.createWritable();
-      await writable.write(bytes);
-      await writable.close();
-    }
-  },
-});

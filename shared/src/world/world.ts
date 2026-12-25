@@ -1,4 +1,4 @@
-import { tuple } from "niall-utils/core";
+import { tuple, type ReadonlyNonEmptyArray } from "niall-utils/core";
 import { mapFilter } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
@@ -39,6 +39,9 @@ export class World {
   // The region each entity is filed under in `regionToEntities`.
   private readonly entityToRegion: Map<EntityId, RegionId> = new Map();
 
+  // The regions systems run on: every one, until limited.
+  private simulated: ReadonlySet<RegionId> | undefined;
+
   // `trackChanges`: remember what changed, for `flush*Dirty*`.
   constructor({ trackChanges = true }: { trackChanges?: boolean } = {}) {
     this.entityStore = new EntityStore(this.tileIndex, trackChanges);
@@ -61,6 +64,29 @@ export class World {
 
   get structures() {
     return this.structureStore;
+  }
+
+  // Limits systems to the squares of regions around each of `centres`.
+  simulateAround(centres: Iterable<Pos>, sideLength: number): void {
+    this.simulated = new Set(
+      Array.from(centres, pos =>
+        regionsAround(worldToRegionPos(pos), sideLength)
+      ).flat()
+    );
+  }
+
+  isSimulated(pos: Pos): boolean {
+    return this.simulated?.has(regionPosToId(worldToRegionPos(pos))) ?? true;
+  }
+
+  // As `entities.query`, leaving out whatever is where systems don't run.
+  querySimulated(
+    ...names: ReadonlyNonEmptyArray<ComponentName>
+  ): Iterable<EntityId> {
+    return this.entityStore.query(...names).filter(id => {
+      const position = this.entityStore.optGet(id, "position");
+      return position == null || this.isSimulated(position);
+    });
   }
 
   // Files each of `ids` under the region it is in, or under none once it has

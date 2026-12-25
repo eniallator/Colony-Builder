@@ -104,6 +104,15 @@ describe("sproutSystem", () => {
     expect(tileAt?.(centre)).toEqual(world.terrain.optTileAt(centre));
   });
 
+  it("leaves alone the regions which aren't simulated", () => {
+    const { world, tick } = scene();
+    world.simulateAround([], 1);
+
+    tick();
+
+    expect(lakesideGrowths).not.toHaveBeenCalled();
+  });
+
   it("does nothing between intervals", () => {
     const { tick } = scene();
 

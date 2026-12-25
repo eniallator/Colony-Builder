@@ -14,6 +14,7 @@ import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleTaskAction } from "./actionHandler.ts";
+import { noteTarget } from "./targets.ts";
 import type { TaskRunner } from "./types.ts";
 
 const validate = vi.hoisted(() => vi.fn<TaskRunner["validate"]>());
@@ -25,6 +26,8 @@ vi.mock("./runners/index.ts", () => ({
     gather: { validate },
   },
 }));
+
+vi.mock("./targets.ts", () => ({ noteTarget: vi.fn() }));
 
 const drop = (x: number): Task => ({
   type: "dropInventory",
@@ -41,6 +44,17 @@ const impossible: Task = { type: "dropInventory", target: [99, 99] };
 
 beforeEach(() => {
   validate.mockReset().mockImplementation(({ task }) => task !== impossible);
+  vi.mocked(noteTarget).mockReset();
+});
+
+describe("adding tasks", () => {
+  it("notes the target of each task which is accepted", () => {
+    const { world, robot, add } = setup();
+
+    add(robot, drop(1), impossible);
+
+    expect(noteTarget).toHaveBeenCalledExactlyOnceWith(world, drop(1));
+  });
 });
 
 // A player and a robot, with a way for the player to act on task lists.

@@ -538,6 +538,20 @@ describe("frame", () => {
     expect(systemCtx.time).toBe(ctx.time);
   });
 
+  it("has the systems run only around the player", () => {
+    const state = createState();
+
+    frame(state);
+
+    expect(state.world.isSimulated([0, 0])).toBe(true);
+    expect(
+      state.world.isSimulated([
+        defaultDataConfig.world.regionSideLength * 100,
+        0,
+      ])
+    ).toBe(false);
+  });
+
   it("shares one context between all systems", () => {
     frame(createState());
 

@@ -34,6 +34,7 @@ export const defaultDataConfig: DataConfig = {
     subTileSideLength: 16,
     loadedSideLength: 16,
     unloadedSideLength: 20,
+    simulatedSideLength: 12,
   },
   camera: { initialZoom: 6, minZoom: 2, maxZoom: 6 },
   player: { speed: 7 },

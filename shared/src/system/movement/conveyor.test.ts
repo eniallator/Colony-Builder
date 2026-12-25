@@ -114,6 +114,17 @@ describe("conveyorMovementSystem", () => {
     ]);
   });
 
+  it("leaves where it is what isn't simulated", () => {
+    const world = new World();
+    addBelt(world, [1.5, 1.5], "right");
+    const id = spawnConveyable(world, [1.5, 1.5]);
+    world.simulateAround([], 1);
+
+    conveyorMovementSystem({ world, time: timeStep(0.5) });
+
+    expect(world.entities.get(id, "position")).toEqual([1.5, 1.5]);
+  });
+
   it("carries an entity from one belt segment into the next region's", () => {
     const world = new World();
     addBelt(
