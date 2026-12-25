@@ -95,7 +95,11 @@ export const createGame = async (
       };
 
       const join = async (joiner: PlayerId): Promise<void> => {
-        if (identity != null || connected.has(joiner)) return;
+        if (identity != null) return;
+        if (connected.has(joiner)) {
+          send({ type: "error", error: { type: "alreadyConnected" } });
+          return;
+        }
         identity = joiner;
         connected.add(joiner);
 

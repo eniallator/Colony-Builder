@@ -2,6 +2,7 @@ import { setDataConfig, type ServerMessage } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";
+import { showError } from "../ui/index.ts";
 
 export const messageHandler = (state: State, message: ServerMessage): void => {
   switch (message.type) {
@@ -23,6 +24,10 @@ export const messageHandler = (state: State, message: ServerMessage): void => {
       }
       break;
     }
+
+    case "error":
+      showError(message.error.type);
+      break;
 
     default:
       return checkExhausted(message);

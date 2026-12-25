@@ -68,5 +68,21 @@ export const encRegionsMessage = encObjectOf({
 });
 export type RegionsMessage = EncodableType<typeof encRegionsMessage>;
 
-export const encServerMessage = encUnionOf(encInitMessage, encRegionsMessage);
+// Why the server cannot let a client play.
+export const encServerError = encUnionOf(
+  encObjectOf({ type: encExact("alreadyConnected") })
+);
+export type ServerError = EncodableType<typeof encServerError>;
+
+export const encErrorMessage = encObjectOf({
+  type: encExact("error"),
+  error: encServerError,
+});
+export type ErrorMessage = EncodableType<typeof encErrorMessage>;
+
+export const encServerMessage = encUnionOf(
+  encInitMessage,
+  encRegionsMessage,
+  encErrorMessage
+);
 export type ServerMessage = EncodableType<typeof encServerMessage>;

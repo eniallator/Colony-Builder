@@ -23,7 +23,7 @@ import {
   createStateful,
   setupDialog,
   setupTooltip,
-  showScreen,
+  showError,
   type AppContext,
   type Dialog,
 } from "./ui/index.ts";
@@ -62,7 +62,7 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
     if (message != null) messageHandler(state, message);
   });
   transport.onStatusChange(status => {
-    if (status === "closed") showScreen("disconnected");
+    if (status === "closed") showError("disconnected");
     if (status === "open") {
       const stored = localStorage.getItem(PLAYER_ID_KEY);
       const playerId = encPlayerId.guard(stored)

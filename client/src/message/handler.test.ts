@@ -18,8 +18,14 @@ import { INITIAL_POINTER_DETAILS } from "../input/clickable.ts";
 import type { Picking } from "../input/picking.ts";
 import type { State } from "../state.ts";
 import type { Dialog } from "../ui/dialog/dialog.ts";
+import { showError } from "../ui/index.ts";
 import { createStateful } from "../ui/types.ts";
 import { messageHandler } from "./handler.ts";
+
+vi.mock(import("../ui/index.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  showError: vi.fn(),
+}));
 
 const createState = (): State => ({
   camera: { center: [0, 0], zoom: 0 },
@@ -193,6 +199,15 @@ describe("messageHandler", () => {
     });
 
     expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("shows the error an error message carries", () => {
+    messageHandler(createState(), {
+      type: "error",
+      error: { type: "alreadyConnected" },
+    });
+
+    expect(showError).toHaveBeenCalledExactlyOnceWith("alreadyConnected");
   });
 
   const messages: ServerMessage[] = [

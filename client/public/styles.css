@@ -18,7 +18,7 @@ main > section {
 }
 
 main[data-screen="loading"] > section[data-screen="loading"],
-main[data-screen="disconnected"] > section[data-screen="disconnected"] {
+main[data-screen="error"] > section[data-screen="error"] {
   display: grid;
   place-items: center;
   background: var(--fog-tile) 0 0 / calc(var(--art-px) * 16);

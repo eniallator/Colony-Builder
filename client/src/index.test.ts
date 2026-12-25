@@ -184,7 +184,11 @@ describe("init", () => {
     const screen = () => document.querySelector("main")?.dataset["screen"];
     const withMain = () => {
       const ctx = createAppContext();
-      document.body.append(toElement('<main data-screen="game"></main>'));
+      document.body.append(
+        toElement(
+          '<main data-screen="game"><section data-screen="error"><output></output></section></main>'
+        )
+      );
       return ctx;
     };
 
@@ -194,12 +198,12 @@ describe("init", () => {
       expect(screen()).toBe("game");
     });
 
-    it("shows the disconnected screen once the connection is lost", () => {
+    it("shows the error screen once the connection is lost", () => {
       init(withMain());
 
       lastSocket().dispatchEvent(new Event("close"));
 
-      expect(screen()).toBe("disconnected");
+      expect(screen()).toBe("error");
     });
   });
 

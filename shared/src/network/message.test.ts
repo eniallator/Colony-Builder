@@ -196,8 +196,19 @@ describe("encServerMessage", () => {
     ).toEqual(terrainMessage);
   });
 
+  const errorMessage: ServerMessage = {
+    type: "error",
+    error: { type: "alreadyConnected" },
+  };
+
+  it("round-trips an error message", () => {
+    expect(
+      encServerMessage.decode(encServerMessage.encode(errorMessage))
+    ).toEqual(errorMessage);
+  });
+
   it("distinguishes message kinds by their tag", () => {
-    const tags = [init, terrainMessage].map(
+    const tags = [init, terrainMessage, errorMessage].map(
       message => encServerMessage.encode(message)[0]
     );
 

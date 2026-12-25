@@ -271,9 +271,34 @@ describe("createGame", () => {
       const session = game.connect(send);
 
       session.receive(messageOf({ type: "join", playerId }));
-      await join(game);
 
-      expect(received).toHaveLength(0);
+      expect(received).toEqual([
+        { type: "error", error: { type: "alreadyConnected" } },
+      ]);
+    });
+
+    it("ignores a connection which has already joined", async () => {
+      const game = await createGame();
+      const { received, session } = await join(game);
+
+      session.receive(messageOf({ type: "join", playerId: newPlayerId() }));
+
+      expect(received).toHaveLength(1);
+      expect(store.load).toHaveBeenCalledOnce();
+    });
+
+    it("keeps refusing a second connection after a refused one leaves", async () => {
+      const game = await createGame();
+      const playerId = newPlayerId();
+      await join(game, playerId);
+      const refused = game.connect(connection().send);
+      refused.receive(messageOf({ type: "join", playerId }));
+      refused.disconnect();
+      const { received, send } = connection();
+
+      game.connect(send).receive(messageOf({ type: "join", playerId }));
+
+      expect(received).toMatchObject([{ type: "error" }]);
     });
 
     it("lets a player who left come back as the same entity", async () => {
