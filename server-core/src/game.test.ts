@@ -1,8 +1,8 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   encClientMessage,
   encServerMessage,
-  getDataConfig,
+  getWorldConfig,
   regionPosToId,
   tiles,
   tileToId,
@@ -11,10 +11,10 @@ import {
   uuidV7,
   worldPosToRegionIds,
   type ClientMessage,
-  type DataConfig,
   type PlayerId,
   type RegionId,
   type ServerMessage,
+  type WorldConfig,
 } from "@colony-builder/shared";
 import { flatGenerator, timeStep } from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
@@ -121,19 +121,19 @@ const stateOf = (): State =>
   vi.mocked(streamToPlayers).mock.lastCall?.[0] ??
   raise(new Error("Nothing was streamed"));
 
-const configWith = (overrides: Partial<DataConfig>): DataConfig => ({
-  ...defaultDataConfig,
+const configWith = (overrides: Partial<WorldConfig>): WorldConfig => ({
+  ...defaultWorldConfig,
   ...overrides,
 });
 
 describe("createGame", () => {
   describe("the save", () => {
     it("is opened from the storage it is given", async () => {
-      await createGame(storage, defaultDataConfig);
+      await createGame(storage, defaultWorldConfig);
 
       expect(openSave).toHaveBeenCalledExactlyOnceWith(
         storage,
-        defaultDataConfig
+        defaultWorldConfig
       );
       expect(memoryStorage).not.toHaveBeenCalled();
     });
@@ -143,7 +143,7 @@ describe("createGame", () => {
 
       expect(openSave).toHaveBeenCalledExactlyOnceWith(
         storage,
-        defaultDataConfig
+        defaultWorldConfig
       );
     });
 
@@ -156,14 +156,14 @@ describe("createGame", () => {
 
       const { received } = await join(await createGame());
 
-      expect(getDataConfig()).toBe(saved);
+      expect(getWorldConfig()).toBe(saved);
       expect(received[0]).toMatchObject({ type: "init", config: saved });
     });
   });
 
   describe("the world", () => {
     it("is made by a world generator seeded from the config", async () => {
-      const generation = { ...defaultDataConfig.generation, seed: "a seed" };
+      const generation = { ...defaultWorldConfig.generation, seed: "a seed" };
 
       await createGame(storage, configWith({ generation }));
 
@@ -205,7 +205,7 @@ describe("createGame", () => {
       expect(received[0]).toMatchObject({
         type: "init",
         time: { now: 7 },
-        config: defaultDataConfig,
+        config: defaultWorldConfig,
       });
     });
 
@@ -460,7 +460,7 @@ describe("createGame", () => {
     it("simulates only around the players", async () => {
       const game = await createGame();
       await join(game);
-      const away = defaultDataConfig.world.regionSideLength * 100;
+      const away = defaultWorldConfig.world.regionSideLength * 100;
 
       game.tick(timeStep(0));
 

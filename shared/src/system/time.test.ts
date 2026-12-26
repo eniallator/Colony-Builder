@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { advanceTime, encTime, type Time } from "./time.ts";
 
 const time: Time = {
@@ -32,7 +32,7 @@ describe("encTime", () => {
 });
 
 describe("advanceTime", () => {
-  const { maxDelta } = defaultDataConfig.time;
+  const { maxDelta } = defaultWorldConfig.time;
   const startedAt = (now: number): Time => ({
     start: now,
     lastFrame: now,

@@ -1,7 +1,7 @@
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { unsafeBounds } from "../geometry/bounds/index.ts";
 import { FACINGS, facingToVec } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
@@ -188,13 +188,13 @@ describe("portsAt", () => {
       type: "conveyor",
       data: {
         facing: "right",
-        length: defaultDataConfig.world.subTileSideLength,
+        length: defaultWorldConfig.world.subTileSideLength,
       },
     });
     world.entities.spawn({
       type: "item",
       position: beside,
-      bounds: defaultDataConfig.entities.bounds.item,
+      bounds: defaultWorldConfig.entities.bounds.item,
     });
     world.indexEntities();
 

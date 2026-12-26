@@ -2,7 +2,7 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { createItem } from "../world/entity/create/item.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
@@ -249,7 +249,7 @@ describe("dropItem", () => {
 
   it("puts the item scattered from the position, denying whoever dropped it", () => {
     const random = 0.75;
-    const { dropJitterRadius } = defaultDataConfig.items;
+    const { dropJitterRadius } = defaultWorldConfig.items;
     vi.spyOn(Math, "random").mockReturnValue(random);
     const world = new World();
     const position: Pos = [3, 4];

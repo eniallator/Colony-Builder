@@ -1,6 +1,6 @@
 import {
   buildingTypes,
-  getDataConfig,
+  getWorldConfig,
   termsOf,
   type EntityId,
   type Inventory,
@@ -10,6 +10,7 @@ import { tuple } from "niall-utils/core";
 import { mapFilter } from "niall-utils/functional";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
+import { getClientConfig } from "../../../config/index.ts";
 import type { State } from "../../../state.ts";
 import { amountOf, paintItemIcon } from "../../widgets/item.ts";
 import { reconcileRows } from "../../widgets/rows.ts";
@@ -30,7 +31,7 @@ const heldBy = (world: World, playerId: EntityId | undefined) =>
  * its site is given to raise it.
  */
 const buildableWith = (held: Inventory["items"]) => {
-  const { placing } = getDataConfig();
+  const { placing } = getWorldConfig();
   return (held[placing.tool]?.count ?? 0) >= 1
     ? mapFilter(buildingTypes, type => {
         const terms = termsOf({ domain: "entity", type });
@@ -54,7 +55,8 @@ const renderBuildings = (
   const { tab, list } = getBuildElements();
   const held = heldBy(world, playerId);
   const buildings = buildableWith(held);
-  const { placing, localisation } = getDataConfig();
+  const { placing } = getWorldConfig();
+  const { localisation } = getClientConfig();
   // The tab is prefixed by the tool which builds.
   if (buildings.length > 0) paintItemIcon(tab, placing.tool);
 

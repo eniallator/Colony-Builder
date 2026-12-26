@@ -11,7 +11,7 @@ import { structureSprites } from "../../client/src/render/sprites/structure-spri
 import {
   allEntityTypes,
   buildingTiers,
-  defaultDataConfig,
+  defaultWorldConfig,
   itemTypes,
   tiles,
 } from "../../shared/src/index.ts";
@@ -23,7 +23,7 @@ export interface Requirement {
   sprite: string;
 }
 
-const { construction } = defaultDataConfig.processing;
+const { construction } = defaultWorldConfig.processing;
 
 // The sprite names the game needs.
 const REQUIRED_SPRITES: Requirement[] = [

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "./defaults.ts";
+import { defaultClientConfig } from "./defaults.ts";
 
-describe("defaultDataConfig localisation", () => {
-  it.each(Object.entries(defaultDataConfig.localisation))(
+describe("defaultClientConfig localisation", () => {
+  it.each(Object.entries(defaultClientConfig.localisation))(
     "gives each of the %s a name",
     (_kind, names) => {
       for (const name of Object.values(names)) expect(name).not.toBe("");
@@ -11,7 +11,7 @@ describe("defaultDataConfig localisation", () => {
   );
 
   it("gives each item a different name", () => {
-    const names = Object.values(defaultDataConfig.localisation.items);
+    const names = Object.values(defaultClientConfig.localisation.items);
 
     expect(new Set(names).size).toBe(names.length);
   });

@@ -2,7 +2,7 @@ import {
   conduitHead,
   conduitLengthToTiles,
   conduitSpan,
-  getDataConfig,
+  getWorldConfig,
   posToCornerPos,
   type ConduitData,
   type ConduitType,
@@ -210,7 +210,7 @@ export const paintConduit = (
   pxPerTile: number
 ) => {
   const { ctx, atlas, textured, now } = painter;
-  const { speed } = getDataConfig().conveyor;
+  const { speed } = getWorldConfig().conveyor;
   const anchor = conduitHead(worldPos, data);
   const tiles = conduitLengthToTiles(data.length);
   const screenOf = (world: Pos) =>

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  defaultDataConfig,
-  setDataConfig,
-  type DataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
+  type WorldConfig,
 } from "../../config/index.ts";
 import {
   encSubTileId,
@@ -15,17 +15,17 @@ import {
 } from "./sub-tile.ts";
 
 // The default config, with `world` changed.
-const withWorld = (world: Partial<DataConfig["world"]>): DataConfig => ({
-  ...defaultDataConfig,
-  world: { ...defaultDataConfig.world, ...world },
+const withWorld = (world: Partial<WorldConfig["world"]>): WorldConfig => ({
+  ...defaultWorldConfig,
+  world: { ...defaultWorldConfig.world, ...world },
 });
 
 afterEach(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 describe("subTilePosToId / subTileIdToPos", () => {
-  const { regionSideLength, subTileSideLength } = defaultDataConfig.world;
+  const { regionSideLength, subTileSideLength } = defaultWorldConfig.world;
   const extent = regionSideLength * subTileSideLength;
 
   it("counts the steps of a region row by row", () => {
@@ -46,7 +46,7 @@ describe("subTilePosToId / subTileIdToPos", () => {
   });
 
   it("takes its row length from the region's side and the steps in a tile", () => {
-    setDataConfig(withWorld({ regionSideLength: 3, subTileSideLength: 5 }));
+    setWorldConfig(withWorld({ regionSideLength: 3, subTileSideLength: 5 }));
 
     expect(subTilePosToId(unsafeSubTilePos([1, 2]))).toBe(2 * 15 + 1);
     expect(subTileIdToPos(subTilePosToId(unsafeSubTilePos([14, 13])))).toEqual([
@@ -56,7 +56,7 @@ describe("subTilePosToId / subTileIdToPos", () => {
 });
 
 describe("relativePosToSubTilePos / subTilePosToRelativePos", () => {
-  const { subTileSideLength } = defaultDataConfig.world;
+  const { subTileSideLength } = defaultWorldConfig.world;
 
   it("measures a position in a region in steps of a tile", () => {
     expect(relativePosToSubTilePos([0, 0])).toEqual([0, 0]);
@@ -73,7 +73,7 @@ describe("relativePosToSubTilePos / subTilePosToRelativePos", () => {
   });
 
   it("takes its steps from the sub-tile side length, not the region's", () => {
-    setDataConfig(withWorld({ regionSideLength: 3, subTileSideLength: 4 }));
+    setWorldConfig(withWorld({ regionSideLength: 3, subTileSideLength: 4 }));
 
     expect(relativePosToSubTilePos([1.5, 2])).toEqual([6, 8]);
     expect(subTilePosToRelativePos(unsafeSubTilePos([6, 8]))).toEqual([1.5, 2]);
@@ -87,7 +87,7 @@ describe("relativePosToSubTilePos / subTilePosToRelativePos", () => {
 });
 
 describe("encSubTileId", () => {
-  const { regionSideLength, subTileSideLength } = defaultDataConfig.world;
+  const { regionSideLength, subTileSideLength } = defaultWorldConfig.world;
   const maxId = (regionSideLength * subTileSideLength) ** 2 - 1;
 
   it("accepts whole numbers up to the last step of a region", () => {
@@ -103,19 +103,19 @@ describe("encSubTileId", () => {
   });
 
   it("is as wide as the last step of a region needs", () => {
-    setDataConfig(withWorld({ regionSideLength: 2, subTileSideLength: 2 }));
+    setWorldConfig(withWorld({ regionSideLength: 2, subTileSideLength: 2 }));
     expect(
       encSubTileId.encode(subTilePosToId(unsafeSubTilePos([3, 3])))
     ).toHaveLength(1);
 
-    setDataConfig(withWorld({ regionSideLength: 20, subTileSideLength: 20 }));
+    setWorldConfig(withWorld({ regionSideLength: 20, subTileSideLength: 20 }));
     expect(
       encSubTileId.encode(subTilePosToId(unsafeSubTilePos([399, 399])))
     ).toHaveLength(4);
   });
 
   it("fails when a region has more steps than four bytes count", () => {
-    setDataConfig(
+    setWorldConfig(
       withWorld({ regionSideLength: 2 ** 16 + 1, subTileSideLength: 1 })
     );
 

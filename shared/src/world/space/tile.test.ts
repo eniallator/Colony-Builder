@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
+import { defaultWorldConfig } from "../../config/index.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { tileKeyToPos, tilePosToKey, unsafeTilePos } from "./tile.ts";
 
 describe("tilePosToKey / tileKeyToPos", () => {
   // The first and last tile of the furthest regions each way.
-  const side = defaultDataConfig.world.regionSideLength;
+  const side = defaultWorldConfig.world.regionSideLength;
   const min = -(2 ** 31) * side;
   const max = 2 ** 31 * side - 1;
 

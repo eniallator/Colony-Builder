@@ -2,16 +2,22 @@ import {
   encClientMessage,
   encPlayerId,
   encServerMessage,
-  getDataConfig,
-  hasDataConfig,
+  getWorldConfig,
   uuidV7,
   World,
   worldToRegionPos,
   type PlayerId,
 } from "@colony-builder/shared";
+import { attempt } from "niall-utils/core";
 import { clamp } from "niall-utils/math";
 import { addListener } from "niall-utils/ui";
 
+import {
+  defaultClientConfig,
+  encClientConfig,
+  getClientConfig,
+  setClientConfig,
+} from "./config/index.ts";
 import { INITIAL_POINTER_DETAILS, type Picking } from "./input/index.ts";
 import { messageHandler } from "./message/handler.ts";
 import { fromCanvasCoords } from "./render/camera.ts";
@@ -32,6 +38,9 @@ import { setupUiScale } from "./ui/ui-textures.ts";
 // Where the browser keeps who its player is.
 const PLAYER_ID_KEY = "player-id";
 
+// Where the browser keeps its player's config.
+const CLIENT_CONFIG_KEY = "client-config";
+
 const ZOOM_STEPS: Partial<Record<string, number>> = {
   Equal: 1,
   NumpadAdd: 1,
@@ -41,13 +50,21 @@ const ZOOM_STEPS: Partial<Record<string, number>> = {
 
 // Sets up the game and the page around it, and gives the state it starts with.
 export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
+  const storedConfig = localStorage.getItem(CLIENT_CONFIG_KEY);
+  const savedConfig =
+    storedConfig != null
+      ? attempt(() => JSON.parse(storedConfig) as unknown)
+      : null;
+  setClientConfig(
+    encClientConfig.guard(savedConfig) ? savedConfig : defaultClientConfig
+  );
+
   const transport = new URLSearchParams(location.search).has("singleplayer")
     ? connectLocal()
     : connectWebSocket();
 
   const state: State = {
-    // Zoomed to the config's initial zoom once the server has sent it.
-    camera: { center: [0, 0], zoom: 0 },
+    camera: { center: [0, 0], zoom: getClientConfig().camera.initialZoom },
     world: new World({ trackChanges: false }),
     dialog: createStateful<Dialog | null>(null),
     picking: createStateful<Picking | null>(null),
@@ -92,9 +109,7 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   });
 
   keyboard.setOnDown(({ code }) => {
-    if (!hasDataConfig()) return;
-
-    const { minZoom, maxZoom } = getDataConfig().camera;
+    const { minZoom, maxZoom } = getClientConfig().camera;
     const step = ZOOM_STEPS[code] ?? 0;
     state.camera.zoom = clamp(state.camera.zoom + step, minZoom, maxZoom);
   });
@@ -108,7 +123,7 @@ export const frame = (
   { canvas, ctx, time, mouse, keyboard }: AppContext
 ): void => {
   const { playerId, world, send } = state;
-  const { simulatedSideLength, unloadedSideLength } = getDataConfig().world;
+  const { simulatedSideLength, unloadedSideLength } = getWorldConfig().world;
 
   const playerPos =
     playerId != null ? world.entities.optGet(playerId, "position") : undefined;

@@ -1,8 +1,8 @@
 import {
   buildingTypes,
   canWork,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   holdsMaterials,
   IDLE_PROCESS,
   isWorkable,
@@ -202,7 +202,7 @@ describe("workProcessRunner.run", () => {
 
     it("walks to the processor first, adding nothing yet", () => {
       const { world, worker, run } = scene(active, {
-        from: vector.add(spot, [getDataConfig().tasks.radius + 1, 0]),
+        from: vector.add(spot, [getWorldConfig().tasks.radius + 1, 0]),
       });
 
       const result = run();
@@ -255,7 +255,7 @@ describe("workProcessRunner.run", () => {
 
     it("leaves a site no room for more materials", () => {
       const built =
-        typedKeys(getDataConfig().processing.construction).find(
+        typedKeys(getWorldConfig().processing.construction).find(
           (type): type is Exclude<EntityType, "site"> => type !== "site"
         ) ?? raise(new Error("Nothing can be built"));
       const { world, processor, run } = stocked({
@@ -387,7 +387,7 @@ describe("workProcessRunner.run", () => {
 
     it("waits to be there before taking it apart", () => {
       const { run } = scene(finished, {
-        from: vector.add(spot, [getDataConfig().tasks.radius + 1, 0]),
+        from: vector.add(spot, [getWorldConfig().tasks.radius + 1, 0]),
       });
 
       expect(run()).toEqual({ done: false });
@@ -458,7 +458,7 @@ describe("workProcessRunner.run", () => {
 
     it("leaves the process as it is while the worker is on its way", () => {
       const { world, worker, task, run } = acting(
-        vector.add(spot, [getDataConfig().tasks.radius + 1, 0])
+        vector.add(spot, [getWorldConfig().tasks.radius + 1, 0])
       );
 
       const result = run(task);

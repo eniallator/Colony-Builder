@@ -1,11 +1,11 @@
 import {
   allEntityTypes,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   IDLE_PROCESS,
   isDismantlable,
   plantTypes,
-  setDataConfig,
+  setWorldConfig,
   unsafeEntityId,
   World,
   type ActiveProcess,
@@ -30,7 +30,7 @@ vi.mock(import("@colony-builder/shared"), async importOriginal => ({
 }));
 vi.mock("./yield.ts", () => ({ yieldItems: vi.fn() }));
 
-const { processing } = getDataConfig();
+const { processing } = getWorldConfig();
 const position: Pos = [5, 5];
 
 // A type which processes, and a recipe it makes besides another.
@@ -124,8 +124,8 @@ describe("handleProcessAction", () => {
     });
 
     it("refuses a plant with nothing to harvest", () => {
-      const config = getDataConfig();
-      setDataConfig({
+      const config = getWorldConfig();
+      setWorldConfig({
         ...config,
         drops: { ...config.drops, structures: {} },
       });
@@ -135,7 +135,7 @@ describe("handleProcessAction", () => {
       sow(world, id);
 
       expect(processOf(world, id)).toBe(IDLE_PROCESS);
-      setDataConfig(config);
+      setWorldConfig(config);
     });
   });
 

@@ -1,4 +1,3 @@
-import { getDataConfig } from "@colony-builder/shared";
 import {
   isArrayOf,
   isInteger,
@@ -14,6 +13,8 @@ import {
 import { attemptAsync, raise, tuple } from "niall-utils/core";
 import { typedToEntries } from "niall-utils/data";
 import { vector } from "vectyped/functional";
+
+import { getClientConfig } from "../config/index.ts";
 
 const SPRITE_MODES = tuple("variants", "frames");
 const isSpriteMode = isOneOf(...SPRITE_MODES);
@@ -72,7 +73,7 @@ const fetchOk = async (url: string): Promise<Response> => {
 };
 
 export const loadAtlas = async (): Promise<Atlas> => {
-  const { baseUrl } = getDataConfig().textures;
+  const { baseUrl } = getClientConfig().textures;
   const jsonUrl = `${baseUrl}atlas.json`;
   const [json, sheet] = await Promise.all([
     fetchOk(jsonUrl).then((response): Promise<unknown> => response.json()),

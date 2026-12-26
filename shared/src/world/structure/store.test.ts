@@ -2,7 +2,7 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
+import { defaultWorldConfig } from "../../config/index.ts";
 import { unsafeBounds } from "../../geometry/bounds/index.ts";
 import { FACINGS, facingToVec } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
@@ -27,7 +27,7 @@ const [facing] = FACINGS;
 const [conduit] = conduitTypes;
 const belt = (tiles: number): StructureData => ({
   type: conduit,
-  data: { facing, length: tiles * defaultDataConfig.world.regionSideLength },
+  data: { facing, length: tiles * defaultWorldConfig.world.regionSideLength },
 });
 
 const origin = regionPosToId(unsafeRegionPos([0, 0]));
@@ -125,7 +125,7 @@ describe("StructureStore", () => {
     it("finds the region containing a negative position", () => {
       const store = new StructureStore(new TileIndex());
       store.addStructureAt(
-        [-0.5, -defaultDataConfig.world.regionSideLength - 0.5],
+        [-0.5, -defaultWorldConfig.world.regionSideLength - 0.5],
         structure
       );
 
@@ -138,14 +138,14 @@ describe("StructureStore", () => {
   describe("optGetStructure", () => {
     it("returns the structure with its world position", () => {
       const store = new StructureStore(new TileIndex());
-      const pos: Pos = [defaultDataConfig.world.regionSideLength + 2.5, 4];
+      const pos: Pos = [defaultWorldConfig.world.regionSideLength + 2.5, 4];
       store.addStructureAt(pos, structure);
 
       const [region, sub] = worldPosToRegionIds(pos);
       expect(store.optGetStructure(region, sub)).toEqual({
         ...structure,
         worldPos: pos,
-        bounds: defaultDataConfig.structures.bounds.tree,
+        bounds: defaultWorldConfig.structures.bounds.tree,
       });
     });
 
@@ -164,14 +164,14 @@ describe("StructureStore", () => {
 
   describe("structuresAround", () => {
     const near: Pos = [
-      defaultDataConfig.world.regionSideLength / 4,
-      defaultDataConfig.world.regionSideLength / 4,
+      defaultWorldConfig.world.regionSideLength / 4,
+      defaultWorldConfig.world.regionSideLength / 4,
     ];
     const behind: Pos = [
-      -defaultDataConfig.world.regionSideLength / 4,
-      -defaultDataConfig.world.regionSideLength / 4,
+      -defaultWorldConfig.world.regionSideLength / 4,
+      -defaultWorldConfig.world.regionSideLength / 4,
     ];
-    const far: Pos = [3 * defaultDataConfig.world.regionSideLength + 1, 0];
+    const far: Pos = [3 * defaultWorldConfig.world.regionSideLength + 1, 0];
 
     const store = new StructureStore(new TileIndex());
     store.addStructureAt(near, structure);
@@ -182,7 +182,7 @@ describe("StructureStore", () => {
       // Two regions across, so regions -1 and 0 in each direction.
       const found = store.structuresAround(
         [0, 0],
-        2 * defaultDataConfig.world.regionSideLength
+        2 * defaultWorldConfig.world.regionSideLength
       );
 
       const [nearRegion, nearSub] = worldPosToRegionIds(near);
@@ -191,7 +191,7 @@ describe("StructureStore", () => {
       expect(found).toContainEqual({
         ...structure,
         worldPos: near,
-        bounds: defaultDataConfig.structures.bounds.tree,
+        bounds: defaultWorldConfig.structures.bounds.tree,
         domain: "structure",
         regionId: nearRegion,
         subTileId: nearSub,
@@ -199,7 +199,7 @@ describe("StructureStore", () => {
       expect(found).toContainEqual({
         ...otherStructure,
         worldPos: behind,
-        bounds: defaultDataConfig.structures.bounds.cactus,
+        bounds: defaultWorldConfig.structures.bounds.cactus,
         domain: "structure",
         regionId: behindRegion,
         subTileId: behindSub,
@@ -209,7 +209,7 @@ describe("StructureStore", () => {
     it("leaves out structures in regions that are too far", () => {
       const found = store.structuresAround(
         [0, 0],
-        2 * defaultDataConfig.world.regionSideLength
+        2 * defaultWorldConfig.world.regionSideLength
       );
 
       expect(found.map(({ worldPos }) => worldPos)).not.toContainEqual(far);
@@ -226,7 +226,7 @@ describe("StructureStore", () => {
           pipe(
             offset,
             vector.add(0.5),
-            vector.multiply(defaultDataConfig.world.regionSideLength)
+            vector.multiply(defaultWorldConfig.world.regionSideLength)
           ),
           structure
         );
@@ -235,10 +235,10 @@ describe("StructureStore", () => {
       expect(
         centred.structuresAround(
           [
-            defaultDataConfig.world.regionSideLength / 2,
-            defaultDataConfig.world.regionSideLength / 2,
+            defaultWorldConfig.world.regionSideLength / 2,
+            defaultWorldConfig.world.regionSideLength / 2,
           ],
-          (2 * reach + 1) * defaultDataConfig.world.regionSideLength
+          (2 * reach + 1) * defaultWorldConfig.world.regionSideLength
         )
       ).toHaveLength(offsets.length);
     });
@@ -247,7 +247,7 @@ describe("StructureStore", () => {
       expect(
         store.structuresAround(
           [0, 0],
-          defaultDataConfig.world.regionSideLength + 1
+          defaultWorldConfig.world.regionSideLength + 1
         )
       ).toHaveLength(2);
     });
@@ -255,8 +255,8 @@ describe("StructureStore", () => {
     it("is empty when no region around has structures", () => {
       expect(
         store.structuresAround(
-          [100 * defaultDataConfig.world.regionSideLength, 0],
-          2 * defaultDataConfig.world.regionSideLength
+          [100 * defaultWorldConfig.world.regionSideLength, 0],
+          2 * defaultWorldConfig.world.regionSideLength
         )
       ).toEqual([]);
     });
@@ -302,7 +302,7 @@ describe("StructureStore", () => {
     });
 
     it("finds a belt that reaches into a neighbouring region", () => {
-      const start = defaultDataConfig.world.regionSideLength - 2;
+      const start = defaultWorldConfig.world.regionSideLength - 2;
 
       expect(
         storeWithBelt(start).structureAt(from(start, length - 0.5))
@@ -310,7 +310,7 @@ describe("StructureStore", () => {
     });
 
     it("keeps the ends of a belt whose centre falls between two steps", () => {
-      const step = 1 / defaultDataConfig.world.subTileSideLength;
+      const step = 1 / defaultWorldConfig.world.subTileSideLength;
       const data = { facing, length: 3 };
       const middle = from(1, 1.5 * step);
       const store = new StructureStore(new TileIndex());
@@ -428,7 +428,7 @@ describe("StructureStore", () => {
 
     it("lists a structure added by world position", () => {
       const store = new StructureStore(new TileIndex());
-      const pos: Pos = [-0.5, 2 * defaultDataConfig.world.regionSideLength];
+      const pos: Pos = [-0.5, 2 * defaultWorldConfig.world.regionSideLength];
       store.addStructureAt(pos, structure);
 
       const [region, subTile] = worldPosToRegionIds(pos);
@@ -519,7 +519,7 @@ describe("StructureStore", () => {
       store.optGet(origin);
       store.get(origin);
       store.optGetStructure(origin, sub);
-      store.structuresAround([0, 0], defaultDataConfig.world.regionSideLength);
+      store.structuresAround([0, 0], defaultWorldConfig.world.regionSideLength);
       store.structureAt([1.5, 1.5]);
       store.ids.toArray();
 

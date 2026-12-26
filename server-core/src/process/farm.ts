@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   idxToPos,
   isClearAt,
   TILE_BOUNDS,
@@ -18,7 +18,7 @@ import { rollDrop } from "../task/helpers.ts";
 
 // The middle of each tile of the field round `farm`.
 const plotsOf = (world: World, farm: EntityId): Pos[] => {
-  const { reach } = getDataConfig().farming;
+  const { reach } = getWorldConfig().farming;
   const bounds = world.entities.get(farm, "bounds");
   const corner = vector.sub(
     world.entities.get(farm, "position"),
@@ -44,7 +44,7 @@ export const tendField = (
   plant: PlantType,
   now: number
 ): Item[] => {
-  const { drops, structures } = getDataConfig();
+  const { drops, structures } = getWorldConfig();
   const plots = plotsOf(world, farm);
   const sow = (plot: Pos) => {
     world.structures.addStructureAt(plot, {

@@ -1,7 +1,7 @@
 import { raise, type Tagged } from "niall-utils/core";
 
 import { encWithConfig } from "../config/encoding.ts";
-import { getDataConfig } from "../config/holder.ts";
+import { getWorldConfig } from "../config/holder.ts";
 import {
   encArrayOf,
   encNumber,
@@ -30,4 +30,5 @@ export const encRecipeId = encWithConfig(({ processing }) =>
 
 // The recipe of `id`. It throws if the config in force has none.
 export const getRecipe = (id: RecipeId): Recipe =>
-  getDataConfig().processing.recipes[id] ?? raise(new Error(`No recipe ${id}`));
+  getWorldConfig().processing.recipes[id] ??
+  raise(new Error(`No recipe ${id}`));

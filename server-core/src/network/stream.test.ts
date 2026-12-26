@@ -1,7 +1,7 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   subTilePosToId,
   tiles,
   tileToId,
@@ -23,14 +23,14 @@ import { streamToPlayers } from "./stream.ts";
 
 // A small loaded square, since streaming costs grow with its area.
 const config = {
-  ...defaultDataConfig,
-  world: { ...defaultDataConfig.world, loadedSideLength: 4 },
+  ...defaultWorldConfig,
+  world: { ...defaultWorldConfig.world, loadedSideLength: 4 },
 };
 const { loadedSideLength, regionSideLength } = config.world;
 const half = loadedSideLength / 2;
 
 beforeAll(() => {
-  setDataConfig(config);
+  setWorldConfig(config);
 });
 
 const origin: Pos = [0, 0];

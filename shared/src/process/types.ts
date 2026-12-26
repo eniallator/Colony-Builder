@@ -3,6 +3,7 @@ import { tuple } from "niall-utils/core";
 import {
   encArrayOf,
   encExact,
+  encFloat,
   encNumber,
   encObjectOf,
   encOneOf,
@@ -34,8 +35,8 @@ export type QueuedProcess = EncodableType<typeof encQueuedProcess>;
  */
 const encPace = encObjectOf({
   // When the progress was worked out.
-  at: encNumber("f64"),
-  endsAt: encNumber("f64"),
+  at: encFloat,
+  endsAt: encFloat,
   workers: encSetOf(encEntityId, "u8"),
 });
 export type Pace = EncodableType<typeof encPace>;

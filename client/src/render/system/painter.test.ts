@@ -1,6 +1,6 @@
 import {
   conduitTypes,
-  defaultDataConfig,
+  defaultWorldConfig,
   facingToVec,
   type ConduitData,
   type ConduitType,
@@ -421,7 +421,7 @@ describe("paintConduit", () => {
       vector.multiply((tiles - 1) / 2),
       vector.add([10, 5])
     ),
-    data: { facing, length: tiles * defaultDataConfig.world.regionSideLength },
+    data: { facing, length: tiles * defaultWorldConfig.world.regionSideLength },
   });
   const origin: Pos = [0, 0];
   const pxPerTile = 4;

@@ -1,7 +1,7 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   subTilePosToId,
   unsafeEntityId,
   unsafeRegionPos,
@@ -17,12 +17,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { isTargetLoaded, noteTarget } from "./targets.ts";
 
 beforeAll(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 const near: Pos = [1, 1];
 // In a region which is not loaded.
-const far: Pos = [defaultDataConfig.world.regionSideLength * 5, 1];
+const far: Pos = [defaultWorldConfig.world.regionSideLength * 5, 1];
 const home = regionPosToId(unsafeRegionPos([0, 0]));
 const away = regionPosToId(unsafeRegionPos([5, 0]));
 const subTileId = subTilePosToId(unsafeSubTilePos([0, 0]));

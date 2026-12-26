@@ -1,4 +1,4 @@
-import { advanceTime, hasDataConfig } from "@colony-builder/shared";
+import { advanceTime, hasWorldConfig } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
@@ -47,7 +47,7 @@ let isShown = false;
 const animate = () => {
   // Nothing is stepped until the server has sent the config and the textures
   // are there to draw with.
-  if (hasDataConfig() && getAtlas() != null) {
+  if (hasWorldConfig() && getAtlas() != null) {
     if (!isShown) {
       isShown = true;
       paintUiTextures();

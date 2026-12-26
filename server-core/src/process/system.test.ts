@@ -2,13 +2,13 @@ import {
   allEntityTypes,
   dropInventory,
   facingToVec,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   IDLE_PROCESS,
   itemTypes,
   plantTypes,
   portsOfEntity,
-  setDataConfig,
+  setWorldConfig,
   TILE_BOUNDS,
   unsafeEntityId,
   World,
@@ -49,7 +49,7 @@ vi.mock("./farm.ts", () => ({ tendField: vi.fn() }));
 vi.mock("./pace.ts", () => ({ pacedBy: vi.fn(), workDurationOf: vi.fn() }));
 vi.mock("./yield.ts", () => ({ yieldItems: vi.fn() }));
 
-const { conveyor, processing, tasks } = getDataConfig();
+const { conveyor, processing, tasks } = getWorldConfig();
 const recipe = findRecipeId();
 const duration = 10;
 const position: Pos = [5, 5];
@@ -169,7 +169,7 @@ describe("processSystem", () => {
       items: { [kept]: { count: 1 } },
       limits: {
         type: "total",
-        total: getDataConfig().items.buildingCapacity,
+        total: getWorldConfig().items.buildingCapacity,
       },
     });
     expect(yieldItems).not.toHaveBeenCalled();
@@ -337,7 +337,7 @@ describe("processSystem", () => {
 });
 
 describe("outputSystem", () => {
-  const config = getDataConfig();
+  const config = getWorldConfig();
   const [raw, part, product] = itemTypes;
   const [plant] = plantTypes;
   const [harvested = raise(new Error("The plant gives nothing"))] =
@@ -354,7 +354,7 @@ describe("outputSystem", () => {
   // The maker makes `part` from `raw`, and `product` from `part`.
   beforeEach(() => {
     const one = (type: ItemType) => [{ type, count: 1 }];
-    setDataConfig({
+    setWorldConfig({
       ...config,
       processing: {
         recipes: [
@@ -369,7 +369,7 @@ describe("outputSystem", () => {
   });
 
   afterEach(() => {
-    setDataConfig(config);
+    setWorldConfig(config);
   });
 
   const holding = (
@@ -415,8 +415,8 @@ describe("outputSystem", () => {
   });
 
   it("puts out nothing for a farm whose plants drop nothing", () => {
-    const current = getDataConfig();
-    setDataConfig({ ...current, drops: { ...current.drops, structures: {} } });
+    const current = getWorldConfig();
+    setWorldConfig({ ...current, drops: { ...current.drops, structures: {} } });
     const { world } = holding([harvest], IDLE_PROCESS, "farm");
 
     run(world, outputSystem);

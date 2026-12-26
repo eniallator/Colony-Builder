@@ -2,7 +2,7 @@ import { unsafeTag, type Tagged } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { encWithConfig, getDataConfig } from "../../config/index.ts";
+import { encWithConfig, getWorldConfig } from "../../config/index.ts";
 import { encNumber, encTagged } from "../../encoding/index.ts";
 import { idxToPos, posToIdx, type Pos } from "../../geometry/index.ts";
 
@@ -27,23 +27,23 @@ export const encSubTileId = encWithConfig(({ world }) => {
 });
 
 export const subTileIdToPos = (id: SubTileId): SubTilePos => {
-  const { regionSideLength, subTileSideLength } = getDataConfig().world;
+  const { regionSideLength, subTileSideLength } = getWorldConfig().world;
   const extent = regionSideLength * subTileSideLength;
   return unsafeSubTilePos(idxToPos(id, extent));
 };
 
 export const subTilePosToId = (pos: SubTilePos): SubTileId => {
-  const { regionSideLength, subTileSideLength } = getDataConfig().world;
+  const { regionSideLength, subTileSideLength } = getWorldConfig().world;
   return posToIdx(pos, regionSideLength * subTileSideLength) as SubTileId;
 };
 
 export const subTilePosToRelativePos = (pos: SubTilePos): Pos =>
-  vector.divide(pos, getDataConfig().world.subTileSideLength);
+  vector.divide(pos, getWorldConfig().world.subTileSideLength);
 
 export const relativePosToSubTilePos = (pos: Pos): SubTilePos =>
   pipe(
     pos,
-    vector.multiply(getDataConfig().world.subTileSideLength),
+    vector.multiply(getWorldConfig().world.subTileSideLength),
     vector.floor,
     unsafeSubTilePos
   );

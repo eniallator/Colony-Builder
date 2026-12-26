@@ -1,11 +1,10 @@
-import { isNumber } from "deep-guards";
 import { tuple, unsafeTag, type Tagged } from "niall-utils/core";
 
 import {
   binaryEncodable,
-  codNumber,
   encArrayOf,
   encExact,
+  encFloat,
   encMapOf,
   encNonEmptyArray,
   encNumber,
@@ -27,9 +26,8 @@ import { encPlacedKind } from "../world/placed-kind.ts";
 
 const encEndsAt = encOptional(
   binaryEncodable(
-    (value): value is number =>
-      isNumber(value) && Number.isFinite(value) && value >= 0,
-    codNumber.f64
+    (value): value is number => encFloat.guard(value) && value >= 0,
+    encFloat.codec
   )
 );
 

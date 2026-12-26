@@ -1,7 +1,7 @@
 import {
   createPile,
   createRobot,
-  defaultDataConfig,
+  defaultWorldConfig,
   unsafeEntityId,
   unsafeTilePos,
   World,
@@ -131,7 +131,7 @@ describe("taskAnimation on working a process", () => {
     expect(
       taskAnimation(
         world,
-        vector.add(beside, [defaultDataConfig.tasks.radius * 2, 0]),
+        vector.add(beside, [defaultWorldConfig.tasks.radius * 2, 0]),
         work
       )
     ).toBeUndefined();

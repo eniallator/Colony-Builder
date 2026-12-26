@@ -1,6 +1,6 @@
 import {
   conduitTypes,
-  defaultDataConfig,
+  defaultWorldConfig,
   FACINGS,
   facingToVec,
   StructureStore,
@@ -20,7 +20,7 @@ import { conduitBend } from "./conduit-bend.ts";
 const [conduit] = conduitTypes;
 const belt = (facing: Facing, tiles: number): ConduitData => ({
   facing,
-  length: tiles * defaultDataConfig.world.regionSideLength,
+  length: tiles * defaultWorldConfig.world.regionSideLength,
 });
 
 const perpendicularsOf = (facing: Facing) =>
@@ -30,8 +30,8 @@ const perpendicularsOf = (facing: Facing) =>
 
 describe("conduitBend", () => {
   const head: Pos = [
-    defaultDataConfig.world.regionSideLength / 2 + 0.5,
-    defaultDataConfig.world.regionSideLength / 2 + 0.5,
+    defaultWorldConfig.world.regionSideLength / 2 + 0.5,
+    defaultWorldConfig.world.regionSideLength / 2 + 0.5,
   ];
   const tiles = 2;
 

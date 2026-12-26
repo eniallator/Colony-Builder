@@ -1,6 +1,6 @@
 import { mapFilter } from "niall-utils/functional";
 
-import { getDataConfig } from "../../config/index.ts";
+import { getWorldConfig } from "../../config/index.ts";
 import { posToCornerPos, TILE_BOUNDS } from "../../geometry/bounds/index.ts";
 import { facingOf, facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
@@ -41,7 +41,7 @@ interface Belt {
  * it.
  */
 export const conveyorMovementSystem: System = ({ world, time }) => {
-  const { speed, centerSnapDistance, spacing } = getDataConfig().conveyor;
+  const { speed, centerSnapDistance, spacing } = getWorldConfig().conveyor;
   // How far in tiles something may be, and still be in the way once it has moved.
   const reach = Math.ceil(spacing + time.delta * speed + centerSnapDistance);
 

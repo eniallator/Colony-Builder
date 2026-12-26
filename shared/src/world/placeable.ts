@@ -3,7 +3,7 @@ import { typedToEntries } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig, type PlacementRule } from "../config/index.ts";
+import { getWorldConfig, type PlacementRule } from "../config/index.ts";
 import {
   posToCornerPos,
   TILE_BOUNDS,
@@ -42,25 +42,6 @@ import {
 } from "./structure/helpers.ts";
 import type { Tile } from "./terrain/types.ts";
 
-// What the player reads a kind of placed thing as.
-export const placedName = (kind: PlacedKind): string => {
-  const { localisation } = getDataConfig();
-  switch (kind.domain) {
-    case "entity":
-      return localisation.entities[kind.type];
-
-    case "structure":
-    case "pump":
-      return localisation.structures[kind.type];
-
-    case "port":
-      return localisation.items[`${kind.type}_port`];
-
-    default:
-      return checkExhausted(kind);
-  }
-};
-
 // What placing a kind of thing takes.
 export interface PlacingTerms {
   /**
@@ -78,7 +59,7 @@ export interface PlacingTerms {
  * raised from its materials with a tool; the rest are made of an item.
  */
 export const termsOf = (kind: PlacedKind): PlacingTerms | undefined => {
-  const { placing, processing } = getDataConfig();
+  const { placing, processing } = getWorldConfig();
   const construction =
     kind.domain === "entity" ? processing.construction[kind.type] : undefined;
   if (construction != null) {
@@ -129,7 +110,7 @@ export const placedAt = (
 ): { position: Pos; bounds: Bounds } => {
   const bounds =
     kind.domain === "entity"
-      ? getDataConfig().entities.bounds[kind.type]
+      ? getWorldConfig().entities.bounds[kind.type]
       : TILE_BOUNDS;
   if (kind.domain === "entity" && passable.has(kind.type)) {
     return { position: point, bounds };

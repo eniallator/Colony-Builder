@@ -1,7 +1,8 @@
-import { defaultDataConfig, itemTypes } from "@colony-builder/shared";
+import { itemTypes } from "@colony-builder/shared";
 import { toElement } from "niall-utils/ui";
 import { describe, expect, it } from "vitest";
 
+import { defaultClientConfig } from "../../config/index.ts";
 import { amountOf } from "./item.ts";
 
 const [itemType] = itemTypes;
@@ -23,7 +24,7 @@ describe("amountOf", () => {
 
   it("names the item", () => {
     expect(amount.querySelector(".label")?.textContent).toBe(
-      defaultDataConfig.localisation.items[itemType]
+      defaultClientConfig.localisation.items[itemType]
     );
   });
 });

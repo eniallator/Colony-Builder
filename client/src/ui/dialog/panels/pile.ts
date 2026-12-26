@@ -1,6 +1,6 @@
 import {
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   isActiveProcess,
   itemTypes,
   plantTypes,
@@ -13,6 +13,7 @@ import {
 import { tuple } from "niall-utils/core";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
+import { getClientConfig } from "../../../config/index.ts";
 import type { State } from "../../../state.ts";
 import { amountOf, paintItemIcon } from "../../widgets/item.ts";
 import { reconcileRows, setText } from "../../widgets/rows.ts";
@@ -64,7 +65,8 @@ const renderRecipes = (
       ? world.entities.optGet(playerId, "inventory")?.items
       : undefined) ?? {};
   const type = world.entities.get(id, "type");
-  const { localisation, processing } = getDataConfig();
+  const { processing } = getWorldConfig();
+  const { localisation } = getClientConfig();
   // A site has the one thing to make: itself.
   const result = world.entities.optGet(id, "result");
   const built = result != null ? localisation.entities[result.type] : undefined;
@@ -79,7 +81,7 @@ const renderRecipes = (
       list,
       plantTypes.flatMap(plant => {
         // A plant is shown as its first drop.
-        const drop = getDataConfig().drops.structures[plant]?.[0];
+        const drop = getWorldConfig().drops.structures[plant]?.[0];
         return drop != null ? [tuple(plant, drop)] : [];
       }),
       "No plants",
@@ -219,7 +221,7 @@ const setupRecipes = (state: State): void => {
     if (itemType == null) {
       const key = button.closest("li")?.dataset["key"];
       const plant = plantTypes.find(type => type === key);
-      const recipe = Object.values(getDataConfig().processing.processors)
+      const recipe = Object.values(getWorldConfig().processing.processors)
         .flatMap(({ recipes }) => recipes)
         .find(id => `${id}` === key);
       if (plant != null) sendAction(processor, { type: "sow", plant });

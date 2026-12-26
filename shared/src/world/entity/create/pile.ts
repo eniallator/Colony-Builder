@@ -1,4 +1,4 @@
-import { getDataConfig } from "../../../config/index.ts";
+import { getWorldConfig } from "../../../config/index.ts";
 import type { Pos } from "../../../geometry/pos.ts";
 import { IDLE_PROCESS } from "../../../process/index.ts";
 import type { World } from "../../index.ts";
@@ -9,7 +9,7 @@ import type { EntityId } from "../types.ts";
  * it in passing, and belts don't carry it off.
  */
 export const createPile = (world: World, position: Pos): EntityId => {
-  const { entities } = getDataConfig();
+  const { entities } = getWorldConfig();
 
   return world.entities.spawn({
     type: "pile",

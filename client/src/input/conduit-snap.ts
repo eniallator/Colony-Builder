@@ -2,7 +2,6 @@ import {
   FACINGS,
   facingToVec,
   feedsTile,
-  getDataConfig,
   outsideOf,
   portsOfEntity,
   unsafeBounds,
@@ -13,6 +12,7 @@ import {
 } from "@colony-builder/shared";
 import { vector } from "vectyped/functional";
 
+import { getClientConfig } from "../config/index.ts";
 import { snapped, tilesNear, type SnapSource } from "./snap.ts";
 
 // Which end of a run a spot is for.
@@ -88,5 +88,5 @@ export const snappedRunEnd = (
     world,
     point,
     sourcesOf(type, end),
-    getDataConfig().conveyor.snapDistance
+    getClientConfig().conveyor.snapDistance
   );

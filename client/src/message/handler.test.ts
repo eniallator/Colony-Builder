@@ -1,16 +1,16 @@
 import {
-  defaultDataConfig,
-  getDataConfig,
+  defaultWorldConfig,
+  getWorldConfig,
   regionPosToId,
   tiles,
   tileToId,
   unsafeEntityId,
   unsafeRegionPos,
   World,
-  type DataConfig,
   type RegionTiles,
   type ServerMessage,
   type Tile,
+  type WorldConfig,
 } from "@colony-builder/shared";
 import { describe, expect, it, vi } from "vitest";
 
@@ -37,7 +37,7 @@ const createState = (): State => ({
 });
 
 const region = (tile: Tile): RegionTiles =>
-  Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+  Array.from({ length: defaultWorldConfig.world.regionSideLength ** 2 }, () =>
     tileToId(tile)
   );
 
@@ -53,7 +53,7 @@ describe("messageHandler", () => {
       type: "init",
       id: unsafeEntityId(3),
       time: { start: 1, lastFrame: 2, now: 3, delta: 1 },
-      config: defaultDataConfig,
+      config: defaultWorldConfig,
     });
 
     expect(state.playerId).toBe(3);
@@ -72,20 +72,14 @@ describe("messageHandler", () => {
         now: Date.now() / 1000 + ahead,
         delta: 0,
       },
-      config: defaultDataConfig,
+      config: defaultWorldConfig,
     });
 
     expect(state.serverOffset).toBeCloseTo(ahead, 0);
   });
 
   it("makes the config from an init message the one in force", () => {
-    const config: DataConfig = {
-      ...defaultDataConfig,
-      camera: {
-        ...defaultDataConfig.camera,
-        initialZoom: defaultDataConfig.camera.initialZoom + 1,
-      },
-    };
+    const config: WorldConfig = { ...defaultWorldConfig };
     const state = createState();
 
     messageHandler(state, {
@@ -95,8 +89,7 @@ describe("messageHandler", () => {
       config,
     });
 
-    expect(getDataConfig()).toBe(config);
-    expect(state.camera.zoom).toBe(config.camera.initialZoom);
+    expect(getWorldConfig()).toBe(config);
   });
 
   it("ignores a removed entity it does not have", () => {
@@ -215,7 +208,7 @@ describe("messageHandler", () => {
       type: "init",
       id: unsafeEntityId(3),
       time: { start: 0, lastFrame: 0, now: 0, delta: 0 },
-      config: defaultDataConfig,
+      config: defaultWorldConfig,
     },
     { type: "regions", snapshot: new Map(), removed: new Set() },
   ];

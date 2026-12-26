@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   itemTypes,
   World,
   type Drop,
@@ -20,7 +20,7 @@ import {
   tickTimer,
 } from "./helpers.ts";
 
-const { tasks } = getDataConfig();
+const { tasks } = getWorldConfig();
 const [itemType] = itemTypes;
 const point: Pos = [10, 10];
 

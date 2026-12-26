@@ -1,7 +1,6 @@
 import {
   encBuildingType,
-  getDataConfig,
-  placedName,
+  getWorldConfig,
   regionIdsToWorldPos,
   TASK_MODES,
   unsafeTaskId,
@@ -14,6 +13,7 @@ import {
 import { checkExhausted, tuple } from "niall-utils/core";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
+import { placedName } from "../../../config/index.ts";
 import type { PickedTask } from "../../../input/picking.ts";
 import type { State } from "../../../state.ts";
 import { reconcileRows, setText } from "../../widgets/rows.ts";
@@ -29,7 +29,7 @@ const newTasks = (): [label: string, task: PickedTask][] => [
   ["Drop inventory", { type: "dropInventory" }],
   ["Work", { type: "workProcess" }],
   // Putting down piles is for the player, so robots aren't offered it.
-  ...Object.values(getDataConfig().placing.placeables)
+  ...Object.values(getWorldConfig().placing.placeables)
     .filter(placeable => placeable.kind.type !== "pile")
     .map(({ kind }): [string, PickedTask] => [
       `Place ${placedName(kind)}`,

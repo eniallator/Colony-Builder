@@ -2,7 +2,7 @@ import { unsafeBounds } from "../geometry/bounds/index.ts";
 import type { ItemType } from "../item/types.ts";
 import type { Tile } from "../world/terrain/types.ts";
 import { createProcessingConfig } from "./processing.ts";
-import type { DataConfig, Drop, PlacementRule } from "./types.ts";
+import type { Drop, PlacementRule, WorldConfig } from "./types.ts";
 
 const liquids: Tile[] = ["water", "lava", "sulfur_pool", "oil"];
 
@@ -24,7 +24,7 @@ const dropConstant = (type: ItemType, value: number): Drop => ({
 });
 
 // The configuration a server starts with unless it is given another.
-export const defaultDataConfig: DataConfig = {
+export const defaultWorldConfig: WorldConfig = {
   // A change to the layout of anything saved bumps the major.
   version: [0, 0, 0],
   save: { interval: 30 },
@@ -36,7 +36,6 @@ export const defaultDataConfig: DataConfig = {
     unloadedSideLength: 20,
     simulatedSideLength: 12,
   },
-  camera: { initialZoom: 6, minZoom: 2, maxZoom: 6 },
   player: { speed: 7 },
   robot: { speed: 5 },
   conveyor: {
@@ -44,7 +43,6 @@ export const defaultDataConfig: DataConfig = {
     centerSnapDistance: 0.08,
     spacing: 0.6,
     portRuns: 3,
-    snapDistance: 1,
   },
   items: { pickupSqrRadius: 1, dropJitterRadius: 0.4, buildingCapacity: 50 },
   entities: {
@@ -334,82 +332,6 @@ export const defaultDataConfig: DataConfig = {
       output: [dropConstant("output_port", 1)],
     },
   },
-  localisation: {
-    items: {
-      iron_ore: "Iron Ore",
-      copper_ore: "Copper Ore",
-      iron_ingot: "Iron Ingot",
-      copper_ingot: "Copper Ingot",
-      copper_sheet: "Copper Sheet",
-      copper_pipe: "Copper Pipe",
-      log: "Log",
-      cactus: "Cactus",
-      mushroom: "Mushroom",
-      fibre: "Fibre",
-      bark: "Bark",
-      resin: "Resin",
-      ice: "Ice",
-      obsidian: "Obsidian",
-      sulfur: "Sulfur",
-      bone: "Bone",
-      robot: "Robot",
-      rock: "Rock",
-      twine: "Twine",
-      split_logs: "Split Logs",
-      planks: "Planks",
-      mallet: "Mallet",
-      fabric: "Fabric",
-      conveyor: "Conveyor",
-      input_port: "Input Port",
-      output_port: "Output Port",
-      pump: "Pump",
-    },
-    tiles: {
-      grass: "Grass",
-      marsh: "Marsh",
-      moss: "Moss",
-      water: "Water",
-      sand: "Sand",
-      stone: "Stone",
-      iron_deposit: "Iron Deposit",
-      copper_deposit: "Copper Deposit",
-      snow: "Snow",
-      ice: "Ice",
-      basalt: "Basalt",
-      red_clay: "Red Clay",
-      lava: "Lava",
-      sulfur_pool: "Sulfur Pool",
-      oil: "Oil",
-    },
-    structures: {
-      cactus: "Cactus",
-      tree: "Tree",
-      mushroom: "Mushroom",
-      fern: "Fern",
-      spruce: "Spruce",
-      ice_crystal: "Ice Crystal",
-      obsidian: "Obsidian",
-      sulfur_crystal: "Sulfur Crystal",
-      bones: "Bones",
-      dry_scrub: "Dry Scrub",
-      conveyor: "Conveyor",
-      pipe: "Pipe",
-      pump: "Pump",
-    },
-    entities: {
-      player: "Player",
-      robot: "Robot",
-      item: "Item",
-      pile: "Pile",
-      carpenter: "Carpenter",
-      loom: "Loom",
-      machinist: "Machinist",
-      smeltery: "Smeltery",
-      blacksmith: "Blacksmith",
-      farm: "Farm",
-      site: "Site",
-    },
-  },
   generation: {
     seed: Math.random().toString(36).slice(2),
     lake: {
@@ -493,6 +415,4 @@ export const defaultDataConfig: DataConfig = {
       oreHeight: 0.7,
     },
   },
-  textures: { baseUrl: "textures/" },
-  fog: { fadeStepSeconds: 0.1, introCellsPerStep: 3, cloudTiles: 384 },
 };

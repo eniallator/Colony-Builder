@@ -3,8 +3,8 @@ import {
   encBuildingType,
   encConduitType,
   encGrowingType,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   isActiveProcess,
   portsOfEntity,
   progressOf,
@@ -73,7 +73,7 @@ export const renderAboveGround: ClientSystem = ({
 
   // Work is timed by the server's clock.
   const serverNow = time.now + serverOffset;
-  const { regionSideLength } = getDataConfig().world;
+  const { regionSideLength } = getWorldConfig().world;
   const pxPerTile = pxPerTileOf(camera);
   const origin = screenOrigin(canvas, camera);
   const painter: Painter = {
@@ -119,7 +119,7 @@ export const renderAboveGround: ClientSystem = ({
     // A plant is shown as its first drop.
     const output =
       process.type === "farming"
-        ? getDataConfig().drops.structures[process.plant]?.[0]
+        ? getWorldConfig().drops.structures[process.plant]?.[0]
         : getRecipe(process.recipe).outputs[0];
     if (output == null) return;
 
@@ -182,7 +182,7 @@ export const renderAboveGround: ClientSystem = ({
     let size = pxPerTile;
     if (growthEndsAt != null && encGrowingType.guard(type)) {
       const { duration, sproutSize, grownSize } =
-        getDataConfig().structures.growth[type];
+        getWorldConfig().structures.growth[type];
       const left = Math.min(
         1,
         Math.max(0, (growthEndsAt - serverNow) / duration)

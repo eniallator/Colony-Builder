@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   itemTypes,
   portsAt,
   TILE_BOUNDS,
@@ -22,7 +22,7 @@ vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   portsAt: vi.fn(),
 }));
 
-const { items, world: worldConfig } = getDataConfig();
+const { items, world: worldConfig } = getWorldConfig();
 const [itemType] = itemTypes;
 const here: Pos = [5, 5];
 // Just out of reach of `here`.

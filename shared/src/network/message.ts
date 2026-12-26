@@ -1,4 +1,4 @@
-import { encDataConfig } from "../config/types.ts";
+import { encWorldConfig } from "../config/types.ts";
 import {
   encExact,
   encNonEmptyArray,
@@ -56,7 +56,7 @@ export const encInitMessage = encObjectOf({
   type: encExact("init"),
   id: encEntityId,
   time: encTime,
-  config: encDataConfig,
+  config: encWorldConfig,
 });
 export type InitMessage = EncodableType<typeof encInitMessage>;
 

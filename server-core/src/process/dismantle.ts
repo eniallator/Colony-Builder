@@ -1,8 +1,8 @@
 import {
   addItemToInventory,
   dropInventory,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   moveItems,
   type DismantlingProcess,
   type EntityId,
@@ -24,7 +24,7 @@ export const finishDismantling = (
   process: DismantlingProcess,
   worker: EntityParams
 ): void => {
-  const { construction } = getDataConfig().processing;
+  const { construction } = getWorldConfig().processing;
   const position = world.entities.get(processor, "position");
   const type = world.entities.get(processor, "type");
   const result = world.entities.optGet(processor, "result");

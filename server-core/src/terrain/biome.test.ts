@@ -1,7 +1,7 @@
 import {
   biomes,
-  defaultDataConfig,
-  setDataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
   type Biome,
 } from "@colony-builder/shared";
 import { memoize, typedToEntries } from "niall-utils/data";
@@ -41,8 +41,8 @@ const sampleGrid = memoize(
 
 describe("biomeTile", () => {
   it("is the tile the config gives the biome", () => {
-    const { definitions } = defaultDataConfig.generation.biomes;
-    setDataConfig(defaultDataConfig);
+    const { definitions } = defaultWorldConfig.generation.biomes;
+    setWorldConfig(defaultWorldConfig);
 
     for (const [biome, { tile }] of typedToEntries(definitions)) {
       expect(biomeTile(biome)).toBe(tile);
@@ -52,13 +52,13 @@ describe("biomeTile", () => {
 
 describe("createBiomeAt", () => {
   afterEach(() => {
-    setDataConfig(defaultDataConfig);
+    setWorldConfig(defaultWorldConfig);
   });
 
   it("throws when the config has no biomes", () => {
-    const { generation } = defaultDataConfig;
-    setDataConfig({
-      ...defaultDataConfig,
+    const { generation } = defaultWorldConfig;
+    setWorldConfig({
+      ...defaultWorldConfig,
       generation: {
         ...generation,
         // as-never-needed: it has to lack the biomes the type requires.

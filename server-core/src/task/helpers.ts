@@ -1,6 +1,6 @@
 import {
   dropInventory,
-  getDataConfig,
+  getWorldConfig,
   type Drop,
   type Inventory,
   type Item,
@@ -30,13 +30,13 @@ export const centreOf = (tile: Pos): Pos => vector.add(tile, 0.5);
 export const isInRange = (
   entity: EntityParams,
   point: Pos,
-  radius: number = getDataConfig().tasks.radius
+  radius: number = getWorldConfig().tasks.radius
 ): boolean => vector.sqrDistTo(entity.position, point) <= radius ** 2;
 
 export const destinationFor = (
   entity: EntityParams,
   point: Pos,
-  radius: number = getDataConfig().tasks.radius
+  radius: number = getWorldConfig().tasks.radius
 ): Pos =>
   pipe(
     point,
@@ -71,7 +71,7 @@ export const tickTimer = (
   task: { endsAt?: number | undefined },
   inRange: boolean,
   now: number,
-  duration: number = getDataConfig().tasks.duration
+  duration: number = getWorldConfig().tasks.duration
 ): { done: boolean; changed: boolean } => {
   if (!inRange) {
     const changed = task.endsAt != null;

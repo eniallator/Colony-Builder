@@ -6,7 +6,7 @@ import {
   createPlayer,
   createRobot,
   createSite,
-  defaultDataConfig,
+  defaultWorldConfig,
   FACINGS,
   getRecipe,
   itemTypes,
@@ -103,7 +103,7 @@ const spriteNames = [
 const CARPENTER_SPRITE = `carpenter_${buildingTiers[0]}`;
 const FRAMES = 2;
 
-const [across, down] = defaultDataConfig.entities.bounds.carpenter;
+const [across, down] = defaultWorldConfig.entities.bounds.carpenter;
 
 const atlas = atlasOf(
   Object.fromEntries(
@@ -164,7 +164,7 @@ const structureAt = (
 
 const conduitData = {
   facing,
-  length: defaultDataConfig.world.regionSideLength,
+  length: defaultWorldConfig.world.regionSideLength,
 } as const;
 
 describe("renderAboveGround", () => {
@@ -187,7 +187,7 @@ describe("renderAboveGround", () => {
       const id = world.entities.spawn({
         type: "carpenter",
         position: here,
-        bounds: defaultDataConfig.entities.bounds.carpenter,
+        bounds: defaultWorldConfig.entities.bounds.carpenter,
       });
       return { world, id };
     };
@@ -245,7 +245,7 @@ describe("renderAboveGround", () => {
 
       it("shows nothing for work which makes no item", () => {
         const { recipe: construction } =
-          defaultDataConfig.processing.construction.carpenter ??
+          defaultWorldConfig.processing.construction.carpenter ??
           raise(new Error("A carpenter can't be built"));
         const { world } = making({ type: "queued", recipe: construction });
 
@@ -282,7 +282,7 @@ describe("renderAboveGround", () => {
 
     describe("being taken apart", () => {
       const { recipe: building } =
-        defaultDataConfig.processing.construction.carpenter ??
+        defaultWorldConfig.processing.construction.carpenter ??
         raise(new Error("A carpenter can't be built"));
 
       // How much is drawn of `id` once it is `progress` dismantled.
@@ -358,7 +358,7 @@ describe("renderAboveGround", () => {
 
   describe("sown plants", () => {
     const here: Pos = [10.5, 10.5];
-    const { sproutSize, grownSize } = defaultDataConfig.structures.growth.tree;
+    const { sproutSize, grownSize } = defaultWorldConfig.structures.growth.tree;
 
     // How wide the plant itself is drawn, over its shadow.
     const widthDrawn = (growthEndsAt: number) => {
@@ -387,14 +387,14 @@ describe("renderAboveGround", () => {
       world.entities.spawn({
         type: "farm",
         position: here,
-        bounds: defaultDataConfig.entities.bounds.farm,
+        bounds: defaultWorldConfig.entities.bounds.farm,
         process: { type: "farming", plant, progress: 0 },
       });
 
       const { context } = run(world, here);
 
       expect(drawnNames(context)).toEqual([
-        `item_${defaultDataConfig.drops.structures[plant]?.[0]?.type}`,
+        `item_${defaultWorldConfig.drops.structures[plant]?.[0]?.type}`,
       ]);
     });
   });
@@ -740,7 +740,7 @@ describe("renderAboveGround", () => {
 
   describe("dropped items", () => {
     const item = { type: itemType, count: 1 } as const;
-    const size = defaultDataConfig.entities.bounds.item[0] * PX_PER_TILE;
+    const size = defaultWorldConfig.entities.bounds.item[0] * PX_PER_TILE;
 
     it("draws what the item holds, small, on its own shadow", () => {
       const world = new World();

@@ -2,7 +2,7 @@ import { typedKeys } from "niall-utils/data";
 import { mapFilter, pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig } from "../config/index.ts";
+import { getWorldConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { createItem } from "../world/entity/create/item.ts";
 import type { EntityId, World } from "../world/index.ts";
@@ -36,7 +36,7 @@ export const dropItem = (
   world: World,
   droppedBy: EntityId
 ): void => {
-  const { dropJitterRadius } = getDataConfig().items;
+  const { dropJitterRadius } = getWorldConfig().items;
   const dropPos = pipe(
     [Math.random(), Math.random()],
     vector.sub(0.5),

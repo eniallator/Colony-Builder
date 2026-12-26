@@ -3,9 +3,9 @@ import { typedFromEntries, typedKeys, typedToEntries } from "niall-utils/data";
 
 import type { Recipe, RecipeId } from "../process/recipes.ts";
 import type { EntityType } from "../world/entity/types.ts";
-import type { DataConfig, PlacementRule } from "./types.ts";
+import type { PlacementRule, WorldConfig } from "./types.ts";
 
-type Processing = DataConfig["processing"];
+type Processing = WorldConfig["processing"];
 
 // The processing config as it is written, naming its recipes by key.
 type ProcessingDefinition<K extends string> = {

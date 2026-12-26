@@ -1,6 +1,6 @@
 import {
   canAfford,
-  getDataConfig,
+  getWorldConfig,
   place,
   placementAt,
   World,
@@ -22,7 +22,7 @@ vi.mock(import("@colony-builder/shared"), async importOriginal => ({
   placementAt: vi.fn(),
 }));
 
-const { radius } = getDataConfig().placing;
+const { radius } = getWorldConfig().placing;
 const target: Pos = [5.5, 5.5];
 const end: Pos = [8.5, 5.5];
 const far: Pos = [0, 0];

@@ -3,7 +3,7 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
+import { defaultWorldConfig } from "../../config/index.ts";
 import { posToCornerPos, type Bounds } from "../../geometry/bounds/index.ts";
 import { FACINGS, facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
@@ -18,7 +18,7 @@ import { conduitTypes, type ConduitData } from "./types.ts";
 
 const [conduit] = conduitTypes;
 const stepsOf = (tiles: number) =>
-  tiles * defaultDataConfig.world.subTileSideLength;
+  tiles * defaultWorldConfig.world.subTileSideLength;
 const belt = (facing: Facing, tiles: number): ConduitData => ({
   facing,
   length: stepsOf(tiles),
@@ -38,11 +38,11 @@ const covers = (
 describe("structureBoundsOf", () => {
   const tiles = 3;
 
-  it.each(typedKeys(defaultDataConfig.structures.bounds))(
+  it.each(typedKeys(defaultWorldConfig.structures.bounds))(
     "is the size the config gives a %s",
     type => {
       expect(structureBoundsOf(type, undefined)).toEqual(
-        defaultDataConfig.structures.bounds[type]
+        defaultWorldConfig.structures.bounds[type]
       );
     }
   );
@@ -106,7 +106,7 @@ describe("conduitLegsBetween", () => {
   const start: Pos = [2.25, 3.75];
   const tilesOf = (leg: { pieces: { data: ConduitData }[] }) =>
     leg.pieces.reduce((sum, { data }) => sum + data.length, 0) /
-    defaultDataConfig.world.subTileSideLength;
+    defaultWorldConfig.world.subTileSideLength;
 
   const legsOf = (from: Facing, to: Facing, end: Pos) =>
     conduitLegsBetween(start, end, { from, to })?.map(leg => ({
@@ -188,7 +188,7 @@ describe("conduitLegsBetween", () => {
   );
 
   it("cuts a stretch where it crosses a region edge", () => {
-    const edge = defaultDataConfig.world.regionSideLength;
+    const edge = defaultWorldConfig.world.regionSideLength;
     const legs = conduitLegsBetween([edge - 1.5, 3.5], [edge + 1.5, 3.5], {
       from: "right",
       to: "right",
@@ -200,8 +200,8 @@ describe("conduitLegsBetween", () => {
 });
 
 describe("splitConduit", () => {
-  const boundary = defaultDataConfig.world.regionSideLength;
-  const across = defaultDataConfig.world.regionSideLength / 2;
+  const boundary = defaultWorldConfig.world.regionSideLength;
+  const across = defaultWorldConfig.world.regionSideLength / 2;
   // The centre of a belt of `tiles` tiles, running along its axis from `start`.
   const centreOf = (facing: Facing, start: number, tiles: number) =>
     worldPosOf(facing, start + tiles / 2, across);

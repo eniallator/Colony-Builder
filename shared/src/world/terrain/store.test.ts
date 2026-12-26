@@ -1,7 +1,7 @@
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
+import { defaultWorldConfig } from "../../config/index.ts";
 import { idxToPos, type Pos } from "../../geometry/pos.ts";
 import { regionPosToId, unsafeRegionPos } from "../space/region.ts";
 import { tiles, tileToId, type RegionTiles, type Tile } from "./index.ts";
@@ -11,9 +11,9 @@ const [baseTile, altTile, markerTile] = tiles;
 
 const region = (tileAt: (pos: Pos) => Tile = () => baseTile): RegionTiles =>
   Array.from(
-    { length: defaultDataConfig.world.regionSideLength ** 2 },
+    { length: defaultWorldConfig.world.regionSideLength ** 2 },
     (_, i) =>
-      tileToId(tileAt(idxToPos(i, defaultDataConfig.world.regionSideLength)))
+      tileToId(tileAt(idxToPos(i, defaultWorldConfig.world.regionSideLength)))
   );
 
 const baseRegion = region();
@@ -97,8 +97,8 @@ describe("TerrainStore", () => {
 
       expect(
         store.tileAt([
-          defaultDataConfig.world.regionSideLength + 3,
-          2 * defaultDataConfig.world.regionSideLength + 5,
+          defaultWorldConfig.world.regionSideLength + 3,
+          2 * defaultWorldConfig.world.regionSideLength + 5,
         ])
       ).toBe(markerTile);
       expect(store.optTileAt([3, 5])).toBeUndefined();
@@ -109,8 +109,8 @@ describe("TerrainStore", () => {
 
       expect(
         store.tileAt([
-          3 - defaultDataConfig.world.regionSideLength,
-          5 - defaultDataConfig.world.regionSideLength,
+          3 - defaultWorldConfig.world.regionSideLength,
+          5 - defaultWorldConfig.world.regionSideLength,
         ])
       ).toBe(markerTile);
       expect(store.optTileAt([-1, -1])).toBe(baseTile);

@@ -1,7 +1,6 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   itemTypes,
-  placedName,
   type Inventory,
   type ItemType,
 } from "@colony-builder/shared";
@@ -10,6 +9,7 @@ import { typedKeys } from "niall-utils/data";
 import { mapFilter } from "niall-utils/functional";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
+import { getClientConfig, placedName } from "../../../config/index.ts";
 import type { State } from "../../../state.ts";
 import { paintItemIcon } from "../../widgets/item.ts";
 import { reconcileRows, setText } from "../../widgets/rows.ts";
@@ -27,7 +27,8 @@ const updatePlaceButton = (
   count: number,
   readOnly: boolean
 ) => {
-  const { placing, localisation } = getDataConfig();
+  const { placing } = getWorldConfig();
+  const { localisation } = getClientConfig();
   const placeable = readOnly ? undefined : placing.placeables[type];
   const item = localisation.items[type];
   const missing = placeable != null ? Math.max(0, placeable.cost - count) : 0;
@@ -53,7 +54,7 @@ export const renderInventoryList = (
   { items, types, limits }: Inventory = { items: {} },
   readOnly: boolean = false
 ) => {
-  const names = getDataConfig().localisation.items;
+  const names = getClientConfig().localisation.items;
   const query = search.trim().toLowerCase();
   const empty =
     limits?.type === "perItem" && limits.showEmpty === true
@@ -258,7 +259,7 @@ export const inventoryTab: DialogTab = {
         return;
       }
 
-      const placeable = getDataConfig().placing.placeables[itemType];
+      const placeable = getWorldConfig().placing.placeables[itemType];
       if (placeable == null) return;
 
       state.picking.setValue({

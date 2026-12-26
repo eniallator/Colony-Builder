@@ -2,7 +2,7 @@ import { unsafeTag, type Tagged } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig } from "../../config/index.ts";
+import { getWorldConfig } from "../../config/index.ts";
 import { encNumber, encTransform, encTupleOf } from "../../encoding/index.ts";
 import { idxToPos, type Pos } from "../../geometry/index.ts";
 import { I32_BITS, packPos, unpackPos } from "./pack.ts";
@@ -40,13 +40,13 @@ export const encRegionId = encTransform(
 export const worldToRegionPos = (pos: Pos): RegionPos =>
   pipe(
     pos,
-    vector.divide(getDataConfig().world.regionSideLength),
+    vector.divide(getWorldConfig().world.regionSideLength),
     vector.floor,
     unsafeRegionPos
   );
 
 export const regionToWorldPos = (pos: RegionPos): Pos =>
-  vector.multiply(pos, getDataConfig().world.regionSideLength);
+  vector.multiply(pos, getWorldConfig().world.regionSideLength);
 
 export const regionsAround = (
   center: RegionPos,
@@ -66,7 +66,7 @@ export const worldPosToRegionIds = (pos: Pos): [RegionId, SubTileId] => [
   regionPosToId(worldToRegionPos(pos)),
   subTilePosToId(
     relativePosToSubTilePos(
-      vector.positiveMod(pos, getDataConfig().world.regionSideLength)
+      vector.positiveMod(pos, getWorldConfig().world.regionSideLength)
     )
   ),
 ];

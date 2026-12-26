@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   SOCKET_PORT,
   type Time,
 } from "@colony-builder/shared";
@@ -73,13 +73,13 @@ class FakeSocket extends EventEmitter {
   readonly close = vi.fn<(code: number, reason: string) => void>();
 }
 
-const { maxDelta, tps } = defaultDataConfig.time;
+const { maxDelta, tps } = defaultWorldConfig.time;
 const TICK_MS = 1000 / tps;
 
 const load = async () => {
   // A fresh copy of the module is loaded, which has no config yet.
-  const { setDataConfig } = await import("@colony-builder/shared");
-  setDataConfig(defaultDataConfig);
+  const { setWorldConfig } = await import("@colony-builder/shared");
+  setWorldConfig(defaultWorldConfig);
   await import("./index.ts");
   return servers.at(-1) ?? raise(new Error("No server was created"));
 };

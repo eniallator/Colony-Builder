@@ -1,7 +1,7 @@
 import {
   buildingTypes,
-  defaultDataConfig,
-  setDataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
   termsOf,
   unsafeEntityId,
   World,
@@ -11,6 +11,7 @@ import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultClientConfig } from "../../../config/index.ts";
 import type { Picking } from "../../../input/picking.ts";
 import type { State } from "../../../state.ts";
 import { createStateful, type Stateful } from "../../types.ts";
@@ -25,9 +26,9 @@ vi.mock(import("../../widgets/item.ts"), async importOriginal => ({
 }));
 
 const { items: itemLabels, entities: entityLabels } =
-  defaultDataConfig.localisation;
+  defaultClientConfig.localisation;
 
-const { tool } = defaultDataConfig.placing;
+const { tool } = defaultWorldConfig.placing;
 // The first building is the first row, and what it takes the chips.
 const [building] = buildingTypes;
 // The tool is held rather than used up, so it is no material.
@@ -45,7 +46,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 const list = () => getElement("section[data-tab=build] ul", element);
@@ -164,9 +165,9 @@ describe("buildTab render", () => {
   });
 
   it("leaves out what can't be built", () => {
-    setDataConfig({
-      ...defaultDataConfig,
-      processing: { ...defaultDataConfig.processing, construction: {} },
+    setWorldConfig({
+      ...defaultWorldConfig,
+      processing: { ...defaultWorldConfig.processing, construction: {} },
     });
 
     shownTo(tools());

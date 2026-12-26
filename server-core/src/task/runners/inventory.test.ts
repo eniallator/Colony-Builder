@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   itemTypes,
   unsafeEntityId,
   World,
@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { dropInventoryRunner, transferInventoryRunner } from "./inventory.ts";
 
-const { items, placing, tasks } = getDataConfig();
+const { items, placing, tasks } = getWorldConfig();
 const [itemType] = itemTypes;
 const tile: Pos = [5, 5];
 const tileMiddle = vector.add(tile, 0.5);

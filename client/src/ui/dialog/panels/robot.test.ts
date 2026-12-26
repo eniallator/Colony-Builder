@@ -1,7 +1,6 @@
 import {
   buildingTypes,
-  defaultDataConfig,
-  placedName,
+  defaultWorldConfig,
   regionPosToId,
   TASK_MODES,
   tiles,
@@ -22,6 +21,7 @@ import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { placedName } from "../../../config/index.ts";
 import type { Picking } from "../../../input/picking.ts";
 import type { State } from "../../../state.ts";
 import { createStateful, type Stateful } from "../../types.ts";
@@ -56,7 +56,7 @@ describe("describeTask", () => {
     world.terrain.add(
       regionPosToId(unsafeRegionPos([0, 0])),
       Array.from(
-        { length: defaultDataConfig.world.regionSideLength ** 2 },
+        { length: defaultWorldConfig.world.regionSideLength ** 2 },
         () => tileToId(tile)
       )
     );
@@ -391,7 +391,7 @@ describe("tasksTab setup", () => {
       ?.click();
   };
   // What a robot can be told to place: anything but a pile.
-  const forRobots = Object.values(defaultDataConfig.placing.placeables)
+  const forRobots = Object.values(defaultWorldConfig.placing.placeables)
     .filter(({ kind }) => kind.type !== "pile")
     .map(({ kind }) => kind);
   const [placed = raise(new Error("Robots can place nothing"))] = forRobots;

@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   moveItems,
   portsAt,
   type Pos,
@@ -10,7 +10,7 @@ import { vector } from "vectyped/functional";
 import type { ServerSystem } from "./types.ts";
 
 export const pickupSystem: ServerSystem = ({ world }) => {
-  const { pickupSqrRadius } = getDataConfig().items;
+  const { pickupSqrRadius } = getWorldConfig().items;
 
   // Whoever dropped an item can pick it up again once they've left it.
   for (const id of world.querySimulated("pickupDenied", "position")) {

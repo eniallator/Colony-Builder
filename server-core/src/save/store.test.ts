@@ -1,7 +1,7 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   unsafeEntityId,
   unsafeRegionPos,
   uuidV7,
@@ -21,7 +21,7 @@ import { memoryStorage, type SaveStorage } from "./storage.ts";
 import { createSaveStore } from "./store.ts";
 
 beforeAll(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 const home = regionPosToId(unsafeRegionPos([0, 0]));
@@ -232,7 +232,7 @@ describe("createSaveStore", () => {
         inFar,
         entityComponents({
           position: [
-            bundleSideLength * defaultDataConfig.world.regionSideLength,
+            bundleSideLength * defaultWorldConfig.world.regionSideLength,
             0,
           ],
         })

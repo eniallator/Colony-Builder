@@ -1,8 +1,8 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   plantTypes,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   TILE_BOUNDS,
   tileToId,
   unsafeRegionPos,
@@ -22,7 +22,7 @@ import { tendField } from "./farm.ts";
 
 vi.mock("../task/helpers.ts", () => ({ rollDrop: vi.fn() }));
 
-const config = getDataConfig();
+const config = getWorldConfig();
 const [plant] = plantTypes;
 const [ground = raise(new Error("The plant grows nowhere"))] =
   config.structures.placeableOn[plant] ?? [];
@@ -53,7 +53,7 @@ const scene = (tile: Tile = ground) => {
 };
 
 beforeEach(() => {
-  setDataConfig(config);
+  setWorldConfig(config);
   vi.mocked(rollDrop).mockReset().mockReturnValue(harvest);
 });
 
@@ -102,7 +102,7 @@ describe("tendField", () => {
   });
 
   it("sows nothing of a plant which grows nowhere", () => {
-    setDataConfig({
+    setWorldConfig({
       ...config,
       structures: { ...config.structures, placeableOn: {} },
     });
@@ -158,7 +158,7 @@ describe("tendField", () => {
 
   it("gets nothing from a plant with nothing to give", () => {
     const { tend, at } = full();
-    setDataConfig({
+    setWorldConfig({
       ...config,
       drops: { ...config.drops, structures: {} },
     });

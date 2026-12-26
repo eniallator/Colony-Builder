@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   idxToPos,
   regionIdToPos,
   regionPosToId,
@@ -14,6 +14,7 @@ import { positiveMod } from "niall-utils/math";
 import { getElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
 
+import { getClientConfig } from "../../../config/index.ts";
 import type { ClientSystem } from "../../../system.ts";
 import { artPxOf } from "../../../ui/ui-textures.ts";
 import { getAtlas, type Atlas, type AtlasSprite } from "../../atlas.ts";
@@ -79,7 +80,7 @@ export const renderFogBackdrop: ClientSystem = ({ canvas, camera }) => {
   // Zoomed out too far for textures, the fog is a map of cloud a pixel a tile.
   const repeatPx = isTextured
     ? pxPerTile
-    : pxPerTile * getDataConfig().fog.cloudTiles;
+    : pxPerTile * getClientConfig().fog.cloudTiles;
   const { style } = getElement("#fog");
   // The element is a repeat larger each way than the view, and slid by how far
   // into a repeat the origin is, so it never has to be bigger than that.
@@ -132,7 +133,7 @@ const stateOf = (world: World): FogState => {
  * the fog of the rest cannot have changed.
  */
 const syncEdges = (world: World, state: FogState, kit: Kit): void => {
-  const { regionSideLength: side } = getDataConfig().world;
+  const { regionSideLength: side } = getWorldConfig().world;
   const reach = kit.veils.length;
   const loaded = new Set<RegionId>(world.terrain.ids);
 
@@ -279,7 +280,7 @@ export const renderFogIntro: ClientSystem = ({ canvas, ctx, world, time }) => {
 
   const startedAt = intro.startedAt ?? time.now;
   intro.startedAt = startedAt;
-  const { fadeStepSeconds, introCellsPerStep } = getDataConfig().fog;
+  const { fadeStepSeconds, introCellsPerStep } = getClientConfig().fog;
   // Each level is a look: the thinnest veil first, the fog itself last.
   const looks = [...veils, fog];
   const unit = artPxOf();

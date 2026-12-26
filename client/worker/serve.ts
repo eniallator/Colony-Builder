@@ -1,5 +1,5 @@
 import { createGame, type SaveStorage } from "@colony-builder/server-core";
-import { advanceTime, getDataConfig, type Time } from "@colony-builder/shared";
+import { advanceTime, getWorldConfig, type Time } from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 
 const isBytes = isInstance(Uint8Array);
@@ -26,7 +26,7 @@ export const serveGame = (scope: WorkerScope, storage?: SaveStorage): void => {
     const tick = () => {
       advanceTime(time, Date.now());
       game.tick(time);
-      setTimeout(tick, 1000 / getDataConfig().time.tps);
+      setTimeout(tick, 1000 / getWorldConfig().time.tps);
     };
     tick();
 

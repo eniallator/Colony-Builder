@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { defaultDataConfig } from "./defaults.ts";
-import type { DataConfig } from "./types.ts";
+import { defaultWorldConfig } from "./defaults.ts";
+import type { WorldConfig } from "./types.ts";
 
 // A fresh module has had no config set.
 const freshHolder = async () => {
@@ -9,47 +9,47 @@ const freshHolder = async () => {
   return import("./holder.ts");
 };
 
-describe("hasDataConfig", () => {
+describe("hasWorldConfig", () => {
   it("is false until a config has been set", async () => {
-    const { hasDataConfig, setDataConfig } = await freshHolder();
+    const { hasWorldConfig, setWorldConfig } = await freshHolder();
 
-    expect(hasDataConfig()).toBe(false);
+    expect(hasWorldConfig()).toBe(false);
 
-    setDataConfig(defaultDataConfig);
+    setWorldConfig(defaultWorldConfig);
 
-    expect(hasDataConfig()).toBe(true);
+    expect(hasWorldConfig()).toBe(true);
   });
 });
 
-describe("getDataConfig", () => {
+describe("getWorldConfig", () => {
   it("fails until a config has been set", async () => {
-    const { getDataConfig } = await freshHolder();
+    const { getWorldConfig } = await freshHolder();
 
-    expect(() => getDataConfig()).toThrow("has not been set");
+    expect(() => getWorldConfig()).toThrow("has not been set");
   });
 
   it("gives the config which was set", async () => {
-    const { getDataConfig, setDataConfig } = await freshHolder();
-    const config: DataConfig = {
-      ...defaultDataConfig,
-      player: { speed: defaultDataConfig.player.speed + 1 },
+    const { getWorldConfig, setWorldConfig } = await freshHolder();
+    const config: WorldConfig = {
+      ...defaultWorldConfig,
+      player: { speed: defaultWorldConfig.player.speed + 1 },
     };
 
-    setDataConfig(config);
+    setWorldConfig(config);
 
-    expect(getDataConfig()).toBe(config);
+    expect(getWorldConfig()).toBe(config);
   });
 
   it("gives the last config set", async () => {
-    const { getDataConfig, setDataConfig } = await freshHolder();
-    const last: DataConfig = {
-      ...defaultDataConfig,
-      robot: { speed: defaultDataConfig.robot.speed + 1 },
+    const { getWorldConfig, setWorldConfig } = await freshHolder();
+    const last: WorldConfig = {
+      ...defaultWorldConfig,
+      robot: { speed: defaultWorldConfig.robot.speed + 1 },
     };
 
-    setDataConfig(defaultDataConfig);
-    setDataConfig(last);
+    setWorldConfig(defaultWorldConfig);
+    setWorldConfig(last);
 
-    expect(getDataConfig()).toBe(last);
+    expect(getWorldConfig()).toBe(last);
   });
 });

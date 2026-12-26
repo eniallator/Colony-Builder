@@ -4,12 +4,12 @@ import {
   conduitTypes,
   createPlayer,
   createRobot,
-  defaultDataConfig,
+  defaultWorldConfig,
   itemTypes,
   placedAt,
   placementAt,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   termsOf,
   tiles,
   tileToId,
@@ -68,7 +68,7 @@ vi.mock("../../sprites/refused-atlas.ts", () => ({
   refusedAtlas: vi.fn((atlas: Atlas) => atlas),
 }));
 
-const { placeables } = defaultDataConfig.placing;
+const { placeables } = defaultWorldConfig.placing;
 
 // One which goes anywhere, and is previewed where the pointer is.
 const itemType =
@@ -164,7 +164,7 @@ describe("renderPickingHud", () => {
       world.terrain.add(
         regionPosToId(region),
         Array.from(
-          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          { length: defaultWorldConfig.world.regionSideLength ** 2 },
           () => tileToId(ground)
         )
       );
@@ -384,9 +384,9 @@ describe("renderPickingHud", () => {
   });
 
   it("keeps picking for a kind which nothing places, as it takes nothing", () => {
-    setDataConfig({
-      ...defaultDataConfig,
-      placing: { ...defaultDataConfig.placing, placeables: {} },
+    setWorldConfig({
+      ...defaultWorldConfig,
+      placing: { ...defaultWorldConfig.placing, placeables: {} },
     });
     const { args, picking, run } = setup({
       type: "place",
@@ -394,7 +394,7 @@ describe("renderPickingHud", () => {
     });
 
     run();
-    setDataConfig(defaultDataConfig);
+    setWorldConfig(defaultWorldConfig);
 
     expect(args.picking.value).toEqual(picking);
     expect(alert.hidden).toBe(false);
@@ -481,7 +481,7 @@ describe("renderPickingHud", () => {
       picked: PickedTask = { type: "place", kind },
       overrides: Partial<ClientSystemContext> = {}
     ) => {
-      const [across, down] = defaultDataConfig.entities.bounds[building];
+      const [across, down] = defaultWorldConfig.entities.bounds[building];
       vi.mocked(getAtlas).mockReturnValue(
         atlasOf({
           [`${building}_${buildingTiers[0]}`]: spriteOf({
@@ -562,7 +562,7 @@ describe("renderPickingHud", () => {
 
       run();
 
-      const [across, down] = defaultDataConfig.entities.bounds[building];
+      const [across, down] = defaultWorldConfig.entities.bounds[building];
       const [, , , , , x, y] = context.drawImage.mock.calls[0] ?? [];
       expect([x, y]).toEqual([
         CANVAS_SIZE[0] / 2 + (1000.25 - across / 2) * TILE_SIZE,
@@ -600,7 +600,7 @@ describe("renderPickingHud", () => {
     const portKind =
       placeables[portItem]?.kind ?? raise(new Error("Not placeable"));
     const portPlacing: PickedTask = { type: "place", kind: portKind };
-    const bounds = defaultDataConfig.entities.bounds[building];
+    const bounds = defaultWorldConfig.entities.bounds[building];
     // The corner of a building, and a point just inside its right edge, level
     // with its top tile.
     const corner: Pos = [6, 6];
@@ -738,7 +738,7 @@ describe("renderPickingHud", () => {
       args.world.terrain.add(
         regionPosToId(unsafeRegionPos([0, 0])),
         Array.from(
-          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          { length: defaultWorldConfig.world.regionSideLength ** 2 },
           () => tileToId(ground)
         )
       );
@@ -875,7 +875,7 @@ describe("renderPickingHud", () => {
         type: conduit,
         data: {
           facing: "down",
-          length: defaultDataConfig.world.subTileSideLength,
+          length: defaultWorldConfig.world.subTileSideLength,
         },
       });
       click(args);

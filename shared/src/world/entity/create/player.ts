@@ -1,4 +1,4 @@
-import { getDataConfig } from "../../../config/index.ts";
+import { getWorldConfig } from "../../../config/index.ts";
 import type { Pos } from "../../../geometry/pos.ts";
 import { unsafeTaskId } from "../../../task/types.ts";
 import type { World } from "../../index.ts";
@@ -8,7 +8,7 @@ export const createPlayer = (
   world: World,
   position: Pos = [0, 0]
 ): EntityId => {
-  const { entities, player } = getDataConfig();
+  const { entities, player } = getWorldConfig();
 
   return world.entities.spawn({
     type: "player",

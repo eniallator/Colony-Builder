@@ -5,7 +5,7 @@ import {
   createPlayer,
   createRobot,
   createSite,
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
   tiles,
   tileToId,
@@ -33,6 +33,7 @@ import {
   vi,
 } from "vitest";
 
+import { defaultClientConfig } from "../../../config/index.ts";
 import {
   INITIAL_POINTER_DETAILS,
   type ClickableTarget,
@@ -652,7 +653,7 @@ describe("renderHUD", () => {
       world.terrain.add(
         regionPosToId(unsafeRegionPos([0, 0])),
         Array.from(
-          { length: defaultDataConfig.world.regionSideLength ** 2 },
+          { length: defaultWorldConfig.world.regionSideLength ** 2 },
           () => tileToId(groundTile)
         )
       );
@@ -752,7 +753,7 @@ describe("renderHUD", () => {
       expect(popovers()).toHaveLength(1);
       expect(showPopover).toHaveBeenCalledOnce();
       expect(popover().querySelector(".click-popover-title")?.textContent).toBe(
-        defaultDataConfig.localisation.structures[structure.type]
+        defaultClientConfig.localisation.structures[structure.type]
       );
       expect(buttons().map(button => button.textContent)).toEqual(["Gather"]);
     });

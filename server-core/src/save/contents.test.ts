@@ -1,6 +1,6 @@
 import {
-  defaultDataConfig,
-  setDataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
   unsafeEntityId,
   World,
   type Pos,
@@ -20,7 +20,7 @@ import {
 } from "./contents.ts";
 
 beforeAll(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 const bundle = bundlePosToId(unsafeBundlePos([0, 0]));

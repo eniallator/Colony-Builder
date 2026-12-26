@@ -1,6 +1,6 @@
 import { raise } from "niall-utils/core";
 
-import { getDataConfig } from "../../../config/index.ts";
+import { getWorldConfig } from "../../../config/index.ts";
 import type { Pos } from "../../../geometry/pos.ts";
 import { moveItems } from "../../../item/inventory.ts";
 import type { Inventory } from "../../../item/types.ts";
@@ -19,7 +19,7 @@ export const createSite = (
   result: StoreComponents["result"],
   from?: Inventory
 ): EntityId => {
-  const { entities, processing } = getDataConfig();
+  const { entities, processing } = getWorldConfig();
   const { recipe } =
     processing.construction[result.type] ??
     raise(new Error(`A ${result.type} can't be built`));

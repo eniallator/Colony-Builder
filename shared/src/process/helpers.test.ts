@@ -3,7 +3,7 @@ import { typedKeys } from "niall-utils/data";
 import { describe, expect, it } from "vitest";
 
 import { findRecipeId } from "../../testing/recipe.ts";
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { unsafeEntityId, type EntityType } from "../world/entity/types.ts";
 import { World } from "../world/index.ts";
 import {
@@ -36,7 +36,7 @@ const pileHolding = (held: number) => {
 };
 
 const builtType =
-  typedKeys(defaultDataConfig.processing.construction).find(
+  typedKeys(defaultWorldConfig.processing.construction).find(
     (type): type is Exclude<EntityType, "site"> => type !== "site"
   ) ?? raise(new Error("Nothing can be built"));
 
@@ -128,7 +128,7 @@ describe("holdsMaterials", () => {
 
 describe("isDismantlable", () => {
   const buildable =
-    typedKeys(defaultDataConfig.processing.construction)[0] ??
+    typedKeys(defaultWorldConfig.processing.construction)[0] ??
     raise(new Error("Nothing can be built"));
 
   const building = () => {

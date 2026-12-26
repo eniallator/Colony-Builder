@@ -1,9 +1,9 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   getRecipe,
   IDLE_PROCESS,
   plantTypes,
-  setDataConfig,
+  setWorldConfig,
   unsafeEntityId,
   World,
   type ClientMessage,
@@ -16,6 +16,7 @@ import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultClientConfig } from "../../../config/index.ts";
 import type { State } from "../../../state.ts";
 import { createStateful } from "../../types.ts";
 import type { Dialog } from "../dialog.ts";
@@ -26,9 +27,9 @@ import { createSystemArgs } from "#test/render";
 vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
 const { items: itemLabels, entities: entityLabels } =
-  defaultDataConfig.localisation;
+  defaultClientConfig.localisation;
 
-const offered = defaultDataConfig.processing.processors.pile?.recipes ?? [];
+const offered = defaultWorldConfig.processing.processors.pile?.recipes ?? [];
 const recipe = offered[0] ?? raise(new Error("A pile has no recipes"));
 const other = offered[1] ?? raise(new Error("A pile has only one recipe"));
 const [made = raise(new Error("A recipe makes nothing"))] =
@@ -68,7 +69,7 @@ const shown = (process: Process, held: Inventory["items"] = {}) => {
 };
 
 const { recipe: siteRecipe } =
-  defaultDataConfig.processing.construction.carpenter ??
+  defaultWorldConfig.processing.construction.carpenter ??
   raise(new Error("A carpenter can't be built"));
 
 // A site waiting for what it is built from, holding nothing yet.
@@ -263,7 +264,7 @@ describe("recipesTab chips", () => {
 
 describe("recipesTab on a site", () => {
   const { recipe: building } =
-    defaultDataConfig.processing.construction.carpenter ??
+    defaultWorldConfig.processing.construction.carpenter ??
     raise(new Error("A carpenter can't be built"));
   const [needed = raise(new Error("Building takes nothing"))] =
     getRecipe(building).inputs;
@@ -556,22 +557,22 @@ describe("recipesTab setup", () => {
 
       expect(rows().map(row => row.dataset["key"])).toEqual(
         plantTypes.filter(
-          type => defaultDataConfig.drops.structures[type] != null
+          type => defaultWorldConfig.drops.structures[type] != null
         )
       );
     });
 
     it("leaves out a plant which gives nothing", () => {
       setup();
-      setDataConfig({
-        ...defaultDataConfig,
-        drops: { ...defaultDataConfig.drops, structures: {} },
+      setWorldConfig({
+        ...defaultWorldConfig,
+        drops: { ...defaultWorldConfig.drops, structures: {} },
       });
 
       shownFarm(IDLE_PROCESS);
 
       expect(rows().filter(row => row.dataset["key"] === plant)).toEqual([]);
-      setDataConfig(defaultDataConfig);
+      setWorldConfig(defaultWorldConfig);
     });
 
     it("marks the plant being grown, which can be stopped", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
+import { defaultWorldConfig } from "../../config/index.ts";
 import {
   encRegionId,
   regionIdsToWorldPos,
@@ -49,22 +49,22 @@ describe("worldToRegionPos", () => {
   it("maps every position in a region to that region", () => {
     expect(worldToRegionPos([0, 0])).toEqual([0, 0]);
     expect(
-      worldToRegionPos([defaultDataConfig.world.regionSideLength - 0.5, 1])
+      worldToRegionPos([defaultWorldConfig.world.regionSideLength - 0.5, 1])
     ).toEqual([0, 0]);
     expect(
       worldToRegionPos([
-        defaultDataConfig.world.regionSideLength,
-        2 * defaultDataConfig.world.regionSideLength,
+        defaultWorldConfig.world.regionSideLength,
+        2 * defaultWorldConfig.world.regionSideLength,
       ])
     ).toEqual([1, 2]);
   });
 
   it("rounds towards negative infinity", () => {
     expect(
-      worldToRegionPos([-0.5, -defaultDataConfig.world.regionSideLength])
+      worldToRegionPos([-0.5, -defaultWorldConfig.world.regionSideLength])
     ).toEqual([-1, -1]);
     expect(
-      worldToRegionPos([-defaultDataConfig.world.regionSideLength - 0.5, 0])
+      worldToRegionPos([-defaultWorldConfig.world.regionSideLength - 0.5, 0])
     ).toEqual([-2, 0]);
   });
 });
@@ -103,8 +103,8 @@ describe("regionToWorldPos", () => {
   it("gives the world position of a region's corner", () => {
     expect(regionToWorldPos(unsafeRegionPos([0, 0]))).toEqual([0, 0]);
     expect(regionToWorldPos(unsafeRegionPos([2, -1]))).toEqual([
-      2 * defaultDataConfig.world.regionSideLength,
-      -defaultDataConfig.world.regionSideLength,
+      2 * defaultWorldConfig.world.regionSideLength,
+      -defaultWorldConfig.world.regionSideLength,
     ]);
   });
 
@@ -151,8 +151,8 @@ describe("encRegionId", () => {
 describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
   it("finds the region and the position inside it", () => {
     const [region, sub] = worldPosToRegionIds([
-      defaultDataConfig.world.regionSideLength + 1.5,
-      2 * defaultDataConfig.world.regionSideLength + 3,
+      defaultWorldConfig.world.regionSideLength + 1.5,
+      2 * defaultWorldConfig.world.regionSideLength + 3,
     ]);
 
     expect(region).toBe(regionPosToId(unsafeRegionPos([1, 2])));
@@ -162,14 +162,14 @@ describe("worldPosToRegionIds / regionIdsToWorldPos", () => {
   it("handles negative positions", () => {
     const [region, sub] = worldPosToRegionIds([
       -0.5,
-      -defaultDataConfig.world.regionSideLength - 0.5,
+      -defaultWorldConfig.world.regionSideLength - 0.5,
     ]);
 
     expect(region).toBe(regionPosToId(unsafeRegionPos([-1, -2])));
     expect(subTileIdToPos(sub)).toEqual(
       relativePosToSubTilePos([
-        defaultDataConfig.world.regionSideLength - 0.5,
-        defaultDataConfig.world.regionSideLength - 0.5,
+        defaultWorldConfig.world.regionSideLength - 0.5,
+        defaultWorldConfig.world.regionSideLength - 0.5,
       ])
     );
   });

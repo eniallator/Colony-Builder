@@ -1,9 +1,9 @@
 import {
-  defaultDataConfig,
-  getDataConfig,
+  defaultWorldConfig,
+  getWorldConfig,
   idxToPos,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   tiles,
   tileToId,
   unsafeRegionPos,
@@ -31,7 +31,7 @@ vi.mock("./lakeside.ts", () => ({ lakesideGrowths: vi.fn() }));
 vi.mock("./noise.ts", () => ({ fbm: vi.fn(), seededNoise: vi.fn() }));
 vi.mock("./stone.ts", () => ({ createStoneAt: vi.fn() }));
 
-const { generation, world } = defaultDataConfig;
+const { generation, world } = defaultWorldConfig;
 const { regionSideLength } = world;
 const { level: lakeLevel } = generation.lake;
 const [growBiome, growths] =
@@ -42,7 +42,7 @@ const [growBiome, growths] =
   )[0] ?? raise(new Error("Nothing grows anywhere"));
 const [growth = raise(new Error("Nothing grows in the biome"))] = growths;
 const [growTile = raise(new Error("Nothing grows on anything"))] =
-  defaultDataConfig.structures.placeableOn[growth.structure.type] ?? [];
+  defaultWorldConfig.structures.placeableOn[growth.structure.type] ?? [];
 const [lakeTile = raise(new Error("The biome has no lakes"))] =
   generation.biomes.definitions[growBiome].lakeTiles;
 const landTile =
@@ -74,7 +74,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 const regionOrigin = vector.multiply([3, -2], regionSideLength);
@@ -153,21 +153,21 @@ describe("createWorldGenerator", () => {
     // Sets what the biomes grow, and where it can be placed.
     const growing = (
       structures: typeof generation.biomes.structures,
-      placeableOn = defaultDataConfig.structures.placeableOn
+      placeableOn = defaultWorldConfig.structures.placeableOn
     ) => {
-      setDataConfig({
-        ...defaultDataConfig,
+      setWorldConfig({
+        ...defaultWorldConfig,
         generation: {
           ...generation,
           biomes: { ...generation.biomes, structures },
         },
-        structures: { ...defaultDataConfig.structures, placeableOn },
+        structures: { ...defaultWorldConfig.structures, placeableOn },
       });
     };
 
     // Has the biome grow its structure.
     const grows = (
-      placeableOn?: typeof defaultDataConfig.structures.placeableOn
+      placeableOn?: typeof defaultWorldConfig.structures.placeableOn
     ) => {
       growing({ [growBiome]: [growth] }, placeableOn);
     };
@@ -317,17 +317,17 @@ describe("createWorldGenerator", () => {
 
     it("reads the config set by the time it is first used", () => {
       const generator = createWorldGenerator("seed");
-      setDataConfig({
-        ...defaultDataConfig,
+      setWorldConfig({
+        ...defaultWorldConfig,
         generation: {
-          ...defaultDataConfig.generation,
+          ...defaultWorldConfig.generation,
           lake: { ...generation.lake, level: lakeLevel + 1 },
         },
       });
 
       const { tiles: made } = generator(region);
 
-      expect(getDataConfig().generation.lake.level).toBe(lakeLevel + 1);
+      expect(getWorldConfig().generation.lake.level).toBe(lakeLevel + 1);
       expect(new Set(made)).toEqual(new Set([tileToId(lakeTile)]));
     });
   });

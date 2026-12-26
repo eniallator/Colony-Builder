@@ -3,11 +3,10 @@ import {
   chooseRoute,
   conduitTypes,
   encBuildingType,
-  getDataConfig,
+  getWorldConfig,
   isWorkable,
   joinsFrom,
   nextFacing,
-  placedName,
   placementAt,
   portNear,
   routesFrom,
@@ -28,6 +27,7 @@ import { checkExhausted } from "niall-utils/core";
 import { mapFind } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
+import { getClientConfig, placedName } from "../config/index.ts";
 import type { PointerDetails } from "./clickable.ts";
 import { snappedRunEnd } from "./conduit-snap.ts";
 
@@ -54,7 +54,8 @@ export const gatherableAt = (
   { target, worldPos }: PointerDetails,
   world: World
 ): { title: string; task: Gather } | null => {
-  const { drops, localisation } = getDataConfig();
+  const { drops } = getWorldConfig();
+  const { localisation } = getClientConfig();
   // A port is picked over the building it is on.
   if (
     worldPos != null &&

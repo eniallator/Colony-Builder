@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   regionPosToId,
   regionsAround,
   worldToRegionPos,
@@ -18,7 +18,7 @@ export const streamToPlayers = (
   dirtyTerrain: ReadonlySet<RegionId>,
   isReady: (region: RegionId) => boolean
 ): void => {
-  const { loadedSideLength } = getDataConfig().world;
+  const { loadedSideLength } = getWorldConfig().world;
   const regionOf = (id: EntityId) =>
     regionPosToId(worldToRegionPos(world.entities.get(id, "position")));
 

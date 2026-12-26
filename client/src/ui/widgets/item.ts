@@ -1,17 +1,14 @@
-import {
-  getDataConfig,
-  type Item,
-  type ItemType,
-} from "@colony-builder/shared";
+import type { Item, ItemType } from "@colony-builder/shared";
 import { getElement } from "niall-utils/ui";
 
+import { getClientConfig } from "../../config/index.ts";
 import { getAtlas } from "../../render/atlas.ts";
 
 // Markup for an amount of an item, as `Nx [icon] Name`.
 export const amountOf = ({ type, count }: Item): string =>
   `<span class="count">${count}x</span>
    <span class="icon"></span>
-   <span class="label">${getDataConfig().localisation.items[type]}</span>`;
+   <span class="label">${getClientConfig().localisation.items[type]}</span>`;
 
 /**
  * Shows the item's atlas sprite in the `.icon` inside `container`, by
@@ -29,7 +26,7 @@ export const paintItemIcon = (container: HTMLElement, type: ItemType): void => {
   if (atlas == null || sprite == null || cell == null) return;
 
   const { tileSize, sheet } = atlas;
-  const { baseUrl } = getDataConfig().textures;
+  const { baseUrl } = getClientConfig().textures;
   icon.style.setProperty("--atlas-url", `url("${baseUrl}atlas.png")`);
   icon.style.setProperty("--cell-x", `${cell[0]}`);
   icon.style.setProperty("--cell-y", `${cell[1]}`);

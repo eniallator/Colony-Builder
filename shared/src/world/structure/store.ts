@@ -2,7 +2,7 @@ import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig } from "../../config/index.ts";
+import { getWorldConfig } from "../../config/index.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { DirtyKeyTracker } from "../../lib/dirty.ts";
 import type { StructureRef } from "../game-ref.ts";
@@ -100,7 +100,7 @@ export class StructureStore {
   ): Pick<Structure, "worldPos" | "bounds"> {
     const bounds = structureBoundsOf(data.type, data.data);
     const stored = regionIdsToWorldPos(reg, sub);
-    const { subTileSideLength } = getDataConfig().world;
+    const { subTileSideLength } = getWorldConfig().world;
     // A stored position is floored to a sub-tile step, and a conduit's centre
     // may be half a step past that.
     const worldPos = encConduitType.guard(data.type)
@@ -129,7 +129,7 @@ export class StructureStore {
   }
 
   structuresAround(pos: Pos, sideLength: number): LocatedStructure[] {
-    const { regionSideLength } = getDataConfig().world;
+    const { regionSideLength } = getWorldConfig().world;
     // The half region centres the window on that region, rather than on its
     // corner, so it reaches as far right and down as it does left and up.
     return regionsAround(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { FACINGS } from "../geometry/facing.ts";
 import { unsafeEntityId } from "./entity/id.ts";
 import { regionPosToId, unsafeRegionPos } from "./space/region.ts";
@@ -12,7 +12,7 @@ describe("encWorldSnapshot", () => {
   const [tile] = tiles;
   const [facing] = FACINGS;
   const regionTiles: RegionTiles = Array.from(
-    { length: defaultDataConfig.world.regionSideLength ** 2 },
+    { length: defaultWorldConfig.world.regionSideLength ** 2 },
     () => tileToId(tile)
   );
 

@@ -1,46 +1,46 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "./defaults.ts";
-import { encDataConfig, encSemver } from "./types.ts";
+import { defaultWorldConfig } from "./defaults.ts";
+import { encSemver, encWorldConfig } from "./types.ts";
 
-describe("encDataConfig", () => {
+describe("encWorldConfig", () => {
   it("round-trips the default config", () => {
     expect(
-      encDataConfig.decode(encDataConfig.encode(defaultDataConfig))
-    ).toEqual(defaultDataConfig);
+      encWorldConfig.decode(encWorldConfig.encode(defaultWorldConfig))
+    ).toEqual(defaultWorldConfig);
   });
 
   it("begins an encoded config with its version", () => {
-    const version = encSemver.encode(defaultDataConfig.version);
+    const version = encSemver.encode(defaultWorldConfig.version);
 
     expect(
-      encDataConfig.encode(defaultDataConfig).subarray(0, version.length)
+      encWorldConfig.encode(defaultWorldConfig).subarray(0, version.length)
     ).toEqual(version);
   });
 
   it("rejects a config missing a domain", () => {
-    const { player: _player, ...rest } = defaultDataConfig;
+    const { player: _player, ...rest } = defaultWorldConfig;
 
-    expect(encDataConfig.guard(rest)).toBe(false);
+    expect(encWorldConfig.guard(rest)).toBe(false);
   });
 
   it("needs a region at least two tiles wide", () => {
     const world = (regionSideLength: number) => ({
-      ...defaultDataConfig,
-      world: { ...defaultDataConfig.world, regionSideLength },
+      ...defaultWorldConfig,
+      world: { ...defaultWorldConfig.world, regionSideLength },
     });
 
-    expect(encDataConfig.guard(world(2))).toBe(true);
-    expect(encDataConfig.guard(world(1))).toBe(false);
+    expect(encWorldConfig.guard(world(2))).toBe(true);
+    expect(encWorldConfig.guard(world(1))).toBe(false);
   });
 
   it("needs a tile at least one step wide", () => {
     const world = (subTileSideLength: number) => ({
-      ...defaultDataConfig,
-      world: { ...defaultDataConfig.world, subTileSideLength },
+      ...defaultWorldConfig,
+      world: { ...defaultWorldConfig.world, subTileSideLength },
     });
 
-    expect(encDataConfig.guard(world(1))).toBe(true);
-    expect(encDataConfig.guard(world(0))).toBe(false);
+    expect(encWorldConfig.guard(world(1))).toBe(true);
+    expect(encWorldConfig.guard(world(0))).toBe(false);
   });
 });

@@ -1,20 +1,20 @@
 import {
   createPlayer,
-  defaultDataConfig,
+  defaultWorldConfig,
   encClientMessage,
   encServerMessage,
-  getDataConfig,
+  getWorldConfig,
   regionsAround,
-  setDataConfig,
+  setWorldConfig,
   World,
   worldToRegionPos,
-  type DataConfig,
   type EntityId,
   type PlayerId,
   type Pos,
   type RegionId,
   type ServerMessage,
   type Time,
+  type WorldConfig,
 } from "@colony-builder/shared";
 
 import { messageHandler, streamToPlayers } from "./network/index.ts";
@@ -47,10 +47,10 @@ export interface Game {
  */
 export const createGame = async (
   storage: SaveStorage = memoryStorage(),
-  config: DataConfig = defaultDataConfig
+  config: WorldConfig = defaultWorldConfig
 ): Promise<Game> => {
   const saved = await openSave(storage, config);
-  setDataConfig(saved.config);
+  setWorldConfig(saved.config);
   // A player who connects before the first tick is told the time as it is.
   const now = Date.now() / 1000;
   const state: State = {
@@ -70,7 +70,7 @@ export const createGame = async (
   const regionsAt = (position: Pos): RegionId[] =>
     regionsAround(
       worldToRegionPos(position),
-      getDataConfig().world.loadedSideLength
+      getWorldConfig().world.loadedSideLength
     );
 
   const save = (): Promise<void> =>
@@ -171,7 +171,7 @@ export const createGame = async (
         Array.from(state.players.keys(), id =>
           state.world.entities.get(id, "position")
         ),
-        getDataConfig().world.simulatedSideLength
+        getWorldConfig().world.simulatedSideLength
       );
       for (const system of serverSystems) system(state);
 
@@ -193,7 +193,7 @@ export const createGame = async (
         entities: entities.keys(),
       });
 
-      if (time.now - savedAt >= getDataConfig().save.interval) {
+      if (time.now - savedAt >= getWorldConfig().save.interval) {
         savedAt = time.now;
         save().catch((error: unknown) => {
           console.error(error);

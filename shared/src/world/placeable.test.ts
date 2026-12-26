@@ -3,8 +3,8 @@ import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  defaultDataConfig,
-  setDataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
   type Placeable,
   type PlacementRule,
 } from "../config/index.ts";
@@ -23,7 +23,6 @@ import {
   canAfford,
   place,
   placedAt,
-  placedName,
   placementAt,
   termsOf,
 } from "./placeable.ts";
@@ -71,7 +70,7 @@ const spot: Pos = [20.75, 6.25];
 const centre: Pos = [20.5, 6.5];
 
 const stepsOf = (tilesLong: number) =>
-  tilesLong * defaultDataConfig.world.subTileSideLength;
+  tilesLong * defaultWorldConfig.world.subTileSideLength;
 
 // What `itemType` places in the tests, under the rules a test gives.
 const placing = (rules: PlacementRule[] = [], cost = 1): Placeable => ({
@@ -89,10 +88,10 @@ const laying = (rules: PlacementRule[] = [], cost = 1): Placeable => ({
 
 // The default config, placing only `placeable` for `itemType`.
 const placingOnly = (placeable: Placeable): void => {
-  setDataConfig({
-    ...defaultDataConfig,
+  setWorldConfig({
+    ...defaultWorldConfig,
     placing: {
-      ...defaultDataConfig.placing,
+      ...defaultWorldConfig.placing,
       placeables: { [itemType]: placeable },
     },
   });
@@ -104,7 +103,7 @@ const worldOf = (tile: Tile = ground) => {
   const [regionId] = worldPosToRegionIds(spot);
   world.terrain.add(
     regionId,
-    Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+    Array.from({ length: defaultWorldConfig.world.regionSideLength ** 2 }, () =>
       tileToId(tile)
     )
   );
@@ -112,7 +111,7 @@ const worldOf = (tile: Tile = ground) => {
 };
 
 afterEach(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 describe("termsOf", () => {
@@ -128,13 +127,13 @@ describe("termsOf", () => {
 
   it("takes a building's materials, and holds its tool without using it up", () => {
     const construction =
-      defaultDataConfig.processing.construction[building] ??
+      defaultWorldConfig.processing.construction[building] ??
       raise(new Error(`A ${building} can't be built`));
 
     expect(termsOf(buildingKind)).toEqual({
       needs: [
         ...getRecipe(construction.recipe).inputs,
-        { type: defaultDataConfig.placing.tool, count: 0 },
+        { type: defaultWorldConfig.placing.tool, count: 0 },
       ],
       rules: construction.rules,
     });
@@ -202,7 +201,7 @@ describe("placementAt", () => {
   it("gives a placement beside a structure", () => {
     placingOnly(placing());
     const world = worldOf();
-    const { entities, structures } = defaultDataConfig;
+    const { entities, structures } = defaultWorldConfig;
     // Just touching what would be placed.
     const apart = (entities.bounds.robot[0] + structures.bounds.tree[0]) / 2;
     world.structures.addStructureAt(vector.add(spot, [apart, 0]), {
@@ -233,7 +232,7 @@ describe("placementAt", () => {
     world.entities.spawn({
       type: "pile",
       position: centre,
-      bounds: defaultDataConfig.entities.bounds.pile,
+      bounds: defaultWorldConfig.entities.bounds.pile,
     });
 
     expect(placementAt(world, robotKind, centre)).toBeNull();
@@ -248,7 +247,7 @@ describe("placementAt", () => {
     world.entities.spawn({
       type: "item",
       position: centre,
-      bounds: defaultDataConfig.entities.bounds.item,
+      bounds: defaultWorldConfig.entities.bounds.item,
     });
 
     expect(placementAt(world, robotKind, spot)).not.toBeNull();
@@ -293,15 +292,15 @@ describe("placementAt with a rule it does not know", () => {
 
 describe("placementAt for a building", () => {
   const construction =
-    defaultDataConfig.processing.construction[building] ??
+    defaultWorldConfig.processing.construction[building] ??
     raise(new Error(`A ${building} can't be built`));
 
   // The default config, with the rules a building is placed under.
   const buildingUnder = (rules: PlacementRule[]): void => {
-    setDataConfig({
-      ...defaultDataConfig,
+    setWorldConfig({
+      ...defaultWorldConfig,
       processing: {
-        ...defaultDataConfig.processing,
+        ...defaultWorldConfig.processing,
         construction: { [building]: { ...construction, rules } },
       },
     });
@@ -319,9 +318,9 @@ describe("placementAt for a building", () => {
   });
 
   it("gives nothing for what can't be built", () => {
-    setDataConfig({
-      ...defaultDataConfig,
-      processing: { ...defaultDataConfig.processing, construction: {} },
+    setWorldConfig({
+      ...defaultWorldConfig,
+      processing: { ...defaultWorldConfig.processing, construction: {} },
     });
 
     expect(placementAt(worldOf(), buildingKind, spot)).toBeNull();
@@ -345,12 +344,12 @@ describe("placementAt for a building", () => {
   it("keeps the rules of each building to itself", () => {
     const other = buildingTypes[1];
     const otherBuilt =
-      defaultDataConfig.processing.construction[other] ??
+      defaultWorldConfig.processing.construction[other] ??
       raise(new Error(`A ${other} can't be built`));
-    setDataConfig({
-      ...defaultDataConfig,
+    setWorldConfig({
+      ...defaultWorldConfig,
       processing: {
-        ...defaultDataConfig.processing,
+        ...defaultWorldConfig.processing,
         construction: {
           [building]: {
             ...construction,
@@ -492,7 +491,7 @@ describe("placementAt for a port", () => {
   // A world with a building at `centre`, holding `ports`.
   const withBuilding = (ports?: BuildingPorts) => {
     const world = worldOf();
-    const bounds = defaultDataConfig.entities.bounds[building];
+    const bounds = defaultWorldConfig.entities.bounds[building];
     const id = world.entities.spawn({
       type: building,
       position: centre,
@@ -527,7 +526,7 @@ describe("placementAt for a port", () => {
     world.entities.spawn({
       type: "pile",
       position: centre,
-      bounds: defaultDataConfig.entities.bounds.pile,
+      bounds: defaultWorldConfig.entities.bounds.pile,
     });
     world.indexEntities();
 
@@ -605,7 +604,7 @@ describe("placedAt", () => {
   it("lines what blocks others up with the tile pointed at", () => {
     expect(placedAt(pileKind, spot)).toEqual({
       position: centre,
-      bounds: defaultDataConfig.entities.bounds.pile,
+      bounds: defaultWorldConfig.entities.bounds.pile,
     });
   });
 
@@ -719,7 +718,7 @@ describe("place", () => {
     const lying = world.entities.spawn({
       type: "item",
       position: [20.5, 6.5],
-      bounds: defaultDataConfig.entities.bounds.item,
+      bounds: defaultWorldConfig.entities.bounds.item,
     });
     world.indexEntities();
     const data = { facing: "right", length: stepsOf(2) } as const;
@@ -827,33 +826,5 @@ describe("place", () => {
       expect(createRobot).not.toHaveBeenCalled();
       expect(createPile).not.toHaveBeenCalled();
     });
-  });
-});
-
-describe("placedName", () => {
-  const { localisation } = defaultDataConfig;
-
-  it("names an entity from the entity names", () => {
-    expect(placedName(robotKind)).toBe(localisation.entities.robot);
-  });
-
-  it("names a structure from the structure names", () => {
-    expect(placedName(conduitKind)).toBe(localisation.structures[conduit]);
-  });
-
-  it("names a pump from the structure names", () => {
-    expect(placedName(pumpKind)).toBe(localisation.structures.pump);
-  });
-
-  it("names a port from the item names", () => {
-    expect(placedName(inputKind)).toBe(localisation.items.input_port);
-    expect(placedName(outputKind)).toBe(localisation.items.output_port);
-  });
-
-  it("throws on a kind it does not know", () => {
-    // as-never-needed: it has to be outside `PlacedKind`, so no typed value fits.
-    const unknownKind = { domain: "unknown" } as never;
-
-    expect(() => placedName(unknownKind)).toThrow("Value not exhausted");
   });
 });

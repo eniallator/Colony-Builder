@@ -1,7 +1,7 @@
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
+import { defaultWorldConfig } from "../../config/index.ts";
 import { TILE_BOUNDS } from "../../geometry/bounds/index.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import { unsafeEntityId } from "../entity/id.ts";
@@ -11,7 +11,7 @@ import { subTilePosToId, unsafeSubTilePos } from "./sub-tile.ts";
 import { TileIndex, type Occupant } from "./tile-index.ts";
 import { entityComponents } from "#test/entity";
 
-const { regionSideLength } = defaultDataConfig.world;
+const { regionSideLength } = defaultWorldConfig.world;
 const origin = regionPosToId(unsafeRegionPos([0, 0]));
 const beside = regionPosToId(unsafeRegionPos([1, 0]));
 

@@ -2,7 +2,7 @@ import {
   buildingTiers,
   canAfford,
   conduitHead,
-  getDataConfig,
+  getWorldConfig,
   placedAt,
   placementAt,
   portAtSpot,
@@ -93,7 +93,7 @@ const heldSprite = (
   const { type } = kind;
   if (type === "robot") return [previewSpritesOf(kind)[1], point, 1];
 
-  const [, height] = getDataConfig().entities.bounds[type];
+  const [, height] = getWorldConfig().entities.bounds[type];
   const { foot, tiles } = stanceOf(type, point, height, textured);
   return [
     type === "pile" ? PILE_SPRITE : `${type}_${buildingTiers[0]}`,

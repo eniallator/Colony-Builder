@@ -1,6 +1,6 @@
 import {
   conduitTypes,
-  defaultDataConfig,
+  defaultWorldConfig,
   unsafeBounds,
   World,
   type BuildingPorts,
@@ -10,15 +10,16 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
+import { defaultClientConfig } from "../config/index.ts";
 import { snappedRunEnd } from "./conduit-snap.ts";
 
-const { snapDistance } = defaultDataConfig.conveyor;
+const { snapDistance } = defaultClientConfig.conveyor;
 // Well inside the snap distance, in each direction.
 const nudge: Pos = [0.2 * snapDistance, 0.1 * snapDistance];
 const awayBy = 3 * snapDistance;
 
 const steps = (tiles: number) =>
-  tiles * defaultDataConfig.world.subTileSideLength;
+  tiles * defaultWorldConfig.world.subTileSideLength;
 
 describe("snappedRunEnd by a building", () => {
   // Ports are met the same way by every conduit.

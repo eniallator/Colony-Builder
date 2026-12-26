@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
 import { addTasks, cleanTask } from "./helpers.ts";
 import { unsafeTaskId, type Task, type TaskList } from "./types.ts";
@@ -74,19 +74,19 @@ describe("addTasks", () => {
   it("leaves out the tasks there is no room for", () => {
     const list = listFrom(0);
 
-    addTasks(list, copies(defaultDataConfig.tasks.maxTasks + 1));
+    addTasks(list, copies(defaultWorldConfig.tasks.maxTasks + 1));
     addTasks(list, copies(1));
 
-    expect(list.tasks.size).toBe(defaultDataConfig.tasks.maxTasks);
+    expect(list.tasks.size).toBe(defaultWorldConfig.tasks.maxTasks);
   });
 
   it("adds nothing to a list already over the limit", () => {
     const list = listFrom(0);
-    addTasks(list, copies(defaultDataConfig.tasks.maxTasks));
+    addTasks(list, copies(defaultWorldConfig.tasks.maxTasks));
     list.tasks.set(unsafeTaskId(2 ** 16 - 1), task);
 
     addTasks(list, copies(1));
 
-    expect(list.tasks.size).toBe(defaultDataConfig.tasks.maxTasks + 1);
+    expect(list.tasks.size).toBe(defaultWorldConfig.tasks.maxTasks + 1);
   });
 });

@@ -1,7 +1,7 @@
 import {
   dropInventory,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   IDLE_PROCESS,
   isActiveProcess,
   moveItems,
@@ -25,7 +25,7 @@ import { yieldItems } from "./yield.ts";
  * on the ground, and it stays queued, to be made again.
  */
 export const processSystem: ServerSystem = ({ world, time }) => {
-  const { radius } = getDataConfig().tasks;
+  const { radius } = getWorldConfig().tasks;
   for (const id of world.querySimulated("process", "position")) {
     let process = world.entities.get(id, "process");
     if (!isActiveProcess(process) && process.type !== "dismantling") continue;
@@ -70,7 +70,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
         items,
         limits: {
           type: "total",
-          total: getDataConfig().items.buildingCapacity,
+          total: getWorldConfig().items.buildingCapacity,
         },
       });
       continue;
@@ -97,7 +97,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
  * no item lies there. What its recipe takes in stays.
  */
 export const outputSystem: ServerSystem = ({ world }) => {
-  const { drops, processing } = getDataConfig();
+  const { drops, processing } = getWorldConfig();
 
   for (const id of world.querySimulated("ports", "process", "inventory")) {
     const output = portsOfEntity(world, id).find(
@@ -148,7 +148,7 @@ export const outputSystem: ServerSystem = ({ world }) => {
  * as its recipe needs for a few runs. The rest waits at the port.
  */
 export const portSystem: ServerSystem = ({ world }) => {
-  const { portRuns } = getDataConfig().conveyor;
+  const { portRuns } = getWorldConfig().conveyor;
 
   for (const id of world.querySimulated("process", "inventory")) {
     const process = world.entities.get(id, "process");

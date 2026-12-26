@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   type Biome,
   type Pos,
   type Tile,
@@ -17,7 +17,7 @@ export const createLakeTileAt = (
   const {
     lake: { kind, kindSampleSide, kindSampleStep },
     biomes: { definitions },
-  } = getDataConfig().generation;
+  } = getWorldConfig().generation;
   const noise = seededNoise(seed, "lake-kind");
   const shareOf = memoize(
     (count: number) =>

@@ -3,6 +3,7 @@ import { tuple } from "niall-utils/core";
 import { encWithConfig } from "../../config/index.ts";
 import {
   encExact,
+  encFloat,
   encMapOf,
   encNumber,
   encObjectOf,
@@ -44,9 +45,7 @@ export const encConduit = encObjectOf({
 export type ConduitData = EncodableType<typeof encConduit>;
 
 // One still growing has when it is grown. A wild one has none, being grown already.
-export const encPlant = encOptional(
-  encObjectOf({ growthEndsAt: encNumber("f64") })
-);
+export const encPlant = encOptional(encObjectOf({ growthEndsAt: encFloat }));
 
 export const encPump = encObjectOf({ facing: encFacing });
 

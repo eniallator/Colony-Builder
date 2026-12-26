@@ -2,7 +2,7 @@ import { tuple, type ReadonlyNonEmptyArray } from "niall-utils/core";
 import { mapFilter } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig } from "../config/index.ts";
+import { getWorldConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import {
   EntityStore,
@@ -241,7 +241,7 @@ export class World {
   }
 
   loadWorldAround(pos: Pos, generator: WorldGenerator): RegionId[] {
-    const { loadedSideLength } = getDataConfig().world;
+    const { loadedSideLength } = getWorldConfig().world;
     const ids = regionsAround(worldToRegionPos(pos), loadedSideLength);
     this.loadRegions(ids, generator);
     return ids;

@@ -1,7 +1,7 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   unsafeRegionPos,
 } from "@colony-builder/shared";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ import {
 } from "./bundle.ts";
 
 beforeAll(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 const positions = [

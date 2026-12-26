@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../config/index.ts";
+import { defaultWorldConfig } from "../../config/index.ts";
 import { FACINGS } from "../../geometry/facing.ts";
 import { subTilePosToId, unsafeSubTilePos } from "../space/sub-tile.ts";
 import {
@@ -12,7 +12,7 @@ import {
 } from "./types.ts";
 
 describe("encConduitLength", () => {
-  const longest = defaultDataConfig.world.regionSideLength ** 2;
+  const longest = defaultWorldConfig.world.regionSideLength ** 2;
 
   it("accepts whole numbers of steps up to a region's side in tiles", () => {
     expect(encConduitLength.guard(1)).toBe(true);

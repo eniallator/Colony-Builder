@@ -1,6 +1,6 @@
 import {
   dropInventory,
-  getDataConfig,
+  getWorldConfig,
   moveItems,
   type DropInventory,
   type TransferInventory,
@@ -55,7 +55,7 @@ export const transferInventoryRunner: TaskRunner<TransferInventory> = {
       return { done: true };
     }
 
-    if (!approach(world, entity, position, getDataConfig().placing.radius)) {
+    if (!approach(world, entity, position, getWorldConfig().placing.radius)) {
       return { done: false };
     }
 

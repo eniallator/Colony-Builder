@@ -1,4 +1,4 @@
-import { getDataConfig, type Pos, type Tile } from "@colony-builder/shared";
+import { getWorldConfig, type Pos, type Tile } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 import { clamp } from "niall-utils/math";
 
@@ -41,7 +41,7 @@ export const createStoneAt = (
     presenceFull,
     stoneHeight,
     oreHeight,
-  } = getDataConfig().generation.stone;
+  } = getWorldConfig().generation.stone;
   const vein = seededNoise(seed, "stone-vein");
   const presence = seededNoise(seed, "stone-presence");
   const oreAt = createShareAt(

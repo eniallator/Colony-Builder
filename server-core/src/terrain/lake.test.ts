@@ -1,7 +1,7 @@
 import {
   biomes,
-  defaultDataConfig,
-  setDataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
   tiles,
   type Pos,
   type Tile,
@@ -19,12 +19,12 @@ const [biome] = biomes;
 const [first, second] = tiles;
 const here: Pos = [3, 4];
 const noise = () => 0;
-const { generation } = defaultDataConfig;
+const { generation } = defaultWorldConfig;
 
 // Gives the biome `lakeTiles` to make its lakes of.
 const withLakes = (lakeTiles: Tile[]) => {
-  setDataConfig({
-    ...defaultDataConfig,
+  setWorldConfig({
+    ...defaultWorldConfig,
     generation: {
       ...generation,
       biomes: {
@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 describe("createLakeTileAt", () => {

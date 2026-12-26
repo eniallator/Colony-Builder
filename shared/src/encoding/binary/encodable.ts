@@ -142,11 +142,21 @@ export const encNumber: {
       )
     : binaryEncodable(numberGuards[type], codNumber[type]);
 
+export const encFloat = encNumber("f64");
+
+export const encCount = encNumber("u32");
+
+export const encU32AtLeast = (min: number): BinaryEncodable<number> =>
+  binaryEncodable(isIntegerIn(min, 2 ** 32 - 1), codNumber.u32);
+
 // UTF-8 text, led by its length in bytes.
 export const encString = (
   lengthPrecision?: Precision
 ): BinaryEncodable<string> =>
   binaryEncodable(isString, codStringOf(lengthPrecision));
+
+// What something is called.
+export const encName = encString("u8");
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/;
 

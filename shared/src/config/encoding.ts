@@ -1,6 +1,6 @@
 import type { BinaryEncodable, CodecValue } from "../encoding/index.ts";
-import { getDataConfig } from "./holder.ts";
-import type { DataConfig } from "./types.ts";
+import { getWorldConfig } from "./holder.ts";
+import type { WorldConfig } from "./types.ts";
 
 /**
  * An encoding built from the config in force, once there is one. It is built on
@@ -8,11 +8,11 @@ import type { DataConfig } from "./types.ts";
  * the config is not yet known.
  */
 export const encWithConfig = <const T extends CodecValue>(
-  build: (config: DataConfig) => BinaryEncodable<T>
+  build: (config: WorldConfig) => BinaryEncodable<T>
 ): BinaryEncodable<T> => {
-  let built: { config: DataConfig; enc: BinaryEncodable<T> } | null = null;
+  let built: { config: WorldConfig; enc: BinaryEncodable<T> } | null = null;
   const current = (): BinaryEncodable<T> => {
-    const config = getDataConfig();
+    const config = getWorldConfig();
     if (built?.config !== config) built = { config, enc: build(config) };
     return built.enc;
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../../../config/index.ts";
+import { defaultWorldConfig } from "../../../config/index.ts";
 import { World } from "../../index.ts";
 import { createPlayer } from "./player.ts";
 
@@ -12,7 +12,7 @@ describe("createPlayer", () => {
     expect(world.entities.get(id, "type")).toBe("player");
     expect(world.entities.get(id, "position")).toEqual([0, 0]);
     expect(world.entities.get(id, "speed")).toBe(
-      defaultDataConfig.player.speed
+      defaultWorldConfig.player.speed
     );
     expect(world.entities.optGet(id, "conveyable")).toBeUndefined();
   });

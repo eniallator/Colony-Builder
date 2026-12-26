@@ -1,18 +1,18 @@
 import { clamp } from "niall-utils/math";
 
-import { getDataConfig } from "../config/index.ts";
+import { getWorldConfig } from "../config/index.ts";
 import {
-  encNumber,
+  encFloat,
   encObjectOf,
   type EncodableWritableType,
 } from "../encoding/index.ts";
 
 // All in seconds. Written to every frame/tick, hence the writable type.
 export const encTime = encObjectOf({
-  start: encNumber("f64"),
-  lastFrame: encNumber("f64"),
-  now: encNumber("f64"),
-  delta: encNumber("f64"),
+  start: encFloat,
+  lastFrame: encFloat,
+  now: encFloat,
+  delta: encFloat,
 });
 export type Time = EncodableWritableType<typeof encTime>;
 
@@ -27,6 +27,6 @@ export const advanceTime = (time: Time, nowMs: number): void => {
   time.delta = clamp(
     time.now - time.lastFrame,
     0,
-    getDataConfig().time.maxDelta
+    getWorldConfig().time.maxDelta
   );
 };

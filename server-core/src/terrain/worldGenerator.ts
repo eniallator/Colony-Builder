@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   idxToPos,
   posToIdx,
   regionIdToPos,
@@ -50,7 +50,7 @@ const generateStructures = (
     },
     structures: { placeableOn },
     world: { regionSideLength },
-  } = getDataConfig();
+  } = getWorldConfig();
 
   const origin = regionToWorldPos(regionIdToPos(id));
   // Reaches past the region's edges.
@@ -106,7 +106,7 @@ const generateStructures = (
 };
 
 const buildWorldGenerator = (seed: string): WorldGenerator => {
-  const { noise: lake, level: lakeLevel } = getDataConfig().generation.lake;
+  const { noise: lake, level: lakeLevel } = getWorldConfig().generation.lake;
   // The label is kept as it was, so a seed's lakes stay where they were.
   const lakeNoise = seededNoise(seed, "water");
   const biomeAt = createBiomeAt(seed);
@@ -124,7 +124,7 @@ const buildWorldGenerator = (seed: string): WorldGenerator => {
   };
 
   return id => {
-    const { regionSideLength } = getDataConfig().world;
+    const { regionSideLength } = getWorldConfig().world;
     const origin = regionToWorldPos(regionIdToPos(id));
     const terrain = Array.from({ length: regionSideLength ** 2 }, (_, idx) =>
       cellAt(vector.add(origin, idxToPos(idx, regionSideLength)))

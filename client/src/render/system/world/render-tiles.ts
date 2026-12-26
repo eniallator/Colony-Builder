@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   regionPosToId,
   unsafeRegionPos,
   type Pos,
@@ -34,7 +34,7 @@ export const renderTiles: ClientSystem = ({
   const pxPerTile = pxPerTileOf(camera);
   const scale = pxPerTile / atlas.tileSize;
   const origin = screenOrigin(canvas, camera);
-  const { regionSideLength } = getDataConfig().world;
+  const { regionSideLength } = getWorldConfig().world;
   const cache = drawnRegionCacheFor(atlas);
 
   const [minX, minY] = pipe(origin, vector.divide(-pxPerTile), vector.floor);

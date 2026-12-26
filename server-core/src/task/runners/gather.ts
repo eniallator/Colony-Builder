@@ -4,8 +4,8 @@ import {
   dropInventory,
   encConduitType,
   facingToVec,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   isSameSpot,
   moveItems,
   outsideOf,
@@ -92,7 +92,7 @@ interface Gatherer<T extends GameRef = GameRef> {
 const tileGatherer: Gatherer<TileRef> = {
   validate: (world, { pos }) => {
     const tile = world.terrain.optTileAt(pos);
-    return tile != null && getDataConfig().drops.tiles[tile] != null;
+    return tile != null && getWorldConfig().drops.tiles[tile] != null;
   },
 
   find: ({ entity, world }, { pos }) => {
@@ -102,7 +102,7 @@ const tileGatherer: Gatherer<TileRef> = {
       take: () => {
         const tile = world.terrain.optTileAt(pos);
         const drops =
-          tile != null ? getDataConfig().drops.tiles[tile] : undefined;
+          tile != null ? getWorldConfig().drops.tiles[tile] : undefined;
         if (drops != null) {
           collect(entity, position, world, into => {
             for (const drop of drops) addItemToInventory(into, rollDrop(drop));
@@ -118,7 +118,7 @@ const structureGatherer: Gatherer<StructureRef> = {
     const structure = world.structures.optGetStructure(regionId, subTileId);
     return (
       structure != null &&
-      getDataConfig().drops.structures[structure.type] != null
+      getWorldConfig().drops.structures[structure.type] != null
     );
   },
 
@@ -156,7 +156,7 @@ const structureGatherer: Gatherer<StructureRef> = {
             0
           ) ?? 1;
 
-        const drops = getDataConfig().drops.structures[structure.type];
+        const drops = getWorldConfig().drops.structures[structure.type];
         if (drops != null) {
           collect(entity, position, world, into => {
             for (const drop of drops) {
@@ -179,7 +179,7 @@ const entityGatherer: Gatherer<EntityRef> = {
     return (
       id !== gatherer &&
       type != null &&
-      getDataConfig().drops.entities[type] != null
+      getWorldConfig().drops.entities[type] != null
     );
   },
 
@@ -195,7 +195,7 @@ const entityGatherer: Gatherer<EntityRef> = {
       take: () => {
         const type = world.entities.optGet(id, "type");
         const drops =
-          type != null ? getDataConfig().drops.entities[type] : undefined;
+          type != null ? getWorldConfig().drops.entities[type] : undefined;
         collect(entity, position, world, into => {
           for (const drop of drops ?? []) {
             addItemToInventory(into, rollDrop(drop));
@@ -249,7 +249,7 @@ const portGatherer: Gatherer<PortRef> = {
       // A port comes off at once.
       duration: 0,
       take: () => {
-        const drops = getDataConfig().drops.ports[port.kind];
+        const drops = getWorldConfig().drops.ports[port.kind];
         if (drops != null) {
           collect(entity, position, world, into => {
             for (const drop of drops) addItemToInventory(into, rollDrop(drop));
@@ -299,7 +299,7 @@ export const gatherRunner: TaskRunner<Gather> = {
       !inRange &&
       destination != null &&
       vector.sqrDistTo(destination, position) >
-        getDataConfig().tasks.radius ** 2
+        getWorldConfig().tasks.radius ** 2
     ) {
       world.entities.add(
         entity.id,

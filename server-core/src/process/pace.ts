@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   progressOf,
   type ActiveProcess,
   type DismantlingProcess,
@@ -15,7 +15,7 @@ export const workDurationOf = (
   world: World,
   processor: EntityId
 ): number | undefined => {
-  const { tasks, processing } = getDataConfig();
+  const { tasks, processing } = getWorldConfig();
   if (world.entities.optGet(processor, "process")?.type === "dismantling") {
     return tasks.dismantleDuration;
   }

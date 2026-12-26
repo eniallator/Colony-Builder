@@ -11,7 +11,7 @@ import { vector } from "vectyped/functional";
 import { structureSprites } from "../../client/src/render/sprites/structure-sprites.ts";
 import {
   allEntityTypes,
-  defaultDataConfig,
+  defaultWorldConfig,
   itemTypes,
   tiles,
   type Tile,
@@ -74,7 +74,7 @@ const neighbours = (spriteNames: readonly string[]): [Look, Look][] => {
     ...typedToEntries(structureSprites).map(([id, sprites]) => ({
       id,
       sprites,
-      grounds: [...(defaultDataConfig.structures.placeableOn[id] ?? tiles)],
+      grounds: [...(defaultWorldConfig.structures.placeableOn[id] ?? tiles)],
     })),
     // "item" entities are drawn as their item, listed below.
     ...allEntityTypes

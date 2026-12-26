@@ -1,9 +1,9 @@
 import {
-  defaultDataConfig,
-  encDataConfig,
+  defaultWorldConfig,
   encSemver,
+  encWorldConfig,
   unsafeEntityId,
-  type DataConfig,
+  type WorldConfig,
 } from "@colony-builder/shared";
 import { describe, expect, it } from "vitest";
 
@@ -11,10 +11,10 @@ import { encIds, IDS_PATH } from "./ids.ts";
 import { CONFIG_PATH, openSave } from "./open.ts";
 import { memoryStorage } from "./storage.ts";
 
-const [major, minor, patch] = defaultDataConfig.version;
-const other: DataConfig = {
-  ...defaultDataConfig,
-  player: { speed: defaultDataConfig.player.speed + 1 },
+const [major, minor, patch] = defaultWorldConfig.version;
+const other: WorldConfig = {
+  ...defaultWorldConfig,
+  player: { speed: defaultWorldConfig.player.speed + 1 },
 };
 
 const storageOf = async (path: string, bytes: Uint8Array<ArrayBuffer>) => {
@@ -32,16 +32,16 @@ describe("openSave", () => {
     expect(config).toBe(other);
     expect(ids).toEqual({ nextEntityId: 0, players: new Map() });
     await expect(storage.read(CONFIG_PATH)).resolves.toEqual(
-      encDataConfig.encode(other)
+      encWorldConfig.encode(other)
     );
   });
 
   it("prefers the saved config and ids", async () => {
     const saved = { nextEntityId: unsafeEntityId(4), players: new Map() };
-    const storage = await storageOf(CONFIG_PATH, encDataConfig.encode(other));
+    const storage = await storageOf(CONFIG_PATH, encWorldConfig.encode(other));
     await storage.write(new Map([[IDS_PATH, encIds.encode(saved)]]));
 
-    const { config, ids } = await openSave(storage, defaultDataConfig);
+    const { config, ids } = await openSave(storage, defaultWorldConfig);
 
     expect(config).toEqual(other);
     expect(ids).toEqual(saved);
@@ -53,7 +53,7 @@ describe("openSave", () => {
       encSemver.encode([major + 1, minor, patch])
     );
 
-    await expect(openSave(storage, defaultDataConfig)).rejects.toThrow(
+    await expect(openSave(storage, defaultWorldConfig)).rejects.toThrow(
       "incompatible version"
     );
   });
@@ -62,13 +62,15 @@ describe("openSave", () => {
     [CONFIG_PATH, Uint8Array.of(), "no version"],
     [
       CONFIG_PATH,
-      encSemver.encode(defaultDataConfig.version),
+      encSemver.encode(defaultWorldConfig.version),
       `decode ${CONFIG_PATH}`,
     ],
     [IDS_PATH, Uint8Array.of(1), `decode ${IDS_PATH}`],
   ])("fails on a corrupt %s", async (path, bytes, message) => {
     const storage = await storageOf(path, bytes);
 
-    await expect(openSave(storage, defaultDataConfig)).rejects.toThrow(message);
+    await expect(openSave(storage, defaultWorldConfig)).rejects.toThrow(
+      message
+    );
   });
 });

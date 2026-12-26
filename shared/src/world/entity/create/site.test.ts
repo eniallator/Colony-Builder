@@ -1,7 +1,7 @@
 import { raise } from "niall-utils/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defaultDataConfig, setDataConfig } from "../../../config/index.ts";
+import { defaultWorldConfig, setWorldConfig } from "../../../config/index.ts";
 import type { Pos } from "../../../geometry/pos.ts";
 import type { Inventory } from "../../../item/types.ts";
 import { getRecipe } from "../../../process/recipes.ts";
@@ -18,7 +18,7 @@ vi.mock(import("../../../process/recipes.ts"), async importOriginal => {
 });
 
 const { recipe } =
-  defaultDataConfig.processing.construction[result.type] ??
+  defaultWorldConfig.processing.construction[result.type] ??
   raise(new Error("A carpenter can't be built"));
 const { inputs } = getRecipe(recipe);
 
@@ -31,7 +31,7 @@ const stocked = (): Inventory => ({
 });
 
 afterEach(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 describe("createSite", () => {
@@ -43,7 +43,7 @@ describe("createSite", () => {
     expect(world.entities.get(id, "type")).toBe("site");
     expect(world.entities.get(id, "position")).toEqual(here);
     expect(world.entities.get(id, "bounds")).toEqual(
-      defaultDataConfig.entities.bounds[result.type]
+      defaultWorldConfig.entities.bounds[result.type]
     );
     expect(world.entities.get(id, "process")).toEqual({
       type: "queued",
@@ -91,10 +91,10 @@ describe("createSite", () => {
   });
 
   it("throws for what there is no way to build", () => {
-    setDataConfig({
-      ...defaultDataConfig,
+    setWorldConfig({
+      ...defaultWorldConfig,
       processing: {
-        ...defaultDataConfig.processing,
+        ...defaultWorldConfig.processing,
         construction: {},
       },
     });

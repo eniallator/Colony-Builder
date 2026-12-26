@@ -1,7 +1,7 @@
 import { unsafeTag, type Tagged } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig } from "../../config/index.ts";
+import { getWorldConfig } from "../../config/index.ts";
 import { encNumber, encTagged, encTupleOf } from "../../encoding/index.ts";
 import type { Pos } from "../../geometry/index.ts";
 import { I32_BITS, packPos, unpackPos } from "./pack.ts";
@@ -17,7 +17,7 @@ export const encTilePos = encTagged<TilePos>(
 
 // A tile coordinate needs the bits of a region's, and those of its side.
 const tileBits = (): number =>
-  I32_BITS + Math.ceil(Math.log2(getDataConfig().world.regionSideLength));
+  I32_BITS + Math.ceil(Math.log2(getWorldConfig().world.regionSideLength));
 
 export const tileKeyToPos = (key: TileKey): TilePos =>
   unsafeTilePos(unpackPos(key, tileBits()));

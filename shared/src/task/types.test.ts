@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { itemTypes } from "../item/types.ts";
 import { buildingTypes } from "../world/entity/buildings.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
@@ -88,7 +88,7 @@ describe("encTask", () => {
 });
 
 describe("encTask place", () => {
-  it.each(Object.entries(defaultDataConfig.placing.placeables))(
+  it.each(Object.entries(defaultWorldConfig.placing.placeables))(
     "round-trips the kind which an item places, as a place task (%s)",
     (_, { kind }) => {
       const task: Task = { type: "place", kind, target: [1.5, 2.5] };

@@ -2,7 +2,7 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { TILE_BOUNDS } from "../geometry/bounds/index.ts";
 import { FACINGS, facingToVec, type Facing } from "../geometry/facing.ts";
 import type { Pos } from "../geometry/pos.ts";
@@ -40,7 +40,7 @@ const addConduit = (
 ) => {
   world.structures.addStructureAt(point, {
     type,
-    data: { facing, length: defaultDataConfig.world.subTileSideLength },
+    data: { facing, length: defaultWorldConfig.world.subTileSideLength },
   });
 };
 

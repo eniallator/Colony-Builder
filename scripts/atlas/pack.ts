@@ -4,12 +4,9 @@ import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
+import { defaultClientConfig } from "../../client/src/config/defaults.ts";
 import type { Cell, isAtlasJson } from "../../client/src/render/atlas.ts";
-import {
-  defaultDataConfig,
-  idxToPos,
-  posToIdx,
-} from "../../shared/src/index.ts";
+import { idxToPos, posToIdx } from "../../shared/src/index.ts";
 import { byteAt, pixelAt, TILE, tilesTall, type Pixels } from "./core.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
@@ -194,14 +191,14 @@ export const writeAtlas = (
   }
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(new URL("atlas.png", OUT_DIR), encodePng(size, pixels));
-  // The loading screen shows the fog before the atlas can be fetched (where
-  // that is comes from the config the server sends), so it has a file to itself.
+  // The loading screen shows the fog before the atlas can be fetched, so it has
+  // a file to itself.
   const [fogTile = raise(new Error("There is no fog sprite"))] =
     sprites.find(({ name }) => name === "fog")?.frames ?? [];
   writeFileSync(new URL("fog.png", OUT_DIR), encodePng([TILE, TILE], fogTile));
   // Zoomed too far out for the fog tile, the fog is this map of cloud instead,
   // a pixel to each tile.
-  const { cloudTiles } = defaultDataConfig.fog;
+  const { cloudTiles } = defaultClientConfig.fog;
   writeFileSync(
     new URL("fog_clouds.png", OUT_DIR),
     encodePng([cloudTiles, cloudTiles], cloudMap(cloudTiles))

@@ -1,5 +1,5 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
   tiles,
   tileToId,
@@ -12,6 +12,7 @@ import { toElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultClientConfig } from "../../../config/index.ts";
 import type { ClientSystemContext } from "../../../system.ts";
 import { getAtlas, type Atlas } from "../../atlas.ts";
 import {
@@ -31,8 +32,8 @@ import {
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const { regionSideLength: side } = defaultDataConfig.world;
-const { fadeStepSeconds, cloudTiles } = defaultDataConfig.fog;
+const { regionSideLength: side } = defaultWorldConfig.world;
+const { fadeStepSeconds, cloudTiles } = defaultClientConfig.fog;
 const [tile] = tiles;
 const [fogColour, thickColour, thinColour] = ["#101010", "#202020", "#303030"];
 

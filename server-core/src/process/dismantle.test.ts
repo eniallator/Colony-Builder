@@ -1,7 +1,7 @@
 import {
   buildingTypes,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   itemTypes,
   World,
   type DismantlingProcess,
@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
 
 import { finishDismantling } from "./dismantle.ts";
 
-const { processing } = getDataConfig();
+const { processing } = getWorldConfig();
 const position: Pos = [5.5, 5.5];
 
 // A building which can make something, and what it takes to build and make.

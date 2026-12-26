@@ -1,6 +1,6 @@
 import { tuple } from "niall-utils/core";
 
-import { getDataConfig } from "../config/index.ts";
+import { getWorldConfig } from "../config/index.ts";
 import {
   unsafeTaskId,
   type Task,
@@ -22,7 +22,7 @@ export const addTasks = (
   tasks: Task[],
   index: number = list.tasks.size
 ): void => {
-  const { maxTasks } = getDataConfig().tasks;
+  const { maxTasks } = getWorldConfig().tasks;
   const room = Math.max(0, maxTasks - list.tasks.size);
   const added = tasks.slice(0, room).map(task => {
     let id: TaskId;

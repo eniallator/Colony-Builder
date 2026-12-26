@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   type Biome,
   type Pos,
   type Tile,
@@ -13,7 +13,7 @@ import { vector } from "vectyped/functional";
 import { fbm, seededNoise } from "./noise.ts";
 
 export const biomeTile = (biome: Biome): Tile =>
-  getDataConfig().generation.biomes.definitions[biome].tile;
+  getWorldConfig().generation.biomes.definitions[biome].tile;
 
 /**
  * The world is cut into jittered grid cells, each with one centre point, and
@@ -51,7 +51,7 @@ const NEIGHBOURS = OFFSETS.flatMap(dy => OFFSETS.map(dx => tuple(dx, dy)));
 const nearestBiome = (moisture: number, temperature: number): Biome => {
   const climate: Pos = [moisture, temperature];
   const biomeCentres = typedToEntries(
-    getDataConfig().generation.biomes.definitions
+    getWorldConfig().generation.biomes.definitions
   );
   const nearest = biomeCentres.reduce<{
     item: (typeof biomeCentres)[number];
@@ -71,7 +71,7 @@ export const createBiomeAt = (seed: string): ((pos: Pos) => Biome) => {
     climate: climateNoise,
     warp,
     warpStrength,
-  } = getDataConfig().generation.biomes;
+  } = getWorldConfig().generation.biomes;
   const warpX = seededNoise(seed, "warp-x");
   const warpY = seededNoise(seed, "warp-y");
   const moisture = seededNoise(seed, "moisture");

@@ -1,13 +1,13 @@
 import {
   conduitTypes,
   encPlantType,
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   itemTypes,
   outsideOf,
   portAtSpot,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   tiles,
   tileToId,
   unsafeBounds,
@@ -41,12 +41,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskValidatorCtx } from "../types.ts";
 import { gatherRunner } from "./gather.ts";
 
-const config = getDataConfig();
+const config = getWorldConfig();
 const { drops, tasks } = config;
 
 // Has nothing of one kind give anything.
 const withoutDrops = (kind: keyof typeof drops) => {
-  setDataConfig({ ...config, drops: { ...drops, [kind]: {} } });
+  setWorldConfig({ ...config, drops: { ...drops, [kind]: {} } });
 };
 
 const target: Pos = [5.5, 5.5];
@@ -123,7 +123,7 @@ const [
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setDataConfig(config);
+  setWorldConfig(config);
 });
 
 const countOf = (inventory: Inventory | undefined, item: ItemType) =>
@@ -137,7 +137,7 @@ const worldWithTile = (tile: Tile) => {
   const world = new World();
   world.terrain.add(
     regionPosToId(unsafeRegionPos([0, 0])),
-    Array.from({ length: getDataConfig().world.regionSideLength ** 2 }, () =>
+    Array.from({ length: getWorldConfig().world.regionSideLength ** 2 }, () =>
       tileToId(tile)
     )
   );
@@ -306,7 +306,7 @@ describe("gatherRunner.run, on a tile", () => {
   });
 
   it("gives every item the tile drops", () => {
-    setDataConfig({
+    setWorldConfig({
       ...config,
       drops: {
         ...drops,
@@ -453,7 +453,7 @@ describe("gatherRunner.run, on a structure", () => {
   it("gathers every item the structure drops", () => {
     const { world, task, structure } = withStructure();
     const id = actorAt(world, structure()?.worldPos ?? far);
-    setDataConfig({
+    setWorldConfig({
       ...config,
       drops: {
         ...drops,
@@ -496,7 +496,7 @@ describe("gatherRunner.run, on a structure", () => {
 });
 
 describe.each(conduitTypes)("gatherRunner.run, on a %s", conduit => {
-  const { subTileSideLength } = getDataConfig().world;
+  const { subTileSideLength } = getWorldConfig().world;
   const [conduitDrop = raise(new Error("A conduit drops nothing"))] =
     drops.structures[conduit] ?? [];
   // What each tile of a conduit gives.
@@ -706,7 +706,7 @@ describe("gatherRunner.run, on an entity", () => {
 
   it("gathers every item the type drops", () => {
     const { world, gatherer, task } = pair(target);
-    setDataConfig({
+    setWorldConfig({
       ...config,
       drops: {
         ...drops,

@@ -1,5 +1,5 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   tiles,
   tileToId,
   type Pos,
@@ -34,7 +34,7 @@ import {
   type FakeContext,
 } from "#test/render";
 
-const { regionSideLength } = defaultDataConfig.world;
+const { regionSideLength } = defaultWorldConfig.world;
 const [tileA, tileB] = tiles;
 const [colourA, colourB] = ["#aa0000", "#0000bb"];
 

@@ -4,10 +4,9 @@ import {
   createPile,
   createRobot,
   createSite,
-  defaultDataConfig,
-  placedName,
+  defaultWorldConfig,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   tiles,
   tileToId,
   turnedFacing,
@@ -25,6 +24,7 @@ import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultClientConfig, placedName } from "../config/index.ts";
 import type { ClickableTarget, PointerDetails } from "./clickable.ts";
 import { snappedRunEnd } from "./conduit-snap.ts";
 import {
@@ -40,8 +40,8 @@ import {
 // What a run snaps to is not under test here, only that it is asked for.
 vi.mock("./conduit-snap.ts", () => ({ snappedRunEnd: vi.fn() }));
 
-const { placeables } = defaultDataConfig.placing;
-const { localisation } = defaultDataConfig;
+const { placeables } = defaultWorldConfig.placing;
+const { localisation } = defaultClientConfig;
 
 // One which goes anywhere.
 const anywhere =
@@ -62,7 +62,7 @@ const self = unsafeEntityId(1);
 const other = unsafeEntityId(2);
 const worldPos: Pos = [5.5, 6.5];
 // The tiles which can be gathered from, and what each is titled.
-const deposits = typedKeys(defaultDataConfig.drops.tiles).map(tile =>
+const deposits = typedKeys(defaultWorldConfig.drops.tiles).map(tile =>
   tuple(tile, localisation.tiles[tile])
 );
 const [deposit = raise(new Error("No tile can be gathered from"))] =
@@ -75,7 +75,7 @@ const worldOf = (tile: (typeof tiles)[number]) => {
   const world = new World();
   world.terrain.add(
     regionPosToId(unsafeRegionPos([0, 0])),
-    Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+    Array.from({ length: defaultWorldConfig.world.regionSideLength ** 2 }, () =>
       tileToId(tile)
     )
   );
@@ -105,14 +105,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 // Has no structure give anything.
 const withoutStructureDrops = () => {
-  setDataConfig({
-    ...defaultDataConfig,
-    drops: { ...defaultDataConfig.drops, structures: {} },
+  setWorldConfig({
+    ...defaultWorldConfig,
+    drops: { ...defaultWorldConfig.drops, structures: {} },
   });
 };
 
@@ -190,9 +190,9 @@ describe("gatherableAt", () => {
 
   it("gathers no port which gives nothing", () => {
     const { world } = withPort();
-    setDataConfig({
-      ...defaultDataConfig,
-      drops: { ...defaultDataConfig.drops, ports: {} },
+    setWorldConfig({
+      ...defaultWorldConfig,
+      drops: { ...defaultWorldConfig.drops, ports: {} },
     });
 
     expect(gatherableAt(at(), world)).toBeNull();
@@ -236,7 +236,7 @@ describe("gatherableAt", () => {
         type,
         data: {
           facing: "right",
-          length: defaultDataConfig.world.subTileSideLength,
+          length: defaultWorldConfig.world.subTileSideLength,
         },
       });
       return world;
@@ -358,7 +358,7 @@ describe("pickedTask", () => {
       world.entities.spawn({
         type: building,
         position: [5, 6],
-        bounds: defaultDataConfig.entities.bounds[building],
+        bounds: defaultWorldConfig.entities.bounds[building],
       });
       world.indexEntities();
       return world;
@@ -611,7 +611,7 @@ describe("turnedChoice", () => {
       type: conduit,
       data: {
         facing: "right",
-        length: defaultDataConfig.world.subTileSideLength,
+        length: defaultWorldConfig.world.subTileSideLength,
       },
     });
     const chosen = {};
@@ -638,7 +638,7 @@ describe("a pump", () => {
       type: "pipe",
       data: {
         facing: "right",
-        length: defaultDataConfig.world.subTileSideLength,
+        length: defaultWorldConfig.world.subTileSideLength,
       },
     });
     return world;

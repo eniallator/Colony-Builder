@@ -1,7 +1,7 @@
 import {
   FACINGS,
   facingToVec,
-  getDataConfig,
+  getWorldConfig,
   type Pos,
   type Tile,
 } from "@colony-builder/shared";
@@ -20,7 +20,7 @@ export const lakesideGrowths = (
   const {
     sprouting: { lakeside },
     structures: { placeableOn },
-  } = getDataConfig();
+  } = getWorldConfig();
   const ground = tileAt(pos);
   if (ground == null) return [];
 

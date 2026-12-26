@@ -1,6 +1,6 @@
 import {
   createPlayer,
-  defaultDataConfig,
+  defaultWorldConfig,
   encClientMessage,
   encServerMessage,
   regionPosToId,
@@ -30,6 +30,7 @@ import {
   type Mock,
 } from "vitest";
 
+import { defaultClientConfig, getClientConfig } from "./config/index.ts";
 import { init, frame as runFrame } from "./index.ts";
 import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
 import { Keyboard, Mouse, type Picking } from "./input/index.ts";
@@ -108,7 +109,7 @@ const serverMessage = (serverMsg: ServerMessage) =>
 const serverTime: Time = { start: 1, lastFrame: 2, now: 3, delta: 1 };
 
 const flatRegion: RegionTiles = Array.from(
-  { length: defaultDataConfig.world.regionSideLength ** 2 },
+  { length: defaultWorldConfig.world.regionSideLength ** 2 },
   () => tileToId(tiles[0])
 );
 
@@ -133,6 +134,40 @@ describe("init", () => {
     expect([...state.world.terrain.ids]).toEqual([]);
     expect(state.camera.center).toEqual([0, 0]);
     expect(state.playerId).toBeUndefined();
+  });
+
+  describe("client config", () => {
+    const { camera } = defaultClientConfig;
+
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    it("starts from the one the browser has stored", () => {
+      const stored = {
+        ...defaultClientConfig,
+        camera: { ...camera, initialZoom: camera.initialZoom + 1 },
+      };
+      localStorage.setItem("client-config", JSON.stringify(stored));
+
+      const state = init(createAppContext());
+
+      expect(getClientConfig()).toEqual(stored);
+      expect(state.camera.zoom).toBe(stored.camera.initialZoom);
+    });
+
+    it.each([
+      ["nothing", null],
+      ["something unreadable", "{"],
+      ["something else", "{}"],
+    ])("uses the default when %s is stored", (_, stored) => {
+      if (stored != null) localStorage.setItem("client-config", stored);
+
+      const state = init(createAppContext());
+
+      expect(getClientConfig()).toBe(defaultClientConfig);
+      expect(state.camera.zoom).toBe(camera.initialZoom);
+    });
   });
 
   it("connects to the server on the page's host", () => {
@@ -171,7 +206,7 @@ describe("init", () => {
             type: "init",
             id: unsafeEntityId(4),
             time: serverTime,
-            config: defaultDataConfig,
+            config: defaultWorldConfig,
           })
         )
       );
@@ -284,7 +319,7 @@ describe("init", () => {
           type: "init",
           id: unsafeEntityId(4),
           time: serverTime,
-          config: defaultDataConfig,
+          config: defaultWorldConfig,
         })
       );
 
@@ -319,7 +354,7 @@ describe("init", () => {
           type: "init",
           id,
           time: serverTime,
-          config: defaultDataConfig,
+          config: defaultWorldConfig,
         })
       );
 
@@ -430,7 +465,7 @@ describe("init", () => {
       const ctx = createAppContext();
       const state = init(ctx);
       // Clear of both limits, so it can move either way.
-      const zoom = defaultDataConfig.camera.minZoom + 1;
+      const zoom = defaultClientConfig.camera.minZoom + 1;
       state.camera.zoom = zoom;
 
       press(ctx, code);
@@ -438,22 +473,10 @@ describe("init", () => {
       expect(state.camera.zoom).toBe(zoom + change);
     });
 
-    it("does nothing until the server has sent the config", async () => {
-      vi.resetModules();
-      // A fresh copy of the app has no config yet.
-      const { init: freshInit } = await import("./index.ts");
-      const ctx = createAppContext();
-      const state = freshInit(ctx);
-
-      press(ctx, "Equal");
-
-      expect(state.camera.zoom).toBe(0);
-    });
-
     it("ignores other keys", () => {
       const ctx = createAppContext();
       const state = init(ctx);
-      state.camera.zoom = defaultDataConfig.camera.minZoom + 1;
+      state.camera.zoom = defaultClientConfig.camera.minZoom + 1;
       const { zoom } = state.camera;
 
       press(ctx, "KeyA");
@@ -465,10 +488,10 @@ describe("init", () => {
       const ctx = createAppContext();
       const state = init(ctx);
 
-      for (let i = 0; i <= defaultDataConfig.camera.maxZoom; i++)
+      for (let i = 0; i <= defaultClientConfig.camera.maxZoom; i++)
         press(ctx, "Equal");
 
-      expect(state.camera.zoom).toBe(defaultDataConfig.camera.maxZoom);
+      expect(state.camera.zoom).toBe(defaultClientConfig.camera.maxZoom);
     });
 
     it("stops at the minimum zoom", () => {
@@ -478,15 +501,15 @@ describe("init", () => {
       for (
         let i = 0;
         i <=
-        defaultDataConfig.camera.initialZoom -
-          defaultDataConfig.camera.minZoom +
+        defaultClientConfig.camera.initialZoom -
+          defaultClientConfig.camera.minZoom +
           1;
         i++
       ) {
         press(ctx, "Minus");
       }
 
-      expect(state.camera.zoom).toBe(defaultDataConfig.camera.minZoom);
+      expect(state.camera.zoom).toBe(defaultClientConfig.camera.minZoom);
     });
   });
 });
@@ -550,7 +573,7 @@ describe("frame", () => {
     expect(state.world.isSimulated([0, 0])).toBe(true);
     expect(
       state.world.isSimulated([
-        defaultDataConfig.world.regionSideLength * 100,
+        defaultWorldConfig.world.regionSideLength * 100,
         0,
       ])
     ).toBe(false);
@@ -564,7 +587,7 @@ describe("frame", () => {
 
   describe("when the player has no position yet", () => {
     const far = regionPosToId(
-      unsafeRegionPos([defaultDataConfig.world.unloadedSideLength, 0])
+      unsafeRegionPos([defaultWorldConfig.world.unloadedSideLength, 0])
     );
 
     const stateWithout = (playerId?: EntityId): State => {
@@ -609,9 +632,9 @@ describe("frame", () => {
   });
 
   describe("unloading entities", () => {
-    const half = defaultDataConfig.world.unloadedSideLength / 2;
+    const half = defaultWorldConfig.world.unloadedSideLength / 2;
     const atRegion = (x: number): Pos => [
-      (x + 0.5) * defaultDataConfig.world.regionSideLength,
+      (x + 0.5) * defaultWorldConfig.world.regionSideLength,
       0,
     ];
 
@@ -641,7 +664,7 @@ describe("frame", () => {
 
     it("is centred on the region the player is in", () => {
       const state = createState([
-        5.5 * defaultDataConfig.world.regionSideLength,
+        5.5 * defaultWorldConfig.world.regionSideLength,
         0,
       ]);
       const behind = state.world.entities.spawn({
@@ -655,7 +678,7 @@ describe("frame", () => {
   });
 
   describe("unloading terrain", () => {
-    const half = defaultDataConfig.world.unloadedSideLength / 2;
+    const half = defaultWorldConfig.world.unloadedSideLength / 2;
 
     it("drops regions outside the unload square and tells the server", () => {
       const state = createState();
@@ -711,7 +734,7 @@ describe("frame", () => {
 
     it("is centred on the region the player is in", () => {
       const state = createState([
-        5.5 * defaultDataConfig.world.regionSideLength,
+        5.5 * defaultWorldConfig.world.regionSideLength,
         0,
       ]);
       const behind = regionPosToId(unsafeRegionPos([5 - half - 1, 0]));

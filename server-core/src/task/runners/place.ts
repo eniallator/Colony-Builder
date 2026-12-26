@@ -1,6 +1,6 @@
 import {
   canAfford,
-  getDataConfig,
+  getWorldConfig,
   place,
   placementAt,
   type Place,
@@ -28,7 +28,7 @@ export const placeRunner: TaskRunner<Place> = {
     }
 
     // A run of belt is placed from where it starts.
-    if (!approach(world, entity, target, getDataConfig().placing.radius)) {
+    if (!approach(world, entity, target, getWorldConfig().placing.radius)) {
       return { done: false };
     }
 

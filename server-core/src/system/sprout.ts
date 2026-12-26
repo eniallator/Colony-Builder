@@ -1,6 +1,6 @@
 import {
   encSproutType,
-  getDataConfig,
+  getWorldConfig,
   idxToPos,
   isClearAt,
   regionIdToPos,
@@ -39,7 +39,7 @@ export const sproutSystem: ServerSystem = ({ world, time }) => {
     sprouting: { interval, lakeside },
     structures: { growth },
     world: { regionSideLength },
-  } = getDataConfig();
+  } = getWorldConfig();
   if (
     Math.floor(time.now / interval) === Math.floor(time.lastFrame / interval)
   ) {

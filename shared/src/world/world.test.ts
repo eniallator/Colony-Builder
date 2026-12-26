@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { EntityStore } from "./entity/index.ts";
 import {
@@ -24,7 +24,7 @@ import { flatGenerator } from "#test/world";
 const [generatedTile, otherTile] = tiles;
 
 const flatTiles = (tile: Tile): RegionTiles =>
-  Array.from({ length: defaultDataConfig.world.regionSideLength ** 2 }, () =>
+  Array.from({ length: defaultWorldConfig.world.regionSideLength ** 2 }, () =>
     tileToId(tile)
   );
 
@@ -38,7 +38,7 @@ describe("World", () => {
   });
 
   describe("simulating", () => {
-    const { regionSideLength } = defaultDataConfig.world;
+    const { regionSideLength } = defaultWorldConfig.world;
     const away: Pos = [regionSideLength * 10, 0];
 
     it("takes in everywhere until limited", () => {
@@ -79,7 +79,7 @@ describe("World", () => {
       const gone = world.entities.spawn({ position: [1, 1] });
       const kept = world.entities.spawn({ position: [2, 2] });
       world.entities.spawn({
-        position: [defaultDataConfig.world.regionSideLength * 10, 0],
+        position: [defaultWorldConfig.world.regionSideLength * 10, 0],
       });
       world.indexEntities();
 
@@ -96,7 +96,7 @@ describe("World", () => {
       const world = new World();
       const near = world.entities.spawn({ position: [1, 1] });
       world.entities.spawn({
-        position: [defaultDataConfig.world.regionSideLength * 10, 0],
+        position: [defaultWorldConfig.world.regionSideLength * 10, 0],
       });
       world.indexEntities();
 
@@ -130,7 +130,7 @@ describe("World", () => {
   });
 
   describe("indexEntities", () => {
-    const farAway: Pos = [defaultDataConfig.world.regionSideLength * 10, 0];
+    const farAway: Pos = [defaultWorldConfig.world.regionSideLength * 10, 0];
 
     it("moves an entity to the region it has moved into, leaving the others", () => {
       const world = new World();
@@ -212,12 +212,12 @@ describe("World", () => {
   });
 
   describe("loadWorldAround", () => {
-    const half = defaultDataConfig.world.loadedSideLength / 2;
+    const half = defaultWorldConfig.world.loadedSideLength / 2;
 
     it("returns the ids of the square of regions around the position", () => {
       const ids = new World().loadWorldAround([0, 0], flatGenerator);
 
-      expect(ids).toHaveLength(defaultDataConfig.world.loadedSideLength ** 2);
+      expect(ids).toHaveLength(defaultWorldConfig.world.loadedSideLength ** 2);
       expect(ids).toContain(regionPosToId(unsafeRegionPos([-half, -half])));
       expect(ids).toContain(
         regionPosToId(unsafeRegionPos([half - 1, half - 1]))
@@ -229,8 +229,8 @@ describe("World", () => {
     it("centres the square on the region containing the position", () => {
       const ids = new World().loadWorldAround(
         [
-          2.5 * defaultDataConfig.world.regionSideLength,
-          -0.5 * defaultDataConfig.world.regionSideLength,
+          2.5 * defaultWorldConfig.world.regionSideLength,
+          -0.5 * defaultWorldConfig.world.regionSideLength,
         ],
         flatGenerator
       );
@@ -281,7 +281,7 @@ describe("World", () => {
       });
 
       expect(generated).toHaveLength(
-        defaultDataConfig.world.loadedSideLength ** 2 - 1
+        defaultWorldConfig.world.loadedSideLength ** 2 - 1
       );
       expect(generated).not.toContain(regionPosToId(unsafeRegionPos([0, 0])));
     });
@@ -299,13 +299,13 @@ describe("World", () => {
       world.loadWorldAround([0, 0], flatGenerator);
 
       world.loadWorldAround(
-        [defaultDataConfig.world.regionSideLength, 0],
+        [defaultWorldConfig.world.regionSideLength, 0],
         flatGenerator
       );
 
       expect(world.terrain.ids.toArray()).toHaveLength(
-        defaultDataConfig.world.loadedSideLength *
-          (defaultDataConfig.world.loadedSideLength + 1)
+        defaultWorldConfig.world.loadedSideLength *
+          (defaultWorldConfig.world.loadedSideLength + 1)
       );
     });
   });
@@ -360,7 +360,7 @@ describe("World", () => {
   });
 
   describe("takeUpdate", () => {
-    const { regionSideLength } = defaultDataConfig.world;
+    const { regionSideLength } = defaultWorldConfig.world;
     const regionAt = (x: number) => regionPosToId(unsafeRegionPos([x, 0]));
     const posIn = (x: number): Pos => [x * regionSideLength + 1, 1];
     const [first, second, third] = [regionAt(0), regionAt(1), regionAt(2)];

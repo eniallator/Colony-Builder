@@ -2,7 +2,7 @@ import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig } from "../../config/index.ts";
+import { getWorldConfig } from "../../config/index.ts";
 import { posToIdx, type Pos } from "../../geometry/pos.ts";
 import { DirtyTracker } from "../../lib/dirty.ts";
 import {
@@ -14,7 +14,7 @@ import {
 import { idToTile, type RegionTiles, type Tile, type TileId } from "./types.ts";
 
 const flatRegionIdx = (pos: Pos): number => {
-  const { regionSideLength } = getDataConfig().world;
+  const { regionSideLength } = getWorldConfig().world;
   return pipe(
     pos,
     vector.floor,

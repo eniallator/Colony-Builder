@@ -1,6 +1,6 @@
 import {
-  defaultDataConfig,
-  setDataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
   type Pos,
   type Tile,
 } from "@colony-builder/shared";
@@ -23,11 +23,14 @@ const tilesWith =
   };
 
 beforeEach(() => {
-  setDataConfig({
-    ...defaultDataConfig,
-    sprouting: { ...defaultDataConfig.sprouting, lakeside: { [lake]: growth } },
+  setWorldConfig({
+    ...defaultWorldConfig,
+    sprouting: {
+      ...defaultWorldConfig.sprouting,
+      lakeside: { [lake]: growth },
+    },
     structures: {
-      ...defaultDataConfig.structures,
+      ...defaultWorldConfig.structures,
       placeableOn: { [growth.type]: [ground] },
     },
   });
@@ -72,9 +75,9 @@ describe("lakesideGrowths", () => {
   });
 
   it("grows nothing with nothing to grow on", () => {
-    setDataConfig({
-      ...defaultDataConfig,
-      structures: { ...defaultDataConfig.structures, placeableOn: {} },
+    setWorldConfig({
+      ...defaultWorldConfig,
+      structures: { ...defaultWorldConfig.structures, placeableOn: {} },
     });
 
     expect(lakesideGrowths(here, tilesWith(lake))).toEqual([]);

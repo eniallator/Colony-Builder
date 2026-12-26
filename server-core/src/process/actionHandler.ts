@@ -1,6 +1,6 @@
 import {
-  getDataConfig,
   getRecipe,
+  getWorldConfig,
   IDLE_PROCESS,
   isActiveProcess,
   isDismantlable,
@@ -33,7 +33,7 @@ export const handleProcessAction = (
       if (
         !isActiveProcess(process) &&
         process.type !== "dismantling" &&
-        getDataConfig().processing.processors[type]?.recipes.includes(
+        getWorldConfig().processing.processors[type]?.recipes.includes(
           recipe
         ) === true
       ) {
@@ -72,7 +72,7 @@ export const handleProcessAction = (
       if (
         type === "farm" &&
         process.type !== "dismantling" &&
-        getDataConfig().drops.structures[plant] != null
+        getWorldConfig().drops.structures[plant] != null
       ) {
         world.entities.add(processor, "process", {
           type: "farming",

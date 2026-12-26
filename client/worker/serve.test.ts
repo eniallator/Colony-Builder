@@ -1,7 +1,7 @@
 import type { SaveStorage } from "@colony-builder/server-core";
 import {
-  defaultDataConfig,
-  setDataConfig,
+  defaultWorldConfig,
+  setWorldConfig,
   type Time,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -33,7 +33,7 @@ const { game, session } = vi.hoisted(() => {
 const createGame = vi.hoisted(() => vi.fn());
 vi.mock("@colony-builder/server-core", () => ({ createGame }));
 
-const { maxDelta, tps } = defaultDataConfig.time;
+const { maxDelta, tps } = defaultWorldConfig.time;
 const TICK_MS = 1000 / tps;
 
 interface Served {
@@ -69,7 +69,7 @@ const serve = async (): Promise<Served> => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
   game.connect.mockClear();
   game.tick.mockClear();
   session.receive.mockClear();

@@ -1,7 +1,6 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   itemTypes,
-  placedName,
   unsafeEntityId,
   World,
   type Inventory,
@@ -11,6 +10,7 @@ import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
+import { defaultClientConfig, placedName } from "../../../config/index.ts";
 import {
   getAtlas,
   type Atlas,
@@ -29,7 +29,7 @@ import { createSystemArgs } from "#test/render";
 
 vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
 
-const { items: itemLabels } = defaultDataConfig.localisation;
+const { items: itemLabels } = defaultClientConfig.localisation;
 
 const [itemB] = itemTypes;
 const labelB = itemLabels[itemB];
@@ -59,7 +59,7 @@ const fullList = [
   `${labelB} ${smallCount}`,
 ];
 
-const { placeables } = defaultDataConfig.placing;
+const { placeables } = defaultWorldConfig.placing;
 
 const itemWhich = (placeable: boolean): ItemType =>
   itemTypes.find(id => (placeables[id] != null) === placeable) ??
@@ -187,7 +187,7 @@ describe("renderInventoryList place buttons", () => {
   });
 
   it("offers the tool which builds nothing to place", () => {
-    const { tool } = defaultDataConfig.placing;
+    const { tool } = defaultWorldConfig.placing;
 
     renderInventoryList(list, "", holding({ [tool]: stackOf(smallCount) }));
 

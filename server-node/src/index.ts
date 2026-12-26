@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { createGame } from "@colony-builder/server-core";
 import {
   advanceTime,
-  getDataConfig,
+  getWorldConfig,
   SOCKET_PORT,
   type Time,
 } from "@colony-builder/shared";
@@ -66,7 +66,7 @@ const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
 const tick = () => {
   advanceTime(time, Date.now());
   game.tick(time);
-  setTimeout(tick, 1000 / getDataConfig().time.tps);
+  setTimeout(tick, 1000 / getWorldConfig().time.tps);
 };
 tick();
 

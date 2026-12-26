@@ -1,7 +1,7 @@
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getDataConfig } from "../../config/index.ts";
+import { getWorldConfig } from "../../config/index.ts";
 import {
   TILE_BOUNDS,
   unsafeBounds,
@@ -12,7 +12,7 @@ import type { Pos } from "../../geometry/pos.ts";
 import type { ConduitData, StructureOf, StructureType } from "./types.ts";
 
 export const conduitLengthToTiles = (length: number): number =>
-  length / getDataConfig().world.subTileSideLength;
+  length / getWorldConfig().world.subTileSideLength;
 
 // The centre of a conduit's first tile.
 export const conduitHead = (
@@ -45,23 +45,23 @@ export const conduitSpan = (
   ),
   bounds: conduitBoundsOf({
     facing,
-    length: (to - from) * getDataConfig().world.subTileSideLength,
+    length: (to - from) * getWorldConfig().world.subTileSideLength,
   }),
 });
 
 const boundsByType: {
   [T in StructureType]: (data: StructureOf<T>["data"]) => Bounds;
 } = {
-  cactus: () => getDataConfig().structures.bounds.cactus,
-  tree: () => getDataConfig().structures.bounds.tree,
-  mushroom: () => getDataConfig().structures.bounds.mushroom,
-  fern: () => getDataConfig().structures.bounds.fern,
-  spruce: () => getDataConfig().structures.bounds.spruce,
-  ice_crystal: () => getDataConfig().structures.bounds.ice_crystal,
-  obsidian: () => getDataConfig().structures.bounds.obsidian,
-  sulfur_crystal: () => getDataConfig().structures.bounds.sulfur_crystal,
-  bones: () => getDataConfig().structures.bounds.bones,
-  dry_scrub: () => getDataConfig().structures.bounds.dry_scrub,
+  cactus: () => getWorldConfig().structures.bounds.cactus,
+  tree: () => getWorldConfig().structures.bounds.tree,
+  mushroom: () => getWorldConfig().structures.bounds.mushroom,
+  fern: () => getWorldConfig().structures.bounds.fern,
+  spruce: () => getWorldConfig().structures.bounds.spruce,
+  ice_crystal: () => getWorldConfig().structures.bounds.ice_crystal,
+  obsidian: () => getWorldConfig().structures.bounds.obsidian,
+  sulfur_crystal: () => getWorldConfig().structures.bounds.sulfur_crystal,
+  bones: () => getWorldConfig().structures.bounds.bones,
+  dry_scrub: () => getWorldConfig().structures.bounds.dry_scrub,
   conveyor: conduitBoundsOf,
   pipe: conduitBoundsOf,
   pump: () => TILE_BOUNDS,
@@ -77,7 +77,7 @@ export const splitConduit = (
   facing: Facing,
   tiles: number
 ): { worldPos: Pos; data: ConduitData }[] => {
-  const { regionSideLength, subTileSideLength } = getDataConfig().world;
+  const { regionSideLength, subTileSideLength } = getWorldConfig().world;
   // The axis the conduit runs along.
   const axis = facingToVec[facing][0] !== 0 ? 0 : 1;
 

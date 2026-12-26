@@ -1,6 +1,6 @@
 import {
   allEntityTypes,
-  getDataConfig,
+  getWorldConfig,
   unsafeEntityId,
   World,
   type ActiveProcess,
@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { pacedBy, workDurationOf } from "./pace.ts";
 
-const { processing, tasks } = getDataConfig();
+const { processing, tasks } = getWorldConfig();
 
 describe("workDurationOf", () => {
   it("is the dismantling duration for something being taken apart", () => {

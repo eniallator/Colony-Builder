@@ -1,7 +1,7 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
-  setDataConfig,
+  setWorldConfig,
   TILE_BOUNDS,
   tiles,
   tileToId,
@@ -25,9 +25,9 @@ vi.mock("../terrain/lakeside.ts", () => ({
 
 const type = "obsidian";
 const growth = { type, chance: 0.5, sproutChance: 0.1 } as const;
-const { interval } = defaultDataConfig.sprouting;
-const { duration } = defaultDataConfig.structures.growth[type];
-const { regionSideLength } = defaultDataConfig.world;
+const { interval } = defaultWorldConfig.sprouting;
+const { duration } = defaultWorldConfig.structures.growth[type];
+const { regionSideLength } = defaultWorldConfig.world;
 // The middle of the one tile which can sprout, and of the one next to it.
 const centre: Pos = [5.5, 5.5];
 const neighbour: Pos = [6.5, 5.5];
@@ -51,8 +51,8 @@ const scene = () => {
 };
 
 beforeEach(() => {
-  setDataConfig({
-    ...defaultDataConfig,
+  setWorldConfig({
+    ...defaultWorldConfig,
     sprouting: { interval, lakeside: { lava: growth } },
   });
   vi.spyOn(Math, "random").mockReturnValue(0);
@@ -69,7 +69,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  setDataConfig(defaultDataConfig);
+  setWorldConfig(defaultWorldConfig);
 });
 
 describe("sproutSystem", () => {

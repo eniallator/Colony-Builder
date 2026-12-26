@@ -1,5 +1,5 @@
 import {
-  defaultDataConfig,
+  defaultWorldConfig,
   regionPosToId,
   tiles,
   tileToId,
@@ -36,7 +36,7 @@ vi.mock("./drawn-regions.ts", () => ({
   trimDrawnRegions: vi.fn(),
 }));
 
-const { regionSideLength } = defaultDataConfig.world;
+const { regionSideLength } = defaultWorldConfig.world;
 const [tileA] = tiles;
 
 // A world with a region of tiles at each of the given region positions.

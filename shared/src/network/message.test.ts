@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
-import { encDataConfig } from "../config/types.ts";
+import { defaultWorldConfig } from "../config/index.ts";
+import { encWorldConfig } from "../config/types.ts";
 import type { ProcessAction } from "../process/types.ts";
 import { encTime, type Time } from "../system/time.ts";
 import { unsafeTaskId, type TaskAction } from "../task/types.ts";
@@ -27,7 +27,7 @@ import {
 } from "./message.ts";
 import { findRecipeId } from "#test/recipe";
 
-const REGION_TILE_COUNT = defaultDataConfig.world.regionSideLength ** 2;
+const REGION_TILE_COUNT = defaultWorldConfig.world.regionSideLength ** 2;
 
 const region = (tileAt: (i: number) => TileId): RegionTiles =>
   Array.from({ length: REGION_TILE_COUNT }, (_, i) => tileAt(i));
@@ -171,7 +171,7 @@ describe("encClientMessage", () => {
 
 describe("encServerMessage", () => {
   const time: Time = { start: 1, lastFrame: 2, now: 3.5, delta: 1.5 };
-  const config = defaultDataConfig;
+  const config = defaultWorldConfig;
   const init: ServerMessage = {
     type: "init",
     id: unsafeEntityId(7),
@@ -223,7 +223,7 @@ describe("encServerMessage", () => {
         0,
         0,
         ...encTime.encode(time),
-        ...encDataConfig.encode(config)
+        ...encWorldConfig.encode(config)
       )
     );
     expect(encInitMessage.guard(init)).toBe(true);

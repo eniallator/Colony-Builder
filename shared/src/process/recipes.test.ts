@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultDataConfig } from "../config/index.ts";
+import { defaultWorldConfig } from "../config/index.ts";
 import { itemTypes } from "../item/index.ts";
 import { allEntityTypes } from "../world/index.ts";
 import { encRecipeId, getRecipe, type RecipeId } from "./recipes.ts";
 
-const { recipes, processors, construction } = defaultDataConfig.processing;
+const { recipes, processors, construction } = defaultWorldConfig.processing;
 const ids = recipes.map((_recipe, index) => index as RecipeId);
 const unknown = recipes.length as RecipeId;
 

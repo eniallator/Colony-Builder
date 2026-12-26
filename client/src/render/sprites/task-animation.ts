@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   isActiveProcess,
   type Pos,
   type Task,
@@ -39,7 +39,7 @@ export const taskAnimation = (
       return task.endsAt != null ? "gather" : undefined;
 
     case "workProcess": {
-      const { radius } = getDataConfig().tasks;
+      const { radius } = getWorldConfig().tasks;
       const at = world.entities.optGet(task.processor, "position");
       const process = world.entities.optGet(task.processor, "process");
       if (at == null || vector.sqrDistTo(position, at) > radius ** 2) {

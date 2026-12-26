@@ -20,6 +20,7 @@ import {
   encTagged,
   encTransform,
   encTupleOf,
+  encU32AtLeast,
   encUndefined,
   encUnionOf,
   encUuid,
@@ -42,6 +43,19 @@ describe("encUuid", () => {
       expect(encUuid.guard(value)).toBe(false);
     }
   );
+});
+
+describe("encU32AtLeast", () => {
+  const atLeastTwo = encU32AtLeast(2);
+
+  it("accepts whole numbers from the minimum up", () => {
+    expect(atLeastTwo.decode(atLeastTwo.encode(2))).toBe(2);
+    expect(atLeastTwo.guard(2 ** 32 - 1)).toBe(true);
+  });
+
+  it.each([1, 2.5, 2 ** 32, "2"])("rejects %j", value => {
+    expect(atLeastTwo.guard(value)).toBe(false);
+  });
 });
 
 describe("encString", () => {

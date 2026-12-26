@@ -1,5 +1,5 @@
 import {
-  getDataConfig,
+  getWorldConfig,
   isDismantlable,
   isWorkable,
   type Pos,
@@ -11,6 +11,7 @@ import { pipe } from "niall-utils/functional";
 import { addListener, toElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
 
+import { getClientConfig } from "../../../config/index.ts";
 import {
   clickableSelect,
   type AnyClickableSelect,
@@ -165,7 +166,7 @@ const entityRunFor = (
   if (type === "player" || type === "item") return null;
 
   const options: SelectOption<() => void>[] = [];
-  if (getDataConfig().drops.entities[type] != null) {
+  if (getWorldConfig().drops.entities[type] != null) {
     options.push({
       label: "Pick up",
       value: () => {
@@ -244,7 +245,7 @@ const entityRunFor = (
     });
   }
   return clickableSelect(
-    getDataConfig().localisation.entities[type],
+    getClientConfig().localisation.entities[type],
     options,
     choose => {
       choose();

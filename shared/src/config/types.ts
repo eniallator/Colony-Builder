@@ -1,8 +1,8 @@
 import {
-  binaryEncodable,
-  codNumber,
   encArrayOf,
+  encCount,
   encExact,
+  encFloat,
   encNumber,
   encObjectOf,
   encOneOf,
@@ -10,12 +10,12 @@ import {
   encRecordOf,
   encString,
   encTupleOf,
+  encU32AtLeast,
   encUnionOf,
-  isIntegerIn,
   type EncodableType,
 } from "../encoding/index.ts";
 import { encBounds } from "../geometry/bounds/types.ts";
-import { encItemType, itemTypes } from "../item/types.ts";
+import { encItemType } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import { encPortKind } from "../process/types.ts";
 import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
@@ -23,15 +23,6 @@ import { encPlacedKind } from "../world/placed-kind.ts";
 import { encGrowingType, encSproutType } from "../world/structure/growing.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
 import { biomes, tiles } from "../world/terrain/types.ts";
-
-const encFloat = encNumber("f64");
-const encCount = encNumber("u32");
-
-const encU32AtLeast = (min: number) =>
-  binaryEncodable(isIntegerIn(min, 2 ** 32 - 1), codNumber.u32);
-
-// What one kind of game object is called.
-const encName = encString("u8");
 
 // How many of an item a drop gives.
 const encDropCount = encUnionOf(
@@ -100,10 +91,10 @@ export const encSemver = encTupleOf(
 export type Semver = EncodableType<typeof encSemver>;
 
 /**
- * Every tunable value of the game, by domain. The server owns it and sends it
+ * Every tunable value of a world, by domain. The server owns it and sends it
  * to each client on connecting.
  */
-export const encDataConfig = encObjectOf({
+export const encWorldConfig = encObjectOf({
   // Kept first, so that it can be read from the start of an encoded config.
   version: encSemver,
 
@@ -132,12 +123,6 @@ export const encDataConfig = encObjectOf({
     simulatedSideLength: encNumber("u8"),
   }),
 
-  camera: encObjectOf({
-    initialZoom: encNumber("u8"),
-    minZoom: encNumber("u8"),
-    maxZoom: encNumber("u8"),
-  }),
-
   player: encObjectOf({
     speed: encFloat,
   }),
@@ -154,8 +139,6 @@ export const encDataConfig = encObjectOf({
     spacing: encFloat,
     // How many runs of its recipe a building's input port takes in advance.
     portRuns: encCount,
-    // How near, in tiles, the pointer must be to something a belt can join for it to snap there.
-    snapDistance: encFloat,
   }),
 
   items: encObjectOf({
@@ -336,29 +319,5 @@ export const encDataConfig = encObjectOf({
       oreHeight: encFloat,
     }),
   }),
-
-  // What each kind of game object is called, as the player reads it.
-  localisation: encObjectOf({
-    items: encRecordOf(encOneOf(itemTypes), encName),
-    tiles: encRecordOf(encOneOf(tiles), encName),
-    structures: encRecordOf(encOneOf(structureTypes), encName),
-    entities: encRecordOf(encOneOf(allEntityTypes), encName),
-  }),
-
-  textures: encObjectOf({
-    baseUrl: encString("u16"),
-  }),
-
-  fog: encObjectOf({
-    // Seconds the fog the game starts under takes to clear a step.
-    fadeStepSeconds: encFloat,
-    /**
-     * Tiles (a sprite's size, on the screen) from the middle of the view that
-     * the fog the game starts under clears by with each step.
-     */
-    introCellsPerStep: encFloat,
-    // Tiles along one side of the repeating map of cloud, as the fog zoomed far out.
-    cloudTiles: encU32AtLeast(1),
-  }),
 });
-export type DataConfig = EncodableType<typeof encDataConfig>;
+export type WorldConfig = EncodableType<typeof encWorldConfig>;

@@ -1,4 +1,4 @@
-import { defaultDataConfig, World } from "@colony-builder/shared";
+import { defaultWorldConfig, World } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import {
@@ -52,8 +52,8 @@ const createState = (): State => ({
 // Loads the page as it is once the server has sent the config.
 const load = async () => {
   // A fresh copy of the module is loaded, which has no config yet.
-  const { setDataConfig } = await import("@colony-builder/shared");
-  setDataConfig(defaultDataConfig);
+  const { setWorldConfig } = await import("@colony-builder/shared");
+  setWorldConfig(defaultWorldConfig);
   await import("./init.ts");
 };
 
@@ -166,8 +166,8 @@ describe("animation loop", () => {
     expect(frame).not.toHaveBeenCalled();
     expect(requestAnimationFrame).toHaveBeenCalledOnce();
 
-    const { setDataConfig } = await import("@colony-builder/shared");
-    setDataConfig(defaultDataConfig);
+    const { setWorldConfig } = await import("@colony-builder/shared");
+    setWorldConfig(defaultWorldConfig);
     nextFrame();
 
     expect(frame).toHaveBeenCalledOnce();
@@ -223,7 +223,7 @@ describe("animation loop", () => {
     await load();
 
     // Short enough not to be capped, and a whole number, as the clock counts.
-    const stepMs = Math.floor((defaultDataConfig.time.maxDelta * 1000) / 2);
+    const stepMs = Math.floor((defaultWorldConfig.time.maxDelta * 1000) / 2);
     vi.setSystemTime(NOW_MS + stepMs);
     nextFrame();
 
@@ -237,12 +237,12 @@ describe("animation loop", () => {
   it("steps no further than MAX_DT at once", async () => {
     await load();
 
-    const gapMs = Math.ceil(10 * defaultDataConfig.time.maxDelta * 1000);
+    const gapMs = Math.ceil(10 * defaultWorldConfig.time.maxDelta * 1000);
     vi.setSystemTime(NOW_MS + gapMs);
     nextFrame();
 
     const { time } = frameCtx();
-    expect(time.delta).toBe(defaultDataConfig.time.maxDelta);
+    expect(time.delta).toBe(defaultWorldConfig.time.maxDelta);
     expect(time.now).toBe((NOW_MS + gapMs) / 1000);
   });
 

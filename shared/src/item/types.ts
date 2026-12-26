@@ -4,9 +4,9 @@ import { typedFromEntries } from "niall-utils/data";
 import {
   encArrayOf,
   encBoolean,
+  encCount,
   encExact,
   encMapOf,
-  encNumber,
   encObjectOf,
   encOneOf,
   encOptional,
@@ -47,8 +47,6 @@ export const itemTypes = tuple(
 
 export const encItemType = encOneOf(itemTypes);
 export type ItemType = EncodableType<typeof encItemType>;
-
-const encCount = encNumber("u32");
 
 export const encItem = encObjectOf({ type: encItemType, count: encCount });
 export type Item = EncodableType<typeof encItem>;
