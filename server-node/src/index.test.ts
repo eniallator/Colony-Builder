@@ -1,9 +1,5 @@
 import { EventEmitter } from "node:events";
-import {
-  defaultWorldConfig,
-  SOCKET_PORT,
-  type Time,
-} from "@colony-builder/shared";
+import { defaultWorldConfig, type Time } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import {
   afterEach,
@@ -106,13 +102,20 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 describe("server", () => {
-  it("listens on the default port", async () => {
+  it.each([
+    ["the port in the environment", "1234", 1234],
+    ["port 8080 when the environment has none", undefined, 8080],
+    ["port 8080 when the environment's is empty", "", 8080],
+  ])("listens on %s", async (_, port, expected) => {
+    vi.stubEnv("PORT", port);
+
     const server = await load();
 
-    expect(server.options.port).toBe(SOCKET_PORT);
+    expect(server.options.port).toBe(expected);
   });
 
   it("limits the size of a message", async () => {

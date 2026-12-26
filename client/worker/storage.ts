@@ -2,14 +2,13 @@ import type { SaveStorage } from "@colony-builder/server-core";
 import { isInstance } from "deep-guards";
 import { raise } from "niall-utils/core";
 
-const DATABASE = "save";
 const FILES = "files";
 
 const isBytes = isInstance(Uint8Array);
 
-const openDatabase = (): Promise<IDBDatabase> =>
+const openDatabase = (name: string): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
+    const request = indexedDB.open(name, 1);
     request.addEventListener("upgradeneeded", () => {
       request.result.createObjectStore(FILES);
     });
@@ -32,10 +31,10 @@ const committed = (transaction: IDBTransaction): Promise<void> =>
     });
   });
 
-// A save kept in the browser's database, as one entry for each file.
-export const indexedDbStorage = (): SaveStorage => {
+// A save kept in one of the browser's databases, as one entry for each file.
+export const indexedDbStorage = (name: string): SaveStorage => {
   let database: Promise<IDBDatabase> | undefined;
-  const open = () => (database ??= openDatabase());
+  const open = () => (database ??= openDatabase(name));
 
   return {
     read: async path => {

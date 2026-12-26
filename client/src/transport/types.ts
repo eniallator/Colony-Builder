@@ -6,4 +6,6 @@ export interface ClientTransport {
   onMessage: (listener: (bytes: Uint8Array) => void) => void;
   // Calls `listener` with the status as it is, and again each time it changes.
   onStatusChange: (listener: (status: ConnectionStatus) => void) => void;
+  // Ends the connection, failing and staying up if the game can't be saved.
+  close: () => Promise<void>;
 }

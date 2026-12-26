@@ -1,14 +1,33 @@
 import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectLocal } from "./local.ts";
+import type { WorkerReply, WorkerRequest } from "../../worker/protocol.ts";
+import { claimGame, openWorldId } from "./local.ts";
+
+const message = (data: unknown) => new MessageEvent("message", { data });
+
+// What the worker answers each request with.
+let answers: Partial<Record<WorkerRequest["type"], WorkerReply[]>> = {};
+
+class FakePort extends EventTarget {
+  readonly start = vi.fn();
+  readonly close = vi.fn();
+  readonly postMessage = vi.fn(
+    (sent: Uint8Array | WorkerRequest, _transfer?: ArrayBuffer[]) => {
+      if (sent instanceof Uint8Array) return;
+      queueMicrotask(() => {
+        for (const reply of answers[sent.type] ?? []) {
+          this.dispatchEvent(message(reply));
+        }
+      });
+    }
+  );
+}
 
 class FakeWorker extends EventTarget {
   static instances: FakeWorker[] = [];
 
-  readonly postMessage =
-    vi.fn<(message: Uint8Array, transfer: ArrayBuffer[]) => void>();
-
+  readonly port = new FakePort();
   readonly url: URL;
   readonly options: WorkerOptions | undefined;
 
@@ -23,70 +42,143 @@ class FakeWorker extends EventTarget {
 const lastWorker = () =>
   FakeWorker.instances.at(-1) ?? raise(new Error("No Worker was started"));
 
-const message = (data: unknown) => new MessageEvent("message", { data });
+const claim = async () =>
+  (await claimGame()) ?? raise(new Error("The claim was refused"));
 
 beforeEach(() => {
   FakeWorker.instances = [];
-  vi.stubGlobal("Worker", FakeWorker);
+  answers = { open: [{ type: "claimed" }], close: [{ type: "closed" }] };
+  vi.stubGlobal("SharedWorker", FakeWorker);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("connectLocal", () => {
-  it("starts the game worker", () => {
-    connectLocal();
+describe("claimGame", () => {
+  it("connects to the one game worker", async () => {
+    await claimGame();
 
     expect(lastWorker().url.pathname).toMatch(/\/worker\/index\.ts$/);
     expect(lastWorker().options).toEqual({ name: "game-worker" });
+    expect(lastWorker().port.start).toHaveBeenCalledOnce();
   });
 
-  describe("send", () => {
-    it("hands the bytes' buffer to the worker instead of copying it", () => {
-      const bytes = Uint8Array.of(1, 2, 3);
+  it("asks the worker to open the world", async () => {
+    const world = { id: "world", seed: "seed" };
 
-      connectLocal().send(bytes);
+    await claimGame(world);
 
-      const [sent, transfer] =
-        lastWorker().postMessage.mock.calls[0] ??
-        raise(new Error("Nothing was posted"));
-      expect(sent).toBe(bytes);
-      expect(transfer).toHaveLength(1);
-      expect(transfer[0]).toBe(bytes.buffer);
+    expect(lastWorker().port.postMessage).toHaveBeenCalledWith({
+      type: "open",
+      world,
     });
   });
 
-  describe("onStatusChange", () => {
-    it("is open from the start, until the worker fails", () => {
-      const listener = vi.fn();
-      connectLocal().onStatusChange(listener);
-      expect(listener.mock.calls).toEqual([["open"]]);
+  it("gives nothing when another tab has the game", async () => {
+    answers = { open: [{ type: "refused" }] };
 
-      lastWorker().dispatchEvent(new Event("error"));
+    await expect(claimGame()).resolves.toBeUndefined();
 
-      expect(listener.mock.calls).toEqual([["open"], ["closed"]]);
-    });
+    expect(lastWorker().port.close).toHaveBeenCalledOnce();
   });
 
-  describe("onMessage", () => {
-    it("passes bytes from the worker to the listener", () => {
-      const listener = vi.fn();
-      connectLocal().onMessage(listener);
-      const bytes = Uint8Array.of(4, 5);
+  it("hands the bytes' buffer to the worker instead of copying it", async () => {
+    const bytes = Uint8Array.of(1, 2, 3);
+    const transport = await claim();
 
-      lastWorker().dispatchEvent(message(bytes));
+    transport.send(bytes);
 
-      expect(listener).toHaveBeenCalledExactlyOnceWith(bytes);
+    expect(lastWorker().port.postMessage).toHaveBeenLastCalledWith(bytes, [
+      bytes.buffer,
+    ]);
+  });
+
+  it("passes on the bytes from the worker, and nothing else", async () => {
+    const listener = vi.fn();
+    const bytes = Uint8Array.of(4, 5);
+    (await claim()).onMessage(listener);
+
+    lastWorker().port.dispatchEvent(message("hello"));
+    lastWorker().port.dispatchEvent(message(bytes));
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith(bytes);
+  });
+
+  it("is open until the worker fails", async () => {
+    const listener = vi.fn();
+    (await claim()).onStatusChange(listener);
+    lastWorker().port.dispatchEvent(message({ type: "claimed" }));
+    expect(listener.mock.calls).toEqual([["open"]]);
+
+    lastWorker().dispatchEvent(new Event("error"));
+
+    expect(listener.mock.calls).toEqual([["open"], ["closed"]]);
+  });
+
+  it("is closed once the world fails to open", async () => {
+    const listener = vi.fn();
+    (await claim()).onStatusChange(listener);
+
+    lastWorker().port.dispatchEvent(message({ type: "openFailed" }));
+
+    expect(listener).toHaveBeenLastCalledWith("closed");
+  });
+
+  it("is closed from the start when the world had failed already", async () => {
+    answers = { open: [{ type: "claimed" }, { type: "openFailed" }] };
+    const listener = vi.fn();
+    const transport = await claim();
+
+    transport.onStatusChange(listener);
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith("closed");
+  });
+
+  describe("close", () => {
+    it("closes the port once the worker has saved", async () => {
+      const transport = await claim();
+
+      await transport.close();
+
+      expect(lastWorker().port.close).toHaveBeenCalledOnce();
     });
 
-    it("ignores messages that are not bytes", () => {
-      const listener = vi.fn();
-      connectLocal().onMessage(listener);
+    it("fails, staying connected, when the save does", async () => {
+      answers.close = [{ type: "saveFailed" }];
+      const transport = await claim();
 
-      lastWorker().dispatchEvent(message("hello"));
+      await expect(transport.close()).rejects.toThrow("could not be saved");
 
-      expect(listener).not.toHaveBeenCalled();
+      expect(lastWorker().port.close).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("openWorldId", () => {
+  it.each(["world", undefined])("gives %s when told so", async worldId => {
+    answers = { query: [{ type: "status", worldId }] };
+
+    await expect(openWorldId()).resolves.toBe(worldId);
+
+    expect(lastWorker().port.close).toHaveBeenCalledOnce();
+  });
+
+  it("waits past anything which is not a reply", async () => {
+    answers = {};
+    const asked = openWorldId();
+
+    lastWorker().port.dispatchEvent(message(Uint8Array.of(1)));
+    lastWorker().port.dispatchEvent(
+      message({ type: "status", worldId: "world" })
+    );
+
+    await expect(asked).resolves.toBe("world");
+  });
+
+  it("gives nothing for any other reply", async () => {
+    answers = { query: [{ type: "claimed" }] };
+
+    await expect(openWorldId()).resolves.toBeUndefined();
   });
 });

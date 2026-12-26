@@ -27,8 +27,45 @@
       <section data-screen="loading">
         <output>Loading</output>
       </section>
+      <section data-screen="menu">
+        <div class="menu">
+          <h1>Colony Builder</h1>
+          <h2>Single player</h2>
+          <ul id="worlds"></ul>
+          <form id="create-world">
+            <input
+              name="name"
+              placeholder="World name"
+              aria-label="World name"
+              maxlength="40"
+              autocomplete="off"
+            />
+            <input
+              name="seed"
+              placeholder="Seed (random if empty)"
+              aria-label="Seed"
+              maxlength="60"
+              autocomplete="off"
+            />
+            <button>Create</button>
+          </form>
+          <h2>Dedicated server</h2>
+          <form id="join-server">
+            <input
+              name="host"
+              placeholder="Address (with port, if any)"
+              aria-label="Server address"
+              required
+              autocomplete="off"
+            />
+            <button>Join</button>
+          </form>
+          <output id="menu-message"></output>
+        </div>
+      </section>
       <section data-screen="error">
         <output></output>
+        <button type="button" id="back-btn">Back to menu</button>
       </section>
       <section data-screen="game">
         <!-- The fog which shows where the canvas has nothing drawn. -->
@@ -40,6 +77,14 @@
           </a>
         </div>
         <div class="overlay-buttons">
+          <button
+            type="button"
+            id="leave-btn"
+            data-tip="Main menu"
+            aria-label="Main menu"
+          >
+            <span class="px-icon"></span>
+          </button>
           <button
             id="fullscreen-btn"
             data-tip="Fullscreen"

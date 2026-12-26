@@ -6,6 +6,7 @@ import type { State } from "../../state.ts";
 import { createStateful } from "../types.ts";
 import {
   openDialog,
+  resetDialog,
   setupDialog,
   updateTabs,
   type Dialog,
@@ -50,6 +51,18 @@ vi.mock("./dialogs.ts", () => ({
     process: fake.third,
   },
 }));
+
+describe("resetDialog", () => {
+  it("closes the dialog and drops the rows of its lists", () => {
+    element.append(toElement("<ul><li></li><li></li></ul>"));
+    element.showModal();
+
+    resetDialog();
+
+    expect(element.open).toBe(false);
+    expect(element.querySelectorAll("li")).toHaveLength(0);
+  });
+});
 
 const entityId = unsafeEntityId(1);
 const configs = Object.entries<DialogConfig>(dialogs);

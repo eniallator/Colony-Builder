@@ -4,7 +4,6 @@ import {
   encClientMessage,
   encServerMessage,
   regionPosToId,
-  SOCKET_PORT,
   tiles,
   tileToId,
   unsafeEntityId,
@@ -18,7 +17,7 @@ import {
   type Time,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { toElement } from "niall-utils/ui";
+import { getElement, toElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
 import {
   afterEach,
@@ -31,14 +30,24 @@ import {
 } from "vitest";
 
 import { defaultClientConfig, getClientConfig } from "./config/index.ts";
-import { init, frame as runFrame } from "./index.ts";
+import { init, leaveGame, frame as runFrame, startGame } from "./index.ts";
 import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
 import { Keyboard, Mouse, type Picking } from "./input/index.ts";
+import { dismissClickHud, setupClickHud } from "./render/system/hud/index.ts";
+import { hidePickingHud } from "./render/system/hud/picking-hud.ts";
 import type { State } from "./state.ts";
 import type { ClientSystem } from "./system.ts";
+import {
+  claimGame,
+  connectWebSocket,
+  type ClientTransport,
+  type ConnectionStatus,
+} from "./transport/index.ts";
 import type { Dialog } from "./ui/dialog/dialog.ts";
-import type { AppContext } from "./ui/index.ts";
+import type { AppContext, GameChoice } from "./ui/index.ts";
+import { setupMenu, showMenu } from "./ui/menu.ts";
 import { createStateful } from "./ui/types.ts";
+import { updateWorld } from "./worlds/index.ts";
 import { addTestDialog } from "#test/dialog";
 
 const { systems } = vi.hoisted((): { systems: Mock<ClientSystem>[] } => ({
@@ -46,41 +55,51 @@ const { systems } = vi.hoisted((): { systems: Mock<ClientSystem>[] } => ({
 }));
 
 vi.mock("./system.ts", () => ({ clientSystems: systems }));
+vi.mock("./transport/index.ts", () => ({
+  claimGame: vi.fn(),
+  connectWebSocket: vi.fn(),
+}));
+vi.mock("./ui/menu.ts", () => ({ setupMenu: vi.fn(), showMenu: vi.fn() }));
+vi.mock("./render/system/hud/index.ts", () => ({
+  dismissClickHud: vi.fn(),
+  setupClickHud: vi.fn(),
+}));
+vi.mock("./render/system/hud/picking-hud.ts", () => ({
+  hidePickingHud: vi.fn(),
+}));
+vi.mock("./worlds/index.ts", () => ({ updateWorld: vi.fn() }));
 
-class FakeWebSocket extends EventTarget {
-  static readonly CONNECTING = 0;
-  static readonly OPEN = 1;
-  static instances: FakeWebSocket[] = [];
+// A connection which the test drives from the far end.
+const createTransport = () => {
+  let toMessage: (bytes: Uint8Array) => void = () => undefined;
+  let toStatus: (status: ConnectionStatus) => void = () => undefined;
 
-  binaryType = "blob";
-  readyState = FakeWebSocket.OPEN;
-  readonly send = vi.fn();
+  return {
+    send: vi.fn<ClientTransport["send"]>(),
+    close: vi.fn<ClientTransport["close"]>(() => Promise.resolve()),
+    onMessage: vi.fn<ClientTransport["onMessage"]>(listener => {
+      toMessage = listener;
+    }),
+    onStatusChange: vi.fn<ClientTransport["onStatusChange"]>(listener => {
+      toStatus = listener;
+      listener("open");
+    }),
+    receive: (message: ServerMessage) => {
+      toMessage(encServerMessage.encode(message));
+    },
+    receiveBytes: (bytes: Uint8Array) => {
+      toMessage(bytes);
+    },
+    setStatus: (status: ConnectionStatus) => {
+      toStatus(status);
+    },
+  };
+};
 
-  readonly url: string;
-
-  constructor(url: string) {
-    super();
-    this.url = url;
-    FakeWebSocket.instances.push(this);
-  }
-}
-
-const lastSocket = () =>
-  FakeWebSocket.instances.at(-1) ?? raise(new Error("No WebSocket was opened"));
-
-class FakeWorker extends EventTarget {
-  static instances: FakeWorker[] = [];
-
-  readonly postMessage = vi.fn();
-
-  constructor() {
-    super();
-    FakeWorker.instances.push(this);
-  }
-}
-
-const lastWorker = () =>
-  FakeWorker.instances.at(-1) ?? raise(new Error("No Worker was started"));
+const worldChoice: GameChoice = {
+  type: "world",
+  world: { id: "a", name: "Home", seed: "seed", lastPlayed: 0 },
+};
 
 const createAppContext = (): AppContext => {
   const canvas = toElement("<canvas></canvas>");
@@ -88,7 +107,12 @@ const createAppContext = (): AppContext => {
   canvas.height = 50;
 
   document.body.replaceChildren(
-    toElement('<button id="inventory-btn"></button>')
+    toElement('<button id="inventory-btn"></button>'),
+    toElement('<button id="leave-btn"></button>'),
+    toElement('<button id="back-btn"></button>'),
+    toElement(
+      '<main data-screen="menu"><section data-screen="error"><output></output></section></main>'
+    )
   );
   addTestDialog();
 
@@ -101,47 +125,110 @@ const createAppContext = (): AppContext => {
   };
 };
 
-const message = (data: unknown) => new MessageEvent("message", { data });
-
-const serverMessage = (serverMsg: ServerMessage) =>
-  message(encServerMessage.encode(serverMsg).buffer);
+const screen = () => getElement("main").dataset["screen"];
 
 const serverTime: Time = { start: 1, lastFrame: 2, now: 3, delta: 1 };
+const initMessage: ServerMessage = {
+  type: "init",
+  id: unsafeEntityId(4),
+  time: serverTime,
+  config: defaultWorldConfig,
+};
 
 const flatRegion: RegionTiles = Array.from(
   { length: defaultWorldConfig.world.regionSideLength ** 2 },
   () => tileToId(tiles[0])
 );
 
+let transport = createTransport();
+
+// A page with a game of the chosen kind under way.
+const started = async (choice: GameChoice = worldChoice) => {
+  const ctx = createAppContext();
+  const state = init(ctx);
+  await startGame(state, choice);
+  return { ctx, state };
+};
+
+// The ids of the players the connection has been asked to join as.
+const joinedAs = () =>
+  transport.send.mock.calls.flatMap(([bytes]) => {
+    const sent = encClientMessage.decode(bytes);
+    return sent?.type === "join" ? [sent.playerId] : [];
+  });
+
 beforeEach(() => {
-  FakeWebSocket.instances = [];
-  FakeWorker.instances = [];
-  vi.stubGlobal("WebSocket", FakeWebSocket);
-  vi.stubGlobal("Worker", FakeWorker);
+  vi.clearAllMocks();
+  localStorage.clear();
+  transport = createTransport();
+  vi.mocked(claimGame).mockResolvedValue(transport);
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-  history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
 });
 
 describe("init", () => {
-  it("starts with an empty world and a centred camera", () => {
+  it("starts with an empty world, a centred camera and no game", () => {
     const state = init(createAppContext());
 
     expect([...state.world.entities.query("position")]).toEqual([]);
     expect([...state.world.terrain.ids]).toEqual([]);
     expect(state.camera.center).toEqual([0, 0]);
     expect(state.playerId).toBeUndefined();
+    expect(state.transport).toBeUndefined();
+    expect(claimGame).not.toHaveBeenCalled();
+  });
+
+  it("sets up the click popover and the menu, once each", () => {
+    init(createAppContext());
+
+    expect(setupClickHud).toHaveBeenCalledOnce();
+    expect(setupMenu).toHaveBeenCalledOnce();
+  });
+
+  it("starts the game chosen in the menu", async () => {
+    const state = init(createAppContext());
+
+    vi.mocked(setupMenu).mock.calls[0]?.[0](worldChoice);
+
+    await vi.waitFor(() => {
+      expect(state.transport).toBe(transport);
+    });
+  });
+
+  it("sends nothing while there is no game", () => {
+    const state = init(createAppContext());
+
+    state.send({
+      type: "unload",
+      ids: [regionPosToId(unsafeRegionPos([0, 0]))],
+    });
+
+    expect(transport.send).not.toHaveBeenCalled();
+  });
+
+  it.each(["#leave-btn", "#back-btn"])("leaves on %s", async button => {
+    const { state } = await started();
+
+    getElement(button).click();
+
+    expect(state.transport).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(showMenu).toHaveBeenCalled();
+    });
+  });
+
+  it("leaves as the page is left", async () => {
+    await started();
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(transport.close).toHaveBeenCalled();
   });
 
   describe("client config", () => {
     const { camera } = defaultClientConfig;
-
-    beforeEach(() => {
-      localStorage.clear();
-    });
 
     it("starts from the one the browser has stored", () => {
       const stored = {
@@ -170,213 +257,21 @@ describe("init", () => {
     });
   });
 
-  it("connects to the server on the page's host", () => {
-    init(createAppContext());
-
-    expect(lastSocket().url).toBe(`ws://${location.hostname}:${SOCKET_PORT}`);
-    expect(lastSocket().binaryType).toBe("arraybuffer");
-  });
-
-  it("uses a secure socket on https pages", () => {
-    vi.stubGlobal("location", { protocol: "https:", hostname: "example.com" });
-
-    init(createAppContext());
-
-    expect(lastSocket().url).toBe(`wss://example.com:${SOCKET_PORT}`);
-  });
-
-  describe("singleplayer", () => {
-    beforeEach(() => {
-      history.replaceState(null, "", "/?singleplayer");
-    });
-
-    it("runs the game in a worker instead of connecting to a server", () => {
-      init(createAppContext());
-
-      expect(FakeWorker.instances).toHaveLength(1);
-      expect(FakeWebSocket.instances).toHaveLength(0);
-    });
-
-    it("applies messages from the worker to the world", () => {
-      const state = init(createAppContext());
-
-      lastWorker().dispatchEvent(
-        message(
-          encServerMessage.encode({
-            type: "init",
-            id: unsafeEntityId(4),
-            time: serverTime,
-            config: defaultWorldConfig,
-          })
-        )
-      );
-
-      expect(state.playerId).toBe(4);
-    });
-  });
-
-  describe("connection", () => {
-    const screen = () => document.querySelector("main")?.dataset["screen"];
-    const withMain = () => {
-      const ctx = createAppContext();
-      document.body.append(
-        toElement(
-          '<main data-screen="game"><section data-screen="error"><output></output></section></main>'
-        )
-      );
-      return ctx;
-    };
-
-    it("stays on its screen while the connection is up", () => {
-      init(withMain());
-
-      expect(screen()).toBe("game");
-    });
-
-    it("shows the error screen once the connection is lost", () => {
-      init(withMain());
-
-      lastSocket().dispatchEvent(new Event("close"));
-
-      expect(screen()).toBe("error");
-    });
-  });
-
-  it("does not track changes to the world, since nothing streams them", () => {
-    const state = init(createAppContext());
-
-    state.world.entities.spawn();
-    state.world.terrain.add(regionPosToId(unsafeRegionPos([0, 0])), flatRegion);
-
-    expect(state.world.entities.flushDirtyEntities()).toEqual(new Map());
-    expect(state.world.terrain.flushDirtyRegions()).toEqual([]);
-  });
-
-  describe("joining", () => {
-    // The ids of the players the socket has been asked to join as.
-    const joinedAs = () =>
-      lastSocket().send.mock.calls.flatMap(([bytes]) => {
-        const sent = encClientMessage.decode(bytes as Uint8Array);
-        return sent?.type === "join" ? [sent.playerId] : [];
-      });
-
-    beforeEach(() => {
-      localStorage.clear();
-    });
-
-    it("asks to join once the connection opens", () => {
-      init(createAppContext());
-
-      expect(joinedAs()).toHaveLength(1);
-    });
-
-    it("joins as the same player again", () => {
-      init(createAppContext());
-      const first = joinedAs();
-
-      init(createAppContext());
-
-      expect(joinedAs()).toEqual(first);
-    });
-
-    it("replaces a stored id which is not one", () => {
-      init(createAppContext());
-      const [first] = joinedAs();
-      for (const key of Object.keys(localStorage)) {
-        localStorage.setItem(key, "nobody");
-      }
-
-      init(createAppContext());
-
-      expect(joinedAs()).toHaveLength(1);
-      expect(joinedAs()).not.toEqual([first]);
-    });
-  });
-
-  describe("send", () => {
-    it("encodes client messages onto the socket", () => {
-      const state = init(createAppContext());
-      lastSocket().send.mockClear();
-      const unload: ClientMessage = {
-        type: "unload",
-        ids: [regionPosToId(unsafeRegionPos([3, -4]))],
-      };
-
-      state.send(unload);
-
-      expect(lastSocket().send).toHaveBeenCalledExactlyOnceWith(
-        encClientMessage.encode(unload)
-      );
-    });
-  });
-
-  describe("server messages", () => {
-    it("stores the player id from an init message", () => {
-      const state = init(createAppContext());
-
-      lastSocket().dispatchEvent(
-        serverMessage({
-          type: "init",
-          id: unsafeEntityId(4),
-          time: serverTime,
-          config: defaultWorldConfig,
-        })
-      );
-
-      expect(state.playerId).toBe(4);
-    });
-
-    it("ignores messages that are not binary", () => {
-      const state = init(createAppContext());
-
-      lastSocket().dispatchEvent(message("hello"));
-
-      expect(state.playerId).toBeUndefined();
-    });
-
-    it("ignores binary data that is not a valid message", () => {
-      const state = init(createAppContext());
-
-      lastSocket().dispatchEvent(message(Uint8Array.of(9, 9, 9).buffer));
-
-      expect(state.playerId).toBeUndefined();
-      expect([...state.world.entities.query("position")]).toEqual([]);
-      expect([...state.world.terrain.ids]).toEqual([]);
-    });
-  });
-
-  describe("inventory dialog", () => {
-    it("opens from the inventory button once the player is known", () => {
-      const state = init(createAppContext());
-      const id = unsafeEntityId(1);
-      lastSocket().dispatchEvent(
-        serverMessage({
-          type: "init",
-          id,
-          time: serverTime,
-          config: defaultWorldConfig,
-        })
-      );
-
-      document.querySelector<HTMLButtonElement>("#inventory-btn")?.click();
-
-      expect(state.dialog.value).toEqual({ type: "inventory", entityId: id });
-      expect(document.querySelector("dialog")?.open).toBe(true);
-    });
-  });
-
   describe("mouse", () => {
-    it("sends the right-clicked world position as the destination", () => {
-      const ctx = createAppContext();
-      const state = init(ctx);
-      lastSocket().send.mockClear();
-
-      ctx.canvas.onmousedown?.(
+    const rightClick = ({ canvas }: AppContext) => {
+      canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
       );
+    };
+
+    it("sends the right-clicked world position as the destination", async () => {
+      const { ctx, state } = await started();
+      transport.send.mockClear();
+
+      rightClick(ctx);
 
       // The click is (10, 5) from the canvas centre, scaled down by 2 ** zoom.
-      expect(lastSocket().send).toHaveBeenCalledExactlyOnceWith(
+      expect(transport.send).toHaveBeenCalledExactlyOnceWith(
         encClientMessage.encode({
           type: "move",
           position: vector.divide([10, 5], 2 ** state.camera.zoom),
@@ -384,42 +279,32 @@ describe("init", () => {
       );
     });
 
-    it("accounts for the camera", () => {
-      const ctx = createAppContext();
-      const state = init(ctx);
+    it("accounts for the camera", async () => {
+      const { ctx, state } = await started();
       state.camera.center = [100, 100];
       state.camera.zoom = 1;
-      lastSocket().send.mockClear();
+      transport.send.mockClear();
 
-      ctx.canvas.onmousedown?.(
-        new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
-      );
+      rightClick(ctx);
 
-      expect(lastSocket().send).toHaveBeenCalledExactlyOnceWith(
-        encClientMessage.encode({
-          type: "move",
-          position: [105, 102.5],
-        })
+      expect(transport.send).toHaveBeenCalledExactlyOnceWith(
+        encClientMessage.encode({ type: "move", position: [105, 102.5] })
       );
     });
 
     const picking: Picking = { type: "gather", entityId: unsafeEntityId(1) };
 
-    it("gives up on picking, on moving", () => {
-      const ctx = createAppContext();
-      const state = init(ctx);
+    it("gives up on picking, on moving", async () => {
+      const { ctx, state } = await started();
       state.picking.setValue(picking);
 
-      ctx.canvas.onmousedown?.(
-        new MouseEvent("mousedown", { clientX: 60, clientY: 30, button: 2 })
-      );
+      rightClick(ctx);
 
       expect(state.picking.value).toBeNull();
     });
 
-    it("keeps picking on a click which does not move", () => {
-      const ctx = createAppContext();
-      const state = init(ctx);
+    it("keeps picking on a click which does not move", async () => {
+      const { ctx, state } = await started();
       state.picking.setValue(picking);
 
       ctx.canvas.onmousedown?.(new MouseEvent("mousedown", { button: 0 }));
@@ -427,16 +312,15 @@ describe("init", () => {
       expect(state.picking.value).toBe(picking);
     });
 
-    it.each([0, 1])("ignores mouse button %d", button => {
-      const ctx = createAppContext();
-      init(ctx);
-      lastSocket().send.mockClear();
+    it.each([0, 1])("ignores mouse button %d", async button => {
+      const { ctx } = await started();
+      transport.send.mockClear();
 
       ctx.canvas.onmousedown?.(
         new MouseEvent("mousedown", { clientX: 60, clientY: 30, button })
       );
 
-      expect(lastSocket().send).not.toHaveBeenCalled();
+      expect(transport.send).not.toHaveBeenCalled();
     });
 
     it("suppresses the browser context menu over the canvas", () => {
@@ -511,6 +395,225 @@ describe("init", () => {
 
       expect(state.camera.zoom).toBe(defaultClientConfig.camera.minZoom);
     });
+  });
+});
+
+describe("startGame", () => {
+  it("claims the game for the chosen world, and notes it was played", async () => {
+    await started();
+
+    expect(claimGame).toHaveBeenCalledExactlyOnceWith({
+      id: "a",
+      seed: "seed",
+    });
+    expect(updateWorld).toHaveBeenCalledExactlyOnceWith("a", {
+      lastPlayed: expect.any(Number) as number,
+    });
+    expect(screen()).toBe("loading");
+  });
+
+  it("says so when another tab has the game", async () => {
+    vi.mocked(claimGame).mockResolvedValue(undefined);
+
+    const { state } = await started();
+
+    expect(screen()).toBe("error");
+    expect(state.transport).toBeUndefined();
+    expect(updateWorld).not.toHaveBeenCalled();
+  });
+
+  it("starts each game over, with a world and ID of its own", async () => {
+    const { state } = await started();
+    const { world, worldId } = state;
+    state.playerId = unsafeEntityId(1);
+    state.serverOffset = 1;
+    state.camera = { center: [3, 4], zoom: 0 };
+    state.picking.setValue({ type: "gather", entityId: unsafeEntityId(1) });
+
+    await startGame(state, worldChoice);
+
+    expect(state.world).not.toBe(world);
+    expect(state.worldId).not.toBe(worldId);
+    expect(state.playerId).toBeUndefined();
+    expect(state.serverOffset).toBeUndefined();
+    expect(state.camera.center).toEqual([0, 0]);
+    expect(state.camera.zoom).toBe(defaultClientConfig.camera.initialZoom);
+    expect(state.picking.value).toBeNull();
+  });
+
+  it("does not track changes to the world, since nothing streams them", async () => {
+    const { state } = await started();
+
+    state.world.entities.spawn();
+    state.world.terrain.add(regionPosToId(unsafeRegionPos([0, 0])), flatRegion);
+
+    expect(state.world.entities.flushDirtyEntities()).toEqual(new Map());
+    expect(state.world.terrain.flushDirtyRegions()).toEqual([]);
+  });
+
+  describe("on a dedicated server", () => {
+    const choice: GameChoice = { type: "server", host: "host.test" };
+    let socket = createTransport();
+
+    beforeEach(() => {
+      socket = createTransport();
+      vi.mocked(connectWebSocket).mockReturnValue(socket);
+    });
+
+    it("claims the game without a world, and connects to the host", async () => {
+      await started(choice);
+
+      expect(claimGame).toHaveBeenCalledExactlyOnceWith();
+      expect(connectWebSocket).toHaveBeenCalledExactlyOnceWith("host.test");
+      expect(updateWorld).not.toHaveBeenCalled();
+    });
+
+    it("gives up the claim as it disconnects", async () => {
+      const { state } = await started(choice);
+
+      await leaveGame(state);
+
+      expect(socket.close).toHaveBeenCalledOnce();
+      expect(transport.close).toHaveBeenCalledOnce();
+    });
+
+    it("does not connect while another tab has the game", async () => {
+      vi.mocked(claimGame).mockResolvedValue(undefined);
+
+      await started(choice);
+
+      expect(connectWebSocket).not.toHaveBeenCalled();
+      expect(screen()).toBe("error");
+    });
+  });
+
+  describe("joining", () => {
+    it("asks to join once the connection opens", async () => {
+      await started();
+
+      expect(joinedAs()).toHaveLength(1);
+    });
+
+    it("joins as the same player again", async () => {
+      await started();
+      await started();
+
+      const [first, second] = joinedAs();
+      expect(second).toBe(first);
+    });
+
+    it("replaces a stored id which is not one", async () => {
+      await started();
+      const [first] = joinedAs();
+      for (const key of Object.keys(localStorage)) {
+        localStorage.setItem(key, "nobody");
+      }
+      transport.send.mockClear();
+
+      await started();
+
+      expect(joinedAs()).toHaveLength(1);
+      expect(joinedAs()).not.toEqual([first]);
+    });
+  });
+
+  describe("send", () => {
+    it("encodes client messages onto the connection", async () => {
+      const { state } = await started();
+      transport.send.mockClear();
+      const unload: ClientMessage = {
+        type: "unload",
+        ids: [regionPosToId(unsafeRegionPos([3, -4]))],
+      };
+
+      state.send(unload);
+
+      expect(transport.send).toHaveBeenCalledExactlyOnceWith(
+        encClientMessage.encode(unload)
+      );
+    });
+  });
+
+  describe("server messages", () => {
+    it("stores the player id from an init message", async () => {
+      const { state } = await started();
+
+      transport.receive(initMessage);
+
+      expect(state.playerId).toBe(4);
+    });
+
+    it("ignores binary data that is not a valid message", async () => {
+      const { state } = await started();
+
+      transport.receiveBytes(Uint8Array.of(9, 9, 9));
+
+      expect(state.playerId).toBeUndefined();
+      expect([...state.world.entities.query("position")]).toEqual([]);
+    });
+
+    it("opens the inventory from its button once the player is known", async () => {
+      const { state } = await started();
+      transport.receive(initMessage);
+
+      getElement("#inventory-btn").click();
+
+      expect(state.dialog.value).toEqual({ type: "inventory", entityId: 4 });
+    });
+
+    it("ignores a game which has been left", async () => {
+      const { state } = await started();
+      await leaveGame(state);
+
+      transport.receive(initMessage);
+      transport.setStatus("closed");
+
+      expect(state.playerId).toBeUndefined();
+      expect(screen()).not.toBe("error");
+    });
+  });
+
+  it("shows the error screen once the connection is lost", async () => {
+    await started();
+
+    transport.setStatus("closed");
+
+    expect(screen()).toBe("error");
+  });
+});
+
+describe("leaveGame", () => {
+  it("closes the connection, clears what was on screen and shows the menu", async () => {
+    const { state } = await started();
+    transport.receive(initMessage);
+
+    await leaveGame(state);
+
+    expect(transport.close).toHaveBeenCalledOnce();
+    expect(state.transport).toBeUndefined();
+    expect(state.playerId).toBeUndefined();
+    expect(dismissClickHud).toHaveBeenCalledOnce();
+    expect(hidePickingHud).toHaveBeenCalledOnce();
+    expect(showMenu).toHaveBeenCalledOnce();
+  });
+
+  it("only shows the menu when there is no game", async () => {
+    await leaveGame(init(createAppContext()));
+
+    expect(showMenu).toHaveBeenCalledOnce();
+    expect(dismissClickHud).not.toHaveBeenCalled();
+  });
+
+  it("stays in a game which can't be saved", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { state } = await started();
+    transport.close.mockRejectedValue(new Error("full"));
+
+    await leaveGame(state);
+
+    expect(state.transport).toBe(transport);
+    expect(screen()).toBe("error");
+    expect(showMenu).not.toHaveBeenCalled();
   });
 });
 

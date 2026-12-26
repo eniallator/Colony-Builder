@@ -45,7 +45,12 @@ import type { ClientSystem, ClientSystemContext } from "../../../system.ts";
 import type { Dialog } from "../../../ui/dialog/dialog.ts";
 import { createStateful } from "../../../ui/types.ts";
 import { getAtlas, type Atlas, type AtlasSprite } from "../../atlas.ts";
-import { footPosOf, renderHUD } from "./render-hud.ts";
+import {
+  dismissClickHud,
+  footPosOf,
+  renderHUD,
+  setupClickHud,
+} from "./render-hud.ts";
 import { addTestDialog } from "#test/dialog";
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
@@ -146,6 +151,7 @@ describe("renderHUD", () => {
       value: showPopover,
       configurable: true,
     });
+    setupClickHud();
   });
 
   beforeEach(() => {
@@ -242,6 +248,16 @@ describe("renderHUD", () => {
       // @ts-expect-error the domain is not one of the clickable targets
       click({ domain: "unknown" });
     }).toThrow("Value not exhausted");
+  });
+
+  it("takes its popover down when told to", () => {
+    stubPopoverSize(10, 10);
+    click(target);
+    expect(popovers()).toHaveLength(1);
+
+    dismissClickHud();
+
+    expect(popovers()).toHaveLength(0);
   });
 
   it("does nothing before the pointer is known", () => {

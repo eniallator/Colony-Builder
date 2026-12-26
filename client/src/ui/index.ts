@@ -1,4 +1,5 @@
 export * from "./dialog/index.ts";
+export * from "./menu.ts";
 export * from "./screen.ts";
 export * from "./tooltip.ts";
 export * from "./types.ts";

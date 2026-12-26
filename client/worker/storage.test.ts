@@ -67,22 +67,24 @@ afterEach(() => {
 
 describe("indexedDbStorage", () => {
   it("reads nothing for a file which was never written", async () => {
-    await expect(indexedDbStorage().read("a.data")).resolves.toBeUndefined();
+    await expect(
+      indexedDbStorage("save").read("a.data")
+    ).resolves.toBeUndefined();
   });
 
   it("reads back what was written, even by an earlier storage", async () => {
-    await indexedDbStorage().write(
+    await indexedDbStorage("save").write(
       new Map([["a/b.data", Uint8Array.of(1, 2)]])
     );
 
-    await expect(indexedDbStorage().read("a/b.data")).resolves.toEqual(
+    await expect(indexedDbStorage("save").read("a/b.data")).resolves.toEqual(
       Uint8Array.of(1, 2)
     );
     expect(fake.stores).toHaveLength(1);
   });
 
   it("opens the database once", async () => {
-    const storage = indexedDbStorage();
+    const storage = indexedDbStorage("save");
 
     await storage.read("a.data");
     await storage.read("b.data");
@@ -94,7 +96,7 @@ describe("indexedDbStorage", () => {
     fake.failing.commit = true;
 
     await expect(
-      indexedDbStorage().write(new Map([["a.data", Uint8Array.of(1)]]))
+      indexedDbStorage("save").write(new Map([["a.data", Uint8Array.of(1)]]))
     ).rejects.toThrow("aborted");
     expect(fake.files.size).toBe(0);
   });
@@ -102,7 +104,7 @@ describe("indexedDbStorage", () => {
   it("fails when the database cannot be opened", async () => {
     fake.failing.open = true;
 
-    await expect(indexedDbStorage().read("a.data")).rejects.toThrow(
+    await expect(indexedDbStorage("save").read("a.data")).rejects.toThrow(
       "Could not open"
     );
   });
@@ -110,7 +112,7 @@ describe("indexedDbStorage", () => {
   it("fails on an entry which is not bytes", async () => {
     fake.files.set("a.data", "text");
 
-    await expect(indexedDbStorage().read("a.data")).rejects.toThrow(
+    await expect(indexedDbStorage("save").read("a.data")).rejects.toThrow(
       "not bytes"
     );
   });

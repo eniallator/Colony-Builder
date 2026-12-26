@@ -10,6 +10,7 @@ const UI_SPRITES = tuple(
   "button_hover",
   "button_down",
   "button_disabled",
+  "icon_home",
   "icon_inventory",
   "icon_fullscreen",
   "icon_windowed",

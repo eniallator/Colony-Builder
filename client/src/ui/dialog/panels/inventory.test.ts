@@ -394,6 +394,22 @@ describe("inventoryTab render", () => {
     expect(texts(list)).toEqual([`${labelA} ${smallCount}`]);
   });
 
+  it.each([true, false])(
+    "lets items be placed from the player's own inventory only: %s",
+    own => {
+      const world = new World();
+      const itemType = itemWhich(true);
+      const id = world.entities.spawn({
+        inventory: { items: { [itemType]: enoughOf(itemType) } },
+      });
+      const playerId = own ? id : world.entities.spawn({ position: [0, 0] });
+
+      inventoryTab.render(world, id, playerId, 0);
+
+      expect(getElement<HTMLButtonElement>(".place", list).disabled).toBe(!own);
+    }
+  );
+
   it("is empty for an entity which is not there", () => {
     inventoryTab.render(new World(), unsafeEntityId(1), unsafeEntityId(1), 0);
 

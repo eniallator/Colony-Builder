@@ -10,6 +10,7 @@ class FakeSocket extends EventTarget {
   static instances: FakeSocket[] = [];
 
   readonly send = vi.fn<(bytes: Uint8Array) => void>();
+  readonly close = vi.fn();
 
   binaryType = "";
   readyState = FakeSocket.CONNECTING;
@@ -38,15 +39,34 @@ afterEach(() => {
 
 describe("connectWebSocket", () => {
   it("receives binary data as array buffers", () => {
-    connectWebSocket();
+    connectWebSocket("host.test");
 
     expect(lastSocket().binaryType).toBe("arraybuffer");
+  });
+
+  it.each([
+    ["http:", "ws"],
+    ["https:", "wss"],
+  ])("connects to the host from a %s page over %s", (protocol, scheme) => {
+    vi.stubGlobal("location", { protocol });
+
+    connectWebSocket("host.test:1234");
+
+    expect(lastSocket().url).toBe(`${scheme}://host.test:1234`);
+  });
+
+  it("disconnects when closed", async () => {
+    const transport = connectWebSocket("host.test");
+
+    await transport.close();
+
+    expect(lastSocket().close).toHaveBeenCalledOnce();
   });
 
   describe("send", () => {
     it("passes the bytes to an open socket", () => {
       const bytes = Uint8Array.of(1, 2, 3);
-      const transport = connectWebSocket();
+      const transport = connectWebSocket("host.test");
       lastSocket().readyState = FakeSocket.OPEN;
 
       transport.send(bytes);
@@ -55,7 +75,7 @@ describe("connectWebSocket", () => {
     });
 
     it("drops the bytes while the socket is not open", () => {
-      const transport = connectWebSocket();
+      const transport = connectWebSocket("host.test");
 
       transport.send(Uint8Array.of(1, 2, 3));
 
@@ -72,7 +92,7 @@ describe("connectWebSocket", () => {
       "reports a socket in state %i as %s, when given the listener",
       (readyState, status) => {
         const listener = vi.fn();
-        const transport = connectWebSocket();
+        const transport = connectWebSocket("host.test");
         lastSocket().readyState = readyState;
 
         transport.onStatusChange(listener);
@@ -83,7 +103,7 @@ describe("connectWebSocket", () => {
 
     it("reports when the socket opens, then when it closes", () => {
       const listener = vi.fn();
-      connectWebSocket().onStatusChange(listener);
+      connectWebSocket("host.test").onStatusChange(listener);
       listener.mockClear();
 
       lastSocket().dispatchEvent(new Event("open"));
@@ -96,7 +116,7 @@ describe("connectWebSocket", () => {
   describe("onMessage", () => {
     it("passes received bytes to the listener", () => {
       const listener = vi.fn();
-      connectWebSocket().onMessage(listener);
+      connectWebSocket("host.test").onMessage(listener);
       const bytes = Uint8Array.of(4, 5);
 
       lastSocket().dispatchEvent(message(bytes.buffer));
@@ -106,7 +126,7 @@ describe("connectWebSocket", () => {
 
     it("ignores messages that are not binary", () => {
       const listener = vi.fn();
-      connectWebSocket().onMessage(listener);
+      connectWebSocket("host.test").onMessage(listener);
 
       lastSocket().dispatchEvent(message("hello"));
 

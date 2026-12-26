@@ -1,11 +1,11 @@
-import { advanceTime, hasWorldConfig } from "@colony-builder/shared";
+import { advanceTime } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
 import { frame, init } from "./index.ts";
 import { Keyboard, Mouse } from "./input/index.ts";
 import { getAtlas } from "./render/atlas.ts";
-import { showScreen, type AppContext } from "./ui/index.ts";
+import { showMenu, showScreen, type AppContext } from "./ui/index.ts";
 import { paintUiTextures } from "./ui/ui-textures.ts";
 
 const updateCanvasBounds = (canvas: HTMLCanvasElement) => {
@@ -42,23 +42,30 @@ window.onresize = () => {
   updateCanvasBounds(canvas);
 };
 
-let isShown = false;
+let isReady = false;
+let shownWorld: string | undefined;
 
 const animate = () => {
-  // Nothing is stepped until the server has sent the config and the textures
-  // are there to draw with.
-  if (hasWorldConfig() && getAtlas() != null) {
-    if (!isShown) {
-      isShown = true;
+  // Nothing can be drawn until the textures are there.
+  if (getAtlas() != null) {
+    if (!isReady) {
+      isReady = true;
       paintUiTextures();
-      showScreen("game");
-      // The canvas had no size while its screen was hidden.
-      updateCanvasBounds(canvas);
+      showMenu();
     }
 
-    advanceTime(appCtx.time, Date.now());
+    // A game is stepped once the server has said who the player is.
+    if (state.playerId != null) {
+      if (shownWorld !== state.worldId) {
+        shownWorld = state.worldId;
+        showScreen("game");
+        // The canvas had no size while its screen was hidden.
+        updateCanvasBounds(canvas);
+      }
 
-    frame(state, appCtx);
+      advanceTime(appCtx.time, Date.now());
+      frame(state, appCtx);
+    }
     appCtx.keyboard.endFrame();
     appCtx.mouse.endFrame();
   }

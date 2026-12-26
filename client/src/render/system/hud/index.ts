@@ -1,2 +1,2 @@
 export * from "./render-dialog.ts";
-export { renderHUD } from "./render-hud.ts";
+export { dismissClickHud, renderHUD, setupClickHud } from "./render-hud.ts";

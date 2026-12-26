@@ -37,6 +37,7 @@ import {
 const { regionSideLength } = defaultWorldConfig.world;
 const [tileA, tileB] = tiles;
 const [colourA, colourB] = ["#aa0000", "#0000bb"];
+const worldId = "world";
 
 // A region of `tileA`, with the given tiles changed.
 const regionOf = (...changes: [pos: Pos, tile: Tile][]): RegionTiles => {
@@ -83,7 +84,7 @@ describe("drawnRegionFor", () => {
     corner: Pos = [0, 0]
   ) =>
     drawnRegionFor(
-      drawnRegionCacheFor(atlas),
+      drawnRegionCacheFor(atlas, worldId),
       region,
       corner,
       atlas,
@@ -267,8 +268,18 @@ describe("drawnRegionFor", () => {
     it("shares what is drawn for an atlas, and only for that atlas", () => {
       const first = atlas();
 
-      expect(drawnRegionCacheFor(first)).toBe(drawnRegionCacheFor(first));
-      expect(drawnRegionCacheFor(first)).not.toBe(drawnRegionCacheFor(atlas()));
+      const known = drawnRegionCacheFor(first, worldId);
+
+      expect(drawnRegionCacheFor(first, worldId)).toBe(known);
+      expect(drawnRegionCacheFor(atlas(), worldId)).not.toBe(known);
+    });
+
+    it("drops what was drawn for one world on turning to another", () => {
+      const sheet = atlas();
+      draw(sheet);
+
+      expect(drawnRegionCacheFor(sheet, "another").size).toBe(0);
+      expect(drawnRegionCacheFor(sheet, worldId).size).toBe(0);
     });
 
     it("draws a region once, however often it is asked for", () => {
@@ -311,7 +322,10 @@ describe("drawnRegionFor", () => {
       draw(sheet, second);
       draw(sheet, first);
 
-      expect([...drawnRegionCacheFor(sheet).keys()]).toEqual([second, first]);
+      expect([...drawnRegionCacheFor(sheet, worldId).keys()]).toEqual([
+        second,
+        first,
+      ]);
     });
   });
 
@@ -322,7 +336,7 @@ describe("drawnRegionFor", () => {
       const sheet = atlasOf({ [tileA]: spriteOf() });
       const regions = Array.from({ length: 17 }, () => regionOf());
       for (const region of regions) draw(sheet, region, 64);
-      return { cache: drawnRegionCacheFor(sheet), regions };
+      return { cache: drawnRegionCacheFor(sheet, worldId), regions };
     };
 
     it("drops the least recently used ones past the limit, except any in view", () => {
@@ -343,7 +357,7 @@ describe("drawnRegionFor", () => {
 
     it("keeps everything while under the limit", () => {
       const sheet = atlasOf({ [tileA]: spriteOf() });
-      const cache = drawnRegionCacheFor(sheet);
+      const cache = drawnRegionCacheFor(sheet, worldId);
       for (let i = 0; i < 17; i++) draw(sheet, regionOf(), 2);
 
       trimDrawnRegions(cache, new Set());

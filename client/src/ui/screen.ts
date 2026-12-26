@@ -2,12 +2,16 @@ import type { ServerError } from "@colony-builder/shared";
 import { getElement } from "niall-utils/ui";
 
 // The sections of `main` in index.html, each a screen of its own.
-export type Screen = "loading" | "game" | "error";
+export type Screen = "loading" | "menu" | "game" | "error";
 
 // What the error screen says for each error.
-const ERROR_TEXT: Record<ServerError["type"] | "disconnected", string> = {
-  disconnected: "Connection lost. Reload to rejoin.",
-  alreadyConnected: "Already playing in another tab. Close it, then reload.",
+const ERROR_TEXT: Record<
+  ServerError["type"] | "disconnected" | "saveFailed",
+  string
+> = {
+  disconnected: "Connection lost.",
+  alreadyConnected: "Already playing in another tab. Close it first.",
+  saveFailed: "The world could not be saved.",
 };
 
 // Shows one screen, which hides the rest.

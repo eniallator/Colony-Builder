@@ -39,9 +39,27 @@ interface Shown {
 // The popover on screen, if any. At most one exists at a time.
 let shown: Shown | null = null;
 
-const dismiss = () => {
+// Takes down the popover, if one is up.
+export const dismissClickHud = (): void => {
   shown?.popover.remove();
   shown = null;
+};
+
+/**
+ * Dismisses the popover on a pointer press anywhere outside it, or on Escape.
+ * The popover is manual (not light-dismissing) so that the press which opened
+ * it is not also what closes it. Set up once; the listeners act on whatever
+ * popover is shown.
+ */
+export const setupClickHud = (): void => {
+  addListener(document.body, "pointerdown", ({ target }) => {
+    if (!(target instanceof Node && shown?.popover.contains(target))) {
+      dismissClickHud();
+    }
+  });
+  addListener(document.body, "keydown", ({ code }) => {
+    if (code === "Escape") dismissClickHud();
+  });
 };
 
 // Where `target` stands in the world, if it is still there.
@@ -66,19 +84,6 @@ const showPopover = (
   details: PointerDetails,
   select: AnyClickableSelect
 ): Shown => {
-  /**
-   * Dismisses the popover on a pointer press anywhere outside it, or on Escape.
-   * The popover is manual (not light-dismissing) so that the press which opened
-   * it is not also what closes it. Set up once; the listeners act on whatever
-   * popover is shown.
-   */
-  addListener(document.body, "pointerdown", ({ target }) => {
-    if (!(target instanceof Node && shown?.popover.contains(target))) dismiss();
-  });
-  addListener(document.body, "keydown", ({ code }) => {
-    if (code === "Escape") dismiss();
-  });
-
   const popover = toElement(`
     <div class="click-popover" popover="manual">
       <div class="click-popover-title">${select.title}</div>
@@ -89,7 +94,7 @@ const showPopover = (
     const button = toElement(`<button type="button">${label}</button>`);
     addListener(button, "click", () => {
       select.onSelect(value);
-      dismiss();
+      dismissClickHud();
     });
     popover.append(button);
   }
@@ -296,14 +301,14 @@ const renderClickHud = (context: ClientSystemContext): void => {
   const run = details != null ? runFor(details, context, order) : null;
 
   if (details == null || run == null) {
-    dismiss();
+    dismissClickHud();
     return;
   }
 
   // A callback is run at once, not shown.
   /* v8 ignore next 4 */
   if (run.type !== "select") {
-    dismiss();
+    dismissClickHud();
     run.onClick();
     return;
   }
@@ -316,13 +321,13 @@ const renderClickHud = (context: ClientSystemContext): void => {
   const foot =
     worldPos != null ? toCanvasCoords(canvas, camera, worldPos) : null;
   if (foot == null || !isOnScreen(canvas, camera, details.target, foot)) {
-    dismiss();
+    dismissClickHud();
     return;
   }
 
   // Every click makes a new `details`, so this is one popover per click.
   if (shown?.details !== details) {
-    dismiss();
+    dismissClickHud();
     shown = showPopover(details, run);
   }
 
@@ -347,7 +352,7 @@ export const renderHUD: ClientSystem = args => {
     hidePickingHud();
     renderClickHud(args);
   } else {
-    dismiss();
+    dismissClickHud();
     renderPickingHud(args, picked);
   }
 };

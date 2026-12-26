@@ -44,16 +44,25 @@ export type DrawnRegionCache = Map<RegionTiles, CachedDrawnRegion>;
 // while in view.
 const MAX_DRAWN_PIXELS = 2 ** 24;
 
-const caches = new WeakMap<Atlas, DrawnRegionCache>();
+const caches = new WeakMap<
+  Atlas,
+  { worldId: string | undefined; regions: DrawnRegionCache }
+>();
 
-// The regions drawn for an atlas, as ones drawn from another would look different.
-export const drawnRegionCacheFor = (atlas: Atlas): DrawnRegionCache => {
+/**
+ * The regions of a world drawn for an atlas, as ones drawn from another would
+ * look different. Those of any other world are dropped.
+ */
+export const drawnRegionCacheFor = (
+  atlas: Atlas,
+  worldId: string | undefined
+): DrawnRegionCache => {
   const known = caches.get(atlas);
-  if (known != null) return known;
+  if (known != null && known.worldId === worldId) return known.regions;
 
-  const made: DrawnRegionCache = new Map();
-  caches.set(atlas, made);
-  return made;
+  const regions: DrawnRegionCache = new Map();
+  caches.set(atlas, { worldId, regions });
+  return regions;
 };
 
 // The path kept for `key`, made if there is none yet.

@@ -1,106 +1,75 @@
-import {
-  createRobot,
-  defaultWorldConfig,
-  itemTypes,
-  World,
-} from "@colony-builder/shared";
-import { raise } from "niall-utils/core";
-import { getElement } from "niall-utils/ui";
+import { unsafeEntityId } from "@colony-builder/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { updateTabs, type Dialog } from "../../../ui/dialog/dialog.ts";
 import { createStateful } from "../../../ui/types.ts";
 import { renderDialog } from "./render-dialog.ts";
-import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
-vi.mock(import("../../../ui/dialog/dialog.ts"), async importOriginal => ({
-  ...(await importOriginal()),
-  updateTabs: vi.fn(),
+const { shownTabs, otherTab } = vi.hoisted(() => ({
+  shownTabs: [vi.fn(), vi.fn()],
+  otherTab: vi.fn(),
 }));
 
-describe("renderDialog", () => {
-  let element: HTMLDialogElement;
+vi.mock("../../../ui/dialog/dialog.ts", () => ({ updateTabs: vi.fn() }));
+vi.mock("../../../ui/dialog/dialogs.ts", () => ({
+  dialogs: {
+    inventory: { tabs: shownTabs.map(render => ({ render })) },
+    robot: { tabs: [{ render: otherTab }] },
+  },
+}));
 
-  beforeEach(() => {
-    document.body.replaceChildren();
-    element = addTestDialog();
+const entityId = unsafeEntityId(1);
+const shown: Dialog = { type: "inventory", entityId };
+
+// Renders with `dialog` showing.
+const run = (dialog: Dialog | null, serverOffset?: number) => {
+  const args = createSystemArgs({
+    playerId: unsafeEntityId(2),
+    dialog: createStateful<Dialog | null>(dialog),
+    serverOffset,
   });
+  renderDialog(args);
+  return args;
+};
 
-  // Renders a dialog of `type` about a new robot, or no dialog.
-  const run = (type?: Dialog["type"]) => {
-    const world = new World();
-    const entityId = createRobot(world);
-    const shown = type != null ? { type, entityId } : null;
-    renderDialog(
-      createSystemArgs({
-        world,
-        dialog: createStateful<Dialog | null>(shown),
-      })
-    );
-  };
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
-  const filled = () =>
-    ["ul", "ol"].filter(list => getElement(list, element).children.length > 0);
-
+describe("renderDialog", () => {
   it("draws nothing while no dialog is showing", () => {
-    run();
+    run(null);
 
-    expect(filled()).toEqual([]);
     expect(updateTabs).not.toHaveBeenCalled();
+    for (const render of [...shownTabs, otherTab]) {
+      expect(render).not.toHaveBeenCalled();
+    }
   });
 
   it("updates which tabs of the dialog are shown", () => {
-    const world = new World();
-    const playerId = createRobot(world);
-    const shown: Dialog = { type: "inventory", entityId: playerId };
-
-    renderDialog(
-      createSystemArgs({
-        world,
-        playerId,
-        dialog: createStateful<Dialog | null>(shown),
-      })
-    );
+    const { world, playerId } = run(shown);
 
     expect(updateTabs).toHaveBeenCalledExactlyOnceWith(shown, world, playerId);
   });
 
   it.each([
-    ["inventory", ["ul"]],
-    ["robot", ["ul", "ol"]],
-    ["process", ["ul"]],
-  ] as const)("keeps every tab of the %s dialog up to date", (type, lists) => {
-    run(type);
+    ["the client's clock", undefined, 0],
+    ["the server's clock", 500, 500],
+  ])(
+    "keeps every tab of the dialog up to date, by %s",
+    (_name, serverOffset, ahead) => {
+      const { world, playerId, time } = run(shown, serverOffset);
 
-    expect(filled()).toEqual(lists);
-  });
-
-  it.each([true, false])(
-    "lets items be placed from the player's own inventory only: %s",
-    own => {
-      const world = new World();
-      const entityId = createRobot(world);
-      const itemType =
-        itemTypes.find(
-          tpe => defaultWorldConfig.placing.placeables[tpe] != null
-        ) ?? raise(new Error("Nothing can be placed"));
-      world.entities.get(entityId, "inventory").items[itemType] = { count: 1 };
-
-      renderDialog(
-        createSystemArgs({
+      for (const render of shownTabs) {
+        expect(render).toHaveBeenCalledExactlyOnceWith(
           world,
-          playerId: own ? entityId : createRobot(world),
-          dialog: createStateful<Dialog | null>({
-            type: "inventory",
-            entityId,
-          }),
-        })
-      );
-
-      expect(getElement<HTMLButtonElement>(".place", element).disabled).toBe(
-        !own
-      );
+          entityId,
+          playerId,
+          time.now + ahead
+        );
+      }
+      expect(otherTab).not.toHaveBeenCalled();
     }
   );
 });

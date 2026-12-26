@@ -8,9 +8,9 @@ import {
   worldToRegionPos,
   type PlayerId,
 } from "@colony-builder/shared";
-import { attempt } from "niall-utils/core";
+import { attempt, attemptAsync } from "niall-utils/core";
 import { clamp } from "niall-utils/math";
-import { addListener } from "niall-utils/ui";
+import { addListener, getElement } from "niall-utils/ui";
 
 import {
   defaultClientConfig,
@@ -21,19 +21,31 @@ import {
 import { INITIAL_POINTER_DETAILS, type Picking } from "./input/index.ts";
 import { messageHandler } from "./message/handler.ts";
 import { fromCanvasCoords } from "./render/camera.ts";
+import { dismissClickHud, setupClickHud } from "./render/system/hud/index.ts";
+import { hidePickingHud } from "./render/system/hud/picking-hud.ts";
 import type { State } from "./state.ts";
 import { clientSystems, type ClientSystemContext } from "./system.ts";
-import { connectLocal, connectWebSocket } from "./transport/index.ts";
+import {
+  claimGame,
+  connectWebSocket,
+  type ClientTransport,
+} from "./transport/index.ts";
 import {
   buildDialog,
   createStateful,
+  resetDialog,
   setupDialog,
+  setupMenu,
   setupTooltip,
   showError,
+  showMenu,
+  showScreen,
   type AppContext,
   type Dialog,
+  type GameChoice,
 } from "./ui/index.ts";
 import { setupUiScale } from "./ui/ui-textures.ts";
+import { updateWorld } from "./worlds/index.ts";
 
 // Where the browser keeps who its player is.
 const PLAYER_ID_KEY = "player-id";
@@ -48,37 +60,61 @@ const ZOOM_STEPS: Partial<Record<string, number>> = {
   NumpadSubtract: -1,
 };
 
-// Sets up the game and the page around it, and gives the state it starts with.
-export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
-  const storedConfig = localStorage.getItem(CLIENT_CONFIG_KEY);
-  const savedConfig =
-    storedConfig != null
-      ? attempt(() => JSON.parse(storedConfig) as unknown)
-      : null;
-  setClientConfig(
-    encClientConfig.guard(savedConfig) ? savedConfig : defaultClientConfig
-  );
+// A connection to what was chosen, unless another tab is playing.
+const connect = async (
+  choice: GameChoice
+): Promise<ClientTransport | undefined> => {
+  if (choice.type === "world") {
+    const { id, seed } = choice.world;
+    return claimGame({ id, seed });
+  }
 
-  const transport = new URLSearchParams(location.search).has("singleplayer")
-    ? connectLocal()
-    : connectWebSocket();
+  const claim = await claimGame();
+  if (claim == null) return undefined;
 
-  const state: State = {
-    camera: { center: [0, 0], zoom: getClientConfig().camera.initialZoom },
-    world: new World({ trackChanges: false }),
-    dialog: createStateful<Dialog | null>(null),
-    picking: createStateful<Picking | null>(null),
-    pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
-    send: message => {
-      transport.send(encClientMessage.encode(message));
+  const socket = connectWebSocket(choice.host);
+  return {
+    ...socket,
+    close: async () => {
+      await socket.close();
+      await claim.close();
     },
   };
+};
 
+// Starts over on the chosen game.
+export const startGame = async (
+  state: State,
+  choice: GameChoice
+): Promise<void> => {
+  showScreen("loading");
+  const transport = await connect(choice);
+  if (transport == null) {
+    showError("alreadyConnected");
+    return;
+  }
+  if (choice.type === "world") {
+    updateWorld(choice.world.id, { lastPlayed: Date.now() });
+  }
+
+  state.world = new World({ trackChanges: false });
+  state.worldId = uuidV7();
+  state.transport = transport;
+  delete state.playerId;
+  delete state.serverOffset;
+  state.camera = { center: [0, 0], zoom: getClientConfig().camera.initialZoom };
+  state.picking.setValue(null);
+  state.pointerDetails.setValue(INITIAL_POINTER_DETAILS);
+
+  // Whatever arrives from a game which has been left is ignored.
   transport.onMessage(bytes => {
     const message = encServerMessage.decode(bytes);
-    if (message != null) messageHandler(state, message);
+    if (message != null && state.transport === transport) {
+      messageHandler(state, message);
+    }
   });
   transport.onStatusChange(status => {
+    if (state.transport !== transport) return;
     if (status === "closed") showError("disconnected");
     if (status === "open") {
       const stored = localStorage.getItem(PLAYER_ID_KEY);
@@ -89,11 +125,78 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
       state.send({ type: "join", playerId });
     }
   });
+};
+
+// Leaves the game, if there is one, and returns to the menu once it is saved.
+export const leaveGame = async (state: State): Promise<void> => {
+  const { transport } = state;
+  if (transport != null) {
+    // Taken first, so that closing isn't reported as losing the connection.
+    delete state.transport;
+    const isClosed = await attemptAsync(
+      async () => {
+        await transport.close();
+        return true;
+      },
+      error => {
+        console.error(error);
+        return false;
+      }
+    );
+    if (!isClosed) {
+      state.transport = transport;
+      showError("saveFailed");
+      return;
+    }
+
+    delete state.playerId;
+    state.picking.setValue(null);
+    resetDialog();
+    dismissClickHud();
+    hidePickingHud();
+  }
+  showMenu();
+};
+
+// Sets up the page, and gives the state its games are played in.
+export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
+  const storedConfig = localStorage.getItem(CLIENT_CONFIG_KEY);
+  const savedConfig =
+    storedConfig != null
+      ? attempt(() => JSON.parse(storedConfig) as unknown)
+      : null;
+  setClientConfig(
+    encClientConfig.guard(savedConfig) ? savedConfig : defaultClientConfig
+  );
+
+  // One state for the life of the page, which each game starts over.
+  const state: State = {
+    camera: { center: [0, 0], zoom: getClientConfig().camera.initialZoom },
+    world: new World({ trackChanges: false }),
+    dialog: createStateful<Dialog | null>(null),
+    picking: createStateful<Picking | null>(null),
+    pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
+    send: message => {
+      state.transport?.send(encClientMessage.encode(message));
+    },
+  };
 
   buildDialog();
   setupDialog(state);
+  setupClickHud();
   setupUiScale();
   setupTooltip();
+  setupMenu(choice => {
+    void startGame(state, choice);
+  });
+
+  const leave = () => {
+    void leaveGame(state);
+  };
+  addListener(getElement("#leave-btn"), "click", leave);
+  addListener(getElement("#back-btn"), "click", leave);
+  // Saves, and frees the game for another tab.
+  window.addEventListener("pagehide", leave);
 
   addListener(canvas, "contextmenu", evt => {
     evt.preventDefault();

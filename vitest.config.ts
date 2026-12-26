@@ -1,9 +1,10 @@
+import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   defineConfig,
   type TestProjectInlineConfiguration,
 } from "vitest/config";
-import type { VitestEnvironment } from "vitest/node";
+import { parseCLI, type VitestEnvironment } from "vitest/node";
 
 type ProjectOptions = Omit<
   NonNullable<TestProjectInlineConfiguration["test"]>,
@@ -36,6 +37,20 @@ const isomorphicProjects = (name: string) =>
     project({ name: `${name}:${environment}`, root: name, environment })
   );
 
+// The folders this run is narrowed to, if any.
+const folders = parseCLI(["vitest", ...process.argv.slice(2)])
+  .filter.filter(
+    path => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
+  )
+  .map(path => path.replaceAll("\\", "/").replace(/\/$/, ""));
+
+// Coverage is held to the source of those folders, or else of every workspace.
+const coverageInclude = (folders.length > 0 ? folders : ["*"]).map(folder =>
+  /\/(src|worker)(\/|$)/.test(folder)
+    ? `${folder}/**/*.ts`
+    : `${folder}/{src,worker}/**/*.ts`
+);
+
 export default defineConfig({
   test: {
     watch: false,
@@ -54,7 +69,7 @@ export default defineConfig({
     coverage: {
       enabled: true,
       reporter: ["text-summary"],
-      include: ["*/{src,worker}/**/*.ts"],
+      include: coverageInclude,
       exclude: ["**/*.test.ts", "**/*.d.ts"],
       thresholds: {
         statements: 100,

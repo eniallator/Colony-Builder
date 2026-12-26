@@ -1,11 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { createGame } from "@colony-builder/server-core";
-import {
-  advanceTime,
-  getWorldConfig,
-  SOCKET_PORT,
-  type Time,
-} from "@colony-builder/shared";
+import { advanceTime, getWorldConfig, type Time } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
 import { fileStorage } from "./storage.ts";
@@ -20,7 +15,7 @@ const game = await createGame(
   fileStorage(fileURLToPath(new URL("../save", import.meta.url)))
 );
 const server = new WebSocketServer({
-  port: SOCKET_PORT,
+  port: Number(process.env["PORT"] ?? "") || 8080,
   maxPayload: MAX_MESSAGE_BYTES,
   // Messages too small to be worth it are sent as they are.
   perMessageDeflate: { threshold: 128, zlibDeflateOptions: { level: 1 } },

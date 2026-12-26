@@ -1,15 +1,12 @@
-import { SOCKET_PORT } from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 
 import type { ClientTransport } from "./types.ts";
 
 const isArrayBuffer = isInstance(ArrayBuffer);
 
-export const connectWebSocket = (): ClientTransport => {
+export const connectWebSocket = (host: string): ClientTransport => {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
-  const socket = new WebSocket(
-    `${protocol}://${location.hostname}:${SOCKET_PORT}`
-  );
+  const socket = new WebSocket(`${protocol}://${host}`);
   socket.binaryType = "arraybuffer";
 
   return {
@@ -36,6 +33,11 @@ export const connectWebSocket = (): ClientTransport => {
       socket.addEventListener("close", () => {
         listener("closed");
       });
+    },
+    // The server is what saves, so there is nothing to wait for.
+    close: () => {
+      socket.close();
+      return Promise.resolve();
     },
   };
 };

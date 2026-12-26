@@ -1,4 +1,8 @@
-import { defaultWorldConfig, World } from "@colony-builder/shared";
+import {
+  defaultWorldConfig,
+  unsafeEntityId,
+  World,
+} from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import {
@@ -17,32 +21,44 @@ import type { State } from "./state.ts";
 import type { Dialog } from "./ui/dialog/dialog.ts";
 import { createStateful, type AppContext } from "./ui/index.ts";
 
-const { init, frame, requestAnimationFrame, getAtlas, paintUiTextures } =
-  vi.hoisted(
-    (): {
-      init: Mock<(ctx: AppContext) => State>;
-      frame: Mock<(state: State, ctx: AppContext) => void>;
-      requestAnimationFrame: Mock<(cb: () => void) => number>;
-      getAtlas: Mock<() => object | undefined>;
-      paintUiTextures: Mock<() => void>;
-    } => ({
-      init: vi.fn(),
-      frame: vi.fn(),
-      requestAnimationFrame: vi.fn(() => 0),
-      getAtlas: vi.fn(),
-      paintUiTextures: vi.fn(),
-    })
-  );
+const {
+  init,
+  frame,
+  requestAnimationFrame,
+  getAtlas,
+  paintUiTextures,
+  showMenu,
+} = vi.hoisted(
+  (): {
+    init: Mock<(ctx: AppContext) => State>;
+    frame: Mock<(state: State, ctx: AppContext) => void>;
+    requestAnimationFrame: Mock<(cb: () => void) => number>;
+    getAtlas: Mock<() => object | undefined>;
+    paintUiTextures: Mock<() => void>;
+    showMenu: Mock<() => void>;
+  } => ({
+    init: vi.fn(),
+    frame: vi.fn(),
+    requestAnimationFrame: vi.fn(() => 0),
+    getAtlas: vi.fn(),
+    paintUiTextures: vi.fn(),
+    showMenu: vi.fn(),
+  })
+);
 
 vi.mock("./index.ts", () => ({ init, frame }));
 vi.mock("./render/atlas.ts", () => ({ getAtlas }));
 vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
+vi.mock("./ui/menu.ts", () => ({ showMenu }));
 
 const NOW_MS = 1e6;
 
+// The state of a game under way.
 const createState = (): State => ({
   camera: { center: [0, 0], zoom: 0 },
   world: new World(),
+  worldId: "a",
+  playerId: unsafeEntityId(1),
   pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
   dialog: createStateful<Dialog | null>(null),
   picking: createStateful<Picking | null>(null),
@@ -82,6 +98,7 @@ beforeEach(() => {
 
   getAtlas.mockReset().mockReturnValue({});
   paintUiTextures.mockReset();
+  showMenu.mockReset();
   init.mockReset().mockReturnValue(createState());
   frame.mockReset();
   requestAnimationFrame.mockClear();
@@ -160,14 +177,16 @@ describe("animation loop", () => {
     expect(requestAnimationFrame).toHaveBeenCalledOnce();
   });
 
-  it("steps no frame until the server has sent the config", async () => {
-    await import("./init.ts");
+  it("steps no frame until the server has said who the player is", async () => {
+    const state = createState();
+    delete state.playerId;
+    init.mockReturnValue(state);
+    await load();
 
     expect(frame).not.toHaveBeenCalled();
     expect(requestAnimationFrame).toHaveBeenCalledOnce();
 
-    const { setWorldConfig } = await import("@colony-builder/shared");
-    setWorldConfig(defaultWorldConfig);
+    state.playerId = unsafeEntityId(1);
     nextFrame();
 
     expect(frame).toHaveBeenCalledOnce();
@@ -185,38 +204,42 @@ describe("animation loop", () => {
     expect(frame).toHaveBeenCalledOnce();
   });
 
-  it("does not ask for the textures before the config is there", async () => {
-    await import("./init.ts");
-
-    expect(getAtlas).not.toHaveBeenCalled();
-  });
-
-  it("shows the game once it is ready, not before", async () => {
+  it("paints the interface and shows the menu once the textures are there", async () => {
     getAtlas.mockReturnValue(undefined);
     await load();
-    const main = getElement("main");
-    expect(main.dataset["screen"]).toBe("loading");
+    expect(showMenu).not.toHaveBeenCalled();
 
     getAtlas.mockReturnValue({});
     nextFrame();
+    nextFrame();
 
-    expect(main.dataset["screen"]).toBe("game");
+    expect(paintUiTextures).toHaveBeenCalledOnce();
+    expect(showMenu).toHaveBeenCalledOnce();
   });
 
-  it("paints the interface and sizes the canvas as the game is shown, once", async () => {
-    getAtlas.mockReturnValue(undefined);
+  it("shows the game and sizes the canvas once for each world", async () => {
+    const state = createState();
+    delete state.playerId;
+    init.mockReturnValue(state);
     await load();
+    const main = getElement("main");
+    const canvas = getElement<HTMLCanvasElement>("canvas");
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
       new DOMRect(0, 0, 320, 200)
     );
 
-    getAtlas.mockReturnValue({});
+    state.playerId = unsafeEntityId(1);
     nextFrame();
-    nextFrame();
-
-    const canvas = getElement<HTMLCanvasElement>("canvas");
+    expect(main.dataset["screen"]).toBe("game");
     expect([canvas.width, canvas.height]).toEqual([320, 200]);
-    expect(paintUiTextures).toHaveBeenCalledOnce();
+
+    main.dataset["screen"] = "error";
+    nextFrame();
+    expect(main.dataset["screen"]).toBe("error");
+
+    state.worldId = "another";
+    nextFrame();
+    expect(main.dataset["screen"]).toBe("game");
   });
 
   it("updates the clock on every frame", async () => {

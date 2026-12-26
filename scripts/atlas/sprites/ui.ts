@@ -64,6 +64,20 @@ export const ui = [
     "..OmmmmmmmmmmO..",
     "..OOOOOOOOOOOO..",
   ]),
+  // A house: the main menu.
+  icon("home", [
+    ".......tt.......",
+    "......tttt......",
+    ".....tttttt.....",
+    "....tttttttt....",
+    "...tttttttttt...",
+    "..tttttttttttt..",
+    "....tttttttt....",
+    "....tttttttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+    "....ttt..ttt....",
+  ]),
   // Corners pointing out: go fullscreen.
   icon("fullscreen", [
     "...tttt..tttt...",

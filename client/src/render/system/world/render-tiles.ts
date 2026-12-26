@@ -26,6 +26,7 @@ export const renderTiles: ClientSystem = ({
   ctx,
   camera,
   world,
+  worldId,
   time,
 }) => {
   const atlas = getAtlas();
@@ -35,7 +36,7 @@ export const renderTiles: ClientSystem = ({
   const scale = pxPerTile / atlas.tileSize;
   const origin = screenOrigin(canvas, camera);
   const { regionSideLength } = getWorldConfig().world;
-  const cache = drawnRegionCacheFor(atlas);
+  const cache = drawnRegionCacheFor(atlas, worldId);
 
   const [minX, minY] = pipe(origin, vector.divide(-pxPerTile), vector.floor);
   const [maxX, maxY] = pipe(

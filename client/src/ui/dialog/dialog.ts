@@ -138,6 +138,13 @@ export const openDialog = (
   element.showModal();
 };
 
+// Closes the dialog and empties its lists, whose rows are only good for one world.
+export const resetDialog = (): void => {
+  const element = getElement<HTMLDialogElement>("#dialog");
+  element.close();
+  for (const row of element.querySelectorAll("li")) row.remove();
+};
+
 /**
  * Switches tabs on a click on one, closes the dialog on a click on its
  * backdrop, and forgets it once closed. Sets up every tab and dialog.
