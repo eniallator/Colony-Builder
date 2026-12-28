@@ -56,6 +56,7 @@
     "format:check": "prettier --check .",
     "findissues": "tsc -p scripts && oxlint -c .oxlintrc.json scripts && pnpm -r --no-sort --no-bail findissues && pnpm format:check",
     "lib-docs": "node scripts/lib-docs.ts",
+    "loc": "node scripts/loc.ts",
     "atlas": "node scripts/generate-atlas.ts",
     "atlas:check": "node scripts/generate-atlas.ts --strict",
     "postinstall": "pnpm lib-docs && pnpm atlas",
