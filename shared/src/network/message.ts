@@ -10,7 +10,12 @@ import {
 import { encPos } from "../geometry/pos.ts";
 import { encTime } from "../system/time.ts";
 import { encTaskAction } from "../task/types.ts";
-import { encEntityId, encRegionId, encWorldSnapshot } from "../world/index.ts";
+import {
+  encCharacter,
+  encEntityId,
+  encRegionId,
+  encWorldSnapshot,
+} from "../world/index.ts";
 import { encPlayerId } from "./player-id.ts";
 
 // Client
@@ -19,6 +24,7 @@ import { encPlayerId } from "./player-id.ts";
 export const encJoinMessage = encObjectOf({
   type: encExact("join"),
   playerId: encPlayerId,
+  character: encCharacter,
 });
 export type JoinMessage = EncodableType<typeof encJoinMessage>;
 

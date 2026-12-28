@@ -155,6 +155,16 @@ export const encString = (
 ): BinaryEncodable<string> =>
   binaryEncodable(isString, codStringOf(lengthPrecision));
 
+// Text which `pattern` finds a match in.
+export const encMatch = (
+  pattern: RegExp,
+  lengthPrecision?: Precision
+): BinaryEncodable<string> =>
+  binaryEncodable(
+    (value): value is string => isString(value) && pattern.test(value),
+    codStringOf(lengthPrecision)
+  );
+
 // What something is called.
 export const encName = encString("u8");
 

@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { globSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   defineConfig,
@@ -37,19 +37,31 @@ const isomorphicProjects = (name: string) =>
     project({ name: `${name}:${environment}`, root: name, environment })
   );
 
-// The folders this run is narrowed to, if any.
-const folders = parseCLI(["vitest", ...process.argv.slice(2)])
-  .filter.filter(
-    path => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
-  )
-  .map(path => path.replaceAll("\\", "/").replace(/\/$/, ""));
+const slashed = (path: string) => path.replaceAll("\\", "/");
 
-// Coverage is held to the source of those folders, or else of every workspace.
-const coverageInclude = (folders.length > 0 ? folders : ["*"]).map(folder =>
+// What this run is narrowed to, if anything.
+const filters = parseCLI(["vitest", ...process.argv.slice(2)]).filter.map(
+  filter => slashed(filter).replace(/:\d+$/, "").replace(/\/$/, "")
+);
+
+const sourcesIn = (folder: string) =>
   /\/(src|worker)(\/|$)/.test(folder)
     ? `${folder}/**/*.ts`
-    : `${folder}/{src,worker}/**/*.ts`
-);
+    : `${folder}/{src,worker}/**/*.ts`;
+
+// The source a filter's tests cover: all of a folder's, or else what sits beside
+// each test file it matches.
+const coveredBy = (filter: string): string[] =>
+  statSync(filter, { throwIfNoEntry: false })?.isDirectory() === true
+    ? [sourcesIn(filter)]
+    : globSync("*/{src,worker}/**/*.test.ts")
+        .map(slashed)
+        .filter(test => test.includes(filter))
+        .map(test => test.replace(/\.test\.ts$/, ".ts"));
+
+// Coverage is held to what the run is narrowed to, or else to every workspace.
+const coverageInclude =
+  filters.length > 0 ? filters.flatMap(coveredBy) : [sourcesIn("*")];
 
 export default defineConfig({
   test: {

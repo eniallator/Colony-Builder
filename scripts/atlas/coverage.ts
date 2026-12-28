@@ -12,8 +12,11 @@ import {
   allEntityTypes,
   buildingTiers,
   defaultWorldConfig,
+  hairStyles,
   itemTypes,
+  legStyles,
   tiles,
+  topStyles,
 } from "../../shared/src/index.ts";
 
 // A sprite the game needs, and the entry of its registry that needs it.
@@ -24,6 +27,16 @@ export interface Requirement {
 }
 
 const { construction } = defaultWorldConfig.processing;
+
+// A player is built from pieces, so needs one for every style there is.
+const PLAYER_PARTS = [
+  "head_skin",
+  ...hairStyles
+    .filter(style => style !== "bald")
+    .map(style => `hair_${style}_hair`),
+  ...topStyles.map(style => `top_${style}_top`),
+  ...legStyles.map(style => `legs_${style}_legs`),
+].map(part => `player_part_${part}_down`);
 
 // The sprite names the game needs.
 const REQUIRED_SPRITES: Requirement[] = [
@@ -42,7 +55,9 @@ const REQUIRED_SPRITES: Requirement[] = [
       // A building needs a sprite for each tier.
       (construction[type] != null
         ? buildingTiers.map(tier => `${type}_${tier}`)
-        : [type === "pile" ? PILE_SPRITE : `${type}_down`]
+        : type === "player"
+          ? PLAYER_PARTS
+          : [type === "pile" ? PILE_SPRITE : `${type}_down`]
       ).map(sprite => ({ kind: "entity" as const, id: type, sprite }))
     ),
   ...portSpriteNames.map(sprite => ({

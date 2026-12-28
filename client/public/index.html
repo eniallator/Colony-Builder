@@ -32,7 +32,31 @@
           <h1>Colony Builder</h1>
           <button type="button" id="worlds-btn">Your worlds</button>
           <button type="button" id="join-btn">Join a game</button>
-          <button type="button" id="settings-btn">Settings</button>
+          <div class="button-row">
+            <button
+              type="button"
+              id="settings-btn"
+              data-tip="Settings"
+              aria-label="Settings"
+            >
+              <span class="px-icon"></span>
+            </button>
+            <button type="button" id="player-btn">Player</button>
+          </div>
+        </div>
+      </section>
+      <section data-screen="player">
+        <div class="menu">
+          <header>
+            <button type="button" class="back" aria-label="Back">
+              <span class="px-icon"></span>
+            </button>
+            <h1>Player</h1>
+          </header>
+          <div id="player">
+            <canvas id="character-preview" aria-label="Your character"></canvas>
+            <div id="player-form"></div>
+          </div>
         </div>
       </section>
       <section data-screen="worlds">

@@ -114,7 +114,8 @@ export const startGame = async (
         ? stored
         : (uuidV7() as PlayerId);
       localStorage.setItem(PLAYER_ID_KEY, playerId);
-      state.send({ type: "join", playerId });
+      const { character } = getClientConfig();
+      state.send({ type: "join", playerId, character });
     }
   });
 };

@@ -17,6 +17,7 @@ import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
+import { getClientConfig } from "../../../config/index.ts";
 import type {
   ClickableTarget,
   EntityTarget,
@@ -24,6 +25,7 @@ import type {
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
+import { lookAtlas } from "../../sprites/character-sprites.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { portSpriteOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
@@ -98,12 +100,13 @@ export const renderAboveGround: ClientSystem = ({
     target: ClickableTarget,
     name: string,
     pos: Pos,
-    size: number
+    size: number,
+    using = painter
   ) => {
     if (!hasClicked) return;
 
     const foot = footOf(pos);
-    const dist = sqrDistToSpriteMiddle(painter, name, foot, size, mouse.pos);
+    const dist = sqrDistToSpriteMiddle(using, name, foot, size, mouse.pos);
     if (dist != null && clicked[0] > dist) {
       clicked[0] = dist;
       clicked[1] = target;
@@ -283,18 +286,32 @@ export const renderAboveGround: ClientSystem = ({
             ? `${entityType}_${animation}_${facing}`
             : `${entityType}_${facing}`;
 
+        // A player is drawn as they chose to look.
+        const using =
+          entityType === "player"
+            ? {
+                ...painter,
+                atlas: lookAtlas(
+                  atlas,
+                  world.entities.optGet(id, "appearance") ??
+                    getClientConfig().character.appearance
+                ),
+              }
+            : painter;
+
         considerTarget(
           { domain: "entity", type: entityType, id },
           spriteName,
           pos,
-          pxPerTile
+          pxPerTile,
+          using
         );
 
         aboveGround.push({
           depth: pos[1],
           paint: () => {
             paintWithShadow(
-              painter,
+              using,
               "shadow",
               spriteName,
               footOf(pos),

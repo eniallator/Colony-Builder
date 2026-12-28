@@ -32,6 +32,8 @@ export interface SpriteMeta {
   ground?: number;
   raise?: number;
   colour?: string;
+  // Which walk frame the body is on during each frame of an animation.
+  poses?: number[];
   // How many tiles wide each frame is, when more than 1.
   cols?: number;
 }

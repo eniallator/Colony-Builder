@@ -70,7 +70,8 @@ Ramps run **dark → light** (index 0 → 3).
 | linen     | `#a89b7c` `#cfc3a1` `#e9e0c4` (+ a duskier ramp)      | Cloth                      |
 | verdigris | `#4fae94` (+ dark stain `#2f6f62`)                    | Staining on copper         |
 | robot     | `#8a4e22` `#d98a3a` `#f0b866` (+ visor/code/glow/led) | Robots (orange)            |
-| player    | teal tunic ramp, skin `#f0c8a0`, hair `#5a3a22`       | Player characters (teal)   |
+| tint      | `#5a5a5a` `#808080` `#9c9c9c`                         | What a player colours      |
+| player    | boot brown, leather and pale sleeve ramps             | Player parts left as drawn |
 | belt      | dark steel rails and bed, amber arrows                | Machines' casings, ports   |
 | conveyor  | dark timber rails, a canvas bed, amber arrows         | Conveyors, and their item  |
 | pile      | a tan, cream, clay and sage mix                       | A pile's heap              |
@@ -81,7 +82,7 @@ Ramps run **dark → light** (index 0 → 3).
 consistent as content grows:
 
 - **Orange** = robots / workers.
-- **Teal** = player.
+- **Player colours are their own choice**, so no hue is set aside for them.
 - **Amber/yellow** = movement and logistics (belt arrows, future inserters).
 - **Cyan glow** = power / "active" (robot eyes). Reuse for powered machines.
 - **Green** (the `fern` ramp) bands a building's input port, against amber on its
@@ -282,6 +283,26 @@ A tile is built in three layers, in this order:
   away, where they peek out at the sides, and the far one side-on. The client
   shows it while the entity's front task is working a process in reach.
 
+### Player pieces
+
+- A player has no sprite of their own. `sprites/character.ts` draws their
+  pieces (legs, top, head, hair, and what they hold or reach with), and the
+  client stacks the ones they chose, in that order.
+- Each piece is split into layers by what colours it: `skin`, `eyes`, `hair`,
+  `top`, `legs`, or `fixed` for what keeps its colour. Their sprites are
+  `player_part_<piece>_<layer>_<facing>`.
+- A coloured layer is drawn in the three `tint` greys. The mid grey becomes the
+  chosen colour, so shading survives tinting.
+- **No outline is drawn on a piece.** The stack is outlined once composed: what
+  is behind, then the body over it, then what is in front, whose outline only
+  covers clear pixels.
+- Head on rows 3 to 8, tops on 9 to 11, legs on 12 to 14, boots on row 14.
+  **Nothing reaches above row 2**, so the bob's outline still fits.
+- Facing left mirrors the shapes of facing right, lit from the top-left still.
+- Overlays give `poses`: which walk frame the body is on in each of theirs.
+- A new style goes in its list in the shared package and its drawing in
+  `sprites/character.ts`, and needs a name in the client's `localisation`.
+
 ### Buildings
 
 - Three tiles each way (48×48, `cols: 3`), resting on the bottom edge of their
@@ -430,7 +451,8 @@ Each tier is told apart by its floor and its edge first, then by what is on it.
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Terrain `Tile` id `x`      | `x` (variants/frames in `atlas.json`)                                                                                                                                                                       |
 | `ItemId` `x`               | `item_x`                                                                                                                                                                                                    |
-| Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; workers (robot, player) also `x_gather_<facing>` and `x_process_<facing>`                                                                                            |
+| Entity type `x` (not item) | `x_up`, `x_down`, `x_left`, `x_right`; robots also `x_gather_<facing>` and `x_process_<facing>`                                                                                                             |
+| Entity type `player`       | no sprite of its own: `player_part_<piece>_<layer>_<facing>` (see "Player pieces")                                                                                                                          |
 | Entity type `pile`         | `pile`, as `client/src/render/sprites/pile-sprites.ts` names it                                                                                                                                             |
 | A building's type `x`      | `x_<tier>` for every tier, and the ports drawn over it, as `client/src/render/sprites/port-sprites.ts` names them                                                                                           |
 | Entity type `site`         | none of its own: it draws as what it will be                                                                                                                                                                |

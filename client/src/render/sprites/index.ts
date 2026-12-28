@@ -1,3 +1,4 @@
+export * from "./character-sprites.ts";
 export * from "./pile-sprites.ts";
 export * from "./port-sprites.ts";
 export * from "./sprite.ts";

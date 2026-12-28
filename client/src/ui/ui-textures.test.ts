@@ -19,6 +19,7 @@ const spriteWith = (frames: ImageBitmap[]): AtlasSprite => ({
 
 const atlasWith = (names: string[]): Atlas => ({
   tileSize: 16,
+  ink: { tintBase: 128, outline: "#000000" },
   sheet: bitmap,
   sprites: new Map(names.map(name => [name, spriteWith([bitmap])])),
 });

@@ -2,6 +2,7 @@
 // `draw(dir, frame)` and add a `directional(...)` line. Sprite names must be
 // `<entityType>_<dir>`. Frame 1 bobs up 1px; shadows are drawn separately.
 
+import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
@@ -21,6 +22,7 @@ import {
 } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 import { blit } from "../png.ts";
+import { characterPieces, type Layers } from "./character.ts";
 import { stamp } from "./compose.ts";
 import { directional, DIRS, type Sprite, type SpriteMeta } from "./define.ts";
 
@@ -79,42 +81,6 @@ const robot: Draw = (dir, frame) => {
     put(s, [11, 9 + dy], glow);
     rect(s, [2, 5 + dy], [1, 4], PALETTE.outline);
     rect(s, [3, 5 + dy], [1, 4], metal);
-  }
-  return s;
-};
-
-const player: Draw = (dir, frame) => {
-  const p = PALETTE.player;
-  const s = blank();
-  const dy = frame === 1 ? -1 : 0;
-  // Feet alternate between frames.
-  for (const x of frame === 0 ? [5, 10] : [6, 9]) put(s, [x, 14], p.feet);
-  roundBox(s, [4, 9 + dy], [8, 5], {
-    fillC: p.tunic,
-    hi: p.tunicLight,
-    lo: p.tunicDark,
-    outline: PALETTE.outline,
-  });
-  roundBox(s, [4, 2 + dy], [8, 8], {
-    fillC: p.skin,
-    hi: p.skin,
-    lo: p.skin,
-    outline: PALETTE.outline,
-  });
-  if (dir === "down") {
-    rect(s, [5, 3 + dy], [6, 2], p.hair);
-    put(s, [6, 6 + dy], PALETTE.outline);
-    put(s, [9, 6 + dy], PALETTE.outline);
-  } else if (dir === "up") {
-    rect(s, [5, 3 + dy], [6, 6], p.hair);
-  } else if (dir === "left") {
-    rect(s, [5, 3 + dy], [6, 2], p.hair);
-    rect(s, [8, 5 + dy], [3, 3], p.hair);
-    put(s, [5, 6 + dy], PALETTE.outline);
-  } else {
-    rect(s, [5, 3 + dy], [6, 2], p.hair);
-    rect(s, [5, 5 + dy], [3, 3], p.hair);
-    put(s, [10, 6 + dy], PALETTE.outline);
   }
   return s;
 };
@@ -225,20 +191,29 @@ const layered = (
  * facing the viewer is it in front of the body; otherwise the body hides what
  * it overlaps.
  */
+const swung = (
+  dir: Facing,
+  grip: Pos,
+  { lift, handle, len }: Swing,
+  hand: string
+): { behind: Dot[]; front: Dot[] } => {
+  const mirrored = dir === "left" || dir === "up";
+  const pixels = toolPixels(
+    vector.sub(mirrored ? mirrorX(grip) : grip, [0, lift]),
+    mirrored ? vector.multiply(handle, [-1, 1]) : handle,
+    len,
+    hand
+  );
+  return dir === "down"
+    ? { behind: [], front: pixels }
+    : { behind: pixels, front: [] };
+};
+
 const gathering =
   (draw: Draw, grip: Pos, hand: string) =>
-  (dir: Facing, { lift, handle, len }: Swing): Pixels => {
-    const body = draw(dir, lift);
-    const mirrored = dir === "left" || dir === "up";
-    const pixels = toolPixels(
-      vector.sub(mirrored ? mirrorX(grip) : grip, [0, lift]),
-      mirrored ? vector.multiply(handle, [-1, 1]) : handle,
-      len,
-      hand
-    );
-    return dir === "down"
-      ? layered(body, [], pixels)
-      : layered(body, pixels, []);
+  (dir: Facing, swing: Swing): Pixels => {
+    const { behind, front } = swung(dir, grip, swing, hand);
+    return layered(draw(dir, swing.lift), behind, front);
   };
 
 const gatherSprites = (
@@ -356,32 +331,25 @@ const PROCESS = { frameSec: 0.12 };
  * An entity's processing frames in every facing. `anchors` says where the
  * beat's hands are measured from: side-on (facing right), and otherwise.
  */
-const processSprites = (
-  name: string,
-  draw: Draw,
+const handled = (
+  dir: Facing,
   anchors: { side: Pos; front: Pos },
-  hand: string,
-  meta: SpriteMeta
-): Sprite[] =>
-  DIRS.map(dir => ({
-    name: `${name}_process_${dir}`,
-    frames: BEATS[SWING_OF[dir]].map(({ lift, near, far }) => {
-      const anchor = SWING_OF[dir] === "side" ? anchors.side : anchors.front;
-      // Facing left mirrors facing right; a hand is 2px wide.
-      const place = (delta: Pos): Pos => {
-        const at = vector.add(anchor, delta);
-        return dir === "left" ? mirrorX(at, 2) : at;
-      };
-      // Each hand is 2x2, with its top left corner at the point.
-      const handsAt = (at: readonly Pos[]) =>
-        at.flatMap(point =>
-          QUAD.map((offset): Dot => [vector.add(place(point), offset), hand])
-        );
-      return layered(draw(dir, lift), handsAt(far), handsAt(near));
-    }),
-    ...PROCESS,
-    ...meta,
-  }));
+  { near, far }: Beat,
+  hand: string
+): { behind: Dot[]; front: Dot[] } => {
+  const anchor = SWING_OF[dir] === "side" ? anchors.side : anchors.front;
+  // Facing left mirrors facing right; a hand is 2px wide.
+  const place = (delta: Pos): Pos => {
+    const at = vector.add(anchor, delta);
+    return dir === "left" ? mirrorX(at, 2) : at;
+  };
+  // Each hand is 2x2, with its top left corner at the point.
+  const handsAt = (at: readonly Pos[]) =>
+    at.flatMap(point =>
+      QUAD.map((offset): Dot => [vector.add(place(point), offset), hand])
+    );
+  return { behind: handsAt(far), front: handsAt(near) };
+};
 
 // Where each frame's sparks fall: below the body, and ahead of it side-on.
 const ENERGY_BEATS: readonly { down: readonly Pos[]; side: Pos }[] = [
@@ -510,21 +478,96 @@ const energySprites = (
   }));
 };
 
-// Every sprite of an entity shares one zoomed-out colour.
+// Where a player's hands work from.
+const PLAYER_GRIP: Pos = [12, 11];
+const PLAYER_HANDS: { side: Pos; front: Pos } = {
+  side: [12, 12],
+  front: [2, 12],
+};
+
+// The layers of an overlay: its hands, and whatever keeps its colour.
+const overlayLayers = (hands: readonly Dot[], rest: readonly Dot[]): Layers => {
+  const painted = (dots: readonly Dot[]) => {
+    const s = blank();
+    for (const [at, colour] of dots) put(s, at, colour);
+    return s;
+  };
+  return {
+    ...(hands.length > 0 && { skin: painted(hands) }),
+    ...(rest.length > 0 && { fixed: painted(rest) }),
+  };
+};
+
+// One sprite for each layer a piece has across its frames.
+const partSprites = (
+  piece: string,
+  dir: Facing,
+  frames: readonly Layers[],
+  meta: SpriteMeta
+): Sprite[] =>
+  [...new Set(frames.flatMap(layers => typedKeys(layers)))].map(tint => ({
+    name: `player_part_${piece}_${tint}_${dir}`,
+    frames: frames.map(layers => layers[tint] ?? blank()),
+    ...meta,
+    // Never seen as it is, so it takes the player's own zoomed-out colour.
+    colour: PALETTE.flat.player,
+  }));
+
+// The body's pieces, each in every facing before the next, so that the options
+// for one layer sit together in the atlas.
+const bodyParts = typedKeys(characterPieces("down", 0)).flatMap(piece =>
+  DIRS.flatMap(dir =>
+    partSprites(
+      piece,
+      dir,
+      [0, 1].map(frame => characterPieces(dir, frame)[piece]),
+      WALK
+    )
+  )
+);
+
+// What a player holds or reaches with, drawn behind or in front of the body.
+const overlayParts = (["behind", "front"] as const).flatMap(side => [
+  ...DIRS.flatMap(dir => {
+    const swings = SWINGS[SWING_OF[dir]];
+    return partSprites(
+      `gather_${side}`,
+      dir,
+      swings.map(swing => {
+        // A tool is held by its first pixel.
+        const [hand, ...tool] = swung(
+          dir,
+          PLAYER_GRIP,
+          swing,
+          PALETTE.tint.mid
+        )[side];
+        return overlayLayers(hand == null ? [] : [hand], tool);
+      }),
+      { ...GATHER, poses: swings.map(({ lift }) => lift) }
+    );
+  }),
+  ...DIRS.flatMap(dir => {
+    const beats = BEATS[SWING_OF[dir]];
+    return partSprites(
+      `process_${side}`,
+      dir,
+      beats.map(beat => {
+        const hands = handled(dir, PLAYER_HANDS, beat, PALETTE.tint.mid)[side];
+        return overlayLayers(hands, []);
+      }),
+      { ...PROCESS, poses: beats.map(({ lift }) => lift) }
+    );
+  }),
+]);
+
+// Every sprite of a robot shares one zoomed-out colour.
 const ROBOT = { colour: PALETTE.flat.robot };
-const PLAYER = { colour: PALETTE.flat.player };
 
 export const entities = [
   ...directional("robot", 2, robot, { ...WALK, ...ROBOT }),
   ...gatherSprites("robot", robot, [13, 9], PALETTE.robot.light, ROBOT),
   ...energySprites("robot", robot, ROBOT),
-  ...directional("player", 2, player, { ...WALK, ...PLAYER }),
-  ...gatherSprites("player", player, [12, 11], PALETTE.player.skin, PLAYER),
-  ...processSprites(
-    "player",
-    player,
-    { side: [12, 12], front: [2, 12] },
-    PALETTE.player.skin,
-    PLAYER
-  ),
+  // Players have no sprite of their own: the client builds each from these.
+  ...bodyParts,
+  ...overlayParts,
 ];

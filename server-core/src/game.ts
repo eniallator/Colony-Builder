@@ -9,6 +9,7 @@ import {
   World,
   worldToRegionPos,
   type EntityId,
+  type JoinMessage,
   type PlayerId,
   type Pos,
   type RegionId,
@@ -94,7 +95,10 @@ export const createGame = async (
         connectionSend(encServerMessage.encode(message));
       };
 
-      const join = async (joiner: PlayerId): Promise<void> => {
+      const join = async ({
+        playerId: joiner,
+        character: { name, appearance },
+      }: JoinMessage): Promise<void> => {
         if (identity != null) return;
         if (connected.has(joiner)) {
           send({ type: "error", error: { type: "alreadyConnected" } });
@@ -126,6 +130,10 @@ export const createGame = async (
           store.players.set(joiner, { id: playerId, pos: position });
         }
 
+        // As the player is now, whether or not they have been here before.
+        state.world.entities.add(playerId, "name", name);
+        state.world.entities.add(playerId, "appearance", appearance);
+
         state.world.loadWorldAround(position, worldGenerator);
         state.players.set(playerId, { send, loadedRegions: new Set() });
         send({
@@ -142,7 +150,7 @@ export const createGame = async (
           if (message == null) return;
 
           if (message.type === "join") {
-            join(message.playerId).catch((error: unknown) => {
+            join(message).catch((error: unknown) => {
               console.error(error);
             });
           } else if (playerId != null) {

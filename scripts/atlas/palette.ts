@@ -161,13 +161,14 @@ export const PALETTE = {
   },
 
   // --- Characters ---
+  // What a player chooses the colour of is drawn in these greys: the mid one
+  // becomes the colour itself.
+  tint: { light: "#9c9c9c", mid: "#808080", dark: "#5a5a5a" },
+  // The parts of a player which keep their colour.
   player: {
-    tunic: "#2f9e9a",
-    tunicDark: "#1d6663",
-    tunicLight: "#58c4bd",
-    skin: "#f0c8a0",
-    hair: "#5a3a22",
-    feet: "#3b3140",
+    boot: "#5a3a22",
+    leather: { light: "#bb8f6a", mid: "#a87040", dark: "#764e2d" },
+    sleeve: { light: "#ede7d7", mid: "#e8e0cc", dark: "#a29d8f" },
   },
 
   // --- UI (panels and buttons, drawn as 9-slice boxes) ---

@@ -8,6 +8,7 @@ import {
   encArrayOf,
   encExact,
   encFixedArrayOf,
+  encMatch,
   encNonEmptyArray,
   encNumber,
   encObjectOf,
@@ -55,6 +56,22 @@ describe("encU32AtLeast", () => {
 
   it.each([1, 2.5, 2 ** 32, "2"])("rejects %j", value => {
     expect(atLeastTwo.guard(value)).toBe(false);
+  });
+});
+
+describe("encMatch", () => {
+  const digits = encMatch(/^\d+$/, "u8");
+
+  it("writes text as encString does", () => {
+    expect(digits.encode("12")).toEqual(Uint8Array.of(2, 0x31, 0x32));
+  });
+
+  it.each([
+    ["12", true],
+    ["1a", false],
+    [12, false],
+  ])("accepts %j: %s", (value, accepted) => {
+    expect(digits.guard(value)).toBe(accepted);
   });
 });
 

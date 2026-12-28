@@ -21,9 +21,11 @@ import { encInventory } from "../../item/types.ts";
 import { encBuildingPorts, encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";
 import { buildingTypes } from "./buildings.ts";
+import { encAppearance, encPlayerName } from "./character.ts";
 import { encEntityId } from "./id.ts";
 
 export * from "./buildings.ts";
+export * from "./character.ts";
 export * from "./id.ts";
 
 export const allEntityTypes = tuple(
@@ -47,6 +49,10 @@ const componentEncs = {
   position: encPos,
   // How much room the entity takes up.
   bounds: encBounds,
+  // What a player is called.
+  name: encOptional(encPlayerName),
+  // How a player looks.
+  appearance: encOptional(encAppearance),
   // Which way an entity is looking.
   facing: encOptional(encFacing),
   // Point the entity is walking towards.

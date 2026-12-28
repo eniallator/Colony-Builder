@@ -1,5 +1,7 @@
 import {
   allEntityTypes,
+  colouredParts,
+  encCharacter,
   encExact,
   encFloat,
   encName,
@@ -10,9 +12,12 @@ import {
   encRecordOf,
   encString,
   encU32AtLeast,
+  hairStyles,
   itemTypes,
+  legStyles,
   structureTypes,
   tiles,
+  topStyles,
   type EncodableType,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
@@ -44,6 +49,9 @@ export const encClientConfig = encObjectOf({
     maxZoom: encNumber("u8"),
   }),
 
+  // Who the player is to others.
+  character: encCharacter,
+
   // The key for each control.
   controls: encRecordOf(encOneOf(controlNames), encKeyBinding),
 
@@ -55,10 +63,27 @@ export const encClientConfig = encObjectOf({
   // What each kind of game object is called, as the player reads it.
   localisation: encObjectOf({
     controls: encRecordOf(encOneOf(controlNames), encName),
+    hairStyles: encRecordOf(encOneOf(hairStyles), encName),
+    topStyles: encRecordOf(encOneOf(topStyles), encName),
+    legStyles: encRecordOf(encOneOf(legStyles), encName),
+    colouredParts: encRecordOf(encOneOf(colouredParts), encName),
     items: encRecordOf(encOneOf(itemTypes), encName),
     tiles: encRecordOf(encOneOf(tiles), encName),
     structures: encRecordOf(encOneOf(structureTypes), encName),
     entities: encRecordOf(encOneOf(allEntityTypes), encName),
+  }),
+
+  // The name written above each player, in screen pixels.
+  nameTag: encObjectOf({
+    fontSize: encU32AtLeast(1),
+    // How far the shadow sits from the letters.
+    shadowOffset: encU32AtLeast(0),
+    // The room around a name on its background.
+    padding: encU32AtLeast(0),
+    // The clear space between a tag and the player's tile.
+    gap: encU32AtLeast(0),
+    // The CSS colour behind a name.
+    background: encString("u8"),
   }),
 
   textures: encObjectOf({

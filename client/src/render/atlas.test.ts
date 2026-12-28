@@ -8,6 +8,7 @@ import { isAtlasJson, loadAtlas } from "./atlas.ts";
 const validJson = {
   tileSize: 16,
   columns: 16,
+  ink: { tintBase: 100, outline: "#101010" },
   sprites: {
     variants: {
       mode: "variants",
@@ -158,6 +159,7 @@ describe("loadAtlas", () => {
 
     const { variants, timed, moving } = validJson.sprites;
     expect(atlas.tileSize).toBe(validJson.tileSize);
+    expect(atlas.ink).toEqual(validJson.ink);
     expect([...atlas.sprites.keys()]).toEqual(Object.keys(validJson.sprites));
 
     const loaded = atlas.sprites.get("variants");

@@ -93,6 +93,7 @@ const structureSprite = {
 
 const atlas: Atlas = {
   tileSize: 16,
+  ink: { tintBase: 128, outline: "#000000" },
   sheet: { width: 16, height: 32 } as ImageBitmap,
   sprites: new Map([[structure.type, structureSprite]]),
 };

@@ -44,12 +44,16 @@ const isSpriteJson = isObjectOf({
   // How many art pixels the sprite stands above the ground, for surfaces
   // things ride on: whatever rides it is drawn that much higher.
   raise: isOptional(isNumber),
+  // Which walk frame the body is on during each frame of an animation.
+  poses: isOptional(isArrayOf(isInteger)),
 });
 type SpriteJson = TypeFromGuard<typeof isSpriteJson>;
 
 export const isAtlasJson = isObjectOf({
   tileSize: isInteger,
   columns: isInteger,
+  // The grey which tints to exactly the chosen colour, and the outline colour.
+  ink: isObjectOf({ tintBase: isInteger, outline: isString }),
   sprites: isRecordOf(isString, isSpriteJson),
 });
 
@@ -61,6 +65,7 @@ export interface AtlasSprite extends SpriteJson {
 
 export interface Atlas {
   tileSize: number;
+  ink: TypeFromGuard<typeof isAtlasJson>["ink"];
   sheet: ImageBitmap;
   sprites: ReadonlyMap<string, AtlasSprite>;
 }
@@ -81,7 +86,7 @@ export const loadAtlas = async (): Promise<Atlas> => {
       createImageBitmap(await response.blob(), { colorSpaceConversion: "none" })
     ),
   ]);
-  const { tileSize, sprites } = isAtlasJson(json)
+  const { tileSize, ink, sprites } = isAtlasJson(json)
     ? json
     : raise(new Error(`${jsonUrl} is not a valid texture atlas`));
 
@@ -103,7 +108,7 @@ export const loadAtlas = async (): Promise<Atlas> => {
     )
   );
 
-  return { tileSize, sheet, sprites: new Map(entries) };
+  return { tileSize, ink, sheet, sprites: new Map(entries) };
 };
 
 let loadedAtlas: Atlas | undefined = undefined;

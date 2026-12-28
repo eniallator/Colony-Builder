@@ -62,6 +62,9 @@ export interface FakeContext {
     restore: Mock<() => void>;
     translate: Mock<(x: number, y: number) => void>;
     scale: Mock<(x: number, y: number) => void>;
+    fillText: Mock<(text: string, x: number, y: number) => void>;
+    measureText: Mock<(text: string) => { width: number }>;
+    font: string;
   };
   // Each `fill` and `fillRect`, in order, with the fill style it used.
   painted: { style: unknown; shape: unknown }[];
@@ -93,6 +96,12 @@ export const createFakeContext = (): FakeContext => {
     restore: vi.fn<() => void>(),
     translate: vi.fn<(x: number, y: number) => void>(),
     scale: vi.fn<(x: number, y: number) => void>(),
+    fillText: vi.fn<(text: string, x: number, y: number) => void>(),
+    // Every letter is as wide as half a tile.
+    measureText: vi.fn((text: string) => ({
+      width: (text.length * TILE_SIZE) / 2,
+    })),
+    font: "",
   };
   return {
     ctx: context as unknown as CanvasRenderingContext2D,
@@ -144,6 +153,7 @@ export const spriteOf = (
 
 export const atlasOf = (sprites: Record<string, AtlasSprite>): Atlas => ({
   tileSize: TILE_SIZE,
+  ink: { tintBase: 128, outline: "#000000" },
   sheet: {} as ImageBitmap,
   sprites: new Map(Object.entries(sprites)),
 });

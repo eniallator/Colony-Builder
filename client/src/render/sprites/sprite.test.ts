@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  MIN_TEXTURE_PX_PER_TILE,
-  patternFor,
-  runsOf,
-  usesTextures,
-  variantIndex,
-} from "./sprite.ts";
+import { patternFor, runsOf, usesTextures, variantIndex } from "./sprite.ts";
 import { createFakeContext, FakePattern } from "#test/render";
 
 describe("usesTextures", () => {
   it("draws textures from 8px per tile upwards", () => {
-    expect(MIN_TEXTURE_PX_PER_TILE).toBe(8);
     expect([2, 4, 8, 16, 32].map(usesTextures)).toEqual([
       false,
       false,

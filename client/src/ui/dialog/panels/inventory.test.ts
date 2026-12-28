@@ -66,6 +66,7 @@ const enoughOf = (id: ItemType) => stackOf(placeables[id]?.cost ?? smallCount);
 
 const atlasWith = (sprites: Atlas["sprites"]): Atlas => ({
   tileSize: 16,
+  ink: { tintBase: 128, outline: "#000000" },
   sheet: { width: 64, height: 32 } as ImageBitmap,
   sprites,
 });

@@ -22,7 +22,9 @@ const setting = (id: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   document.body.replaceChildren(
-    toElement(`<div id="settings">${own.map(setting).join("")}</div>`),
+    toElement(
+      `<div id="settings">${["other", ...own].map(setting).join("")}</div>`
+    ),
     toElement('<button id="game-menu-btn"></button>'),
     toElement('<dialog id="game-menu"><div id="game-settings"></div></dialog>')
   );

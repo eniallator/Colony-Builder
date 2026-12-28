@@ -1,7 +1,7 @@
 import type { Pos } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 
-export const MIN_TEXTURE_PX_PER_TILE = 8;
+const MIN_TEXTURE_PX_PER_TILE = 8;
 
 export const usesTextures = (pxPerTile: number): boolean =>
   pxPerTile >= MIN_TEXTURE_PX_PER_TILE;

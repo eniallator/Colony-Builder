@@ -9,6 +9,7 @@ import {
   renderFogEdge,
   renderFogIntro,
   renderHUD,
+  renderNameTags,
   renderTiles,
 } from "./render/system/index.ts";
 import type { State } from "./state.ts";
@@ -31,6 +32,7 @@ export const clientSystems: ClientSystem[] = [
   renderTiles,
   renderFogEdge,
   renderAboveGround,
+  renderNameTags,
   renderFogIntro,
   renderHUD,
   renderDialog,

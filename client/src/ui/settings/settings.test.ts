@@ -1,3 +1,4 @@
+import { hairStyles } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -5,11 +6,13 @@ import { getClientConfig } from "../../config/index.ts";
 import { showMenu } from "../menu.ts";
 import { showScreen } from "../screen.ts";
 import { paintItemIcon } from "../widgets/item.ts";
+import { paintPreview } from "./preview.ts";
 import { newWorldConfig, setupSettings } from "./settings.ts";
 
 vi.mock("../menu.ts", () => ({ showMenu: vi.fn() }));
 vi.mock("../screen.ts", () => ({ showScreen: vi.fn() }));
 vi.mock("../widgets/item.ts", () => ({ paintItemIcon: vi.fn() }));
+vi.mock("./preview.ts", () => ({ paintPreview: vi.fn() }));
 
 const input = (id: string) => getElement<HTMLInputElement>(`#${id}`);
 const change = (id: string, value: string) => {
@@ -26,6 +29,9 @@ beforeEach(() => {
     toElement('<button id="settings-btn"></button>'),
     toElement('<div id="settings"></div>'),
     toElement('<button id="settings-back"></button>'),
+    toElement('<button id="player-btn"></button>'),
+    toElement('<div id="player-form"></div>'),
+    toElement('<canvas id="character-preview"></canvas>'),
     toElement(`<details id="new-world-panel">
       <summary></summary>
       <div id="new-world-settings"></div>
@@ -43,6 +49,58 @@ describe("setupSettings", () => {
     setupSettings();
     expect(input("initial-zoom").value).toBe("3");
     expect(getClientConfig().camera.initialZoom).toBe(3);
+  });
+
+  it("keeps the character with the other settings", () => {
+    setupSettings();
+
+    change("character-name", "Ada");
+    setupSettings();
+
+    expect(getClientConfig().character.name).toBe("Ada");
+    expect(localStorage).toHaveLength(1);
+  });
+
+  it("moves the character to its own screen", () => {
+    setupSettings();
+
+    expect(input("character-name").closest("#player-form")).not.toBeNull();
+    expect(input("initial-zoom").closest("#settings")).not.toBeNull();
+  });
+
+  it("opens the character screen with its picture painted", () => {
+    setupSettings();
+
+    getElement("#player-btn").click();
+
+    expect(showScreen).toHaveBeenCalledExactlyOnceWith("player");
+    expect(paintPreview).toHaveBeenCalledExactlyOnceWith(
+      getElement("#character-preview"),
+      getClientConfig().character.appearance
+    );
+  });
+
+  it("repaints the picture as the character changes", () => {
+    setupSettings();
+
+    // A colour reports as it is picked.
+    input("character-hair-colour").value = "#00ff00";
+    input("character-hair-colour").dispatchEvent(new Event("input"));
+
+    expect(paintPreview).toHaveBeenLastCalledWith(
+      getElement("#character-preview"),
+      getClientConfig().character.appearance
+    );
+    expect(getClientConfig().character.appearance.colours.hair).toBe("#00ff00");
+  });
+
+  it("names each style in its list", () => {
+    setupSettings();
+
+    const [style] = hairStyles;
+    expect(getElement(`option[value="${style}"]`).textContent).toBe(
+      getClientConfig().localisation.hairStyles[style]
+    );
   });
 
   it("opens the settings, and returns to the menu from them", () => {

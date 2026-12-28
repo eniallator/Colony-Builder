@@ -1,6 +1,7 @@
 import {
   biomes,
   defaultWorldConfig,
+  encCharacter,
   encWorldConfig,
   itemTypes,
 } from "@colony-builder/shared";
@@ -70,6 +71,29 @@ describe("clientConfigFrom", () => {
 
     expect(minZoom).toBeGreaterThan(0);
     expect(maxZoom).toBeLessThan(99);
+  });
+});
+
+describe("the character", () => {
+  const chosen = (values: Partial<typeof view.character>) =>
+    clientConfigFrom({
+      ...view,
+      character: { ...view.character, ...values },
+    }).character;
+
+  it("tidies the spaces of a name", () => {
+    expect(chosen({ name: "  Ada   Lovelace " }).name).toBe("Ada Lovelace");
+  });
+
+  it.each(["", "<b>"])("takes the default name in place of %j", name => {
+    expect(chosen({ name }).name).toBe(defaultClientConfig.character.name);
+  });
+
+  it("writes each colour as it is sent", () => {
+    const character = chosen({ "hair-colour": "00ff00" });
+
+    expect(character.appearance.colours.hair).toBe("#00ff00");
+    expect(encCharacter.guard(character)).toBe(true);
   });
 });
 

@@ -21,6 +21,7 @@ main[data-screen="loading"] > section[data-screen="loading"],
 main[data-screen="menu"] > section[data-screen="menu"],
 main[data-screen="worlds"] > section[data-screen="worlds"],
 main[data-screen="join"] > section[data-screen="join"],
+main[data-screen="player"] > section[data-screen="player"],
 main[data-screen="settings"] > section[data-screen="settings"],
 main[data-screen="error"] > section[data-screen="error"] {
   display: grid;
@@ -270,6 +271,27 @@ main[data-screen="error"] > section[data-screen="error"] {
 
     input[type="checkbox"] {
       width: auto;
+    }
+
+    select {
+      box-sizing: border-box;
+      width: 12rem;
+      height: 2.75rem;
+      padding: 0 0.5rem;
+      border: var(--art-px) solid var(--px-outline);
+      border-radius: 0;
+      background-color: var(--px-panel-lo);
+      color: var(--px-text);
+      font: inherit;
+    }
+
+    input[type="text"] {
+      width: 12rem;
+    }
+
+    input[type="color"] {
+      padding: 0;
+      cursor: pointer;
     }
 
     /* A key binding sits beside its name. */
@@ -580,6 +602,80 @@ dialog {
 
   .back .px-icon {
     --px-icon: var(--ui-icon-back);
+  }
+}
+
+/* A square icon button, with the next one taking the rest of the line. */
+.menu .button-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+
+  > button {
+    flex: 1;
+  }
+
+  > #settings-btn {
+    flex: none;
+    width: 2.75rem;
+    padding: 0;
+  }
+
+  #settings-btn .px-icon {
+    --px-icon: var(--ui-icon-settings);
+  }
+}
+
+/* Room for the picture and the form side by side. */
+section[data-screen="player"] .menu {
+  width: min(48rem, 100vw);
+}
+
+#player {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+#character-preview {
+  width: 14rem;
+  height: auto;
+  border: var(--art-px) solid var(--px-outline);
+  background-color: var(--px-panel-lo);
+}
+
+/* A style and its colour share a line; everything else takes one to itself. */
+#character {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.5rem;
+
+  > .config-item {
+    grid-column: 1 / -1;
+  }
+
+  > .config-item:has(select) {
+    grid-column: 1;
+  }
+
+  /* Beside its name, not on a line below it. */
+  select {
+    flex-basis: auto;
+  }
+
+  > .config-item:has(select) + .config-item {
+    grid-column: 2;
+
+    /* The style's name serves for both, so this one is only read out. */
+    > label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
 }
 

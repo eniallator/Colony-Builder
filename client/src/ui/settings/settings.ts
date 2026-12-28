@@ -3,7 +3,11 @@ import { raise } from "niall-utils/core";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";
 
-import { defaultClientConfig, setClientConfig } from "../../config/index.ts";
+import {
+  defaultClientConfig,
+  getClientConfig,
+  setClientConfig,
+} from "../../config/index.ts";
 import { showMenu } from "../menu.ts";
 import { showScreen } from "../screen.ts";
 import { paintItemIcon } from "../widgets/item.ts";
@@ -14,6 +18,7 @@ import {
   worldParsers,
   type WorldSettings,
 } from "./form.ts";
+import { paintPreview } from "./preview.ts";
 
 // Where the browser keeps what its player has changed.
 const SETTINGS_KEY = "settings";
@@ -22,6 +27,15 @@ let worldForm: SeriForm<WorldSettings> | undefined;
 
 const worldSettings = (): SeriForm<WorldSettings> =>
   worldForm ?? raise(new Error("The settings are not set up"));
+
+// Each style's option reads as its name rather than its ID.
+const nameOptions = (element: Element): void => {
+  const { hairStyles, topStyles, legStyles } = getClientConfig().localisation;
+  const names = { ...hairStyles, ...topStyles, ...legStyles };
+  for (const [style, name] of Object.entries(names)) {
+    getElement(`option[value="${style}"]`, element).textContent = name;
+  }
+};
 
 // Builds the settings screen, and puts the player's own settings in force.
 const setupViewSettings = (): void => {
@@ -33,6 +47,18 @@ const setupViewSettings = (): void => {
     query: localStorage.getItem(SETTINGS_KEY) ?? "",
   });
 
+  nameOptions(element);
+  // The character has a screen of its own, beside a picture of it.
+  getElement("#player-form").replaceChildren(
+    getElement(".config-item:has(> #character)", element)
+  );
+  const preview = () => {
+    paintPreview(
+      getElement<HTMLCanvasElement>("#character-preview"),
+      getClientConfig().character.appearance
+    );
+  };
+
   const apply = () => {
     setClientConfig(clientConfigFrom(settings.getAllValues()));
   };
@@ -40,8 +66,13 @@ const setupViewSettings = (): void => {
   settings.addListener(() => {
     localStorage.setItem(SETTINGS_KEY, settings.serialiseToUrlParams());
     apply();
+    preview();
   });
 
+  addListener(getElement("#player-btn"), "click", () => {
+    showScreen("player");
+    preview();
+  });
   addListener(getElement("#settings-btn"), "click", () => {
     showScreen("settings");
   });

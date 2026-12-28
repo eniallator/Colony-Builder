@@ -5,11 +5,15 @@ import { writeFileSync } from "node:fs";
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 
+import { characterFrame, partName } from "../../client/src/art/character.ts";
+import { defaultClientConfig } from "../../client/src/config/defaults.ts";
 import { variantIndex } from "../../client/src/render/sprites/sprite.ts";
 import { conduitSpriteName } from "../../client/src/render/sprites/structure-sprites.ts";
+import { FACINGS } from "../../shared/src/geometry/facing.ts";
 import type { Pos } from "../../shared/src/geometry/pos.ts";
 import type { Tile } from "../../shared/src/world/terrain/types.ts";
-import { TILE, tilesTall, type Pixels } from "./core.ts";
+import { hex, TILE, tilesTall, type Pixels } from "./core.ts";
+import { PALETTE } from "./palette.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
 
@@ -85,11 +89,50 @@ const SCENE_BELTS: Placed[] = [
 ];
 const SCALE = 4;
 
+// The frames of the default player's walking and gathering, by sprite name.
+const playerFrames = (sprites: readonly Sprite[]): [string, Pixels[]][] => {
+  const byName = new Map(sprites.map(sprite => [sprite.name, sprite]));
+  const { appearance } = defaultClientConfig.character;
+  const [tintBase] = hex(PALETTE.tint.mid);
+  const ink = { tintBase, outline: PALETTE.outline };
+
+  return (["walk", "gather"] as const).flatMap(animation =>
+    FACINGS.map((dir): [string, Pixels[]] => {
+      const poses =
+        animation === "walk"
+          ? [0, 1]
+          : (
+              byName.get(partName("gather_front", "fixed", dir)) ??
+              byName.get(partName("gather_behind", "fixed", dir))
+            )?.poses;
+      return [
+        animation === "walk" ? `player_${dir}` : `player_${animation}_${dir}`,
+        (poses ?? []).map(
+          (pose, frame) =>
+            new Uint8Array(
+              characterFrame(
+                (name, index) => byName.get(name)?.frames[index],
+                appearance,
+                { animation, dir, frame, pose },
+                ink,
+                [TILE, TILE]
+              )
+            )
+        ),
+      ];
+    })
+  );
+};
+
 export const writePreview = (
   path: string,
   sprites: readonly Sprite[]
 ): void => {
   const frames = new Map(sprites.map(({ name, frames }) => [name, frames]));
+  // Players have no sprites of their own, so they are composed as they start.
+  for (const [name, composed] of playerFrames(sprites)) {
+    frames.set(name, composed);
+  }
   const frameOf = (name: string, index: number): Pixels => {
     const found = frames.get(name);
     return (

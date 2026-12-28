@@ -3,7 +3,14 @@ import { getElement } from "niall-utils/ui";
 
 // The sections of `main` in index.html, each a screen of its own.
 export type Screen =
-  "loading" | "menu" | "worlds" | "join" | "settings" | "game" | "error";
+  | "loading"
+  | "menu"
+  | "worlds"
+  | "join"
+  | "player"
+  | "settings"
+  | "game"
+  | "error";
 
 // What the error screen says for each error.
 const ERROR_TEXT: Record<

@@ -7,7 +7,8 @@ import { vector } from "vectyped/functional";
 import { defaultClientConfig } from "../../client/src/config/defaults.ts";
 import type { Cell, isAtlasJson } from "../../client/src/render/atlas.ts";
 import { idxToPos, posToIdx } from "../../shared/src/index.ts";
-import { byteAt, pixelAt, TILE, tilesTall, type Pixels } from "./core.ts";
+import { byteAt, hex, pixelAt, TILE, tilesTall, type Pixels } from "./core.ts";
+import { PALETTE } from "./palette.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
 import { cloudMap } from "./sprites/fog.ts";
@@ -168,6 +169,7 @@ const describe = (
     ...(frameSec != null && { frameSec }),
     ...(stepPx != null && { stepPx }),
     ...(sprite.raise != null && { raise: sprite.raise }),
+    ...(sprite.poses != null && { poses: sprite.poses }),
   };
 };
 
@@ -207,6 +209,8 @@ export const writeAtlas = (
   const json: AtlasJson = {
     tileSize: TILE,
     columns,
+    // How the client tints and outlines the art it composes.
+    ink: { tintBase: hex(PALETTE.tint.mid)[0], outline: PALETTE.outline },
     sprites: Object.fromEntries(
       sprites.map(sprite => [
         sprite.name,

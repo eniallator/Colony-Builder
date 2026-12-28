@@ -1,7 +1,14 @@
 import {
   defaultWorldConfig,
+  encPlayerName,
+  hairStyles,
   itemTypes,
+  legStyles,
+  MAX_NAME_LENGTH,
+  topStyles,
   type Biome,
+  type Character,
+  type ColouredPart,
   type WorldConfig,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
@@ -9,11 +16,14 @@ import { typedFromEntries } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
 import {
   checkboxParser,
+  colorParser,
   createParsers,
   groupParser,
   headingContent,
   listParser,
   numberParser,
+  selectParser,
+  textParser,
   type FieldsValue,
   type InitParser,
   type Parser,
@@ -88,9 +98,49 @@ const controlFields = (): Record<
   );
 };
 
-// The player's own view and controls, named as the active config has them.
+const { appearance } = defaultClientConfig.character;
+
+// Each colour is held without its `#`.
+const colourParser = (part: ColouredPart) =>
+  colorParser({
+    label: getClientConfig().localisation.colouredParts[part],
+    default: appearance.colours[part].slice(1),
+  });
+
+// A style is followed by its colour.
+const characterFields = () => ({
+  name: textParser({
+    label: "Name",
+    default: defaultClientConfig.character.name,
+    attrs: { maxlength: MAX_NAME_LENGTH, autocomplete: "off" },
+  }),
+  skin: colourParser("skin"),
+  eyes: colourParser("eyes"),
+  hair: selectParser({
+    label: "Hair",
+    options: hairStyles,
+    default: appearance.hair,
+  }),
+  "hair-colour": colourParser("hair"),
+  top: selectParser({
+    label: "Top",
+    options: topStyles,
+    default: appearance.top,
+  }),
+  "top-colour": colourParser("top"),
+  legs: selectParser({
+    label: "Legs",
+    options: legStyles,
+    default: appearance.legs,
+  }),
+  "legs-colour": colourParser("legs"),
+});
+
+// The player's own view, controls and character, named as the active config has
+// them.
 export const createViewParsers = () =>
   createParsers({
+    character: groupParser({ children: characterFields() }),
     "initial-zoom": numTupleParser(
       "Starting zoom",
       camera.initialZoom,
@@ -217,6 +267,30 @@ const within = (value: number, [min, max]: readonly [number, number]) =>
 const whole = (value: number, range: readonly [number, number]) =>
   Math.round(within(value, range));
 
+const characterFrom = (chosen: ViewSettings["character"]): Character => {
+  const { name, hair, top, legs } = chosen;
+  const spaced = name.trim().replace(/\s+/g, " ");
+
+  return {
+    // A name which can't be used gives way to the default.
+    name: encPlayerName.guard(spaced)
+      ? spaced
+      : defaultClientConfig.character.name,
+    appearance: {
+      hair,
+      top,
+      legs,
+      colours: {
+        skin: `#${chosen.skin}`,
+        eyes: `#${chosen.eyes}`,
+        hair: `#${chosen["hair-colour"]}`,
+        top: `#${chosen["top-colour"]}`,
+        legs: `#${chosen["legs-colour"]}`,
+      },
+    },
+  };
+};
+
 export const clientConfigFrom = (settings: ViewSettings): ClientConfig => {
   const zooms = [settings["min-zoom"], settings["max-zoom"]].map(zoom =>
     whole(zoom, RANGES.zoom)
@@ -227,6 +301,7 @@ export const clientConfigFrom = (settings: ViewSettings): ClientConfig => {
   return {
     ...getClientConfig(),
     controls: settings.controls,
+    character: characterFrom(settings.character),
     camera: {
       initialZoom: clamp(
         whole(settings["initial-zoom"], RANGES.zoom),

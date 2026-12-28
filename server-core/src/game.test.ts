@@ -10,13 +10,18 @@ import {
   unsafeRegionPos,
   uuidV7,
   worldPosToRegionIds,
+  type Character,
   type ClientMessage,
   type PlayerId,
   type RegionId,
   type ServerMessage,
   type WorldConfig,
 } from "@colony-builder/shared";
-import { flatGenerator, timeStep } from "@colony-builder/shared/testing";
+import {
+  flatGenerator,
+  testCharacter,
+  timeStep,
+} from "@colony-builder/shared/testing";
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -105,11 +110,14 @@ const newPlayerId = () => uuidV7() as PlayerId;
 
 const messageOf = (message: ClientMessage) => encClientMessage.encode(message);
 
+const joinOf = (playerId: PlayerId, character: Character = testCharacter) =>
+  messageOf({ type: "join", playerId, character });
+
 // A session which has asked to play, and been let in.
 const join = async (game: Game, playerId: PlayerId = newPlayerId()) => {
   const { received, send } = connection();
   const session = game.connect(send);
-  session.receive(messageOf({ type: "join", playerId }));
+  session.receive(joinOf(playerId));
   await vi.waitFor(() => {
     expect(received).not.toHaveLength(0);
   });
@@ -236,15 +244,42 @@ describe("createGame", () => {
       expect(world.entities.optGet(id, "position")).toBeDefined();
     });
 
+    it("has the player look and be called as they now choose", async () => {
+      const game = await createGame();
+      const playerId = newPlayerId();
+      const first = await join(game, playerId);
+      first.session.disconnect();
+      const { appearance } = testCharacter;
+      const chosen: Character = {
+        name: "Ada",
+        appearance: {
+          ...appearance,
+          colours: { ...appearance.colours, hair: "#ffffff" },
+        },
+      };
+      const { received, send } = connection();
+
+      game.connect(send).receive(joinOf(playerId, chosen));
+      await vi.waitFor(() => {
+        expect(received).not.toHaveLength(0);
+      });
+      game.tick(timeStep(0));
+
+      const { world } = stateOf();
+      const id = playerIdOf(received);
+      expect(world.entities.optGet(id, "name")).toBe(chosen.name);
+      expect(world.entities.optGet(id, "appearance")).toEqual(
+        chosen.appearance
+      );
+    });
+
     it("loads the bundles around the player before letting them in", async () => {
       const loading = Promise.withResolvers<undefined>();
       store.load.mockReturnValue(loading.promise);
       const game = await createGame();
       const { received, send } = connection();
 
-      game
-        .connect(send)
-        .receive(messageOf({ type: "join", playerId: newPlayerId() }));
+      game.connect(send).receive(joinOf(newPlayerId()));
       await Promise.resolve();
 
       expect(store.load).toHaveBeenCalledOnce();
@@ -272,7 +307,7 @@ describe("createGame", () => {
       const { received, send } = connection();
       const session = game.connect(send);
 
-      session.receive(messageOf({ type: "join", playerId }));
+      session.receive(joinOf(playerId));
 
       expect(received).toEqual([
         { type: "error", error: { type: "alreadyConnected" } },
@@ -283,7 +318,7 @@ describe("createGame", () => {
       const game = await createGame();
       const { received, session } = await join(game);
 
-      session.receive(messageOf({ type: "join", playerId: newPlayerId() }));
+      session.receive(joinOf(newPlayerId()));
 
       expect(received).toHaveLength(1);
       expect(store.load).toHaveBeenCalledOnce();
@@ -294,11 +329,11 @@ describe("createGame", () => {
       const playerId = newPlayerId();
       await join(game, playerId);
       const refused = game.connect(connection().send);
-      refused.receive(messageOf({ type: "join", playerId }));
+      refused.receive(joinOf(playerId));
       refused.disconnect();
       const { received, send } = connection();
 
-      game.connect(send).receive(messageOf({ type: "join", playerId }));
+      game.connect(send).receive(joinOf(playerId));
 
       expect(received).toMatchObject([{ type: "error" }]);
     });
@@ -337,7 +372,7 @@ describe("createGame", () => {
       const playerId = newPlayerId();
       const { received, send } = connection();
       const session = game.connect(send);
-      session.receive(messageOf({ type: "join", playerId }));
+      session.receive(joinOf(playerId));
 
       session.disconnect();
       loading.resolve(undefined);
@@ -354,9 +389,7 @@ describe("createGame", () => {
       store.load.mockRejectedValue(error);
       const game = await createGame();
 
-      game
-        .connect(connection().send)
-        .receive(messageOf({ type: "join", playerId: newPlayerId() }));
+      game.connect(connection().send).receive(joinOf(newPlayerId()));
 
       await vi.waitFor(() => {
         expect(log).toHaveBeenCalledWith(error);
@@ -573,9 +606,7 @@ describe("createGame", () => {
         pos: [-1600, -1600],
       });
       store.load.mockReturnValue(Promise.withResolvers<undefined>().promise);
-      game
-        .connect(connection().send)
-        .receive(messageOf({ type: "join", playerId }));
+      game.connect(connection().send).receive(joinOf(playerId));
 
       await game.save();
 

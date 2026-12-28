@@ -3,6 +3,21 @@ import type { ClientConfig } from "./types.ts";
 // The configuration a player's view starts with unless they have their own.
 export const defaultClientConfig: ClientConfig = {
   camera: { initialZoom: 6, minZoom: 2, maxZoom: 6 },
+  character: {
+    name: "Player",
+    appearance: {
+      hair: "short",
+      top: "overalls",
+      legs: "trousers",
+      colours: {
+        skin: "#f0c8a0",
+        eyes: "#24406a",
+        hair: "#5a3a22",
+        top: "#2f8f86",
+        legs: "#5a5f8a",
+      },
+    },
+  },
   controls: {
     fullscreen: { code: "KeyF" },
     inventory: { code: "KeyI" },
@@ -10,12 +25,46 @@ export const defaultClientConfig: ClientConfig = {
     zoomOut: { code: "Minus" },
   },
   conveyor: { snapDistance: 1 },
+  // The pixel font is drawn on a 16px grid, and the shadow is one art pixel.
+  nameTag: {
+    fontSize: 16,
+    shadowOffset: 2,
+    padding: 4,
+    gap: 2,
+    background: "rgb(0 0 0 / 0.4)",
+  },
   localisation: {
     controls: {
       fullscreen: "Fullscreen",
       inventory: "Inventory",
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
+    },
+    hairStyles: {
+      short: "Short",
+      bald: "Bald",
+      ponytail: "Ponytail",
+      bun: "Bun",
+      mohawk: "Mohawk",
+    },
+    topStyles: {
+      apron: "Leather apron",
+      overalls: "Overalls",
+      coat: "Long coat",
+      waistcoat: "Waistcoat",
+    },
+    legStyles: {
+      trousers: "Trousers",
+      shorts: "Shorts",
+      skirt: "Short skirt",
+      long_skirt: "Long skirt",
+    },
+    colouredParts: {
+      skin: "Skin",
+      eyes: "Eyes",
+      hair: "Hair colour",
+      top: "Top colour",
+      legs: "Legs colour",
     },
     items: {
       iron_ore: "Iron Ore",
