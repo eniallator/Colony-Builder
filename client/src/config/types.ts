@@ -86,6 +86,16 @@ export const encClientConfig = encObjectOf({
     background: encString("u8"),
   }),
 
+  // How messages are carried between players.
+  network: encObjectOf({
+    // The most bytes of each piece a message is sent as.
+    chunkBytes: encU32AtLeast(2),
+    // The most bytes waiting to be sent before more is held back.
+    bufferedBytes: encU32AtLeast(1),
+    // The biggest message a host is allowed to send.
+    maxReceivedBytes: encU32AtLeast(1),
+  }),
+
   textures: encObjectOf({
     baseUrl: encString("u16"),
   }),

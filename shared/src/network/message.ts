@@ -20,6 +20,9 @@ import { encPlayerId } from "./player-id.ts";
 
 // Client
 
+// The most bytes a player may send in one message.
+export const MAX_MESSAGE_BYTES = 64 * 1024;
+
 // Asks to play, as the first message of a connection.
 export const encJoinMessage = encObjectOf({
   type: encExact("join"),

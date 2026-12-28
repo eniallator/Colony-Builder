@@ -33,6 +33,12 @@ export const defaultClientConfig: ClientConfig = {
     gap: 2,
     background: "rgb(0 0 0 / 0.4)",
   },
+  // Pieces of this size are safe between any two browsers.
+  network: {
+    chunkBytes: 16 * 1024,
+    bufferedBytes: 1024 * 1024,
+    maxReceivedBytes: 16 * 1024 * 1024,
+  },
   localisation: {
     controls: {
       fullscreen: "Fullscreen",

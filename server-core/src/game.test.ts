@@ -3,6 +3,7 @@ import {
   encClientMessage,
   encServerMessage,
   getWorldConfig,
+  MAX_MESSAGE_BYTES,
   regionPosToId,
   tiles,
   tileToId,
@@ -27,7 +28,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createGame,
-  MAX_MESSAGE_BYTES,
   MAX_PLAYERS,
   type ConnectionSend,
   type Game,

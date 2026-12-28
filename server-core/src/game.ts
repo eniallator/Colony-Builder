@@ -4,6 +4,7 @@ import {
   encClientMessage,
   encServerMessage,
   getWorldConfig,
+  MAX_MESSAGE_BYTES,
   regionsAround,
   setWorldConfig,
   World,
@@ -30,9 +31,6 @@ import { serverSystems } from "./system/index.ts";
 import { createWorldGenerator } from "./terrain/worldGenerator.ts";
 
 export type ConnectionSend = (bytes: Uint8Array<ArrayBuffer>) => void;
-
-// The most bytes a player may send in one message.
-export const MAX_MESSAGE_BYTES = 64 * 1024;
 
 // The most players connected at once.
 export const MAX_PLAYERS = 32;

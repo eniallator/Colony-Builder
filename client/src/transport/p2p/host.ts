@@ -1,0 +1,121 @@
+import {
+  MAX_MESSAGE_BYTES,
+  PROTOCOL_VERSION,
+  type DispatchReply,
+  type IceServer,
+} from "@colony-builder/shared";
+
+import { bridgeGuest } from "./bridge.ts";
+import { connectDispatch } from "./dispatch.ts";
+import type { JoinFailure } from "./guest.ts";
+import { channelLink, type Link } from "./link.ts";
+import { createPeer, type Peer } from "./peer.ts";
+
+export interface HostedRoom {
+  code: string;
+  // What an invite link lets someone in with.
+  token: string;
+  // Ends the room, and everyone's connection to it.
+  close: () => void;
+}
+
+export interface HostEvents {
+  // Connects a player to the game over the port.
+  addGuest: (port: MessagePort) => void;
+  // The room has been lost, though those already connected stay.
+  closed: () => void;
+}
+
+interface Guest {
+  peer: Peer;
+  // Made once the two ends have connected.
+  link?: Link;
+}
+
+// Makes a room for others to join this tab's game through.
+export const hostRoom = (
+  url: string,
+  password: string | undefined,
+  { addGuest, closed }: HostEvents
+): Promise<HostedRoom | JoinFailure> =>
+  new Promise(resolve => {
+    const guests = new Map<string, Guest>();
+    let isHosting = false;
+
+    const end = () => {
+      isHosting = false;
+      dispatch.close();
+      for (const { peer, link } of guests.values()) {
+        if (link != null) link.close();
+        else peer.connection.close();
+      }
+      guests.clear();
+    };
+
+    const welcome = (id: string, iceServers: IceServer[]) => {
+      const peer = createPeer(iceServers, data => {
+        dispatch.send({ type: "signal", to: id, data });
+      });
+      const guest: Guest = { peer };
+      guests.set(id, guest);
+
+      peer.connection.addEventListener("datachannel", ({ channel }) => {
+        const link = channelLink(peer.connection, channel, MAX_MESSAGE_BYTES);
+        guest.link = link;
+        link.onClose(() => {
+          guests.delete(id);
+        });
+        const { port1, port2 } = new MessageChannel();
+        bridgeGuest(link, port1);
+        addGuest(port2);
+      });
+    };
+
+    // Those already connected no longer need the dispatch server.
+    const abandon = (id: string) => {
+      const guest = guests.get(id);
+      if (guest == null || guest.link != null) return;
+
+      guest.peer.connection.close();
+      guests.delete(id);
+    };
+
+    const reply = (message: DispatchReply) => {
+      switch (message.type) {
+        case "created":
+          isHosting = true;
+          resolve({ code: message.code, token: message.token, close: end });
+          break;
+        case "error":
+          // Once hosting, an error is only about one thing which was sent.
+          if (isHosting) return;
+          dispatch.close();
+          resolve(message.error);
+          break;
+        case "guest":
+          welcome(message.id, message.iceServers);
+          break;
+        case "signal":
+          if (message.from == null) return;
+          void guests.get(message.from)?.peer.receive(message.data);
+          break;
+        case "guestLeft":
+          abandon(message.id);
+          break;
+        default:
+          break;
+      }
+    };
+
+    const dispatch = connectDispatch(
+      url,
+      { type: "create", version: PROTOCOL_VERSION, password },
+      {
+        reply,
+        closed: () => {
+          if (isHosting) closed();
+          else resolve("unreachable");
+        },
+      }
+    );
+  });

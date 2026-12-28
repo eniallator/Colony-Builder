@@ -87,6 +87,7 @@ const createTransport = () => {
   let toStatus: (status: ConnectionStatus) => void = () => undefined;
 
   return {
+    addGuest: vi.fn<(port: MessagePort) => void>(),
     send: vi.fn<ClientTransport["send"]>(),
     close: vi.fn<ClientTransport["close"]>(() => Promise.resolve()),
     onMessage: vi.fn<ClientTransport["onMessage"]>(listener => {

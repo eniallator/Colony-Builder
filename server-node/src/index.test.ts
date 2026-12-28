@@ -59,9 +59,8 @@ vi.mock("ws", async () => {
 });
 
 // What the game does is not under test here, only how it is served.
-vi.mock(import("@colony-builder/server-core"), async importOriginal => ({
-  ...(await importOriginal()),
-  createGame: vi.fn().mockResolvedValue(game),
+vi.mock("@colony-builder/server-core", () => ({
+  createGame: () => Promise.resolve(game),
 }));
 vi.mock("./storage.ts", () => ({ fileStorage: vi.fn() }));
 
@@ -123,7 +122,7 @@ describe("server", () => {
 
   it("limits the size of a message", async () => {
     const server = await load();
-    const { MAX_MESSAGE_BYTES } = await import("@colony-builder/server-core");
+    const { MAX_MESSAGE_BYTES } = await import("@colony-builder/shared");
 
     expect(server.options.maxPayload).toBe(MAX_MESSAGE_BYTES);
   });

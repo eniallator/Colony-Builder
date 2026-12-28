@@ -45,13 +45,18 @@ export const openWorldId = async (): Promise<string | undefined> => {
   return reply.type === "status" ? reply.worldId : undefined;
 };
 
+export interface LocalTransport extends ClientTransport {
+  // Has the game serve another player over the port.
+  addGuest: (port: MessagePort) => void;
+}
+
 /**
  * Claims the browser's one game for this tab, or gives nothing if another has
  * it. The worker runs `world`; with none, this only holds the claim.
  */
 export const claimGame = async (
   world?: WorldToOpen
-): Promise<ClientTransport | undefined> => {
+): Promise<LocalTransport | undefined> => {
   const { worker, port, request } = connectWorker();
   let hasFailed = false;
   // Listening before asking, as the failure can follow the claim at once.
@@ -66,6 +71,10 @@ export const claimGame = async (
   }
 
   return {
+    addGuest: guest => {
+      const message: WorkerRequest = { type: "guest" };
+      port.postMessage(message, [guest]);
+    },
     send: bytes => {
       port.postMessage(bytes, [bytes.buffer]);
     },

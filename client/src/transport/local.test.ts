@@ -136,6 +136,18 @@ describe("claimGame", () => {
     expect(listener).toHaveBeenCalledExactlyOnceWith("closed");
   });
 
+  it("hands a guest's port to the worker", async () => {
+    const guest = new MessageChannel().port1;
+    const transport = await claim();
+
+    transport.addGuest(guest);
+
+    expect(lastWorker().port.postMessage).toHaveBeenLastCalledWith(
+      { type: "guest" },
+      [guest]
+    );
+  });
+
   describe("close", () => {
     it("closes the port once the worker has saved", async () => {
       const transport = await claim();
