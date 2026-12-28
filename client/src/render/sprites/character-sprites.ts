@@ -99,7 +99,10 @@ export const lookAtlas = memoize(
           characterFrame(
             layerOf,
             appearance,
-            { animation, dir, frame, pose: poses?.[frame] ?? frame },
+            animation,
+            dir,
+            frame,
+            poses?.[frame] ?? frame,
             ink,
             [tileSize, tileSize]
           )

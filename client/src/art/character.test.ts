@@ -32,13 +32,7 @@ const composed = (
   layerOf: LayerOf = layerNamed,
   look: Appearance = appearance
 ) => {
-  characterFrame(
-    layerOf,
-    look,
-    { animation, dir: "up", frame: 3, pose: 1 },
-    ink,
-    [1, 1]
-  );
+  characterFrame(layerOf, look, animation, "up", 3, 1, ink, [1, 1]);
   const [size, stack, outline] =
     vi.mocked(composeLayers).mock.lastCall ?? expect.fail("Nothing composed");
   return { size, stack, outline };

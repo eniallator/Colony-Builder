@@ -113,7 +113,10 @@ const playerFrames = (sprites: readonly Sprite[]): [string, Pixels[]][] => {
               characterFrame(
                 (name, index) => byName.get(name)?.frames[index],
                 appearance,
-                { animation, dir, frame, pose },
+                animation,
+                dir,
+                frame,
+                pose,
                 ink,
                 [TILE, TILE]
               )

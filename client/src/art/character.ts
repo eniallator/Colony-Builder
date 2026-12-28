@@ -29,21 +29,16 @@ export const partName = (piece: string, tint: string, dir: Facing): string =>
  */
 export const characterFrame = (
   layerOf: LayerOf,
-  { hair, top, legs, colours }: Appearance,
-  {
-    animation,
-    dir,
-    frame,
-    pose,
-  }: {
-    animation: CharacterAnimation;
-    dir: Facing;
-    frame: number;
-    pose: number;
-  },
-  { tintBase, outline }: Atlas["ink"],
+  appearance: Appearance,
+  animation: CharacterAnimation,
+  dir: Facing,
+  frame: number,
+  pose: number,
+  ink: Atlas["ink"],
   size: Pos
 ): Uint8ClampedArray => {
+  const { hair, top, legs, colours } = appearance;
+  const { tintBase, outline } = ink;
   const layersOf = (piece: string, index: number): Rgba[] =>
     layerTints.flatMap(tint => {
       const layer = layerOf(partName(piece, tint, dir), index);

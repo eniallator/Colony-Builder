@@ -122,11 +122,10 @@ describe("lookAtlas", () => {
     const posesOf = (animation: string) =>
       vi
         .mocked(characterFrame)
-        .mock.calls.map(([, , which]) => which)
-        .filter(
-          which => which.animation === animation && which.dir === FACINGS[0]
+        .mock.calls.filter(
+          ([, , drawn, dir]) => drawn === animation && dir === FACINGS[0]
         )
-        .map(({ frame, pose }) => [frame, pose]);
+        .map(([, , , , frame, pose]) => [frame, pose]);
     // Walking, a frame is its own pose.
     expect(posesOf("walk")).toEqual([
       [0, 0],
@@ -139,6 +138,9 @@ describe("lookAtlas", () => {
     expect(characterFrame).toHaveBeenCalledWith(
       expect.any(Function),
       appearance,
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
       expect.anything(),
       source.ink,
       [2, 2]
@@ -173,7 +175,7 @@ describe("lookAtlas", () => {
   });
 
   it("takes its zoomed out colour and ground line from what is drawn", () => {
-    vi.mocked(characterFrame).mockImplementation((_, __, { frame }) =>
+    vi.mocked(characterFrame).mockImplementation((...[, , , , frame]) =>
       frame === 0 ? painted(RED) : painted([0, 0, 255, 255])
     );
 
