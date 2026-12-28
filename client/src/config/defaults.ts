@@ -3,8 +3,20 @@ import type { ClientConfig } from "./types.ts";
 // The configuration a player's view starts with unless they have their own.
 export const defaultClientConfig: ClientConfig = {
   camera: { initialZoom: 6, minZoom: 2, maxZoom: 6 },
+  controls: {
+    fullscreen: { code: "KeyF" },
+    inventory: { code: "KeyI" },
+    zoomIn: { code: "Equal" },
+    zoomOut: { code: "Minus" },
+  },
   conveyor: { snapDistance: 1 },
   localisation: {
+    controls: {
+      fullscreen: "Fullscreen",
+      inventory: "Inventory",
+      zoomIn: "Zoom in",
+      zoomOut: "Zoom out",
+    },
     items: {
       iron_ore: "Iron Ore",
       copper_ore: "Copper Ore",

@@ -46,18 +46,43 @@ beforeEach(() => {
   vi.mocked(listWorlds).mockReturnValue([world]);
   document.body.innerHTML = `
     <main data-screen="loading">
+      <button id="worlds-btn"></button>
+      <button id="join-btn"></button>
+      <button class="back"></button>
       <ul id="worlds"></ul>
       <form id="create-world"><input name="name"><input name="seed"></form>
       <form id="join-server"><input name="host"></form>
       <output id="menu-message"></output>
     </main>`;
   setupMenu(play);
-  showMenu();
+  getElement("#worlds-btn").click();
 });
 
-describe("showMenu", () => {
-  it("shows the menu screen with a row for each world", () => {
-    expect(getElement("main").dataset["screen"]).toBe("menu");
+const screen = () => getElement("main").dataset["screen"];
+
+describe("the main menu", () => {
+  it("is shown by showMenu", () => {
+    showMenu();
+
+    expect(screen()).toBe("menu");
+  });
+
+  it("opens the screen for joining a game", () => {
+    getElement("#join-btn").click();
+
+    expect(screen()).toBe("join");
+  });
+
+  it("is returned to by a back button", () => {
+    getElement(".back").click();
+
+    expect(screen()).toBe("menu");
+  });
+});
+
+describe("the worlds screen", () => {
+  it("shows a row for each world", () => {
+    expect(screen()).toBe("worlds");
     expect(rows()).toHaveLength(1);
     expect(nameInput().value).toBe(world.name);
     expect(inRow(".details").textContent).toContain(world.seed);
@@ -66,7 +91,7 @@ describe("showMenu", () => {
   it("says when there are no worlds", () => {
     vi.mocked(listWorlds).mockReturnValue([]);
 
-    showMenu();
+    getElement("#worlds-btn").click();
 
     expect(rows()).toHaveLength(0);
     expect(getElement("#worlds .empty").textContent).not.toBe("");

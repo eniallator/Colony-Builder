@@ -14,7 +14,10 @@ import { memoryStorage } from "./storage.ts";
 const [major, minor, patch] = defaultWorldConfig.version;
 const other: WorldConfig = {
   ...defaultWorldConfig,
-  player: { speed: defaultWorldConfig.player.speed + 1 },
+  player: {
+    ...defaultWorldConfig.player,
+    speed: defaultWorldConfig.player.speed + 1,
+  },
 };
 
 const storageOf = async (path: string, bytes: Uint8Array<ArrayBuffer>) => {

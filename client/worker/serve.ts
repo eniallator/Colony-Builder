@@ -6,9 +6,9 @@ import {
 } from "@colony-builder/server-core";
 import {
   advanceTime,
-  defaultWorldConfig,
   getWorldConfig,
   type Time,
+  type WorldConfig,
 } from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 import { attemptAsync } from "niall-utils/core";
@@ -44,13 +44,10 @@ interface RunningGame {
 // A game made and ticking.
 const startGame = async (
   storage: SaveStorage,
-  seed: string
+  config: WorldConfig
 ): Promise<RunningGame> => {
   // Only a new world takes this, as a saved one keeps its own.
-  const game = await createGame(storage, {
-    ...defaultWorldConfig,
-    generation: { ...defaultWorldConfig.generation, seed },
-  });
+  const game = await createGame(storage, config);
 
   const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
   let timer: number | undefined;
@@ -109,7 +106,7 @@ export const serveGame = (
 
         worldId = world.id;
         running = attemptAsync(
-          () => startGame(storageFor(world.id), world.seed),
+          () => startGame(storageFor(world.id), world.config),
           err => {
             console.error(err);
             reply({ type: "openFailed" });

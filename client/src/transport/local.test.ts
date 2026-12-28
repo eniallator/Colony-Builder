@@ -1,3 +1,4 @@
+import { defaultWorldConfig } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -65,7 +66,7 @@ describe("claimGame", () => {
   });
 
   it("asks the worker to open the world", async () => {
-    const world = { id: "world", seed: "seed" };
+    const world = { id: "world", config: defaultWorldConfig };
 
     await claimGame(world);
 

@@ -1,3 +1,4 @@
+import { encWorldConfig } from "@colony-builder/shared";
 import {
   isExact,
   isObjectOf,
@@ -7,7 +8,11 @@ import {
   type TypeFromGuard,
 } from "deep-guards";
 
-const isWorldToOpen = isObjectOf({ id: isString, seed: isString });
+// The config is what the world starts on, if it is new.
+const isWorldToOpen = isObjectOf({
+  id: isString,
+  config: encWorldConfig.guard,
+});
 export type WorldToOpen = TypeFromGuard<typeof isWorldToOpen>;
 
 // What a tab asks of the game worker, besides the bytes of the game itself.

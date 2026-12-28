@@ -19,6 +19,9 @@ main > section {
 
 main[data-screen="loading"] > section[data-screen="loading"],
 main[data-screen="menu"] > section[data-screen="menu"],
+main[data-screen="worlds"] > section[data-screen="worlds"],
+main[data-screen="join"] > section[data-screen="join"],
+main[data-screen="settings"] > section[data-screen="settings"],
 main[data-screen="error"] > section[data-screen="error"] {
   display: grid;
   place-items: center;
@@ -88,20 +91,16 @@ main[data-screen="game"] > section[data-screen="game"] {
     pointer-events: auto;
   }
 
-  #leave-btn .px-icon {
-    --px-icon: var(--ui-icon-home);
+  /* As wide as it is tall. */
+  #game-menu-btn {
+    box-sizing: border-box;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
   }
 
-  #inventory-btn .px-icon {
-    --px-icon: var(--ui-icon-inventory);
-  }
-
-  #fullscreen-btn .px-icon {
-    --px-icon: var(--ui-icon-fullscreen);
-
-    main:fullscreen & {
-      --px-icon: var(--ui-icon-windowed);
-    }
+  #game-menu-btn .px-icon {
+    --px-icon: var(--ui-icon-settings);
   }
 }
 
@@ -167,13 +166,27 @@ main[data-screen="error"] > section[data-screen="error"] {
   overflow-y: auto;
   padding: 0 1.5rem 1rem;
 
+  /* The pixel font has one weight, and is drawn on a 16px grid. */
   h1,
-  h2 {
+  h2,
+  h3 {
+    font-weight: normal;
     text-align: center;
   }
 
+  h1 {
+    font-size: 48px;
+    line-height: 1.25;
+  }
+
   h2 {
-    font-size: 20px;
+    font-size: 32px;
+    line-height: 1.25;
+  }
+
+  h3 {
+    font-size: 16px;
+    text-align: start;
   }
 
   ul {
@@ -198,6 +211,23 @@ main[data-screen="error"] > section[data-screen="error"] {
     justify-content: center;
   }
 
+  /* One height for everything which is typed in or pressed. */
+  input:not([type="checkbox"]),
+  button {
+    box-sizing: border-box;
+    height: 2.75rem;
+  }
+
+  /* The same width at the end of every row, so their fields line up. */
+  li > button {
+    width: 6rem;
+  }
+
+  #create-world > button,
+  #join-server > button {
+    width: 12.5rem;
+  }
+
   input {
     flex: 1;
     min-width: 0;
@@ -213,6 +243,40 @@ main[data-screen="error"] > section[data-screen="error"] {
     order: 1;
     flex-basis: 100%;
     overflow-wrap: anywhere;
+  }
+
+  > button {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+
+  .config-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0.25rem 0;
+
+    /* A group's settings take a line of their own, under its name. */
+    > :not(label, input) {
+      flex-basis: 100%;
+    }
+
+    input {
+      flex: none;
+      width: 6rem;
+    }
+
+    input[type="checkbox"] {
+      width: auto;
+    }
+
+    /* A key binding sits beside its name. */
+    > button {
+      flex-basis: auto;
+      min-width: 8rem;
+    }
   }
 }
 
@@ -265,6 +329,42 @@ main[data-screen="error"] > section[data-screen="error"] {
     outline: var(--art-px) solid var(--px-text);
     outline-offset: var(--art-px);
   }
+}
+
+/* Every scrollbar, drawn as the pixel interface is. */
+::-webkit-scrollbar {
+  width: calc(var(--art-px) * 8);
+  height: calc(var(--art-px) * 8);
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-thumb {
+  border: var(--px-border) solid var(--px-outline);
+  border-image: var(--ui-panel) 3 fill / var(--px-border);
+  background-color: var(--px-panel-lo);
+  image-rendering: pixelated;
+}
+
+::-webkit-scrollbar-thumb {
+  /* Never too short for its own frame. */
+  min-height: calc(var(--art-px) * 12);
+  min-width: calc(var(--art-px) * 12);
+  border-image-source: var(--ui-button);
+  background-color: var(--px-button);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  border-image-source: var(--ui-button-hover);
+  background-color: var(--px-button-hover);
+}
+
+::-webkit-scrollbar-thumb:active {
+  border-image-source: var(--ui-button-down);
+  background-color: var(--px-button-lo);
+}
+
+::-webkit-scrollbar-corner {
+  background-color: var(--px-panel-lo);
 }
 
 /* A tooltip in place of the browser's own, placed by ui/tooltip.ts: a panel box
@@ -440,26 +540,164 @@ dialog {
   }
 }
 
-#dialog {
-  /* An item's sprite, wherever it is shown. */
-  .icon {
-    display: flex;
-    flex: none;
-    width: 1.5rem;
-    height: 1.5rem;
-    --icon-size: 1.5rem;
-    image-rendering: pixelated;
+/* An item's sprite, wherever it is shown. */
+#dialog .icon,
+#new-world-settings .icon {
+  display: flex;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  --icon-size: 1.5rem;
+  image-rendering: pixelated;
 
-    /* The atlas sheet, scaled so one tile fills the icon, then offset to the item's cell. */
-    &[data-painted] {
-      background: var(--atlas-url) no-repeat;
-      background-size: calc(var(--sheet-cols) * 100%)
-        calc(var(--sheet-rows) * 100%);
-      background-position: calc(var(--cell-x) * var(--icon-size) * -1)
-        calc(var(--cell-y) * var(--icon-size) * -1);
+  /* The atlas sheet, scaled so one tile fills the icon, then offset to the item's cell. */
+  &[data-painted] {
+    background: var(--atlas-url) no-repeat;
+    background-size: calc(var(--sheet-cols) * 100%)
+      calc(var(--sheet-rows) * 100%);
+    background-position: calc(var(--cell-x) * var(--icon-size) * -1)
+      calc(var(--cell-y) * var(--icon-size) * -1);
+  }
+}
+
+/* Set apart from the last of the settings. */
+#settings-back {
+  margin-top: 2rem;
+}
+
+/* A screen's heading in the middle, with the way back in its top left. */
+.menu header {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr 2.75rem;
+  align-items: center;
+  margin-top: 1rem;
+
+  .back {
+    width: 2.75rem;
+    padding: 0;
+    align-self: start;
+  }
+
+  .back .px-icon {
+    --px-icon: var(--ui-icon-back);
+  }
+}
+
+#new-world-panel {
+  margin-bottom: 1rem;
+  border: var(--art-px) solid var(--px-outline);
+
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background-color: var(--px-panel-lo);
+    cursor: pointer;
+    list-style: none;
+
+    .px-icon {
+      --px-icon: var(--ui-icon-settings);
+    }
+
+    /* Whether it opens or closes. */
+    &::after {
+      content: "+";
+      margin-left: auto;
     }
   }
 
+  &[open] {
+    padding-bottom: 0.75rem;
+
+    > summary::after {
+      content: "-";
+    }
+  }
+
+  > :not(summary) {
+    margin-inline: 0.75rem;
+  }
+
+  > .config-item {
+    margin-top: 0.75rem;
+
+    input {
+      flex: 1;
+      margin-left: 1rem;
+    }
+  }
+}
+
+/* Settings, each group of them under a band of its own. */
+#settings,
+#game-settings,
+#new-world-settings,
+section[data-screen="join"] {
+  h3 {
+    margin: 2rem 0 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: var(--art-px) solid var(--px-outline);
+    background-color: var(--px-panel-lo);
+  }
+
+  /* A heading takes the whole of its line. */
+  .config-item > :is(h2, h3) {
+    flex-basis: 100%;
+  }
+
+  .list {
+    margin-top: 2rem;
+
+    .heading {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.25rem 0.5rem;
+      border: var(--art-px) solid var(--px-outline);
+      background-color: var(--px-panel-lo);
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .caret::after {
+      content: "-";
+    }
+
+    &.collapsed {
+      .container {
+        display: none;
+      }
+
+      .caret::after {
+        content: "+";
+      }
+    }
+
+    li {
+      margin: 0.25rem 0;
+    }
+
+    .item-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      column-gap: 0.75rem;
+      padding: 0.25rem 0.75rem;
+      border: var(--art-px) solid var(--px-outline);
+      background-color: color-mix(
+        in srgb,
+        var(--item-color, #6c757d) 25%,
+        var(--px-panel-lo)
+      );
+    }
+
+    .label {
+      flex: 1;
+    }
+  }
+}
+
+#dialog {
   /* The tabs across the top, in place of a title. The selected one runs into
      the body below; the rest are darker, and set back behind a line. */
   .tabs {

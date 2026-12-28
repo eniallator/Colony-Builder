@@ -40,7 +40,7 @@ const NO_MODIFIERS: Readonly<Modifiers> = {
   meta: false,
 };
 
-const modifiersOf = (evt: KeyboardEvent): Modifiers => ({
+export const modifiersOf = (evt: KeyboardEvent): Modifiers => ({
   shift: evt.shiftKey,
   ctrl: evt.ctrlKey,
   alt: evt.altKey,

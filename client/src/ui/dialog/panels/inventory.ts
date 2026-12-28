@@ -273,13 +273,7 @@ export const inventoryTab: DialogTab = {
   },
 };
 
-// The player's own inventory, opened from the page, and what they can build.
+// The player's own inventory, and what they can build.
 export const inventoryDialog: DialogConfig = {
   tabs: [inventoryTab, buildTab],
-  setup: (state, open) => {
-    addListener(getElement("#inventory-btn"), "click", () => {
-      const { playerId: entityId } = state;
-      if (entityId != null) open({ type: "inventory", entityId });
-    });
-  },
 };

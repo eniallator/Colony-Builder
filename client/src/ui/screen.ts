@@ -2,7 +2,8 @@ import type { ServerError } from "@colony-builder/shared";
 import { getElement } from "niall-utils/ui";
 
 // The sections of `main` in index.html, each a screen of its own.
-export type Screen = "loading" | "menu" | "game" | "error";
+export type Screen =
+  "loading" | "menu" | "worlds" | "join" | "settings" | "game" | "error";
 
 // What the error screen says for each error.
 const ERROR_TEXT: Record<
@@ -17,6 +18,12 @@ const ERROR_TEXT: Record<
 // Shows one screen, which hides the rest.
 export const showScreen = (screen: Screen): void => {
   getElement("main").dataset["screen"] = screen;
+  // A modal left open on a hidden screen would still block the page.
+  if (screen !== "game") {
+    for (const dialog of document.querySelectorAll("dialog")) {
+      if (dialog.open) dialog.close();
+    }
+  }
 };
 
 // Shows the error screen, saying what went wrong.

@@ -29,9 +29,10 @@ import {
   type Mock,
 } from "vitest";
 
-import { defaultClientConfig, getClientConfig } from "./config/index.ts";
+import { defaultClientConfig, setClientConfig } from "./config/index.ts";
 import { init, leaveGame, frame as runFrame, startGame } from "./index.ts";
 import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
+import { pressControl, zoomBy } from "./input/controls.ts";
 import { Keyboard, Mouse, type Picking } from "./input/index.ts";
 import { dismissClickHud, setupClickHud } from "./render/system/hud/index.ts";
 import { hidePickingHud } from "./render/system/hud/picking-hud.ts";
@@ -46,6 +47,8 @@ import {
 import type { Dialog } from "./ui/dialog/dialog.ts";
 import type { AppContext, GameChoice } from "./ui/index.ts";
 import { setupMenu, showMenu } from "./ui/menu.ts";
+import { setupGameMenu } from "./ui/settings/game-menu.ts";
+import { newWorldConfig, setupSettings } from "./ui/settings/settings.ts";
 import { createStateful } from "./ui/types.ts";
 import { updateWorld } from "./worlds/index.ts";
 import { addTestDialog } from "#test/dialog";
@@ -60,6 +63,15 @@ vi.mock("./transport/index.ts", () => ({
   connectWebSocket: vi.fn(),
 }));
 vi.mock("./ui/menu.ts", () => ({ setupMenu: vi.fn(), showMenu: vi.fn() }));
+vi.mock("./input/controls.ts", () => ({
+  pressControl: vi.fn(),
+  zoomBy: vi.fn(),
+}));
+vi.mock("./ui/settings/game-menu.ts", () => ({ setupGameMenu: vi.fn() }));
+vi.mock("./ui/settings/settings.ts", () => ({
+  newWorldConfig: vi.fn(),
+  setupSettings: vi.fn(),
+}));
 vi.mock("./render/system/hud/index.ts", () => ({
   dismissClickHud: vi.fn(),
   setupClickHud: vi.fn(),
@@ -107,7 +119,6 @@ const createAppContext = (): AppContext => {
   canvas.height = 50;
 
   document.body.replaceChildren(
-    toElement('<button id="inventory-btn"></button>'),
     toElement('<button id="leave-btn"></button>'),
     toElement('<button id="back-btn"></button>'),
     toElement(
@@ -162,6 +173,7 @@ beforeEach(() => {
   localStorage.clear();
   transport = createTransport();
   vi.mocked(claimGame).mockResolvedValue(transport);
+  vi.mocked(newWorldConfig).mockReturnValue(defaultWorldConfig);
 });
 
 afterEach(() => {
@@ -227,34 +239,20 @@ describe("init", () => {
     expect(transport.close).toHaveBeenCalled();
   });
 
-  describe("client config", () => {
+  it("sets up the settings before reading the client config", () => {
     const { camera } = defaultClientConfig;
-
-    it("starts from the one the browser has stored", () => {
-      const stored = {
+    const initialZoom = camera.initialZoom - 1;
+    vi.mocked(setupSettings).mockImplementationOnce(() => {
+      setClientConfig({
         ...defaultClientConfig,
-        camera: { ...camera, initialZoom: camera.initialZoom + 1 },
-      };
-      localStorage.setItem("client-config", JSON.stringify(stored));
-
-      const state = init(createAppContext());
-
-      expect(getClientConfig()).toEqual(stored);
-      expect(state.camera.zoom).toBe(stored.camera.initialZoom);
+        camera: { ...camera, initialZoom },
+      });
     });
 
-    it.each([
-      ["nothing", null],
-      ["something unreadable", "{"],
-      ["something else", "{}"],
-    ])("uses the default when %s is stored", (_, stored) => {
-      if (stored != null) localStorage.setItem("client-config", stored);
+    const state = init(createAppContext());
 
-      const state = init(createAppContext());
-
-      expect(getClientConfig()).toBe(defaultClientConfig);
-      expect(state.camera.zoom).toBe(camera.initialZoom);
-    });
+    expect(state.camera.zoom).toBe(initialZoom);
+    setClientConfig(defaultClientConfig);
   });
 
   describe("mouse", () => {
@@ -334,67 +332,43 @@ describe("init", () => {
     });
   });
 
-  describe("keyboard zoom", () => {
-    const press = ({ canvas }: AppContext, code: string) => {
-      canvas.dispatchEvent(new KeyboardEvent("keydown", { code }));
-      canvas.dispatchEvent(new KeyboardEvent("keyup", { code }));
+  describe("keyboard", () => {
+    const press = (target: Element) => {
+      const init = { code: "KeyA", bubbles: true };
+      target.dispatchEvent(new KeyboardEvent("keydown", init));
+      target.dispatchEvent(new KeyboardEvent("keyup", init));
     };
 
-    it.each([
-      ["Equal", 1],
-      ["NumpadAdd", 1],
-      ["Minus", -1],
-      ["NumpadSubtract", -1],
-    ])("%s changes the zoom by %d", (code, change) => {
-      const ctx = createAppContext();
-      const state = init(ctx);
-      // Clear of both limits, so it can move either way.
-      const zoom = defaultClientConfig.camera.minZoom + 1;
-      state.camera.zoom = zoom;
-
-      press(ctx, code);
-
-      expect(state.camera.zoom).toBe(zoom + change);
-    });
-
-    it("ignores other keys", () => {
-      const ctx = createAppContext();
-      const state = init(ctx);
-      state.camera.zoom = defaultClientConfig.camera.minZoom + 1;
-      const { zoom } = state.camera;
-
-      press(ctx, "KeyA");
-
-      expect(state.camera.zoom).toBe(zoom);
-    });
-
-    it("stops at the maximum zoom", () => {
+    it("hands a pressed key to the controls", () => {
       const ctx = createAppContext();
       const state = init(ctx);
 
-      for (let i = 0; i <= defaultClientConfig.camera.maxZoom; i++)
-        press(ctx, "Equal");
+      press(ctx.canvas);
 
-      expect(state.camera.zoom).toBe(defaultClientConfig.camera.maxZoom);
+      expect(pressControl).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: "KeyA" }),
+        state
+      );
     });
 
-    it("stops at the minimum zoom", () => {
+    it("leaves a key typed into a field alone", () => {
       const ctx = createAppContext();
-      const state = init(ctx);
+      init(ctx);
+      const input = document.createElement("input");
+      ctx.canvas.append(input);
 
-      for (
-        let i = 0;
-        i <=
-        defaultClientConfig.camera.initialZoom -
-          defaultClientConfig.camera.minZoom +
-          1;
-        i++
-      ) {
-        press(ctx, "Minus");
-      }
+      press(input);
 
-      expect(state.camera.zoom).toBe(defaultClientConfig.camera.minZoom);
+      expect(pressControl).not.toHaveBeenCalled();
     });
+  });
+
+  it("keeps the zoom in range as the game menu changes the limits", () => {
+    const state = init(createAppContext());
+
+    vi.mocked(setupGameMenu).mock.calls[0]?.[0]();
+
+    expect(zoomBy).toHaveBeenCalledExactlyOnceWith(state, 0);
   });
 });
 
@@ -402,9 +376,10 @@ describe("startGame", () => {
   it("claims the game for the chosen world, and notes it was played", async () => {
     await started();
 
+    expect(newWorldConfig).toHaveBeenCalledExactlyOnceWith("seed");
     expect(claimGame).toHaveBeenCalledExactlyOnceWith({
       id: "a",
-      seed: "seed",
+      config: defaultWorldConfig,
     });
     expect(updateWorld).toHaveBeenCalledExactlyOnceWith("a", {
       lastPlayed: expect.any(Number) as number,
@@ -550,15 +525,6 @@ describe("startGame", () => {
 
       expect(state.playerId).toBeUndefined();
       expect([...state.world.entities.query("position")]).toEqual([]);
-    });
-
-    it("opens the inventory from its button once the player is known", async () => {
-      const { state } = await started();
-      transport.receive(initMessage);
-
-      getElement("#inventory-btn").click();
-
-      expect(state.dialog.value).toEqual({ type: "inventory", entityId: 4 });
     });
 
     it("ignores a game which has been left", async () => {

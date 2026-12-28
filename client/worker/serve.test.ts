@@ -36,7 +36,13 @@ vi.mock("@colony-builder/server-core", () => ({ createGame }));
 
 const { maxDelta, tps } = defaultWorldConfig.time;
 const TICK_MS = 1000 / tps;
-const world = { id: "world", seed: "a seed" };
+const world = {
+  id: "world",
+  config: {
+    ...defaultWorldConfig,
+    player: { speed: 1, startingInventory: {} },
+  },
+};
 
 const storage: SaveStorage = {
   read: () => Promise.resolve(undefined),
@@ -130,15 +136,12 @@ describe("serveGame", () => {
   });
 
   describe("opening a world", () => {
-    it("claims the game, and makes it from the world's storage and seed", async () => {
+    it("claims the game, and makes it from the world's storage and config", async () => {
       const { tab, storageFor } = await playing();
 
       expect(tab.replies()).toEqual([{ type: "claimed" }]);
       expect(storageFor).toHaveBeenCalledExactlyOnceWith(world.id);
-      expect(createGame).toHaveBeenCalledExactlyOnceWith(storage, {
-        ...defaultWorldConfig,
-        generation: { ...defaultWorldConfig.generation, seed: world.seed },
-      });
+      expect(createGame).toHaveBeenCalledExactlyOnceWith(storage, world.config);
     });
 
     it("refuses every other tab", async () => {

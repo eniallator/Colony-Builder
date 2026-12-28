@@ -8,17 +8,16 @@ import {
   worldToRegionPos,
   type PlayerId,
 } from "@colony-builder/shared";
-import { attempt, attemptAsync } from "niall-utils/core";
-import { clamp } from "niall-utils/math";
+import { attemptAsync } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
+import { getClientConfig } from "./config/index.ts";
 import {
-  defaultClientConfig,
-  encClientConfig,
-  getClientConfig,
-  setClientConfig,
-} from "./config/index.ts";
-import { INITIAL_POINTER_DETAILS, type Picking } from "./input/index.ts";
+  INITIAL_POINTER_DETAILS,
+  pressControl,
+  zoomBy,
+  type Picking,
+} from "./input/index.ts";
 import { messageHandler } from "./message/handler.ts";
 import { fromCanvasCoords } from "./render/camera.ts";
 import { dismissClickHud, setupClickHud } from "./render/system/hud/index.ts";
@@ -33,9 +32,12 @@ import {
 import {
   buildDialog,
   createStateful,
+  newWorldConfig,
   resetDialog,
   setupDialog,
+  setupGameMenu,
   setupMenu,
+  setupSettings,
   setupTooltip,
   showError,
   showMenu,
@@ -50,23 +52,13 @@ import { updateWorld } from "./worlds/index.ts";
 // Where the browser keeps who its player is.
 const PLAYER_ID_KEY = "player-id";
 
-// Where the browser keeps its player's config.
-const CLIENT_CONFIG_KEY = "client-config";
-
-const ZOOM_STEPS: Partial<Record<string, number>> = {
-  Equal: 1,
-  NumpadAdd: 1,
-  Minus: -1,
-  NumpadSubtract: -1,
-};
-
 // A connection to what was chosen, unless another tab is playing.
 const connect = async (
   choice: GameChoice
 ): Promise<ClientTransport | undefined> => {
   if (choice.type === "world") {
     const { id, seed } = choice.world;
-    return claimGame({ id, seed });
+    return claimGame({ id, config: newWorldConfig(seed) });
   }
 
   const claim = await claimGame();
@@ -160,14 +152,8 @@ export const leaveGame = async (state: State): Promise<void> => {
 
 // Sets up the page, and gives the state its games are played in.
 export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
-  const storedConfig = localStorage.getItem(CLIENT_CONFIG_KEY);
-  const savedConfig =
-    storedConfig != null
-      ? attempt(() => JSON.parse(storedConfig) as unknown)
-      : null;
-  setClientConfig(
-    encClientConfig.guard(savedConfig) ? savedConfig : defaultClientConfig
-  );
+  // First, as it puts the client config in force.
+  setupSettings();
 
   // One state for the life of the page, which each game starts over.
   const state: State = {
@@ -211,10 +197,14 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
     }
   });
 
-  keyboard.setOnDown(({ code }) => {
-    const { minZoom, maxZoom } = getClientConfig().camera;
-    const step = ZOOM_STEPS[code] ?? 0;
-    state.camera.zoom = clamp(state.camera.zoom + step, minZoom, maxZoom);
+  keyboard.setOnDown(evt => {
+    // Keys typed into a field are left alone.
+    if (!(evt.target instanceof HTMLInputElement)) pressControl(evt, state);
+  });
+
+  // Zooming by nothing keeps the zoom within limits which have just changed.
+  setupGameMenu(() => {
+    zoomBy(state, 0);
   });
 
   return state;

@@ -1,3 +1,4 @@
+import { defaultWorldConfig } from "@colony-builder/shared";
 import { describe, expect, it } from "vitest";
 
 import { databaseOf, isWorkerReply, isWorkerRequest } from "./protocol.ts";
@@ -5,19 +6,21 @@ import { databaseOf, isWorkerReply, isWorkerRequest } from "./protocol.ts";
 describe("isWorkerRequest", () => {
   it.each([
     { type: "open" },
-    { type: "open", world: { id: "a", seed: "b" } },
+    { type: "open", world: { id: "a", config: defaultWorldConfig } },
     { type: "close" },
     { type: "query" },
   ])("accepts %o", request => {
     expect(isWorkerRequest(request)).toBe(true);
   });
 
-  it.each([{ type: "other" }, { type: "open", world: { id: "a" } }, "close"])(
-    "rejects %o",
-    request => {
-      expect(isWorkerRequest(request)).toBe(false);
-    }
-  );
+  it.each([
+    { type: "other" },
+    { type: "open", world: { id: "a" } },
+    { type: "open", world: { id: "a", config: {} } },
+    "close",
+  ])("rejects %o", request => {
+    expect(isWorkerRequest(request)).toBe(false);
+  });
 });
 
 describe("isWorkerReply", () => {

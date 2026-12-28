@@ -8,7 +8,7 @@ import {
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
-import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultClientConfig, placedName } from "../../../config/index.ts";
 import {
@@ -19,11 +19,7 @@ import {
 import type { State } from "../../../state.ts";
 import { createStateful } from "../../types.ts";
 import type { Dialog } from "../dialog.ts";
-import {
-  inventoryDialog,
-  inventoryTab,
-  renderInventoryList,
-} from "./inventory.ts";
+import { inventoryTab, renderInventoryList } from "./inventory.ts";
 import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
@@ -594,38 +590,15 @@ describe("moving items between two inventories", () => {
   });
 });
 
-describe("inventory dialog setup", () => {
+describe("inventory tab setup", () => {
   let element: HTMLDialogElement;
   let state: State;
-  let open: Mock<(dialog: Dialog) => void>;
 
   beforeEach(() => {
     state = createSystemArgs();
-    document.body.replaceChildren(
-      toElement('<button id="inventory-btn"></button>')
-    );
+    document.body.replaceChildren();
     element = addTestDialog();
-    open = vi.fn<(dialog: Dialog) => void>();
     inventoryTab.setup?.(state);
-    inventoryDialog.setup?.(state, open);
-  });
-
-  it("opens the player's inventory", () => {
-    const playerId = unsafeEntityId(1);
-    state.playerId = playerId;
-
-    getElement("#inventory-btn").click();
-
-    expect(open).toHaveBeenCalledExactlyOnceWith({
-      type: "inventory",
-      entityId: playerId,
-    });
-  });
-
-  it("does nothing before the player is known", () => {
-    getElement("#inventory-btn").click();
-
-    expect(open).not.toHaveBeenCalled();
   });
 
   // A row of the open dialog's list, holding `id`.

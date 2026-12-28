@@ -30,8 +30,19 @@
       <section data-screen="menu">
         <div class="menu">
           <h1>Colony Builder</h1>
-          <h2>Single player</h2>
-          <ul id="worlds"></ul>
+          <button type="button" id="worlds-btn">Your worlds</button>
+          <button type="button" id="join-btn">Join a game</button>
+          <button type="button" id="settings-btn">Settings</button>
+        </div>
+      </section>
+      <section data-screen="worlds">
+        <div class="menu">
+          <header>
+            <button type="button" class="back" aria-label="Back">
+              <span class="px-icon"></span>
+            </button>
+            <h1>Your worlds</h1>
+          </header>
           <form id="create-world">
             <input
               name="name"
@@ -40,16 +51,39 @@
               maxlength="40"
               autocomplete="off"
             />
-            <input
-              name="seed"
-              placeholder="Seed (random if empty)"
-              aria-label="Seed"
-              maxlength="60"
-              autocomplete="off"
-            />
             <button>Create</button>
           </form>
-          <h2>Dedicated server</h2>
+          <!-- Outside the form, so its own buttons cannot submit it. -->
+          <details id="new-world-panel">
+            <summary>
+              <span class="px-icon"></span>
+              World settings
+            </summary>
+            <label class="config-item">
+              Seed
+              <input
+                name="seed"
+                form="create-world"
+                placeholder="Random if empty"
+                maxlength="60"
+                autocomplete="off"
+              />
+            </label>
+            <div id="new-world-settings"></div>
+          </details>
+          <ul id="worlds"></ul>
+          <output id="menu-message"></output>
+        </div>
+      </section>
+      <section data-screen="join">
+        <div class="menu">
+          <header>
+            <button type="button" class="back" aria-label="Back">
+              <span class="px-icon"></span>
+            </button>
+            <h1>Join a game</h1>
+          </header>
+          <h3>Dedicated server</h3>
           <form id="join-server">
             <input
               name="host"
@@ -60,7 +94,13 @@
             />
             <button>Join</button>
           </form>
-          <output id="menu-message"></output>
+        </div>
+      </section>
+      <section data-screen="settings">
+        <div class="menu">
+          <h1>Settings</h1>
+          <div id="settings"></div>
+          <button type="button" id="settings-back">Back</button>
         </div>
       </section>
       <section data-screen="error">
@@ -79,27 +119,21 @@
         <div class="overlay-buttons">
           <button
             type="button"
-            id="leave-btn"
-            data-tip="Main menu"
-            aria-label="Main menu"
-          >
-            <span class="px-icon"></span>
-          </button>
-          <button
-            id="fullscreen-btn"
-            data-tip="Fullscreen"
-            aria-label="Fullscreen"
-          >
-            <span class="px-icon"></span>
-          </button>
-          <button
-            id="inventory-btn"
-            data-tip="Inventory"
-            aria-label="Inventory"
+            id="game-menu-btn"
+            data-tip="Menu"
+            aria-label="Menu"
           >
             <span class="px-icon"></span>
           </button>
         </div>
+        <dialog id="game-menu" class="menu">
+          <h2>Settings</h2>
+          <div id="game-settings"></div>
+          <form method="dialog">
+            <button>Resume</button>
+            <button type="button" id="leave-btn">Main menu</button>
+          </form>
+        </dialog>
         <output id="alert" hidden>
           <span class="px-icon"></span>
           <span class="message"></span>

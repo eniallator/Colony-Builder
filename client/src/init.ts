@@ -1,6 +1,6 @@
 import { advanceTime } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { addListener, getElement } from "niall-utils/ui";
+import { getElement } from "niall-utils/ui";
 
 import { frame, init } from "./index.ts";
 import { Keyboard, Mouse } from "./input/index.ts";
@@ -16,12 +16,6 @@ const updateCanvasBounds = (canvas: HTMLCanvasElement) => {
 
 const canvas = getElement<HTMLCanvasElement>("#canvas");
 updateCanvasBounds(canvas);
-
-addListener(getElement("#fullscreen-btn"), "click", () => {
-  void (document.fullscreenElement != null
-    ? document.exitFullscreen()
-    : getElement("main").requestFullscreen());
-});
 
 const ctx =
   canvas.getContext("2d") ??

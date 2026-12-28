@@ -53,56 +53,33 @@ const icon = (name: string, rows: readonly string[]) => {
 };
 
 export const ui = [
-  icon("inventory", [
-    "...OOOOOOOOOO...",
-    "..OttttttttttO..",
-    "..OttttttttttO..",
-    "..OOOOOOOOOOOO..",
-    "..OmmmmOOOmmmO..",
-    "..OmmmmOtOmmmO..",
-    "..OmmmmmmmmmmO..",
-    "..OmmmmmmmmmmO..",
-    "..OOOOOOOOOOOO..",
-  ]),
-  // A house: the main menu.
-  icon("home", [
-    ".......tt.......",
-    "......tttt......",
-    ".....tttttt.....",
-    "....tttttttt....",
-    "...tttttttttt...",
+  // An arrow to the left: go back.
+  icon("back", [
+    "......tt........",
+    ".....ttt........",
+    "....tttt........",
+    "...ttttttttttt..",
     "..tttttttttttt..",
-    "....tttttttt....",
-    "....tttttttt....",
-    "....ttt..ttt....",
-    "....ttt..ttt....",
-    "....ttt..ttt....",
+    "..tttttttttttt..",
+    "...ttttttttttt..",
+    "....tttt........",
+    ".....ttt........",
+    "......tt........",
   ]),
-  // Corners pointing out: go fullscreen.
-  icon("fullscreen", [
-    "...tttt..tttt...",
-    "...t........t...",
-    "...t........t...",
-    "...t........t...",
-    "................",
-    "................",
-    "...t........t...",
-    "...t........t...",
-    "...t........t...",
-    "...tttt..tttt...",
-  ]),
-  // Corners pointing in: leave it.
-  icon("windowed", [
-    "......t..t......",
-    "......t..t......",
-    "......t..t......",
-    "...tttt..tttt...",
-    "................",
-    "................",
-    "...tttt..tttt...",
-    "......t..t......",
-    "......t..t......",
-    "......t..t......",
+  // Sliders: settings.
+  icon("settings", [
+    "....ttt.........",
+    "..tttttttttttt..",
+    "..tttttttttttt..",
+    "....ttt.........",
+    ".........ttt....",
+    "..tttttttttttt..",
+    "..tttttttttttt..",
+    ".........ttt....",
+    "....ttt.........",
+    "..tttttttttttt..",
+    "..tttttttttttt..",
+    "....ttt.........",
   ]),
   // An arrow down onto the ground: drop an item.
   icon("drop", [

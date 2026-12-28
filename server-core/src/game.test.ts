@@ -148,7 +148,9 @@ describe("createGame", () => {
     });
 
     it("gives the config the game runs on", async () => {
-      const saved = configWith({ player: { speed: 123 } });
+      const saved = configWith({
+        player: { ...defaultWorldConfig.player, speed: 123 },
+      });
       vi.mocked(openSave).mockResolvedValue({
         config: saved,
         ids: { nextEntityId: unsafeEntityId(0), players: new Map() },

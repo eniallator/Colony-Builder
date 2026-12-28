@@ -93,7 +93,6 @@ beforeEach(() => {
   document.body.innerHTML = `
     <main data-screen="loading">
       <canvas id="canvas"></canvas>
-      <button id="fullscreen-btn"></button>
     </main>`;
 
   getAtlas.mockReset().mockReturnValue({});
@@ -279,32 +278,5 @@ describe("animation loop", () => {
     nextFrame();
 
     expect(keyboard.wasPressed("KeyA")).toBe(false);
-  });
-});
-
-describe("fullscreen button", () => {
-  it("requests fullscreen on the main element", async () => {
-    await load();
-    const requestFullscreen = vi.fn(() => Promise.resolve());
-    getElement("main").requestFullscreen = requestFullscreen;
-
-    getElement("#fullscreen-btn").click();
-
-    expect(requestFullscreen).toHaveBeenCalledOnce();
-  });
-
-  it("exits fullscreen when already fullscreen", async () => {
-    await load();
-    const exitFullscreen = vi.fn(() => Promise.resolve());
-    document.exitFullscreen = exitFullscreen;
-    Object.defineProperty(document, "fullscreenElement", {
-      value: getElement("main"),
-      configurable: true,
-    });
-
-    getElement("#fullscreen-btn").click();
-
-    expect(exitFullscreen).toHaveBeenCalledOnce();
-    Reflect.deleteProperty(document, "fullscreenElement");
   });
 });

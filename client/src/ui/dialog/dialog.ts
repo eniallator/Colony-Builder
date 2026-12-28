@@ -36,8 +36,6 @@ export interface DialogTab {
 export interface DialogConfig {
   // In the order they are offered, the first being the one opened on.
   tabs: readonly [DialogTab, ...DialogTab[]];
-  // Whatever else the dialog needs, such as a way to open it with `open`.
-  setup?: (state: State, open: (dialog: Dialog) => void) => void;
 }
 
 // What the dialog is showing.
@@ -147,7 +145,7 @@ export const resetDialog = (): void => {
 
 /**
  * Switches tabs on a click on one, closes the dialog on a click on its
- * backdrop, and forgets it once closed. Sets up every tab and dialog.
+ * backdrop, and forgets it once closed. Sets up every tab.
  */
 export const setupDialog = (state: State): void => {
   const element = getElement<HTMLDialogElement>("#dialog");
@@ -163,9 +161,5 @@ export const setupDialog = (state: State): void => {
     state.dialog.setValue(null);
   });
 
-  const open = (next: Dialog) => {
-    openDialog(state.dialog, next);
-  };
   for (const { setup } of allTabs()) setup?.(state);
-  for (const { setup } of Object.values(dialogs)) setup?.(state, open);
 };

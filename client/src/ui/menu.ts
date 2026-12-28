@@ -52,11 +52,16 @@ const say = (message: string): void => {
   getElement("#menu-message").textContent = message;
 };
 
-// Shows the menu, with the worlds as they are now.
+// Shows the main menu.
 export const showMenu = (): void => {
+  showScreen("menu");
+};
+
+// Shows the player's worlds, as they are now.
+const showWorlds = (): void => {
   renderWorlds();
   say("");
-  showScreen("menu");
+  showScreen("worlds");
 };
 
 // The world whose row `target` is in.
@@ -89,6 +94,14 @@ const fieldOf = (form: HTMLFormElement, name: string): string => {
 
 // Sends what is chosen in the menu to `play`.
 export const setupMenu = (play: (choice: GameChoice) => void): void => {
+  addListener(getElement("#worlds-btn"), "click", showWorlds);
+  addListener(getElement("#join-btn"), "click", () => {
+    showScreen("join");
+  });
+  for (const back of document.querySelectorAll<HTMLElement>(".back")) {
+    addListener(back, "click", showMenu);
+  }
+
   const list = getElement("#worlds");
   addListener(list, "click", ({ target }) => {
     if (!(target instanceof HTMLElement)) return;

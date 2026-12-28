@@ -1,3 +1,6 @@
+import { tuple } from "niall-utils/core";
+import { typedFromEntries, typedToEntries } from "niall-utils/data";
+
 import { getWorldConfig } from "../../../config/index.ts";
 import type { Pos } from "../../../geometry/pos.ts";
 import { unsafeTaskId } from "../../../task/types.ts";
@@ -16,7 +19,13 @@ export const createPlayer = (
     bounds: entities.bounds.player,
     facing: "down",
     speed: player.speed,
-    inventory: { items: {} },
+    inventory: {
+      items: typedFromEntries(
+        typedToEntries(player.startingInventory).map(([type, count = 0]) =>
+          tuple(type, { count })
+        )
+      ),
+    },
     taskList: { tasks: new Map(), nextId: unsafeTaskId(0), mode: "loop" },
   });
 };

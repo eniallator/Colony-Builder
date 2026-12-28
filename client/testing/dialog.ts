@@ -1,5 +1,6 @@
 import { toElement } from "niall-utils/ui";
 
+import { standInModal } from "./modal.ts";
 import { buildDialog } from "#src/ui/dialog/dialog";
 
 /**
@@ -16,12 +17,7 @@ export const addTestDialog = (): HTMLDialogElement => {
       </form>
     </dialog>`
   );
-  dialog.showModal = () => {
-    dialog.open = true;
-  };
-  dialog.close = () => {
-    dialog.open = false;
-  };
+  standInModal(dialog);
   document.body.append(dialog);
   buildDialog();
   return dialog;

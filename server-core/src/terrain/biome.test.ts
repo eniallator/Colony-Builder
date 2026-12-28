@@ -78,6 +78,23 @@ describe("createBiomeAt", () => {
     }
   });
 
+  it("makes the world of only the biomes enabled", () => {
+    const { generation } = defaultWorldConfig;
+    const [only] = biomes;
+    setWorldConfig({
+      ...defaultWorldConfig,
+      generation: {
+        ...generation,
+        biomes: { ...generation.biomes, enabled: [only] },
+      },
+    });
+    const biomeAt = createBiomeAt("seed");
+
+    for (let i = 0; i < 200; i++) {
+      expect(biomeAt([i * 137, -i * 191])).toBe(only);
+    }
+  });
+
   it("differs between seeds", () => {
     const probe = (seed: string) => {
       const biomeAt = createBiomeAt(seed);

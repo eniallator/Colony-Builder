@@ -1,6 +1,6 @@
 import { unsafeBounds } from "../geometry/bounds/index.ts";
 import type { ItemType } from "../item/types.ts";
-import type { Tile } from "../world/terrain/types.ts";
+import { biomes, type Tile } from "../world/terrain/types.ts";
 import { createProcessingConfig } from "./processing.ts";
 import type { Drop, PlacementRule, WorldConfig } from "./types.ts";
 
@@ -36,7 +36,7 @@ export const defaultWorldConfig: WorldConfig = {
     unloadedSideLength: 20,
     simulatedSideLength: 12,
   },
-  player: { speed: 7 },
+  player: { speed: 7, startingInventory: {} },
   robot: { speed: 5 },
   conveyor: {
     speed: 2,
@@ -346,6 +346,7 @@ export const defaultWorldConfig: WorldConfig = {
       climate: { scale: 0.0025, octaves: 2, lacunarity: 2, persistence: 0.5 },
       warp: { scale: 0.012, octaves: 4, lacunarity: 2, persistence: 0.7 },
       warpStrength: 10,
+      enabled: [...biomes],
       definitions: {
         plains: {
           centre: [-0.15, -0.15],

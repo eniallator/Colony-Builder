@@ -125,6 +125,8 @@ export const encWorldConfig = encObjectOf({
 
   player: encObjectOf({
     speed: encFloat,
+    // How many of each item a new player starts with.
+    startingInventory: encPartialRecordOf(encItemType, encCount),
   }),
 
   robot: encObjectOf({
@@ -285,6 +287,8 @@ export const encWorldConfig = encObjectOf({
       climate: encFbm,
       warp: encFbm,
       warpStrength: encFloat,
+      // The biomes the world is made of, of which there must be one.
+      enabled: encArrayOf(encOneOf(biomes)),
       // Where in climate (moisture, then temperature) each biome sits, the tile
       // it is made of, and the tiles its lakes can be.
       definitions: encRecordOf(

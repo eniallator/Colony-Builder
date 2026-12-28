@@ -50,8 +50,9 @@ const NEIGHBOURS = OFFSETS.flatMap(dy => OFFSETS.map(dx => tuple(dx, dy)));
 
 const nearestBiome = (moisture: number, temperature: number): Biome => {
   const climate: Pos = [moisture, temperature];
-  const biomeCentres = typedToEntries(
-    getWorldConfig().generation.biomes.definitions
+  const { definitions, enabled } = getWorldConfig().generation.biomes;
+  const biomeCentres = typedToEntries(definitions).filter(([biome]) =>
+    enabled.includes(biome)
   );
   const nearest = biomeCentres.reduce<{
     item: (typeof biomeCentres)[number];

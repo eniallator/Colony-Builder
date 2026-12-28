@@ -16,7 +16,8 @@ import {
   type RegionStructures,
   type StructuresUpdate,
 } from "./structure/types.ts";
-import { encRegionTiles, type RegionTiles } from "./terrain/types.ts";
+import { encRegionTiles } from "./terrain/encodables.ts";
+import type { RegionTiles } from "./terrain/types.ts";
 
 export type WorldGenerator = (regionId: RegionId) => {
   tiles: RegionTiles;

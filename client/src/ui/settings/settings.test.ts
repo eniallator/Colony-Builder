@@ -1,0 +1,127 @@
+import { getElement, toElement } from "niall-utils/ui";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { getClientConfig } from "../../config/index.ts";
+import { showMenu } from "../menu.ts";
+import { showScreen } from "../screen.ts";
+import { paintItemIcon } from "../widgets/item.ts";
+import { newWorldConfig, setupSettings } from "./settings.ts";
+
+vi.mock("../menu.ts", () => ({ showMenu: vi.fn() }));
+vi.mock("../screen.ts", () => ({ showScreen: vi.fn() }));
+vi.mock("../widgets/item.ts", () => ({ paintItemIcon: vi.fn() }));
+
+const input = (id: string) => getElement<HTMLInputElement>(`#${id}`);
+const change = (id: string, value: string) => {
+  input(id).value = value;
+  input(id).dispatchEvent(new Event("change"));
+};
+const panel = () => getElement<HTMLDetailsElement>("#new-world-panel");
+const toggle = () => getElement("#new-world-panel summary");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  document.body.replaceChildren(
+    toElement('<button id="settings-btn"></button>'),
+    toElement('<div id="settings"></div>'),
+    toElement('<button id="settings-back"></button>'),
+    toElement(`<details id="new-world-panel">
+      <summary></summary>
+      <div id="new-world-settings"></div>
+    </details>`)
+  );
+});
+
+describe("setupSettings", () => {
+  it("applies a change to the player's own settings, and keeps it", () => {
+    setupSettings();
+
+    change("initial-zoom", "3");
+
+    expect(getClientConfig().camera.initialZoom).toBe(3);
+    setupSettings();
+    expect(input("initial-zoom").value).toBe("3");
+    expect(getClientConfig().camera.initialZoom).toBe(3);
+  });
+
+  it("opens the settings, and returns to the menu from them", () => {
+    setupSettings();
+
+    getElement("#settings-btn").click();
+    expect(showScreen).toHaveBeenCalledExactlyOnceWith("settings");
+
+    getElement("#settings-back").click();
+    expect(showMenu).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the new world settings", () => {
+  it("have the icon of every listed item painted once shown", async () => {
+    setupSettings();
+
+    toggle().click();
+
+    const rows = [...panel().querySelectorAll("[data-item]")];
+    expect(rows.length).toBeGreaterThan(0);
+    await vi.waitFor(() => {
+      expect(vi.mocked(paintItemIcon).mock.calls.map(([row]) => row)).toEqual(
+        rows
+      );
+    });
+  });
+
+  it("have nothing painted as they close", async () => {
+    setupSettings();
+    const toggled = vi.fn();
+    panel().addEventListener("toggle", toggled);
+
+    panel().dispatchEvent(new Event("toggle"));
+
+    await vi.waitFor(() => {
+      expect(toggled).toHaveBeenCalled();
+    });
+    expect(paintItemIcon).not.toHaveBeenCalled();
+  });
+
+  it("are not kept", () => {
+    setupSettings();
+    const before = input("player-speed").value;
+    change("player-speed", "12");
+
+    setupSettings();
+
+    expect(input("player-speed").value).toBe(before);
+  });
+});
+
+describe("newWorldConfig", () => {
+  it("is as the settings have it, with the seed given", () => {
+    setupSettings();
+    change("player-speed", "12");
+
+    const config = newWorldConfig("a seed");
+
+    expect(config.player.speed).toBe(12);
+    expect(config.generation.seed).toBe("a seed");
+  });
+
+  it("puts the settings back to their defaults, closed", () => {
+    setupSettings();
+    const before = input("player-speed").value;
+    toggle().click();
+    change("player-speed", "12");
+
+    newWorldConfig("a seed");
+
+    expect(input("player-speed").value).toBe(before);
+    expect(panel().open).toBe(false);
+  });
+
+  it("fails before the settings are set up", async () => {
+    vi.resetModules();
+    const fresh = await import("./settings.ts");
+
+    expect(() => fresh.newWorldConfig("seed")).toThrow("not set up");
+  });
+});

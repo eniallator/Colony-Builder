@@ -32,7 +32,10 @@ describe("getWorldConfig", () => {
     const { getWorldConfig, setWorldConfig } = await freshHolder();
     const config: WorldConfig = {
       ...defaultWorldConfig,
-      player: { speed: defaultWorldConfig.player.speed + 1 },
+      player: {
+        ...defaultWorldConfig.player,
+        speed: defaultWorldConfig.player.speed + 1,
+      },
     };
 
     setWorldConfig(config);

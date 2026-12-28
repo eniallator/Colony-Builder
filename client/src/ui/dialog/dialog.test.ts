@@ -2,7 +2,6 @@ import { unsafeEntityId, World } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { State } from "../../state.ts";
 import { createStateful } from "../types.ts";
 import {
   openDialog,
@@ -32,12 +31,7 @@ const fake = vi.hoisted(() => {
   return {
     sometimes,
     // The first dialog's tabs, then the second's, which also has `shared`.
-    first: {
-      tabs: [shared, tab("only-first")],
-      setup: vi.fn((_state: State, _open: (dialog: Dialog) => void) => {
-        return undefined;
-      }),
-    },
+    first: { tabs: [shared, tab("only-first")] },
     second: {
       tabs: [tab("only-second"), shared, sometimes, tab("also-second")],
     },
@@ -76,9 +70,7 @@ const shown: Dialog = { type: shownType as Dialog["type"], entityId };
 let element: HTMLDialogElement;
 
 beforeEach(() => {
-  document.body.replaceChildren(
-    toElement('<button id="inventory-btn"></button>')
-  );
+  document.body.replaceChildren();
   element = addTestDialog();
   vi.clearAllMocks();
 });
@@ -303,25 +295,5 @@ describe("setupDialog", () => {
     for (const { setup: setupTab } of everyTab()) {
       expect(setupTab).toHaveBeenCalledExactlyOnceWith(state);
     }
-  });
-
-  it("sets up each dialog which needs it, giving it a way to open one", () => {
-    const state = setup();
-
-    expect(fake.first.setup).toHaveBeenCalledExactlyOnceWith(
-      state,
-      expect.any(Function)
-    );
-  });
-
-  it("opens the dialog it is given to open", () => {
-    const state = setup();
-    const open = fake.first.setup.mock.calls[0]?.[1];
-    state.dialog.setValue(null);
-
-    open?.(shown);
-
-    expect(state.dialog.value).toBe(shown);
-    expect(element.open).toBe(true);
   });
 });

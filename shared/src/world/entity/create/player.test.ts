@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultWorldConfig } from "../../../config/index.ts";
+import { defaultWorldConfig, setWorldConfig } from "../../../config/index.ts";
+import { itemTypes } from "../../../item/types.ts";
 import { World } from "../../index.ts";
 import { createPlayer } from "./player.ts";
 
@@ -32,6 +33,25 @@ describe("createPlayer", () => {
     // Neither does any stack in one change along with the other.
     for (const stack of Object.values(inventory.items)) stack.count += 1;
     expect(other).toEqual(asSpawned);
+  });
+
+  it("starts a player with the inventory the config gives", () => {
+    const [type] = itemTypes;
+    setWorldConfig({
+      ...defaultWorldConfig,
+      player: {
+        ...defaultWorldConfig.player,
+        startingInventory: { [type]: 3 },
+      },
+    });
+    const world = new World();
+
+    const id = createPlayer(world);
+
+    expect(world.entities.get(id, "inventory").items).toEqual({
+      [type]: { count: 3 },
+    });
+    setWorldConfig(defaultWorldConfig);
   });
 
   it("spawns at the given position", () => {
