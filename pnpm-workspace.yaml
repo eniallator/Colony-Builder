@@ -1,5 +1,6 @@
 packages:
   - client
   - server-core
+  - server-dispatch
   - server-node
   - shared

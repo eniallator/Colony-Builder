@@ -1,0 +1,88 @@
+// What pages and the dispatch server say to each other, as JSON.
+import {
+  isAnyRecord,
+  isArrayOf,
+  isDiscriminatedObjectOf,
+  isInteger,
+  isObjectOf,
+  isOneOf,
+  isOptional,
+  isString,
+  isUnionOf,
+  type TypeFromGuard,
+} from "deep-guards";
+
+// Raised when a host and a guest of differing builds couldn't play together.
+export const PROTOCOL_VERSION = 1;
+
+// A server which helps two pages connect.
+export const isIceServer = isObjectOf({
+  urls: isArrayOf(isString),
+  username: isOptional(isString),
+  credential: isOptional(isString),
+});
+export type IceServer = TypeFromGuard<typeof isIceServer>;
+
+export const isDispatchRequest = isUnionOf(
+  // Makes a room, with whoever asks as its host.
+  isDiscriminatedObjectOf(
+    "create",
+    isObjectOf({ version: isInteger, password: isOptional(isString) })
+  ),
+  isDiscriminatedObjectOf(
+    "join",
+    isObjectOf({
+      version: isInteger,
+      code: isString,
+      password: isOptional(isString),
+    })
+  ),
+  isDiscriminatedObjectOf(
+    "joinInvite",
+    isObjectOf({ version: isInteger, token: isString })
+  ),
+  // Connection details for the other end. Only a host says which guest.
+  isDiscriminatedObjectOf(
+    "signal",
+    isObjectOf({ to: isOptional(isString), data: isString })
+  )
+);
+export type DispatchRequest = TypeFromGuard<typeof isDispatchRequest>;
+
+export const isDispatchError = isOneOf(
+  // There is no such room, or the password or token is wrong.
+  "refused",
+  "versionMismatch",
+  "rateLimited",
+  "alreadyInRoom",
+  "badMessage",
+  "failed"
+);
+export type DispatchError = TypeFromGuard<typeof isDispatchError>;
+
+export const isDispatchReply = isUnionOf(
+  isDiscriminatedObjectOf(
+    "created",
+    isObjectOf({ code: isString, token: isString })
+  ),
+  // Said to a guest who has been let in.
+  isDiscriminatedObjectOf(
+    "joined",
+    isObjectOf({ iceServers: isArrayOf(isIceServer) })
+  ),
+  // Said to the host of each guest let in.
+  isDiscriminatedObjectOf(
+    "guest",
+    isObjectOf({ id: isString, iceServers: isArrayOf(isIceServer) })
+  ),
+  isDiscriminatedObjectOf("guestLeft", isObjectOf({ id: isString })),
+  // Said to each guest once their host has gone.
+  isDiscriminatedObjectOf("closed", isAnyRecord),
+  // The sender is named only to a host.
+  isDiscriminatedObjectOf(
+    "signal",
+    isObjectOf({ from: isOptional(isString), data: isString })
+  ),
+  isDiscriminatedObjectOf("error", isObjectOf({ error: isDispatchError }))
+);
+export type DispatchReply = TypeFromGuard<typeof isDispatchReply>;

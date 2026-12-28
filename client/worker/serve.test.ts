@@ -1,4 +1,4 @@
-import type { SaveStorage } from "@colony-builder/server-core";
+import type { PlayerSession, SaveStorage } from "@colony-builder/server-core";
 import {
   defaultWorldConfig,
   setWorldConfig,
@@ -19,12 +19,14 @@ import { serveGame, type WorkerPort, type WorkerScope } from "./serve.ts";
 
 // What the game does is not under test here, only how it is served.
 const { game, session } = vi.hoisted(() => {
-  const session = { receive: vi.fn(), disconnect: vi.fn() };
+  const session = { receive: vi.fn(() => true), disconnect: vi.fn() };
   return {
     session,
     game: {
       connect: vi.fn(
-        (_send: (bytes: Uint8Array<ArrayBuffer>) => void) => session
+        (
+          _send: (bytes: Uint8Array<ArrayBuffer>) => void
+        ): PlayerSession | undefined => session
       ),
       tick: vi.fn((_time: Time) => undefined),
       save: vi.fn(() => Promise.resolve()),
@@ -49,17 +51,46 @@ const storage: SaveStorage = {
   write: () => Promise.resolve(),
 };
 
-interface Tab {
+interface FakePort {
+  port: WorkerPort;
   postMessage: Mock<WorkerPort["postMessage"]>;
   start: Mock<WorkerPort["start"]>;
+  close: Mock<WorkerPort["close"]>;
   // Sends to the worker, resolving once it has been dealt with.
-  send: (data: unknown) => Promise<void>;
+  send: (data: unknown, ports?: WorkerPort[]) => Promise<void>;
   // What the worker has answered, other than the game's own bytes.
   replies: () => unknown[];
 }
 
 // Lets whatever waits on the game being made run.
 const settle = () => vi.advanceTimersByTimeAsync(0);
+
+const fakePort = (): FakePort => {
+  const postMessage = vi.fn<WorkerPort["postMessage"]>();
+  const start = vi.fn<WorkerPort["start"]>();
+  const close = vi.fn<WorkerPort["close"]>();
+  const listen = vi.fn<WorkerPort["addEventListener"]>();
+
+  return {
+    port: { postMessage, start, close, addEventListener: listen },
+    postMessage,
+    start,
+    close,
+    send: async (data, ports = []) => {
+      const [, listener] =
+        listen.mock.calls[0] ??
+        raise(new Error("No message listener was added"));
+      const event = new MessageEvent("message", { data });
+      Object.defineProperty(event, "ports", { value: ports });
+      void listener(event);
+      await settle();
+    },
+    replies: () =>
+      postMessage.mock.calls
+        .map(([sent]) => sent)
+        .filter(sent => !(sent instanceof Uint8Array)),
+  };
+};
 
 const serve = () => {
   const addEventListener = vi.fn<WorkerScope["addEventListener"]>();
@@ -71,31 +102,12 @@ const serve = () => {
     addEventListener.mock.calls[0] ??
     raise(new Error("No connect listener was added"));
 
-  const connect = (): Tab => {
-    const postMessage = vi.fn<WorkerPort["postMessage"]>();
-    const start = vi.fn<WorkerPort["start"]>();
-    const listen = vi.fn<WorkerPort["addEventListener"]>();
+  const connect = (): FakePort => {
+    const tab = fakePort();
     const event = new MessageEvent("connect");
-    Object.defineProperty(event, "ports", {
-      value: [{ postMessage, start, addEventListener: listen }],
-    });
+    Object.defineProperty(event, "ports", { value: [tab.port] });
     onConnect(event);
-
-    const [, listener] =
-      listen.mock.calls[0] ?? raise(new Error("No message listener was added"));
-
-    return {
-      postMessage,
-      start,
-      send: async data => {
-        void listener(new MessageEvent("message", { data }));
-        await settle();
-      },
-      replies: () =>
-        postMessage.mock.calls
-          .map(([sent]) => sent)
-          .filter(sent => !(sent instanceof Uint8Array)),
-    };
+    return tab;
   };
 
   return { connect, close, storageFor, onConnect };
@@ -109,8 +121,16 @@ const playing = async () => {
   return { ...served, tab };
 };
 
+// A guest of the tab, on a port of their own.
+const guestOf = async (tab: FakePort) => {
+  const guest = fakePort();
+  await tab.send({ type: "guest" }, [guest.port]);
+  return guest;
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
+  session.disconnect.mockClear();
   setWorldConfig(defaultWorldConfig);
   game.connect.mockClear();
   game.tick.mockClear();
@@ -212,6 +232,109 @@ describe("serveGame", () => {
 
       expect(session.receive).not.toHaveBeenCalled();
       expect(tab.replies()).toHaveLength(1);
+    });
+  });
+
+  describe("guests", () => {
+    it("connects each to the game, to send down their own port", async () => {
+      const { tab } = await playing();
+
+      const guest = await guestOf(tab);
+      const [send] = game.connect.mock.lastCall ?? [];
+      const bytes = new Uint8Array(new ArrayBuffer(4));
+      send?.(bytes);
+
+      expect(game.connect).toHaveBeenCalledTimes(2);
+      expect(guest.start).toHaveBeenCalledOnce();
+      expect(guest.postMessage).toHaveBeenCalledExactlyOnceWith(bytes, [
+        bytes.buffer,
+      ]);
+      expect(tab.postMessage).not.toHaveBeenCalledWith(bytes, [bytes.buffer]);
+    });
+
+    it("passes on what they send", async () => {
+      const { tab } = await playing();
+      const guest = await guestOf(tab);
+      const bytes = Uint8Array.of(4);
+
+      await guest.send(bytes);
+
+      expect(session.receive).toHaveBeenCalledExactlyOnceWith(bytes);
+    });
+
+    it("ends their session when they leave", async () => {
+      const { tab } = await playing();
+      const guest = await guestOf(tab);
+
+      await guest.send({ type: "leave" });
+
+      expect(session.disconnect).toHaveBeenCalledOnce();
+      expect(guest.close).toHaveBeenCalledOnce();
+      expect(guest.replies()).toEqual([]);
+    });
+
+    it("ignores anything else they send", async () => {
+      const { tab } = await playing();
+      const guest = await guestOf(tab);
+
+      await guest.send({ type: "close" });
+
+      expect(session.receive).not.toHaveBeenCalled();
+      expect(session.disconnect).not.toHaveBeenCalled();
+    });
+
+    it("drops one whose message can't be handled", async () => {
+      const { tab } = await playing();
+      const guest = await guestOf(tab);
+      session.receive.mockReturnValueOnce(false);
+
+      await guest.send(Uint8Array.of(4));
+
+      expect(session.disconnect).toHaveBeenCalledOnce();
+      expect(guest.replies()).toEqual([
+        { type: "dropped", reason: "badMessage" },
+      ]);
+      expect(guest.close).toHaveBeenCalledOnce();
+    });
+
+    it("drops one there is no room for", async () => {
+      const { tab } = await playing();
+      game.connect.mockReturnValueOnce(undefined);
+
+      const guest = await guestOf(tab);
+      await guest.send(Uint8Array.of(4));
+
+      expect(guest.replies()).toEqual([{ type: "dropped", reason: "full" }]);
+      expect(guest.close).toHaveBeenCalledOnce();
+      expect(session.receive).not.toHaveBeenCalled();
+    });
+
+    it("drops one when the tab has no game here", async () => {
+      const tab = serve().connect();
+      await tab.send({ type: "open" });
+
+      const guest = await guestOf(tab);
+
+      expect(guest.replies()).toEqual([{ type: "dropped", reason: "noGame" }]);
+    });
+
+    it("drops one when the game couldn't be made", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      createGame.mockRejectedValue(new Error("broken"));
+      const { tab } = await playing();
+
+      const guest = await guestOf(tab);
+
+      expect(guest.replies()).toEqual([{ type: "dropped", reason: "noGame" }]);
+    });
+
+    it("are only taken from the tab which has the game", async () => {
+      const { connect } = await playing();
+
+      const guest = await guestOf(connect());
+
+      expect(guest.start).not.toHaveBeenCalled();
+      expect(game.connect).toHaveBeenCalledOnce();
     });
   });
 

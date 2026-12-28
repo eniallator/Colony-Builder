@@ -1,0 +1,25 @@
+{
+  "name": "@colony-builder/server-dispatch",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@colony-builder/shared": "workspace:*",
+    "niall-utils": "^4.2.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2"
+  },
+  "scripts": {
+    "findissues": "pnpm typecheck && pnpm lint",
+    "lint": "oxlint -c ../.oxlintrc.json src",
+    "start": "node src/index.ts",
+    "typecheck": "tsc",
+    "watch": "node --watch --watch-preserve-output src/index.ts"
+  }
+}

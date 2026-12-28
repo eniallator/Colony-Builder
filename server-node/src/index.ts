@@ -1,15 +1,9 @@
 import { fileURLToPath } from "node:url";
-import { createGame } from "@colony-builder/server-core";
+import { createGame, MAX_MESSAGE_BYTES } from "@colony-builder/server-core";
 import { advanceTime, getWorldConfig, type Time } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
 import { fileStorage } from "./storage.ts";
-
-// The most bytes a client may send in one message.
-const MAX_MESSAGE_BYTES = 64 * 1024;
-
-// The most players connected at once.
-const MAX_CONNECTIONS = 32;
 
 const game = await createGame(
   fileStorage(fileURLToPath(new URL("../save", import.meta.url)))
@@ -21,38 +15,30 @@ const server = new WebSocketServer({
   perMessageDeflate: { threshold: 128, zlibDeflateOptions: { level: 1 } },
 });
 
-let connections = 0;
-
 server.on("connection", socket => {
   // The socket closes itself, and an error nothing hears ends the process.
   socket.on("error", console.error);
 
-  // 1013 is "try again later".
-  if (connections >= MAX_CONNECTIONS) {
-    socket.close(1013, "Server full");
-    return;
-  }
-  connections++;
-
   const session = game.connect(bytes => {
     if (socket.readyState === socket.OPEN) socket.send(bytes);
   });
+  // 1013 is "try again later".
+  if (session == null) {
+    socket.close(1013, "Server full");
+    return;
+  }
 
   socket.on("message", data => {
-    // One client's bad message must not end the server.
-    try {
-      session.receive(
-        Array.isArray(data) ? Buffer.concat(data) : new Uint8Array(data)
-      );
-    } catch (error: unknown) {
-      console.error(error);
-      // 1011 is "internal error".
+    const bytes = Array.isArray(data)
+      ? Buffer.concat(data)
+      : new Uint8Array(data);
+    // 1011 is "internal error".
+    if (!session.receive(bytes)) {
       socket.close(1011, "Could not handle message");
     }
   });
 
   socket.on("close", () => {
-    connections--;
     session.disconnect();
   });
 });

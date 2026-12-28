@@ -25,7 +25,13 @@ import {
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createGame, type ConnectionSend, type Game } from "./game.ts";
+import {
+  createGame,
+  MAX_MESSAGE_BYTES,
+  MAX_PLAYERS,
+  type ConnectionSend,
+  type Game,
+} from "./game.ts";
 import { messageHandler, streamToPlayers } from "./network/index.ts";
 import {
   createSaveStore,
@@ -113,10 +119,14 @@ const messageOf = (message: ClientMessage) => encClientMessage.encode(message);
 const joinOf = (playerId: PlayerId, character: Character = testCharacter) =>
   messageOf({ type: "join", playerId, character });
 
+// A connection the game has room for.
+const connectTo = (game: Game, send: ConnectionSend = connection().send) =>
+  game.connect(send) ?? raise(new Error("Turned away"));
+
 // A session which has asked to play, and been let in.
 const join = async (game: Game, playerId: PlayerId = newPlayerId()) => {
   const { received, send } = connection();
-  const session = game.connect(send);
+  const session = connectTo(game, send);
   session.receive(joinOf(playerId));
   await vi.waitFor(() => {
     expect(received).not.toHaveLength(0);
@@ -259,7 +269,7 @@ describe("createGame", () => {
       };
       const { received, send } = connection();
 
-      game.connect(send).receive(joinOf(playerId, chosen));
+      connectTo(game, send).receive(joinOf(playerId, chosen));
       await vi.waitFor(() => {
         expect(received).not.toHaveLength(0);
       });
@@ -279,7 +289,7 @@ describe("createGame", () => {
       const game = await createGame();
       const { received, send } = connection();
 
-      game.connect(send).receive(joinOf(newPlayerId()));
+      connectTo(game, send).receive(joinOf(newPlayerId()));
       await Promise.resolve();
 
       expect(store.load).toHaveBeenCalledOnce();
@@ -305,7 +315,7 @@ describe("createGame", () => {
       const playerId = newPlayerId();
       await join(game, playerId);
       const { received, send } = connection();
-      const session = game.connect(send);
+      const session = connectTo(game, send);
 
       session.receive(joinOf(playerId));
 
@@ -328,12 +338,12 @@ describe("createGame", () => {
       const game = await createGame();
       const playerId = newPlayerId();
       await join(game, playerId);
-      const refused = game.connect(connection().send);
+      const refused = connectTo(game);
       refused.receive(joinOf(playerId));
       refused.disconnect();
       const { received, send } = connection();
 
-      game.connect(send).receive(joinOf(playerId));
+      connectTo(game, send).receive(joinOf(playerId));
 
       expect(received).toMatchObject([{ type: "error" }]);
     });
@@ -371,7 +381,7 @@ describe("createGame", () => {
       const game = await createGame();
       const playerId = newPlayerId();
       const { received, send } = connection();
-      const session = game.connect(send);
+      const session = connectTo(game, send);
       session.receive(joinOf(playerId));
 
       session.disconnect();
@@ -389,7 +399,7 @@ describe("createGame", () => {
       store.load.mockRejectedValue(error);
       const game = await createGame();
 
-      game.connect(connection().send).receive(joinOf(newPlayerId()));
+      connectTo(game).receive(joinOf(newPlayerId()));
 
       await vi.waitFor(() => {
         expect(log).toHaveBeenCalledWith(error);
@@ -398,8 +408,87 @@ describe("createGame", () => {
     });
   });
 
+  describe("connect", () => {
+    it("turns away connections beyond the limit, until one leaves", async () => {
+      const game = await createGame();
+      const first = connectTo(game);
+      for (let i = 1; i < MAX_PLAYERS; i++) connectTo(game);
+
+      expect(game.connect(connection().send)).toBeUndefined();
+
+      // Leaving twice only makes room once.
+      first.disconnect();
+      first.disconnect();
+
+      expect(game.connect(connection().send)).toBeDefined();
+      expect(game.connect(connection().send)).toBeUndefined();
+    });
+  });
+
+  describe("onlinePlayers", () => {
+    it("names everyone who is in the world", async () => {
+      const game = await createGame();
+      const first = await join(game);
+      const second = await join(game);
+      connectTo(game);
+
+      const { name } = testCharacter;
+      expect(game.onlinePlayers()).toEqual([
+        { id: first.id, name },
+        { id: second.id, name },
+      ]);
+    });
+
+    it("leaves out whoever has left", async () => {
+      const game = await createGame();
+      const { session } = await join(game);
+
+      session.disconnect();
+
+      expect(game.onlinePlayers()).toEqual([]);
+    });
+  });
+
   describe("receive", () => {
     const message: ClientMessage = { type: "move", position: [3, 4] };
+
+    it("takes a message it can handle", async () => {
+      const { session } = await join(await createGame());
+
+      expect(session.receive(messageOf(message))).toBe(true);
+    });
+
+    it("refuses a message which is too big", async () => {
+      const { session } = await join(await createGame());
+
+      const tooBig = new Uint8Array(MAX_MESSAGE_BYTES + 1);
+
+      expect(session.receive(tooBig)).toBe(false);
+      expect(messageHandler).not.toHaveBeenCalled();
+    });
+
+    it("refuses and logs a message whose handling fails", async () => {
+      const log = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const error = new Error("Broken");
+      vi.mocked(messageHandler).mockImplementationOnce(() => {
+        throw error;
+      });
+      const { session } = await join(await createGame());
+
+      expect(session.receive(messageOf(message))).toBe(false);
+      expect(log).toHaveBeenCalledWith(error);
+      log.mockRestore();
+    });
+
+    it("hears nothing from whoever has left", async () => {
+      const { session } = await join(await createGame());
+      session.disconnect();
+
+      expect(session.receive(messageOf(message))).toBe(true);
+      expect(messageHandler).not.toHaveBeenCalled();
+    });
 
     it("passes what it decodes to the message handler, for the player", async () => {
       const game = await createGame();
@@ -426,7 +515,7 @@ describe("createGame", () => {
     it("ignores messages from whoever has not joined", async () => {
       const game = await createGame();
 
-      game.connect(connection().send).receive(messageOf(message));
+      connectTo(game).receive(messageOf(message));
 
       expect(messageHandler).not.toHaveBeenCalled();
     });
@@ -450,7 +539,7 @@ describe("createGame", () => {
     it("does nothing for whoever never joined", async () => {
       const game = await createGame();
 
-      game.connect(connection().send).disconnect();
+      connectTo(game).disconnect();
 
       expect(store.offline.size).toBe(0);
     });
@@ -606,7 +695,7 @@ describe("createGame", () => {
         pos: [-1600, -1600],
       });
       store.load.mockReturnValue(Promise.withResolvers<undefined>().promise);
-      game.connect(connection().send).receive(joinOf(playerId));
+      connectTo(game).receive(joinOf(playerId));
 
       await game.save();
 

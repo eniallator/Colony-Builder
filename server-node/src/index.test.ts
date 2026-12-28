@@ -17,7 +17,7 @@ interface FakeServer extends EventEmitter {
 
 interface FakeSession {
   send: (bytes: Uint8Array<ArrayBuffer>) => void;
-  receive: Mock<(bytes: Uint8Array) => void>;
+  receive: Mock<(bytes: Uint8Array) => boolean>;
   disconnect: Mock<() => void>;
 }
 
@@ -26,14 +26,16 @@ const { servers, game, sessions } = vi.hoisted(() => {
   const sessions: FakeSession[] = [];
   const game = {
     // Each connection gets a session of its own, which the tests can look at.
-    connect: vi.fn((send: FakeSession["send"]) => {
-      const session = {
-        receive: vi.fn<(bytes: Uint8Array) => void>(),
-        disconnect: vi.fn<() => void>(),
-      };
-      sessions.push({ send, ...session });
-      return session;
-    }),
+    connect: vi.fn(
+      (send: FakeSession["send"]): Omit<FakeSession, "send"> | undefined => {
+        const session = {
+          receive: vi.fn<(bytes: Uint8Array) => boolean>(() => true),
+          disconnect: vi.fn<() => void>(),
+        };
+        sessions.push({ send, ...session });
+        return session;
+      }
+    ),
     tick: vi.fn((_time: Time) => undefined),
     save: vi.fn<() => Promise<void>>(),
   };
@@ -57,8 +59,9 @@ vi.mock("ws", async () => {
 });
 
 // What the game does is not under test here, only how it is served.
-vi.mock("@colony-builder/server-core", () => ({
-  createGame: () => Promise.resolve(game),
+vi.mock(import("@colony-builder/server-core"), async importOriginal => ({
+  ...(await importOriginal()),
+  createGame: vi.fn().mockResolvedValue(game),
 }));
 vi.mock("./storage.ts", () => ({ fileStorage: vi.fn() }));
 
@@ -120,8 +123,9 @@ describe("server", () => {
 
   it("limits the size of a message", async () => {
     const server = await load();
+    const { MAX_MESSAGE_BYTES } = await import("@colony-builder/server-core");
 
-    expect(server.options.maxPayload).toBeGreaterThan(0);
+    expect(server.options.maxPayload).toBe(MAX_MESSAGE_BYTES);
   });
 
   it("compresses what it sends", async () => {
@@ -238,20 +242,17 @@ describe("connections", () => {
     expect(stayer.session?.disconnect).not.toHaveBeenCalled();
   });
 
-  it("turns away connections beyond a limit, until someone leaves", async () => {
+  it("turns away a socket the game has no room for", async () => {
     const server = await load();
-    const connections = Array.from({ length: 1000 }, () => connect(server));
-    const first = connections[0] ?? raise(new Error("No socket"));
-    const last = connections.at(-1) ?? raise(new Error("No socket"));
+    game.connect.mockReturnValueOnce(undefined);
 
-    expect(first.socket.close).not.toHaveBeenCalled();
-    expect(last.socket.close).toHaveBeenCalledOnce();
-    expect(game.connect.mock.calls.length).toBeLessThan(connections.length);
+    const { socket } = connect(server);
 
-    first.socket.emit("close");
-    const next = connect(server);
-
-    expect(next.socket.close).not.toHaveBeenCalled();
+    expect(socket.close).toHaveBeenCalledExactlyOnceWith(
+      1013,
+      expect.any(String)
+    );
+    expect(socket.listenerCount("message")).toBe(0);
   });
 });
 
@@ -296,20 +297,19 @@ describe("client messages", () => {
     expect([...(session?.receive.mock.calls[0]?.[0] ?? [])]).toEqual([1, 2, 3]);
   });
 
-  it("closes the socket of a message it cannot handle, and carries on", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  it("closes the socket of a message the game cannot handle", async () => {
     const server = await load();
     const bad = connect(server);
     const good = connect(server);
+    bad.session?.receive.mockReturnValue(false);
 
-    // Not a buffer of any kind, so reading it throws.
-    bad.socket.emit("message", Symbol("unreadable"));
+    bad.socket.emit("message", Uint8Array.of(1));
     good.socket.emit("message", Uint8Array.of(1));
 
-    expect(log).toHaveBeenCalledOnce();
-    expect(bad.socket.close).toHaveBeenCalledOnce();
+    expect(bad.socket.close).toHaveBeenCalledExactlyOnceWith(
+      1011,
+      expect.any(String)
+    );
     expect(good.socket.close).not.toHaveBeenCalled();
-    expect(good.session?.receive).toHaveBeenCalledOnce();
-    log.mockRestore();
   });
 });

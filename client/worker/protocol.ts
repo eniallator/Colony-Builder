@@ -1,7 +1,9 @@
 import { encWorldConfig } from "@colony-builder/shared";
 import {
-  isExact,
+  isAnyRecord,
+  isDiscriminatedObjectOf,
   isObjectOf,
+  isOneOf,
   isOptional,
   isString,
   isUnionOf,
@@ -18,25 +20,41 @@ export type WorldToOpen = TypeFromGuard<typeof isWorldToOpen>;
 // What a tab asks of the game worker, besides the bytes of the game itself.
 export const isWorkerRequest = isUnionOf(
   // Claims the browser's one game, running a world unless it is played elsewhere.
-  isObjectOf({
-    type: isExact("open"),
-    world: isOptional(isWorldToOpen),
-  }),
-  isObjectOf({ type: isExact("close") }),
-  isObjectOf({ type: isExact("query") })
+  isDiscriminatedObjectOf(
+    "open",
+    isObjectOf({ world: isOptional(isWorldToOpen) })
+  ),
+  isDiscriminatedObjectOf("close", isAnyRecord),
+  isDiscriminatedObjectOf("query", isAnyRecord),
+  // Comes with a port for someone to play over, from the tab which has the game.
+  isDiscriminatedObjectOf("guest", isAnyRecord)
 );
 export type WorkerRequest = TypeFromGuard<typeof isWorkerRequest>;
 
 // How the worker says it got on.
 export const isWorkerReply = isUnionOf(
-  isObjectOf({ type: isExact("claimed") }),
-  isObjectOf({ type: isExact("refused") }),
-  isObjectOf({ type: isExact("openFailed") }),
-  isObjectOf({ type: isExact("closed") }),
-  isObjectOf({ type: isExact("saveFailed") }),
-  isObjectOf({ type: isExact("status"), worldId: isOptional(isString) })
+  isDiscriminatedObjectOf("claimed", isAnyRecord),
+  isDiscriminatedObjectOf("refused", isAnyRecord),
+  isDiscriminatedObjectOf("openFailed", isAnyRecord),
+  isDiscriminatedObjectOf("closed", isAnyRecord),
+  isDiscriminatedObjectOf("saveFailed", isAnyRecord),
+  isDiscriminatedObjectOf(
+    "status",
+    isObjectOf({ worldId: isOptional(isString) })
+  )
 );
 export type WorkerReply = TypeFromGuard<typeof isWorkerReply>;
+
+// Said on a guest's port once their connection has closed.
+export const isGuestRequest = isDiscriminatedObjectOf("leave", isAnyRecord);
+export type GuestRequest = TypeFromGuard<typeof isGuestRequest>;
+
+// Said on a guest's port when the worker stops serving them.
+export const isGuestReply = isDiscriminatedObjectOf(
+  "dropped",
+  isObjectOf({ reason: isOneOf("full", "badMessage", "noGame") })
+);
+export type GuestReply = TypeFromGuard<typeof isGuestReply>;
 
 // The name of the database a world is saved in.
 export const databaseOf = (worldId: string): string => `world-${worldId}`;

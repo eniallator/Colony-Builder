@@ -13,13 +13,18 @@ import {
 import { isInstance } from "deep-guards";
 import { attemptAsync } from "niall-utils/core";
 
-import { isWorkerRequest, type WorkerReply } from "./protocol.ts";
+import {
+  isGuestRequest,
+  isWorkerRequest,
+  type GuestReply,
+  type WorkerReply,
+} from "./protocol.ts";
 
 const isBytes = isInstance(Uint8Array);
 
 export interface WorkerPort {
   postMessage: (
-    message: Uint8Array<ArrayBuffer> | WorkerReply,
+    message: Uint8Array<ArrayBuffer> | WorkerReply | GuestReply,
     transfer: ArrayBuffer[]
   ) => void;
   addEventListener: (
@@ -27,6 +32,7 @@ export interface WorkerPort {
     listener: (event: MessageEvent) => Promise<void>
   ) => void;
   start: () => void;
+  close: () => void;
 }
 
 export interface WorkerScope {
@@ -35,7 +41,7 @@ export interface WorkerScope {
 }
 
 interface RunningGame {
-  // Adds a player, of which there may be any number.
+  // Adds a player, if there is room.
   connect: Game["connect"];
   save: Game["save"];
   stop: () => void;
@@ -67,6 +73,47 @@ const startGame = async (
   };
 };
 
+// Hands what the game sends over to the other end of the port.
+const sendTo =
+  (port: WorkerPort) =>
+  (bytes: Uint8Array<ArrayBuffer>): void => {
+    port.postMessage(bytes, [bytes.buffer]);
+  };
+
+// Plays for a guest, whose messages are carried over `port`.
+const serveGuest = (
+  port: WorkerPort,
+  running: Promise<RunningGame | undefined>
+): void => {
+  const drop = (reason: GuestReply["reason"]) => {
+    port.postMessage({ type: "dropped", reason }, []);
+    port.close();
+  };
+  const session = running.then(game => {
+    if (game == null) {
+      drop("noGame");
+      return undefined;
+    }
+    const made = game.connect(sendTo(port));
+    if (made == null) drop("full");
+    return made;
+  });
+
+  port.addEventListener("message", async ({ data }) => {
+    const player = await session;
+    if (player == null) return;
+
+    if (isGuestRequest(data)) {
+      player.disconnect();
+      port.close();
+    } else if (isBytes(data) && !player.receive(data)) {
+      player.disconnect();
+      drop("badMessage");
+    }
+  });
+  port.start();
+};
+
 /**
  * Lets one tab at a time play, running its world if it is saved here. The scope
  * closes once that tab leaves, so that each game starts afresh.
@@ -86,7 +133,7 @@ export const serveGame = (
       port.postMessage(message, []);
     };
 
-    port.addEventListener("message", async ({ data }) => {
+    port.addEventListener("message", async ({ data, ports }) => {
       if (isBytes(data)) {
         (await session)?.receive(data);
       } else if (!isWorkerRequest(data)) {
@@ -113,14 +160,14 @@ export const serveGame = (
             return undefined;
           }
         );
-        session = running.then(game =>
-          game?.connect(bytes => {
-            port.postMessage(bytes, [bytes.buffer]);
-          })
-        );
+        session = running.then(game => game?.connect(sendTo(port)));
+      } else if (port !== holder) {
+        return;
+      } else if (data.type === "guest") {
+        for (const guest of ports) {
+          serveGuest(guest, running ?? Promise.resolve(undefined));
+        }
       } else {
-        if (port !== holder) return;
-
         const game = await running;
         if (game != null) {
           try {

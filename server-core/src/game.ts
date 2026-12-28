@@ -31,13 +31,28 @@ import { createWorldGenerator } from "./terrain/worldGenerator.ts";
 
 export type ConnectionSend = (bytes: Uint8Array<ArrayBuffer>) => void;
 
+// The most bytes a player may send in one message.
+export const MAX_MESSAGE_BYTES = 64 * 1024;
+
+// The most players connected at once.
+export const MAX_PLAYERS = 32;
+
 export interface PlayerSession {
-  receive: (bytes: Uint8Array) => void;
+  // False if the message couldn't be handled, and the connection should go.
+  receive: (bytes: Uint8Array) => boolean;
   disconnect: () => void;
 }
 
+// Someone who is in the world at the moment.
+export interface OnlinePlayer {
+  id: EntityId;
+  name: string;
+}
+
 export interface Game {
-  connect: (connection: ConnectionSend) => PlayerSession;
+  // Gives nothing if there is no room for another player.
+  connect: (connection: ConnectionSend) => PlayerSession | undefined;
+  onlinePlayers: () => OnlinePlayer[];
   tick: (time: Time) => void;
   save: () => Promise<void>;
 }
@@ -66,6 +81,8 @@ export const createGame = async (
   const connected = new Set<PlayerId>();
   const joining = new Map<PlayerId, Pos>();
   let savedAt = now;
+  // How many connections are open, whether or not they have joined.
+  let connections = 0;
 
   // The regions a player at `position` has loaded.
   const regionsAt = (position: Pos): RegionId[] =>
@@ -87,7 +104,16 @@ export const createGame = async (
     );
 
   return {
+    onlinePlayers: () =>
+      Array.from(state.players.keys(), id => ({
+        id,
+        name: state.world.entities.get(id, "name"),
+      })),
+
     connect: connectionSend => {
+      if (connections >= MAX_PLAYERS) return undefined;
+      connections++;
+
       let identity: PlayerId | undefined;
       let playerId: EntityId | undefined;
       let isGone = false;
@@ -144,21 +170,38 @@ export const createGame = async (
         });
       };
 
+      const handle = (bytes: Uint8Array): void => {
+        const message = encClientMessage.decode(bytes);
+        if (message == null) return;
+
+        if (message.type === "join") {
+          join(message).catch((error: unknown) => {
+            console.error(error);
+          });
+        } else if (playerId != null) {
+          messageHandler(state, playerId, message);
+        }
+      };
+
       return {
         receive: bytes => {
-          const message = encClientMessage.decode(bytes);
-          if (message == null) return;
+          // Nothing more is heard from whoever has left.
+          if (isGone) return true;
+          if (bytes.byteLength > MAX_MESSAGE_BYTES) return false;
 
-          if (message.type === "join") {
-            join(message).catch((error: unknown) => {
-              console.error(error);
-            });
-          } else if (playerId != null) {
-            messageHandler(state, playerId, message);
+          // One player's bad message must not end the game.
+          try {
+            handle(bytes);
+          } catch (error: unknown) {
+            console.error(error);
+            return false;
           }
+          return true;
         },
         disconnect: () => {
+          if (isGone) return;
           isGone = true;
+          connections--;
           if (identity != null) {
             connected.delete(identity);
             joining.delete(identity);

@@ -75,6 +75,7 @@ export default defineConfig({
         setupFiles: ["vitest-canvas-mock"],
       }),
       project({ name: "server-node", environment: "node" }),
+      project({ name: "server-dispatch", environment: "node" }),
       ...isomorphicProjects("server-core"),
       ...isomorphicProjects("shared"),
     ],

@@ -49,6 +49,7 @@
     "client": "pnpm --filter @colony-builder/client run",
     "server-core": "pnpm --filter @colony-builder/server-core run",
     "server-node": "pnpm --filter @colony-builder/server-node run",
+    "server-dispatch": "pnpm --filter @colony-builder/server-dispatch run",
     "shared": "pnpm --filter @colony-builder/shared run",
     "typecheck": "tsc -p scripts && pnpm -r --no-sort --no-bail typecheck",
     "lint": "oxlint -c .oxlintrc.json scripts && pnpm -r --no-sort --no-bail lint",
