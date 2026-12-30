@@ -20,9 +20,10 @@ export const zoomBy = ({ camera }: State, step: number): void => {
 // What each control does.
 const ACTIONS: Record<ControlName, (state: State) => void> = {
   fullscreen: () => {
+    // The whole page, as popups and tooltips are added to its body.
     void (document.fullscreenElement != null
       ? document.exitFullscreen()
-      : getElement("main").requestFullscreen());
+      : document.documentElement.requestFullscreen());
   },
   // Closes the dialog showing, or else opens the inventory over a game.
   inventory: ({ dialog, playerId: entityId }) => {

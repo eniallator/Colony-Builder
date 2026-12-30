@@ -3,13 +3,13 @@ import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getClientConfig } from "../../config/index.ts";
-import { showMenu } from "../menu.ts";
+import { showMenu } from "../menu/index.ts";
 import { showScreen } from "../screen.ts";
 import { paintItemIcon } from "../widgets/item.ts";
 import { paintPreview } from "./preview.ts";
-import { newWorldConfig, setupSettings } from "./settings.ts";
+import { newWorldConfig, newWorldSeed, setupSettings } from "./settings.ts";
 
-vi.mock("../menu.ts", () => ({ showMenu: vi.fn() }));
+vi.mock("../menu/index.ts", () => ({ showMenu: vi.fn() }));
 vi.mock("../screen.ts", () => ({ showScreen: vi.fn() }));
 vi.mock("../widgets/item.ts", () => ({ paintItemIcon: vi.fn() }));
 vi.mock("./preview.ts", () => ({ paintPreview: vi.fn() }));
@@ -150,6 +150,23 @@ describe("the new world settings", () => {
     setupSettings();
 
     expect(input("player-speed").value).toBe(before);
+  });
+});
+
+describe("newWorldSeed", () => {
+  it("is what is typed, without the space around it", () => {
+    setupSettings();
+    expect(newWorldSeed()).toBe("");
+
+    change("new-seed", " a seed ");
+
+    expect(newWorldSeed()).toBe("a seed");
+  });
+
+  it("is sent with the form which names the world", () => {
+    setupSettings();
+
+    expect(input("new-seed").getAttribute("form")).toBe("create-world");
   });
 });
 

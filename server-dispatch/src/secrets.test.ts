@@ -1,3 +1,8 @@
+import {
+  unsafeHostSecret,
+  unsafeRawPassword,
+  unsafeRawToken,
+} from "@colony-builder/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,6 +12,7 @@ import {
   isPassword,
   newCode,
   newToken,
+  publicHostId,
 } from "./secrets.ts";
 
 describe("newCode", () => {
@@ -30,24 +36,42 @@ describe("newToken", () => {
 
 describe("hashToken", () => {
   it("is the same for the same token, and doesn't hold it", () => {
-    expect(hashToken("token")).toBe(hashToken("token"));
-    expect(hashToken("token")).not.toBe(hashToken("other"));
-    expect(hashToken("token")).not.toContain("token");
+    const token = unsafeRawToken("token");
+
+    expect(hashToken(token)).toBe(hashToken(token));
+    expect(hashToken(token)).not.toBe(hashToken(unsafeRawToken("other")));
+    expect(hashToken(token)).not.toContain(token);
+  });
+});
+
+describe("publicHostId", () => {
+  it("is the same for the same secret, and doesn't hold it", () => {
+    const secret = unsafeHostSecret("secret");
+
+    expect(publicHostId(secret)).toBe(publicHostId(secret));
+    expect(publicHostId(secret)).not.toBe(
+      publicHostId(unsafeHostSecret("other"))
+    );
+    expect(publicHostId(secret)).not.toContain(secret);
   });
 });
 
 describe("passwords", () => {
-  it("are known again from their hash", async () => {
-    const hash = await hashPassword("password");
+  const password = unsafeRawPassword("password");
 
-    await expect(isPassword("password", hash)).resolves.toBe(true);
-    await expect(isPassword("other", hash)).resolves.toBe(false);
+  it("are known again from their hash", async () => {
+    const hash = await hashPassword(password);
+
+    await expect(isPassword(password, hash)).resolves.toBe(true);
+    await expect(isPassword(unsafeRawPassword("other"), hash)).resolves.toBe(
+      false
+    );
   });
 
   it("are salted", async () => {
     const [first, second] = await Promise.all([
-      hashPassword("password"),
-      hashPassword("password"),
+      hashPassword(password),
+      hashPassword(password),
     ]);
 
     expect(first).not.toBe(second);

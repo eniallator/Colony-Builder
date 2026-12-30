@@ -1,3 +1,4 @@
+import { unsafeRawToken } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,7 +18,11 @@ class FakeSocket extends EventTarget {
   }
 }
 
-const request = { type: "create", version: 1 } as const;
+const request = {
+  type: "joinInvite",
+  version: 1,
+  token: unsafeRawToken("token"),
+} as const;
 
 const connect = () => {
   const reply = vi.fn();

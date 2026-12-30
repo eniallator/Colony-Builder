@@ -1,28 +1,35 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import { unsafeConnectionId } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
 import { memoryBroker } from "./broker/index.ts";
-import { readConfig } from "./config.ts";
+import {
+  CODE_LENGTH,
+  HEARTBEAT_MS,
+  JOIN_ATTEMPTS,
+  JOIN_WINDOW_MS,
+  MAX_SIGNAL_BYTES,
+  ROOM_TTL_MS,
+} from "./constants.ts";
+import { env } from "./env.ts";
 import { sharedSecretIce } from "./ice.ts";
 import { createSession, type Services } from "./session.ts";
 import { memoryLimiter, memoryRoomStore } from "./store/index.ts";
 
-const config = readConfig(process.env);
-
 // Swapping these is all it takes to keep rooms elsewhere.
 const services: Services = {
-  store: memoryRoomStore(config.roomTtlMs),
+  store: memoryRoomStore(ROOM_TTL_MS),
   broker: memoryBroker(),
-  limiter: memoryLimiter(config.joinAttempts, config.joinWindowMs),
-  ice: sharedSecretIce(config.stunUrls, config.turn),
-  codeLength: config.codeLength,
-  roomTtlMs: config.roomTtlMs,
+  limiter: memoryLimiter(JOIN_ATTEMPTS, JOIN_WINDOW_MS),
+  ice: sharedSecretIce(env.stunUrls, env.turn),
+  codeLength: CODE_LENGTH,
+  roomTtlMs: ROOM_TTL_MS,
 };
 
 // A trusted proxy adds where it heard from to the end of what it was told.
 const addressOf = ({ headers, socket }: IncomingMessage): string => {
-  const forwarded = config.trustProxy
+  const forwarded = env.trustProxy
     ? String(headers["x-forwarded-for"] ?? "")
         .split(",")
         .at(-1)
@@ -32,8 +39,8 @@ const addressOf = ({ headers, socket }: IncomingMessage): string => {
 };
 
 const server = new WebSocketServer({
-  port: config.port,
-  maxPayload: config.maxMessageBytes,
+  port: env.port,
+  maxPayload: MAX_SIGNAL_BYTES,
 });
 
 server.on("connection", (socket, request) => {
@@ -41,7 +48,7 @@ server.on("connection", (socket, request) => {
   socket.on("error", console.error);
 
   const session = createSession(services, {
-    id: randomUUID(),
+    id: unsafeConnectionId(randomUUID()),
     address: addressOf(request),
     send: message => {
       if (socket.readyState === socket.OPEN) {
@@ -59,7 +66,7 @@ server.on("connection", (socket, request) => {
     }
     isThere = false;
     socket.ping();
-  }, config.heartbeatMs);
+  }, HEARTBEAT_MS);
   socket.on("pong", () => {
     isThere = true;
   });

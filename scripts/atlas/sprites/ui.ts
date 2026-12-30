@@ -81,6 +81,21 @@ export const ui = [
     "..tttttttttttt..",
     "....ttt.........",
   ]),
+  // One person in front of another: who is in the room.
+  icon("players", [
+    "................",
+    ".........mmm....",
+    "........mmmmm...",
+    "....ttt.mmmmm...",
+    "...ttttt.mmm....",
+    "...ttttt........",
+    "....ttt.mmmmm...",
+    "........mmmmmm..",
+    "...tttttt.mmmm..",
+    "..tttttttt.mmm..",
+    "..tttttttt.mmm..",
+    "..tttttttt.mmm..",
+  ]),
   // An arrow down onto the ground: drop an item.
   icon("drop", [
     ".......tt.......",

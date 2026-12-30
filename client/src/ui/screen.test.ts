@@ -1,7 +1,7 @@
 import { toElement } from "niall-utils/ui";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { showError, showScreen } from "./screen.ts";
+import { ERROR_TEXT, showError, showScreen } from "./screen.ts";
 import { standInModal } from "#test/modal";
 
 let main: HTMLElement;
@@ -40,11 +40,24 @@ describe("showScreen's modals", () => {
   });
 });
 
+describe("showScreen's closed modals", () => {
+  it("are left as they are", () => {
+    const dialog = standInModal(document.createElement("dialog"));
+    const close = vi.spyOn(dialog, "close");
+    main.append(dialog);
+
+    showScreen("menu");
+
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
 describe("showError", () => {
-  it("shows the error screen", () => {
+  it("shows the error screen, with the error's text", () => {
     showError("disconnected");
 
     expect(main.dataset["screen"]).toBe("error");
+    expect(main.textContent).toBe(ERROR_TEXT.disconnected);
   });
 
   it("says something different for each error", () => {

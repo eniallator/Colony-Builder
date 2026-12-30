@@ -12,6 +12,18 @@ import {
   type TypeFromGuard,
 } from "deep-guards";
 
+import {
+  encConnectionId,
+  encHostSecret,
+  encPublicHostId,
+  encRawPassword,
+  encRawToken,
+  encRoomCode,
+} from "./types.ts";
+
+// Where the dispatch server listens, unless told otherwise.
+export const DEFAULT_DISPATCH_PORT = 8090;
+
 // Raised when a host and a guest of differing builds couldn't play together.
 export const PROTOCOL_VERSION = 1;
 
@@ -27,24 +39,28 @@ export const isDispatchRequest = isUnionOf(
   // Makes a room, with whoever asks as its host.
   isDiscriminatedObjectOf(
     "create",
-    isObjectOf({ version: isInteger, password: isOptional(isString) })
+    isObjectOf({
+      version: isInteger,
+      password: isOptional(encRawPassword.guard),
+      secret: encHostSecret.guard,
+    })
   ),
   isDiscriminatedObjectOf(
     "join",
     isObjectOf({
       version: isInteger,
-      code: isString,
-      password: isOptional(isString),
+      code: encRoomCode.guard,
+      password: isOptional(encRawPassword.guard),
     })
   ),
   isDiscriminatedObjectOf(
     "joinInvite",
-    isObjectOf({ version: isInteger, token: isString })
+    isObjectOf({ version: isInteger, token: encRawToken.guard })
   ),
   // Connection details for the other end. Only a host says which guest.
   isDiscriminatedObjectOf(
     "signal",
-    isObjectOf({ to: isOptional(isString), data: isString })
+    isObjectOf({ to: isOptional(encConnectionId.guard), data: isString })
   )
 );
 export type DispatchRequest = TypeFromGuard<typeof isDispatchRequest>;
@@ -63,25 +79,34 @@ export type DispatchError = TypeFromGuard<typeof isDispatchError>;
 export const isDispatchReply = isUnionOf(
   isDiscriminatedObjectOf(
     "created",
-    isObjectOf({ code: isString, token: isString })
+    isObjectOf({ code: encRoomCode.guard, token: encRawToken.guard })
   ),
   // Said to a guest who has been let in.
   isDiscriminatedObjectOf(
     "joined",
-    isObjectOf({ iceServers: isArrayOf(isIceServer) })
+    isObjectOf({
+      iceServers: isArrayOf(isIceServer),
+      publicHostId: encPublicHostId.guard,
+    })
   ),
   // Said to the host of each guest let in.
   isDiscriminatedObjectOf(
     "guest",
-    isObjectOf({ id: isString, iceServers: isArrayOf(isIceServer) })
+    isObjectOf({
+      id: encConnectionId.guard,
+      iceServers: isArrayOf(isIceServer),
+    })
   ),
-  isDiscriminatedObjectOf("guestLeft", isObjectOf({ id: isString })),
+  isDiscriminatedObjectOf(
+    "guestLeft",
+    isObjectOf({ id: encConnectionId.guard })
+  ),
   // Said to each guest once their host has gone.
   isDiscriminatedObjectOf("closed", isAnyRecord),
   // The sender is named only to a host.
   isDiscriminatedObjectOf(
     "signal",
-    isObjectOf({ from: isOptional(isString), data: isString })
+    isObjectOf({ from: isOptional(encConnectionId.guard), data: isString })
   ),
   isDiscriminatedObjectOf("error", isObjectOf({ error: isDispatchError }))
 );

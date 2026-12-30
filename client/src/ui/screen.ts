@@ -1,6 +1,8 @@
 import type { ServerError } from "@colony-builder/shared";
 import { getElement } from "niall-utils/ui";
 
+import type { JoinFailure } from "../transport/p2p/index.ts";
+
 // The sections of `main` in index.html, each a screen of its own.
 export type Screen =
   | "loading"
@@ -12,15 +14,31 @@ export type Screen =
   | "game"
   | "error";
 
-// What the error screen says for each error.
-const ERROR_TEXT: Record<
-  ServerError["type"] | "disconnected" | "saveFailed",
+// What is said of each error.
+export const ERROR_TEXT: Record<
+  | ServerError["type"]
+  | JoinFailure
+  | "disconnected"
+  | "saveFailed"
+  | "roomLost",
   string
 > = {
   disconnected: "Connection lost.",
   alreadyConnected: "Already playing in another tab. Close it first.",
   saveFailed: "The world could not be saved.",
+  serverFull: "That game is full.",
+  hostLeft: "The host closed the room.",
+  roomLost: "The room was lost, so nobody else can join it.",
+  refused: "No room has that code and password.",
+  versionMismatch: "That room is running a different version of the game.",
+  rateLimited: "Too many attempts. Wait a minute, then try again.",
+  unreachable: "The connection could not be made.",
+  alreadyInRoom: "The room server refused the request.",
+  badMessage: "The room server refused the request.",
+  failed: "The room server could not do that.",
 };
+
+export type ErrorName = keyof typeof ERROR_TEXT;
 
 // Shows one screen, which hides the rest.
 export const showScreen = (screen: Screen): void => {
@@ -34,7 +52,7 @@ export const showScreen = (screen: Screen): void => {
 };
 
 // Shows the error screen, saying what went wrong.
-export const showError = (error: keyof typeof ERROR_TEXT): void => {
+export const showError = (error: ErrorName): void => {
   getElement('section[data-screen="error"] output').textContent =
     ERROR_TEXT[error];
   showScreen("error");

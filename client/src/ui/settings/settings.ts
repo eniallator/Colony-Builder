@@ -8,7 +8,7 @@ import {
   getClientConfig,
   setClientConfig,
 } from "../../config/index.ts";
-import { showMenu } from "../menu.ts";
+import { showMenu } from "../menu/index.ts";
 import { showScreen } from "../screen.ts";
 import { paintItemIcon } from "../widgets/item.ts";
 import {
@@ -106,6 +106,10 @@ export const setupSettings = (): void => {
   setupViewSettings();
   setupWorldSettings();
 };
+
+// The seed typed for a new world, if any.
+export const newWorldSeed = (): string =>
+  worldSettings().getValue("new-seed").trim();
 
 /**
  * The config a new world with `seed` starts on, as its settings have it, which

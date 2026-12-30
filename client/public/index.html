@@ -67,35 +67,17 @@
             </button>
             <h1>Your worlds</h1>
           </header>
-          <form id="create-world">
-            <input
-              name="name"
-              placeholder="World name"
-              aria-label="World name"
-              maxlength="40"
-              autocomplete="off"
-            />
-            <button>Create</button>
-          </form>
+          <form id="create-world"></form>
           <!-- Outside the form, so its own buttons cannot submit it. -->
           <details id="new-world-panel">
             <summary>
               <span class="px-icon"></span>
               World settings
             </summary>
-            <label class="config-item">
-              Seed
-              <input
-                name="seed"
-                form="create-world"
-                placeholder="Random if empty"
-                maxlength="60"
-                autocomplete="off"
-              />
-            </label>
             <div id="new-world-settings"></div>
           </details>
-          <ul id="worlds"></ul>
+          <div id="worlds"></div>
+          <p id="no-worlds">No worlds yet</p>
           <output id="menu-message"></output>
         </div>
       </section>
@@ -108,18 +90,17 @@
             <h1>Join a game</h1>
           </header>
           <h3>Dedicated server</h3>
-          <form id="join-server">
-            <input
-              name="host"
-              placeholder="Address (with port, if any)"
-              aria-label="Server address"
-              required
-              autocomplete="off"
-            />
-            <button>Join</button>
-          </form>
+          <form id="join-server"></form>
+          <h3>Room</h3>
+          <form id="join-room"></form>
         </div>
       </section>
+      <!-- Outside the screens, so that it can be opened over one. -->
+      <dialog id="host-dialog" class="menu">
+        <h2>Host <span id="host-name"></span></h2>
+        <form id="host-world"></form>
+        <button type="button" id="host-cancel">Cancel</button>
+      </dialog>
       <section data-screen="settings">
         <div class="menu">
           <h1>Settings</h1>
@@ -143,6 +124,15 @@
         <div class="overlay-buttons">
           <button
             type="button"
+            id="room-btn"
+            data-tip="Room"
+            aria-label="Room"
+            hidden
+          >
+            <span class="px-icon"></span>
+          </button>
+          <button
+            type="button"
             id="game-menu-btn"
             data-tip="Menu"
             aria-label="Menu"
@@ -150,13 +140,60 @@
             <span class="px-icon"></span>
           </button>
         </div>
-        <dialog id="game-menu" class="menu">
-          <h2>Settings</h2>
-          <div id="game-settings"></div>
+        <dialog id="room" class="menu">
+          <h2>Room</h2>
+          <div id="room-details">
+            <output id="room-code"></output>
+            <button type="button" id="room-copy">Copy code</button>
+          </div>
+          <output id="room-failure"></output>
           <form method="dialog">
-            <button>Resume</button>
-            <button type="button" id="leave-btn">Main menu</button>
+            <button>Close</button>
           </form>
+        </dialog>
+        <dialog id="game-menu" class="menu">
+          <!-- A stack of pages, of which only the top one is shown. -->
+          <section data-page="root">
+            <h2>Menu</h2>
+            <button type="button" id="hosting-link" data-to="hosting" hidden>
+              Host
+            </button>
+            <button type="button" data-to="settings">Settings</button>
+            <button type="button" data-to="controls">Controls</button>
+            <form method="dialog" class="button-row">
+              <button type="button" id="leave-btn">Main menu</button>
+              <button>Resume</button>
+            </form>
+          </section>
+          <section data-page="hosting" hidden>
+            <header>
+              <button type="button" class="back" aria-label="Back">
+                <span class="px-icon"></span>
+              </button>
+              <h2>Host</h2>
+            </header>
+            <form id="open-room"></form>
+            <button type="button" id="close-room">Close to others</button>
+            <output id="room-message"></output>
+          </section>
+          <section data-page="settings" hidden>
+            <header>
+              <button type="button" class="back" aria-label="Back">
+                <span class="px-icon"></span>
+              </button>
+              <h2>Settings</h2>
+            </header>
+            <div id="game-settings"></div>
+          </section>
+          <section data-page="controls" hidden>
+            <header>
+              <button type="button" class="back" aria-label="Back">
+                <span class="px-icon"></span>
+              </button>
+              <h2>Controls</h2>
+            </header>
+            <div id="game-controls"></div>
+          </section>
         </dialog>
         <output id="alert" hidden>
           <span class="px-icon"></span>

@@ -22,8 +22,8 @@ describe("isIceServer", () => {
 
 describe("isDispatchRequest", () => {
   it.each([
-    { type: "create", version: 1 },
-    { type: "create", version: 1, password: "p" },
+    { type: "create", version: 1, secret: "s" },
+    { type: "create", version: 1, password: "p", secret: "s" },
     { type: "join", version: 1, code: "c" },
     { type: "join", version: 1, code: "c", password: "p" },
     { type: "joinInvite", version: 1, token: "t" },
@@ -36,6 +36,7 @@ describe("isDispatchRequest", () => {
   it.each([
     { type: "other" },
     { type: "create" },
+    { type: "create", version: 1 },
     { type: "join", version: 1 },
     { type: "joinInvite", version: 1 },
     { type: "signal" },
@@ -47,7 +48,7 @@ describe("isDispatchRequest", () => {
 describe("isDispatchReply", () => {
   it.each([
     { type: "created", code: "c", token: "t" },
-    { type: "joined", iceServers: [] },
+    { type: "joined", iceServers: [], publicHostId: "h" },
     { type: "guest", id: "g", iceServers: [{ urls: ["stun:a"] }] },
     { type: "guestLeft", id: "g" },
     { type: "closed" },

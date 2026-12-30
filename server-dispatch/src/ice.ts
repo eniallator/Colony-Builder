@@ -1,11 +1,17 @@
 import { createHmac } from "node:crypto";
-import type { IceServer } from "@colony-builder/shared";
+import type { ConnectionId, IceServer } from "@colony-builder/shared";
 
-import type { TurnConfig } from "./config.ts";
+export interface TurnConfig {
+  urls: string[];
+  // Shared with the TURN server.
+  secret: string;
+  // How long a credential lasts, in seconds.
+  ttlSec: number;
+}
 
 export interface IceServerProvider {
   // The servers for one connection to use.
-  issue: (connectionId: string) => Promise<IceServer[]>;
+  issue: (connectionId: ConnectionId) => Promise<IceServer[]>;
 }
 
 /**

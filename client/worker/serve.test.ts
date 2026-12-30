@@ -1,6 +1,7 @@
 import type { PlayerSession, SaveStorage } from "@colony-builder/server-core";
 import {
   defaultWorldConfig,
+  encServerMessage,
   setWorldConfig,
   type Time,
 } from "@colony-builder/shared";
@@ -305,6 +306,10 @@ describe("serveGame", () => {
       await guest.send(Uint8Array.of(4));
 
       expect(guest.replies()).toEqual([{ type: "dropped", reason: "full" }]);
+      const [first] = guest.postMessage.mock.calls[0] ?? [];
+      expect(
+        first instanceof Uint8Array && encServerMessage.decode(first)
+      ).toEqual({ type: "error", error: { type: "serverFull" } });
       expect(guest.close).toHaveBeenCalledOnce();
       expect(session.receive).not.toHaveBeenCalled();
     });

@@ -1,14 +1,26 @@
+import {
+  unsafeConnectionId,
+  unsafePublicHostId,
+  unsafeRoomCode,
+} from "@colony-builder/shared";
+import { unsafeTag } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { HashedToken } from "../types.ts";
 import { memoryLimiter, memoryRoomStore } from "./memory.ts";
 
 const TTL = 1000;
+const hashed = unsafeTag<HashedToken>();
+const OTHER = unsafeRoomCode("OTHER");
+const GUEST = unsafeConnectionId("guest");
+const STRANGER = unsafeConnectionId("stranger");
 const room = {
-  code: "CODE",
-  hostId: "host",
+  code: unsafeRoomCode("CODE"),
+  hostConnectionId: unsafeConnectionId("host"),
+  publicHostId: unsafePublicHostId("public"),
   version: 1,
   passwordHash: undefined,
-  inviteHash: "invite",
+  inviteHash: hashed("invite"),
 };
 
 const storeWithRoom = async () => {
@@ -31,8 +43,8 @@ describe("memoryRoomStore", () => {
 
     await expect(store.get(room.code)).resolves.toEqual(room);
     await expect(store.findByInvite(room.inviteHash)).resolves.toEqual(room);
-    await expect(store.get("other")).resolves.toBeUndefined();
-    await expect(store.findByInvite("other")).resolves.toBeUndefined();
+    await expect(store.get(OTHER)).resolves.toBeUndefined();
+    await expect(store.findByInvite(hashed("other"))).resolves.toBeUndefined();
   });
 
   it("won't give out a code twice", async () => {
@@ -55,7 +67,7 @@ describe("memoryRoomStore", () => {
     vi.advanceTimersByTime(TTL - 1);
 
     await store.keepAlive(room.code);
-    await store.keepAlive("other");
+    await store.keepAlive(OTHER);
     vi.advanceTimersByTime(TTL - 1);
 
     await expect(store.get(room.code)).resolves.toEqual(room);
@@ -64,19 +76,19 @@ describe("memoryRoomStore", () => {
   it("holds who is in a room, until they leave", async () => {
     const store = await storeWithRoom();
 
-    await store.addGuest(room.code, "guest");
-    await expect(store.isGuest(room.code, "guest")).resolves.toBe(true);
-    await expect(store.isGuest(room.code, "other")).resolves.toBe(false);
+    await store.addGuest(room.code, GUEST);
+    await expect(store.isGuest(room.code, GUEST)).resolves.toBe(true);
+    await expect(store.isGuest(room.code, STRANGER)).resolves.toBe(false);
 
-    await store.removeGuest(room.code, "guest");
-    await expect(store.isGuest(room.code, "guest")).resolves.toBe(false);
+    await store.removeGuest(room.code, GUEST);
+    await expect(store.isGuest(room.code, GUEST)).resolves.toBe(false);
   });
 
   it("gives back the guests of a room it deletes", async () => {
     const store = await storeWithRoom();
-    await store.addGuest(room.code, "guest");
+    await store.addGuest(room.code, GUEST);
 
-    await expect(store.delete(room.code)).resolves.toEqual(["guest"]);
+    await expect(store.delete(room.code)).resolves.toEqual([GUEST]);
     await expect(store.get(room.code)).resolves.toBeUndefined();
     await expect(store.delete(room.code)).resolves.toEqual([]);
   });
@@ -84,10 +96,10 @@ describe("memoryRoomStore", () => {
   it("does nothing with guests of a room it doesn't have", async () => {
     const store = memoryRoomStore(TTL);
 
-    await store.addGuest("other", "guest");
-    await store.removeGuest("other", "guest");
+    await store.addGuest(OTHER, GUEST);
+    await store.removeGuest(OTHER, GUEST);
 
-    await expect(store.isGuest("other", "guest")).resolves.toBe(false);
+    await expect(store.isGuest(OTHER, GUEST)).resolves.toBe(false);
   });
 });
 

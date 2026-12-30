@@ -1,8 +1,12 @@
 // What one connection may do: host a room, or join one and reach its host.
 import {
   isDispatchRequest,
+  unsafeRawPassword,
+  unsafeRoomCode,
+  type ConnectionId,
   type DispatchError,
   type DispatchRequest,
+  type RoomCode,
 } from "@colony-builder/shared";
 import { attempt, raise } from "niall-utils/core";
 
@@ -14,6 +18,7 @@ import {
   isPassword,
   newCode,
   newToken,
+  publicHostId,
 } from "./secrets.ts";
 import type { Limiter, Room, RoomStore } from "./store/index.ts";
 
@@ -30,7 +35,7 @@ export interface Services {
 }
 
 export interface Connection {
-  id: string;
+  id: ConnectionId;
   // Where it is from, which failed joins are counted against.
   address: string;
   send: Deliver;
@@ -51,33 +56,34 @@ export const createSession = (
   { id, address, send }: Connection
 ): Session => {
   // The room this connection is in, and who hosts it.
-  let held: { code: string; hostId: string } | undefined;
+  let held: { code: RoomCode; hostConnectionId: ConnectionId } | undefined;
   let keeper: NodeJS.Timeout | undefined;
   const fail = (error: DispatchError) => {
     send({ type: "error", error });
   };
 
-  const create = async ({ version, password }: Request<"create">) => {
+  const create = async ({ version, password, secret }: Request<"create">) => {
     const token = newToken();
     const passwordHash =
       password != null && password !== ""
         ? await hashPassword(password)
         : undefined;
     const room = {
-      hostId: id,
+      hostConnectionId: id,
+      publicHostId: publicHostId(secret),
       version,
       passwordHash,
       inviteHash: hashToken(token),
     };
 
-    let code: string | undefined;
+    let code: RoomCode | undefined;
     for (let tries = 0; code == null && tries < CODE_TRIES; tries++) {
       const tried = newCode(codeLength);
       if (await store.create({ ...room, code: tried })) code = tried;
     }
     const made = code ?? raise(new Error("No room code is free"));
 
-    held = { code: made, hostId: id };
+    held = { code: made, hostConnectionId: id };
     keeper = setInterval(() => {
       store.keepAlive(made).catch((error: unknown) => {
         console.error(error);
@@ -93,12 +99,12 @@ export const createSession = (
     if (request.type === "joinInvite") {
       return store.findByInvite(hashToken(request.token));
     }
-    const room = await store.get(request.code.trim().toUpperCase());
+    const code = unsafeRoomCode(request.code.trim().toUpperCase());
+    const room = await store.get(code);
     if (room?.passwordHash == null) return room;
 
-    return (await isPassword(request.password ?? "", room.passwordHash))
-      ? room
-      : undefined;
+    const given = request.password ?? unsafeRawPassword("");
+    return (await isPassword(given, room.passwordHash)) ? room : undefined;
   };
 
   const join = async (request: Request<"join"> | Request<"joinInvite">) => {
@@ -120,21 +126,25 @@ export const createSession = (
     held = room;
     await store.addGuest(room.code, id);
     // The host hears of them before anything they go on to send.
-    await broker.publish(room.hostId, {
+    await broker.publish(room.hostConnectionId, {
       type: "guest",
       id,
-      iceServers: await ice.issue(room.hostId),
+      iceServers: await ice.issue(room.hostConnectionId),
     });
-    send({ type: "joined", iceServers: await ice.issue(id) });
+    send({
+      type: "joined",
+      iceServers: await ice.issue(id),
+      publicHostId: room.publicHostId,
+    });
   };
 
   // Only ever between a host and a guest it has been told of.
   const relay = async ({ to, data }: Request<"signal">) => {
     if (held == null) {
       fail("badMessage");
-    } else if (held.hostId !== id) {
+    } else if (held.hostConnectionId !== id) {
       if (await store.isGuest(held.code, id)) {
-        await broker.publish(held.hostId, {
+        await broker.publish(held.hostConnectionId, {
           type: "signal",
           from: id,
           data,
@@ -164,14 +174,14 @@ export const createSession = (
     clearInterval(keeper);
     if (held == null) return;
 
-    if (held.hostId === id) {
+    if (held.hostConnectionId === id) {
       const guests = await store.delete(held.code);
       await Promise.all(
         guests.map(guest => broker.publish(guest, { type: "closed" }))
       );
     } else if (await store.isGuest(held.code, id)) {
       await store.removeGuest(held.code, id);
-      await broker.publish(held.hostId, { type: "guestLeft", id });
+      await broker.publish(held.hostConnectionId, { type: "guestLeft", id });
     }
   };
 

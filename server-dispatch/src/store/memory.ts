@@ -1,15 +1,17 @@
+import type { ConnectionId, RoomCode } from "@colony-builder/shared";
+
 import type { Limiter, Room, RoomStore } from "./types.ts";
 
 interface Held {
   room: Room;
-  guests: Set<string>;
+  guests: Set<ConnectionId>;
   expiresAt: number;
 }
 
 export const memoryRoomStore = (ttlMs: number): RoomStore => {
-  const rooms = new Map<string, Held>();
+  const rooms = new Map<RoomCode, Held>();
 
-  const find = (code: string): Held | undefined => {
+  const find = (code: RoomCode): Held | undefined => {
     const held = rooms.get(code);
     if (held != null && held.expiresAt <= Date.now()) {
       rooms.delete(code);

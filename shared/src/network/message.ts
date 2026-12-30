@@ -79,7 +79,9 @@ export type RegionsMessage = EncodableType<typeof encRegionsMessage>;
 
 // Why the server cannot let a client play.
 export const encServerError = encUnionOf(
-  encObjectOf({ type: encExact("alreadyConnected") })
+  encObjectOf({ type: encExact("alreadyConnected") }),
+  encObjectOf({ type: encExact("serverFull") }),
+  encObjectOf({ type: encExact("hostLeft") })
 );
 export type ServerError = EncodableType<typeof encServerError>;
 

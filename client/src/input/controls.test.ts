@@ -112,7 +112,7 @@ describe("pressControl", () => {
   describe("fullscreen", () => {
     it("goes fullscreen", () => {
       const request = vi.fn(() => Promise.resolve());
-      getElement("main").requestFullscreen = request;
+      document.documentElement.requestFullscreen = request;
 
       press(keyFor("fullscreen"));
 

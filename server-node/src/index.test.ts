@@ -63,6 +63,7 @@ vi.mock("@colony-builder/server-core", () => ({
   createGame: () => Promise.resolve(game),
 }));
 vi.mock("./storage.ts", () => ({ fileStorage: vi.fn() }));
+vi.mock("./env.ts", () => ({ env: { port: 1234 } }));
 
 class FakeSocket extends EventEmitter {
   readonly OPEN = 1;
@@ -104,20 +105,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllEnvs();
 });
 
 describe("server", () => {
-  it.each([
-    ["the port in the environment", "1234", 1234],
-    ["port 8080 when the environment has none", undefined, 8080],
-    ["port 8080 when the environment's is empty", "", 8080],
-  ])("listens on %s", async (_, port, expected) => {
-    vi.stubEnv("PORT", port);
-
+  it("listens on the port it is given", async () => {
     const server = await load();
 
-    expect(server.options.port).toBe(expected);
+    expect(server.options.port).toBe(1234);
   });
 
   it("limits the size of a message", async () => {

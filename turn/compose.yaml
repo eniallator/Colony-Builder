@@ -1,0 +1,22 @@
+# A TURN server, which relays between players who can't reach each other.
+services:
+  coturn:
+    image: coturn/coturn:4
+    restart: unless-stopped
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      # One of these is taken by each relayed end of a connection.
+      - "49160-49200:49160-49200/udp"
+    command:
+      - -n
+      - --log-file=stdout
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?Set TURN_SECRET}
+      - --realm=colony-builder
+      # The address players reach this machine at.
+      - --external-ip=${TURN_ADDRESS:?Set TURN_ADDRESS}
+      - --min-port=49160
+      - --max-port=49200
+      - --no-tls
+      - --no-multicast-peers

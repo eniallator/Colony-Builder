@@ -12,6 +12,7 @@ const UI_SPRITES = tuple(
   "button_disabled",
   "icon_settings",
   "icon_back",
+  "icon_players",
   "icon_reticle",
   "icon_drop",
   "icon_rest",

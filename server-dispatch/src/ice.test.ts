@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { unsafeConnectionId } from "@colony-builder/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sharedSecretIce } from "./ice.ts";
@@ -11,7 +12,8 @@ afterEach(() => {
 
 describe("sharedSecretIce", () => {
   it("gives only STUN without TURN", async () => {
-    const servers = await sharedSecretIce(stunUrls, undefined).issue("a");
+    const id = unsafeConnectionId("a");
+    const servers = await sharedSecretIce(stunUrls, undefined).issue(id);
 
     expect(servers).toEqual([{ urls: stunUrls }]);
   });
@@ -20,7 +22,8 @@ describe("sharedSecretIce", () => {
     vi.useFakeTimers({ now: 100_000 });
     const turn = { urls: ["turn:a"], secret: "secret", ttlSec: 60 };
 
-    const servers = await sharedSecretIce(stunUrls, turn).issue("conn");
+    const id = unsafeConnectionId("conn");
+    const servers = await sharedSecretIce(stunUrls, turn).issue(id);
 
     const username = "160:conn";
     expect(servers).toEqual([

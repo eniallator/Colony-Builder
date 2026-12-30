@@ -154,6 +154,16 @@ export const createViewParsers = () =>
 
 // The rules of a new world.
 export const worldParsers = createParsers({
+  // Sends the form which names the world, so it can be entered from here.
+  "new-seed": textParser({
+    label: "Seed",
+    attrs: {
+      form: "create-world",
+      placeholder: "Random if empty",
+      maxlength: 60,
+      autocomplete: "off",
+    },
+  }),
   "speeds-heading": headingContent({ text: "Speeds", level: 3 }),
   "player-speed": numTupleParser(
     "Player speed",

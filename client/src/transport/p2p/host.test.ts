@@ -1,7 +1,15 @@
 import {
+  encServerMessage,
   MAX_MESSAGE_BYTES,
   PROTOCOL_VERSION,
+  unsafeConnectionId,
+  unsafeHostSecret,
+  unsafePublicHostId,
+  unsafeRawPassword,
+  unsafeRawToken,
+  unsafeRoomCode,
   type DispatchReply,
+  type RawPassword,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +42,7 @@ const fakePeer = () => ({
   receive: vi.fn(() => Promise.resolve()),
 });
 const fakeLink = () => ({
+  send: vi.fn<(bytes: Uint8Array) => void>(),
   onClose: vi.fn<(listener: () => void) => void>(),
   close: vi.fn(),
 });
@@ -45,24 +54,32 @@ const hear = (reply: DispatchReply) => {
   listeners().reply(reply);
 };
 
-const host = (password?: string) => hostRoom("ws://dispatch", password, events);
+const SECRET = unsafeHostSecret("secret");
+const GUEST = unsafeConnectionId("guest");
+const STRANGER = unsafeConnectionId("stranger");
+
+const host = (password?: RawPassword) =>
+  hostRoom("ws://dispatch", { password, secret: SECRET }, events);
+
+const CODE = unsafeRoomCode("CODE");
+const TOKEN = unsafeRawToken("token");
 
 const hosting = async () => {
   const result = host();
-  hear({ type: "created", code: "CODE", token: "token" });
+  hear({ type: "created", code: CODE, token: TOKEN });
   const room = await result;
   return typeof room === "string" ? raise(new Error(room)) : room;
 };
 
 // A guest who has been let in, but not yet connected.
-const welcomed = (id = "guest") => {
+const welcomed = (id = GUEST) => {
   const peer = fakePeer();
   createPeer.mockReturnValueOnce(peer);
   hear({ type: "guest", id, iceServers: [] });
   return peer;
 };
 
-const connected = (id = "guest") => {
+const connected = (id = GUEST) => {
   const peer = welcomed(id);
   const link = fakeLink();
   channelLink.mockReturnValueOnce(link);
@@ -97,14 +114,19 @@ afterEach(() => {
 
 describe("hostRoom", () => {
   it("asks for a room, and gives its code and token", async () => {
-    const result = host("password");
+    const result = host(unsafeRawPassword("password"));
     expect(connectDispatch).toHaveBeenCalledWith(
       "ws://dispatch",
-      { type: "create", version: PROTOCOL_VERSION, password: "password" },
+      {
+        type: "create",
+        version: PROTOCOL_VERSION,
+        password: "password",
+        secret: SECRET,
+      },
       expect.anything()
     );
 
-    hear({ type: "created", code: "CODE", token: "token" });
+    hear({ type: "created", code: CODE, token: TOKEN });
 
     await expect(result).resolves.toMatchObject({
       code: "CODE",
@@ -152,10 +174,14 @@ describe("hostRoom", () => {
     const [, signal] = createPeer.mock.lastCall ?? [];
 
     signal?.("mine");
-    hear({ type: "signal", from: "guest", data: "theirs" });
-    hear({ type: "signal", from: "stranger", data: "other" });
+    hear({ type: "signal", from: GUEST, data: "theirs" });
+    hear({ type: "signal", from: STRANGER, data: "other" });
     hear({ type: "signal", data: "nameless" });
-    hear({ type: "joined", iceServers: [] });
+    hear({
+      type: "joined",
+      iceServers: [],
+      publicHostId: unsafePublicHostId("host"),
+    });
 
     expect(dispatch.send).toHaveBeenCalledWith({
       type: "signal",
@@ -183,9 +209,9 @@ describe("hostRoom", () => {
     await hosting();
     const peer = welcomed();
 
-    hear({ type: "guestLeft", id: "guest" });
-    hear({ type: "guestLeft", id: "guest" });
-    hear({ type: "signal", from: "guest", data: "late" });
+    hear({ type: "guestLeft", id: GUEST });
+    hear({ type: "guestLeft", id: GUEST });
+    hear({ type: "signal", from: GUEST, data: "late" });
 
     expect(peer.connection.close).toHaveBeenCalledOnce();
     expect(peer.receive).not.toHaveBeenCalled();
@@ -195,7 +221,7 @@ describe("hostRoom", () => {
     await hosting();
     const { peer, link } = connected();
 
-    hear({ type: "guestLeft", id: "guest" });
+    hear({ type: "guestLeft", id: GUEST });
 
     expect(peer.connection.close).not.toHaveBeenCalled();
     expect(link.close).not.toHaveBeenCalled();
@@ -214,12 +240,16 @@ describe("hostRoom", () => {
 
   it("disconnects everyone when closed", async () => {
     const room = await hosting();
-    const { link } = connected("first");
-    const waiting = welcomed("second");
+    const { link } = connected(unsafeConnectionId("first"));
+    const waiting = welcomed(unsafeConnectionId("second"));
 
     room.close();
     listeners().closed();
 
+    expect(link.send).toHaveBeenCalledExactlyOnceWith(
+      encServerMessage.encode({ type: "error", error: { type: "hostLeft" } })
+    );
+    expect(link.send).toHaveBeenCalledBefore(link.close);
     expect(link.close).toHaveBeenCalledOnce();
     expect(waiting.connection.close).toHaveBeenCalledOnce();
     expect(dispatch.close).toHaveBeenCalledOnce();

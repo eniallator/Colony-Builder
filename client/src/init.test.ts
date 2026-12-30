@@ -49,7 +49,7 @@ const {
 vi.mock("./index.ts", () => ({ init, frame }));
 vi.mock("./render/atlas.ts", () => ({ getAtlas }));
 vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
-vi.mock("./ui/menu.ts", () => ({ showMenu }));
+vi.mock("./ui/menu/main.ts", () => ({ showMenu }));
 
 const NOW_MS = 1e6;
 

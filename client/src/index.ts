@@ -1,17 +1,18 @@
 import {
   encClientMessage,
-  encPlayerId,
   encServerMessage,
   getWorldConfig,
   uuidV7,
   World,
   worldToRegionPos,
-  type PlayerId,
 } from "@colony-builder/shared";
 import { attemptAsync } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
 import { getClientConfig } from "./config/index.ts";
+import { env } from "./env.ts";
+import { closeRoom, openRoom } from "./hosting.ts";
+import { playerIdFor, type PlayerScope } from "./identity.ts";
 import {
   INITIAL_POINTER_DETAILS,
   pressControl,
@@ -27,50 +28,84 @@ import { clientSystems, type ClientSystemContext } from "./system.ts";
 import {
   claimGame,
   connectWebSocket,
+  joinRoom,
   type ClientTransport,
+  type LocalTransport,
 } from "./transport/index.ts";
 import {
   buildDialog,
   createStateful,
   newWorldConfig,
+  newWorldSeed,
   resetDialog,
   setupDialog,
   setupGameMenu,
   setupMenu,
+  setupRoom,
   setupSettings,
   setupTooltip,
   showError,
   showMenu,
+  showRoom,
   showScreen,
   type AppContext,
   type Dialog,
+  type ErrorName,
   type GameChoice,
 } from "./ui/index.ts";
 import { setupUiScale } from "./ui/ui-textures.ts";
 import { updateWorld } from "./worlds/index.ts";
 
-// Where the browser keeps who its player is.
-const PLAYER_ID_KEY = "player-id";
+interface Connected {
+  transport: ClientTransport;
+  // Who the player is known as there.
+  scope: PlayerScope;
+  // There if others can be let into the game from here.
+  addGuest?: LocalTransport["addGuest"];
+}
 
-// A connection to what was chosen, unless another tab is playing.
-const connect = async (
-  choice: GameChoice
-): Promise<ClientTransport | undefined> => {
+// A game played elsewhere, which holds this browser's claim until closed.
+const alongside = (
+  transport: ClientTransport,
+  claim: ClientTransport
+): ClientTransport => ({
+  ...transport,
+  close: async () => {
+    await transport.close();
+    await claim.close();
+  },
+});
+
+// A connection to what was chosen, or else why there is none.
+const connect = async (choice: GameChoice): Promise<Connected | ErrorName> => {
   if (choice.type === "world") {
     const { id, seed } = choice.world;
-    return claimGame({ id, config: newWorldConfig(seed) });
+    const game = await claimGame({ id, config: newWorldConfig(seed) });
+    return game == null
+      ? "alreadyConnected"
+      : { transport: game, scope: `world:${id}`, addGuest: game.addGuest };
   }
 
   const claim = await claimGame();
-  if (claim == null) return undefined;
+  if (claim == null) return "alreadyConnected";
 
-  const socket = connectWebSocket(choice.host);
+  if (choice.type === "server") {
+    const socket = connectWebSocket(choice.host);
+    return {
+      transport: alongside(socket, claim),
+      scope: `server:${choice.host}`,
+    };
+  }
+
+  const { code, password } = choice;
+  const guest = await joinRoom(env.dispatchUrl, { code, password });
+  if (typeof guest === "string") {
+    await claim.close();
+    return guest;
+  }
   return {
-    ...socket,
-    close: async () => {
-      await socket.close();
-      await claim.close();
-    },
+    transport: alongside(guest, claim),
+    scope: `host:${guest.publicHostId}`,
   };
 };
 
@@ -80,11 +115,12 @@ export const startGame = async (
   choice: GameChoice
 ): Promise<void> => {
   showScreen("loading");
-  const transport = await connect(choice);
-  if (transport == null) {
-    showError("alreadyConnected");
+  const connected = await connect(choice);
+  if (typeof connected === "string") {
+    showError(connected);
     return;
   }
+  const { transport, scope, addGuest } = connected;
   if (choice.type === "world") {
     updateWorld(choice.world.id, { lastPlayed: Date.now() });
   }
@@ -98,26 +134,34 @@ export const startGame = async (
   state.picking.setValue(null);
   state.pointerDetails.setValue(INITIAL_POINTER_DETAILS);
 
+  delete state.hosting;
+  if (addGuest != null) {
+    state.hosting = { addGuest, rooms: [], isOpening: false };
+  }
+  showRoom({ type: addGuest != null ? "closed" : "unavailable" });
+
+  // Why the game has refused to carry on, if it has said.
+  let isRefused = false;
   // Whatever arrives from a game which has been left is ignored.
   transport.onMessage(bytes => {
     const message = encServerMessage.decode(bytes);
     if (message != null && state.transport === transport) {
+      isRefused ||= message.type === "error";
       messageHandler(state, message);
     }
   });
   transport.onStatusChange(status => {
     if (state.transport !== transport) return;
-    if (status === "closed") showError("disconnected");
+    if (status === "closed" && !isRefused) showError("disconnected");
     if (status === "open") {
-      const stored = localStorage.getItem(PLAYER_ID_KEY);
-      const playerId = encPlayerId.guard(stored)
-        ? stored
-        : (uuidV7() as PlayerId);
-      localStorage.setItem(PLAYER_ID_KEY, playerId);
       const { character } = getClientConfig();
-      state.send({ type: "join", playerId, character });
+      state.send({ type: "join", playerId: playerIdFor(scope), character });
     }
   });
+
+  if (choice.type === "world" && choice.host != null) {
+    void openRoom(state, choice.host.password);
+  }
 };
 
 // Leaves the game, if there is one, and returns to the menu once it is saved.
@@ -142,6 +186,10 @@ export const leaveGame = async (state: State): Promise<void> => {
       return;
     }
 
+    // Once saved, so that guests are only let go as the game ends.
+    closeRoom(state);
+    delete state.hosting;
+    showRoom({ type: "unavailable" });
     delete state.playerId;
     state.picking.setValue(null);
     resetDialog();
@@ -175,6 +223,14 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   setupTooltip();
   setupMenu(choice => {
     void startGame(state, choice);
+  }, newWorldSeed);
+  setupRoom({
+    open: password => {
+      void openRoom(state, password);
+    },
+    close: () => {
+      closeRoom(state);
+    },
   });
 
   const leave = () => {

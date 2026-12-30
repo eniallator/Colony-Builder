@@ -3,6 +3,9 @@ node_modules
 dist
 .claude/lib-docs
 
+# Each machine's own settings, secrets included
+mise.local.toml
+
 # The world saved by the game server
 server-node/save
 

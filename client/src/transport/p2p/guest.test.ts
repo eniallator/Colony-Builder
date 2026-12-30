@@ -1,4 +1,12 @@
-import { PROTOCOL_VERSION, type DispatchReply } from "@colony-builder/shared";
+import {
+  PROTOCOL_VERSION,
+  unsafeConnectionId,
+  unsafePublicHostId,
+  unsafeRawPassword,
+  unsafeRawToken,
+  unsafeRoomCode,
+  type DispatchReply,
+} from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,13 +57,19 @@ const hear = (reply: DispatchReply) => {
   listeners().reply(reply);
 };
 
-const join = (key: RoomKey = { code: "CODE" }) =>
-  joinRoom("ws://dispatch", key);
+const CODE = unsafeRoomCode("CODE");
+const HOST = unsafePublicHostId("host");
+
+const join = (key: RoomKey = { code: CODE }) => joinRoom("ws://dispatch", key);
 
 // A join which has got as far as the two ends connecting.
 const joining = () => {
   const result = join();
-  hear({ type: "joined", iceServers: [{ urls: ["stun:a"] }] });
+  hear({
+    type: "joined",
+    iceServers: [{ urls: ["stun:a"] }],
+    publicHostId: HOST,
+  });
   return result;
 };
 
@@ -81,8 +95,8 @@ beforeEach(() => {
 
 describe("joinRoom", () => {
   it.each<[RoomKey, string]>([
-    [{ code: "CODE", password: "p" }, "join"],
-    [{ token: "t" }, "joinInvite"],
+    [{ code: CODE, password: unsafeRawPassword("p") }, "join"],
+    [{ token: unsafeRawToken("t") }, "joinInvite"],
   ])("asks to join with %o", (key, type) => {
     void join(key);
 
@@ -112,7 +126,7 @@ describe("joinRoom", () => {
 
     signal?.("mine");
     hear({ type: "signal", data: "theirs" });
-    hear({ type: "guestLeft", id: "other" });
+    hear({ type: "guestLeft", id: unsafeConnectionId("other") });
 
     expect(dispatch.send).toHaveBeenCalledWith({
       type: "signal",
@@ -152,6 +166,12 @@ describe("joinRoom", () => {
   });
 
   describe("once connected", () => {
+    it("says who is hosting", async () => {
+      const transport = await joined();
+
+      expect(transport.publicHostId).toBe(HOST);
+    });
+
     it("sends and hears over the link", async () => {
       const transport = await joined();
       const listener = vi.fn();

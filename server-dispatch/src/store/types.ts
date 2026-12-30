@@ -1,24 +1,33 @@
+import type {
+  ConnectionId,
+  PublicHostId,
+  RoomCode,
+} from "@colony-builder/shared";
+
+import type { HashedPassword, HashedToken } from "../types.ts";
+
 // Where rooms are kept. All of it is async, so that it can live elsewhere.
 export interface Room {
-  code: string;
-  hostId: string;
+  code: RoomCode;
+  hostConnectionId: ConnectionId;
+  publicHostId: PublicHostId;
   version: number;
-  passwordHash: string | undefined;
-  inviteHash: string;
+  passwordHash: HashedPassword | undefined;
+  inviteHash: HashedToken;
 }
 
 export interface RoomStore {
   // False if the code is already taken.
   create: (room: Room) => Promise<boolean>;
-  get: (code: string) => Promise<Room | undefined>;
-  findByInvite: (inviteHash: string) => Promise<Room | undefined>;
+  get: (code: RoomCode) => Promise<Room | undefined>;
+  findByInvite: (inviteHash: HashedToken) => Promise<Room | undefined>;
   // Puts off the room expiring.
-  keepAlive: (code: string) => Promise<void>;
+  keepAlive: (code: RoomCode) => Promise<void>;
   // Gives the guests who were in it.
-  delete: (code: string) => Promise<string[]>;
-  addGuest: (code: string, guestId: string) => Promise<void>;
-  removeGuest: (code: string, guestId: string) => Promise<void>;
-  isGuest: (code: string, guestId: string) => Promise<boolean>;
+  delete: (code: RoomCode) => Promise<ConnectionId[]>;
+  addGuest: (code: RoomCode, guestId: ConnectionId) => Promise<void>;
+  removeGuest: (code: RoomCode, guestId: ConnectionId) => Promise<void>;
+  isGuest: (code: RoomCode, guestId: ConnectionId) => Promise<boolean>;
 }
 
 export interface Limiter {

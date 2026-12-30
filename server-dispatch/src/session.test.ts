@@ -1,13 +1,25 @@
-import type { DispatchReply } from "@colony-builder/shared";
+import {
+  unsafeConnectionId,
+  unsafeHostSecret,
+  unsafePublicHostId,
+  unsafeRoomCode,
+  type DispatchReply,
+  type HostSecret,
+  type RawPassword,
+  type RoomCode,
+} from "@colony-builder/shared";
+import { unsafeTag } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSession, type Services } from "./session.ts";
 import type { Room } from "./store/index.ts";
+import type { HashedPassword, HashedToken } from "./types.ts";
 
 const { newCode, hashPassword, isPassword } = vi.hoisted(() => ({
-  newCode: vi.fn<(length: number) => string>(),
-  hashPassword: vi.fn<(password: string) => Promise<string>>(),
-  isPassword: vi.fn<(password: string, hash: string) => Promise<boolean>>(),
+  newCode: vi.fn<(length: number) => RoomCode>(),
+  hashPassword: vi.fn<(password: RawPassword) => Promise<HashedPassword>>(),
+  isPassword:
+    vi.fn<(password: RawPassword, hash: HashedPassword) => Promise<boolean>>(),
 }));
 vi.mock("./secrets.ts", () => ({
   newCode,
@@ -15,16 +27,22 @@ vi.mock("./secrets.ts", () => ({
   isPassword,
   newToken: () => "token",
   hashToken: (token: string) => `#${token}`,
+  publicHostId: (secret: HostSecret) => `#${secret}`,
 }));
 
 const TTL = 900;
+const HASH = unsafeTag<HashedPassword>()("hash");
+const HOST = unsafeConnectionId("host");
+const GUEST = unsafeConnectionId("guest");
+const SECRET = unsafeHostSecret("secret");
 
 const room: Room = {
-  code: "CODE",
-  hostId: "host",
+  code: unsafeRoomCode("CODE"),
+  hostConnectionId: HOST,
+  publicHostId: unsafePublicHostId("#secret"),
   version: 1,
   passwordHash: undefined,
-  inviteHash: "#token",
+  inviteHash: unsafeTag<HashedToken>()("#token"),
 };
 
 const services = () => {
@@ -38,7 +56,10 @@ const services = () => {
     ),
     keepAlive: vi.fn<Services["store"]["keepAlive"]>(() => Promise.resolve()),
     delete: vi.fn<Services["store"]["delete"]>(() =>
-      Promise.resolve(["first", "second"])
+      Promise.resolve([
+        unsafeConnectionId("first"),
+        unsafeConnectionId("second"),
+      ])
     ),
     addGuest: vi.fn<Services["store"]["addGuest"]>(() => Promise.resolve()),
     removeGuest: vi.fn<Services["store"]["removeGuest"]>(() =>
@@ -67,7 +88,7 @@ const services = () => {
   return { published, stop, store, broker, limiter, ice };
 };
 
-const connect = (fakes = services(), id = "guest") => {
+const connect = (fakes = services(), id = GUEST) => {
   const sent: DispatchReply[] = [];
   const session = createSession(
     { ...fakes, codeLength: 4, roomTtlMs: TTL },
@@ -84,8 +105,8 @@ const connect = (fakes = services(), id = "guest") => {
 };
 
 const hosting = async (fakes = services()) => {
-  const host = connect(fakes, "host");
-  await host.say({ type: "create", version: 1 });
+  const host = connect(fakes, HOST);
+  await host.say({ type: "create", version: 1, secret: SECRET });
   return host;
 };
 
@@ -98,7 +119,7 @@ const joined = async (fakes = services()) => {
 beforeEach(() => {
   vi.useFakeTimers();
   newCode.mockReset().mockReturnValue(room.code);
-  hashPassword.mockReset().mockResolvedValue("hash");
+  hashPassword.mockReset().mockResolvedValue(HASH);
   isPassword.mockReset().mockResolvedValue(true);
   room.passwordHash = undefined;
 });
@@ -110,15 +131,21 @@ afterEach(() => {
 
 describe("creating a room", () => {
   it("keeps hashes, and tells the host the code and token", async () => {
-    const host = connect(services(), "host");
+    const host = connect(services(), HOST);
 
-    await host.say({ type: "create", version: 1, password: "password" });
+    await host.say({
+      type: "create",
+      version: 1,
+      password: "password",
+      secret: SECRET,
+    });
 
     expect(host.store.create).toHaveBeenCalledExactlyOnceWith({
       code: room.code,
-      hostId: "host",
+      hostConnectionId: HOST,
+      publicHostId: room.publicHostId,
       version: 1,
-      passwordHash: "hash",
+      passwordHash: HASH,
       inviteHash: "#token",
     });
     expect(host.sent).toEqual([
@@ -127,9 +154,9 @@ describe("creating a room", () => {
   });
 
   it.each([undefined, ""])("has no password for %o", async password => {
-    const host = connect(services(), "host");
+    const host = connect(services(), HOST);
 
-    await host.say({ type: "create", version: 1, password });
+    await host.say({ type: "create", version: 1, password, secret: SECRET });
 
     expect(hashPassword).not.toHaveBeenCalled();
   });
@@ -192,12 +219,16 @@ describe("joining a room", () => {
       ],
     ]);
     expect(guest.sent).toEqual([
-      { type: "joined", iceServers: [{ urls: ["guest"] }] },
+      {
+        type: "joined",
+        iceServers: [{ urls: ["guest"] }],
+        publicHostId: room.publicHostId,
+      },
     ]);
   });
 
   it("lets a guest in by invite, without the password", async () => {
-    room.passwordHash = "hash";
+    room.passwordHash = HASH;
     const guest = connect();
 
     await guest.say({ type: "joinInvite", version: 1, token: "token" });
@@ -210,12 +241,12 @@ describe("joining a room", () => {
   it.each([["password"], [undefined]])(
     "checks %o against the room's password",
     async password => {
-      room.passwordHash = "hash";
+      room.passwordHash = HASH;
       const guest = connect();
 
       await guest.say({ type: "join", version: 1, code: "code", password });
 
-      expect(isPassword).toHaveBeenCalledWith(password ?? "", "hash");
+      expect(isPassword).toHaveBeenCalledWith(password ?? "", HASH);
       expect(guest.sent).toMatchObject([{ type: "joined" }]);
     }
   );
@@ -228,7 +259,7 @@ describe("joining a room", () => {
   });
 
   it("refuses a wrong password and a missing room alike", async () => {
-    room.passwordHash = "hash";
+    room.passwordHash = HASH;
     isPassword.mockResolvedValue(false);
     const wrong = await joined();
     const fakes = services();
@@ -264,7 +295,7 @@ describe("joining a room", () => {
   it("is only done once by a connection", async () => {
     const guest = await joined();
 
-    await guest.say({ type: "create", version: 1 });
+    await guest.say({ type: "create", version: 1, secret: SECRET });
 
     expect(guest.sent.at(-1)).toEqual({
       type: "error",

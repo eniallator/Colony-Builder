@@ -1,7 +1,9 @@
+import type { ConnectionId } from "@colony-builder/shared";
+
 import type { Broker, Deliver } from "./types.ts";
 
 export const memoryBroker = (): Broker => {
-  const listeners = new Map<string, Deliver>();
+  const listeners = new Map<ConnectionId, Deliver>();
 
   return {
     subscribe: (id, deliver) => {

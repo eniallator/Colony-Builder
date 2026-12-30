@@ -8,13 +8,14 @@ import {
 } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
+import { env } from "./env.ts";
 import { fileStorage } from "./storage.ts";
 
 const game = await createGame(
   fileStorage(fileURLToPath(new URL("../save", import.meta.url)))
 );
 const server = new WebSocketServer({
-  port: Number(process.env["PORT"] ?? "") || 8080,
+  port: env.port,
   maxPayload: MAX_MESSAGE_BYTES,
   // Messages too small to be worth it are sent as they are.
   perMessageDeflate: { threshold: 128, zlibDeflateOptions: { level: 1 } },
@@ -38,9 +39,7 @@ server.on("connection", socket => {
       ? Buffer.concat(data)
       : new Uint8Array(data);
     // 1011 is "internal error".
-    if (!session.receive(bytes)) {
-      socket.close(1011, "Could not handle message");
-    }
+    if (!session.receive(bytes)) socket.close(1011, "Could not handle message");
   });
 
   socket.on("close", () => {

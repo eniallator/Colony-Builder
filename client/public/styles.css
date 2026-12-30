@@ -93,15 +93,24 @@ main[data-screen="game"] > section[data-screen="game"] {
   }
 
   /* As wide as it is tall. */
-  #game-menu-btn {
+  > button {
     box-sizing: border-box;
     width: 2.75rem;
     height: 2.75rem;
     padding: 0;
   }
 
+  /* The buttons' own display would otherwise show a hidden one. */
+  > button[hidden] {
+    display: none;
+  }
+
   #game-menu-btn .px-icon {
     --px-icon: var(--ui-icon-settings);
+  }
+
+  #room-btn .px-icon {
+    --px-icon: var(--ui-icon-players);
   }
 }
 
@@ -197,6 +206,7 @@ main[data-screen="error"] > section[data-screen="error"] {
   }
 
   li,
+  .world,
   form {
     display: flex;
     align-items: center;
@@ -204,8 +214,27 @@ main[data-screen="error"] > section[data-screen="error"] {
     margin: 0.25rem 0;
   }
 
-  li {
+  li,
+  .world {
     flex-wrap: wrap;
+  }
+
+  .world {
+    flex: 1;
+  }
+
+  /* Every list seriform makes can be folded away, though not this one. */
+  #worlds .heading {
+    display: none;
+  }
+
+  #worlds .name {
+    flex: 1;
+    width: auto;
+  }
+
+  #no-worlds {
+    text-align: center;
   }
 
   .empty {
@@ -220,13 +249,61 @@ main[data-screen="error"] > section[data-screen="error"] {
   }
 
   /* The same width at the end of every row, so their fields line up. */
-  li > button {
+  .world > button {
     width: 6rem;
   }
 
-  #create-world > button,
-  #join-server > button {
-    width: 12.5rem;
+  /* Its fields side by side, the name taking what the button leaves. */
+  #create-world {
+    > .config-item {
+      margin: 0;
+    }
+
+    > .config-item:first-child {
+      flex: 1;
+
+      input {
+        flex: 1;
+        width: auto;
+      }
+    }
+
+    button {
+      min-width: 12.5rem;
+    }
+  }
+
+  /* Each field on a line of its own, and then the button across them all. */
+  #join-server,
+  #join-room,
+  #host-world,
+  #open-room {
+    flex-direction: column;
+    align-items: stretch;
+
+    input[type="text"],
+    input[type="password"] {
+      width: 16rem;
+    }
+
+    .config-item > button {
+      flex: 1;
+    }
+  }
+
+  #room-details,
+  [data-page="hosting"] {
+    text-align: center;
+  }
+
+  #room-code {
+    display: block;
+    font-size: 48px;
+    letter-spacing: 0.2em;
+  }
+
+  [hidden] {
+    display: none;
   }
 
   input {
@@ -246,7 +323,8 @@ main[data-screen="error"] > section[data-screen="error"] {
     overflow-wrap: anywhere;
   }
 
-  > button {
+  > button,
+  [data-page] > button {
     width: 100%;
     margin-top: 0.5rem;
   }
@@ -715,7 +793,7 @@ section[data-screen="player"] .menu {
     margin-inline: 0.75rem;
   }
 
-  > .config-item {
+  .config-item:has(> #new-seed) {
     margin-top: 0.75rem;
 
     input {
@@ -728,6 +806,7 @@ section[data-screen="player"] .menu {
 /* Settings, each group of them under a band of its own. */
 #settings,
 #game-settings,
+#game-controls,
 #new-world-settings,
 section[data-screen="join"] {
   h3 {

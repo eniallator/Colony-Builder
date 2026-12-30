@@ -3,6 +3,10 @@ import {
   type DispatchError,
   type DispatchReply,
   type IceServer,
+  type PublicHostId,
+  type RawPassword,
+  type RawToken,
+  type RoomCode,
 } from "@colony-builder/shared";
 
 import { getClientConfig } from "../../config/index.ts";
@@ -12,9 +16,15 @@ import { channelLink, type Link } from "./link.ts";
 import { createPeer, type Peer } from "./peer.ts";
 
 // What lets someone into a room.
-export type RoomKey = { code: string; password?: string } | { token: string };
+export type RoomKey =
+  { code: RoomCode; password?: RawPassword } | { token: RawToken };
 
 export type JoinFailure = DispatchError | "unreachable";
+
+export interface GuestTransport extends ClientTransport {
+  // Who is hosting the game joined.
+  publicHostId: PublicHostId;
+}
 
 /**
  * Joins the game hosted in the room `key` lets into, giving why if it can't be
@@ -23,7 +33,7 @@ export type JoinFailure = DispatchError | "unreachable";
 export const joinRoom = (
   url: string,
   key: RoomKey
-): Promise<ClientTransport | JoinFailure> =>
+): Promise<GuestTransport | JoinFailure> =>
   new Promise(resolve => {
     let peer: Peer | undefined;
     let link: Link | undefined;
@@ -37,7 +47,10 @@ export const joinRoom = (
       resolve(failure);
     };
 
-    const connectToHost = (iceServers: IceServer[]) => {
+    const connectToHost = (
+      iceServers: IceServer[],
+      publicHostId: PublicHostId
+    ) => {
       peer = createPeer(iceServers, data => {
         dispatch.send({ type: "signal", data });
       });
@@ -56,6 +69,7 @@ export const joinRoom = (
       channel.addEventListener("open", () => {
         isSettled = true;
         resolve({
+          publicHostId,
           send: made.send,
           onMessage: made.onMessage,
           onStatusChange: listener => {
@@ -78,7 +92,7 @@ export const joinRoom = (
     const reply = (message: DispatchReply) => {
       switch (message.type) {
         case "joined":
-          connectToHost(message.iceServers);
+          connectToHost(message.iceServers, message.publicHostId);
           break;
         case "signal":
           void peer?.receive(message.data);

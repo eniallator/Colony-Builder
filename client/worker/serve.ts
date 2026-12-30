@@ -6,6 +6,7 @@ import {
 } from "@colony-builder/server-core";
 import {
   advanceTime,
+  encServerMessage,
   getWorldConfig,
   type Time,
   type WorldConfig,
@@ -95,7 +96,16 @@ const serveGuest = (
       return undefined;
     }
     const made = game.connect(sendTo(port));
-    if (made == null) drop("full");
+    if (made == null) {
+      // Says why, before the connection goes.
+      sendTo(port)(
+        encServerMessage.encode({
+          type: "error",
+          error: { type: "serverFull" },
+        })
+      );
+      drop("full");
+    }
     return made;
   });
 

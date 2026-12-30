@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { HEARTBEAT_MS, MAX_SIGNAL_BYTES } from "./constants.ts";
 import type { Connection } from "./session.ts";
 
 interface FakeServer extends EventEmitter {
@@ -43,19 +44,8 @@ vi.mock("ws", async () => {
 });
 vi.mock("./session.ts", () => ({ createSession }));
 
-const config = {
-  port: 1234,
-  trustProxy: false,
-  maxMessageBytes: 100,
-  heartbeatMs: 1000,
-  roomTtlMs: 1000,
-  codeLength: 4,
-  joinAttempts: 2,
-  joinWindowMs: 1000,
-  stunUrls: [],
-  turn: undefined,
-};
-vi.mock("./config.ts", () => ({ readConfig: () => config }));
+const env = { port: 1234, trustProxy: false, stunUrls: [], turn: undefined };
+vi.mock("./env.ts", () => ({ env }));
 
 class FakeSocket extends EventEmitter {
   readonly OPEN = 1;
@@ -83,7 +73,7 @@ beforeEach(() => {
   connections.length = 0;
   session.receive.mockClear();
   session.close.mockClear();
-  config.trustProxy = false;
+  env.trustProxy = false;
   vi.resetModules();
   vi.useFakeTimers();
 });
@@ -98,8 +88,8 @@ describe("dispatch server", () => {
     const { server } = await connect();
 
     expect(server.options).toEqual({
-      port: config.port,
-      maxPayload: config.maxMessageBytes,
+      port: env.port,
+      maxPayload: MAX_SIGNAL_BYTES,
     });
   });
 
@@ -137,7 +127,7 @@ describe("dispatch server", () => {
     const { socket } = await connect();
 
     socket.emit("close");
-    vi.advanceTimersByTime(10 * config.heartbeatMs);
+    vi.advanceTimersByTime(10 * HEARTBEAT_MS);
 
     expect(session.close).toHaveBeenCalledOnce();
     expect(socket.ping).not.toHaveBeenCalled();
@@ -156,12 +146,12 @@ describe("dispatch server", () => {
   it("drops a connection which stops answering", async () => {
     const { socket } = await connect();
 
-    vi.advanceTimersByTime(config.heartbeatMs);
+    vi.advanceTimersByTime(HEARTBEAT_MS);
     socket.emit("pong");
-    vi.advanceTimersByTime(config.heartbeatMs);
+    vi.advanceTimersByTime(HEARTBEAT_MS);
     expect(socket.terminate).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(config.heartbeatMs);
+    vi.advanceTimersByTime(HEARTBEAT_MS);
     expect(socket.terminate).toHaveBeenCalledOnce();
   });
 
@@ -170,7 +160,7 @@ describe("dispatch server", () => {
     ["what a trusted proxy added", true, "a, b", "b"],
     ["the socket, with nothing from the proxy", true, undefined, "remote"],
   ])("takes the address from %s", async (_, trusted, forwarded, expected) => {
-    config.trustProxy = trusted;
+    env.trustProxy = trusted;
 
     const { connection } = await connect(forwarded);
 

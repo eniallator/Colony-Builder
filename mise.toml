@@ -1,0 +1,10 @@
+[settings]
+# pnpm's version is the one package.json names.
+idiomatic_version_file_enable_tools = ["pnpm"]
+
+[tools]
+node = "26"
+
+[tasks.turn]
+description = "Run the TURN server, set up as turn/README.md says"
+run = "docker compose -f turn/compose.yaml up"

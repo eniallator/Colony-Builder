@@ -83,7 +83,8 @@ export default defineConfig({
       enabled: true,
       reporter: ["text-summary"],
       include: coverageInclude,
-      exclude: ["**/*.test.ts", "**/*.d.ts"],
+      // What is only set from outside is as good as constants.
+      exclude: ["**/*.test.ts", "**/*.d.ts", "**/src/env.ts"],
       thresholds: {
         statements: 100,
         functions: 100,

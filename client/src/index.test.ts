@@ -7,7 +7,10 @@ import {
   tiles,
   tileToId,
   unsafeEntityId,
+  unsafePublicHostId,
+  unsafeRawPassword,
   unsafeRegionPos,
+  unsafeRoomCode,
   World,
   type ClientMessage,
   type EntityId,
@@ -30,6 +33,8 @@ import {
 } from "vitest";
 
 import { defaultClientConfig, setClientConfig } from "./config/index.ts";
+import { closeRoom, openRoom } from "./hosting.ts";
+import { playerIdFor } from "./identity.ts";
 import { init, leaveGame, frame as runFrame, startGame } from "./index.ts";
 import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
 import { pressControl, zoomBy } from "./input/controls.ts";
@@ -41,12 +46,15 @@ import type { ClientSystem } from "./system.ts";
 import {
   claimGame,
   connectWebSocket,
+  joinRoom,
   type ClientTransport,
   type ConnectionStatus,
+  type GuestTransport,
 } from "./transport/index.ts";
 import type { Dialog } from "./ui/dialog/dialog.ts";
 import type { AppContext, GameChoice } from "./ui/index.ts";
-import { setupMenu, showMenu } from "./ui/menu.ts";
+import { setupMenu, showMenu } from "./ui/menu/main.ts";
+import { setupRoom, showRoom } from "./ui/menu/room.ts";
 import { setupGameMenu } from "./ui/settings/game-menu.ts";
 import { newWorldConfig, setupSettings } from "./ui/settings/settings.ts";
 import { createStateful } from "./ui/types.ts";
@@ -61,8 +69,21 @@ vi.mock("./system.ts", () => ({ clientSystems: systems }));
 vi.mock("./transport/index.ts", () => ({
   claimGame: vi.fn(),
   connectWebSocket: vi.fn(),
+  joinRoom: vi.fn(),
 }));
-vi.mock("./ui/menu.ts", () => ({ setupMenu: vi.fn(), showMenu: vi.fn() }));
+vi.mock("./ui/menu/main.ts", () => ({
+  setupMenu: vi.fn(),
+  showMenu: vi.fn(),
+}));
+vi.mock("./ui/menu/room.ts", () => ({
+  setupRoom: vi.fn(),
+  showRoom: vi.fn(),
+}));
+vi.mock("./env.ts", () => ({ env: { dispatchUrl: "ws://dispatch" } }));
+vi.mock("./hosting.ts", () => ({ closeRoom: vi.fn(), openRoom: vi.fn() }));
+vi.mock("./identity.ts", () => ({
+  playerIdFor: vi.fn(() => "01900000-0000-7000-8000-000000000000"),
+}));
 vi.mock("./input/controls.ts", () => ({
   pressControl: vi.fn(),
   zoomBy: vi.fn(),
@@ -70,6 +91,7 @@ vi.mock("./input/controls.ts", () => ({
 vi.mock("./ui/settings/game-menu.ts", () => ({ setupGameMenu: vi.fn() }));
 vi.mock("./ui/settings/settings.ts", () => ({
   newWorldConfig: vi.fn(),
+  newWorldSeed: vi.fn(),
   setupSettings: vi.fn(),
 }));
 vi.mock("./render/system/hud/index.ts", () => ({
@@ -464,33 +486,138 @@ describe("startGame", () => {
   });
 
   describe("joining", () => {
-    it("asks to join once the connection opens", async () => {
+    it("asks to join once the connection opens, as known there", async () => {
       await started();
 
-      expect(joinedAs()).toHaveLength(1);
+      expect(playerIdFor).toHaveBeenCalledExactlyOnceWith("world:a");
+      expect(joinedAs()).toEqual([
+        vi.mocked(playerIdFor).mock.results[0]?.value,
+      ]);
     });
 
-    it("joins as the same player again", async () => {
-      await started();
-      await started();
+    it("is known to a dedicated server by its address", async () => {
+      vi.mocked(connectWebSocket).mockReturnValue(createTransport());
 
-      const [first, second] = joinedAs();
-      expect(second).toBe(first);
+      await started({ type: "server", host: "host.test" });
+
+      expect(playerIdFor).toHaveBeenCalledExactlyOnceWith("server:host.test");
+    });
+  });
+
+  describe("in a room", () => {
+    const choice: GameChoice = {
+      type: "room",
+      code: unsafeRoomCode("CODE"),
+      password: undefined,
+    };
+    const publicHostId = unsafePublicHostId("host");
+    let guest: GuestTransport & ReturnType<typeof createTransport>; // no-named-type: a fake with a host
+
+    beforeEach(() => {
+      guest = { ...createTransport(), publicHostId };
+      vi.mocked(joinRoom).mockResolvedValue(guest);
     });
 
-    it("replaces a stored id which is not one", async () => {
-      await started();
-      const [first] = joinedAs();
-      for (const key of Object.keys(localStorage)) {
-        localStorage.setItem(key, "nobody");
-      }
-      transport.send.mockClear();
+    it("claims the game, and joins by the code and password", async () => {
+      await started(choice);
 
-      await started();
-
-      expect(joinedAs()).toHaveLength(1);
-      expect(joinedAs()).not.toEqual([first]);
+      expect(claimGame).toHaveBeenCalledExactlyOnceWith();
+      expect(joinRoom).toHaveBeenCalledExactlyOnceWith("ws://dispatch", {
+        code: "CODE",
+        password: undefined,
+      });
+      expect(playerIdFor).toHaveBeenCalledExactlyOnceWith("host:host");
+      expect(showRoom).toHaveBeenLastCalledWith({ type: "unavailable" });
     });
+
+    it("gives up the claim as it leaves", async () => {
+      const { state } = await started(choice);
+
+      await leaveGame(state);
+
+      expect(guest.close).toHaveBeenCalledOnce();
+      expect(transport.close).toHaveBeenCalledOnce();
+    });
+
+    it("says why it couldn't join, and gives up the claim", async () => {
+      vi.mocked(joinRoom).mockResolvedValue("refused");
+
+      const { state } = await started(choice);
+
+      expect(screen()).toBe("error");
+      expect(state.transport).toBeUndefined();
+      expect(transport.close).toHaveBeenCalledOnce();
+    });
+
+    it("does not join while another tab has the game", async () => {
+      vi.mocked(claimGame).mockResolvedValue(undefined);
+
+      await started(choice);
+
+      expect(joinRoom).not.toHaveBeenCalled();
+      expect(screen()).toBe("error");
+    });
+  });
+
+  describe("hosting", () => {
+    it("can be done from a world, and not until asked", async () => {
+      const { state } = await started();
+
+      expect(state.hosting).toEqual({
+        addGuest: transport.addGuest,
+        rooms: [],
+        isOpening: false,
+      });
+      expect(showRoom).toHaveBeenLastCalledWith({ type: "closed" });
+      expect(openRoom).not.toHaveBeenCalled();
+    });
+
+    it("starts with the game, if chosen", async () => {
+      const password = unsafeRawPassword("p");
+
+      const { state } = await started({ ...worldChoice, host: { password } });
+
+      expect(openRoom).toHaveBeenCalledExactlyOnceWith(state, password);
+    });
+
+    it("can't be done from a dedicated server", async () => {
+      vi.mocked(connectWebSocket).mockReturnValue(createTransport());
+
+      const { state } = await started({ type: "server", host: "host.test" });
+
+      expect(state.hosting).toBeUndefined();
+    });
+
+    it("is asked for and ended from the game", async () => {
+      const { state } = await started();
+      const actions = vi.mocked(setupRoom).mock.calls[0]?.[0];
+
+      actions?.open(undefined);
+      actions?.close();
+
+      expect(openRoom).toHaveBeenCalledExactlyOnceWith(state, undefined);
+      expect(closeRoom).toHaveBeenCalledExactlyOnceWith(state);
+    });
+
+    it("ends as the game is left", async () => {
+      const { state } = await started();
+
+      await leaveGame(state);
+
+      expect(closeRoom).toHaveBeenCalledExactlyOnceWith(state);
+      expect(state.hosting).toBeUndefined();
+    });
+  });
+
+  it("keeps the reason given, when the connection then closes", async () => {
+    await started();
+    transport.receive({ type: "error", error: { type: "serverFull" } });
+    const reason = getElement('section[data-screen="error"] output');
+    const said = reason.textContent;
+
+    transport.setStatus("closed");
+
+    expect(reason.textContent).toBe(said);
   });
 
   describe("send", () => {

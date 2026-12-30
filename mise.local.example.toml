@@ -1,0 +1,8 @@
+# Copy to mise.local.toml, which is kept out of git, and fill in.
+[env]
+# The address players reach the TURN server's machine at.
+TURN_ADDRESS = "10.0.0.2"
+# Shared by the TURN and dispatch servers: make it long and random, of letters
+# and numbers only, as mise reads a `$` as the start of a variable.
+TURN_SECRET = "change-me"
+TURN_URLS = "turn:{{env.TURN_ADDRESS}}:3478,turn:{{env.TURN_ADDRESS}}:3478?transport=tcp"

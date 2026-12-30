@@ -1,8 +1,14 @@
 import {
+  encServerMessage,
   MAX_MESSAGE_BYTES,
   PROTOCOL_VERSION,
+  type ConnectionId,
   type DispatchReply,
+  type HostSecret,
   type IceServer,
+  type RawPassword,
+  type RawToken,
+  type RoomCode,
 } from "@colony-builder/shared";
 
 import { bridgeGuest } from "./bridge.ts";
@@ -12,11 +18,17 @@ import { channelLink, type Link } from "./link.ts";
 import { createPeer, type Peer } from "./peer.ts";
 
 export interface HostedRoom {
-  code: string;
+  code: RoomCode;
   // What an invite link lets someone in with.
-  token: string;
+  token: RawToken;
   // Ends the room, and everyone's connection to it.
   close: () => void;
+}
+
+export interface RoomOptions {
+  password: RawPassword | undefined;
+  // Which host this is, whatever room they are in.
+  secret: HostSecret;
 }
 
 export interface HostEvents {
@@ -35,24 +47,33 @@ interface Guest {
 // Makes a room for others to join this tab's game through.
 export const hostRoom = (
   url: string,
-  password: string | undefined,
+  { password, secret }: RoomOptions,
   { addGuest, closed }: HostEvents
 ): Promise<HostedRoom | JoinFailure> =>
   new Promise(resolve => {
-    const guests = new Map<string, Guest>();
+    const guests = new Map<ConnectionId, Guest>();
     let isHosting = false;
 
     const end = () => {
       isHosting = false;
       dispatch.close();
       for (const { peer, link } of guests.values()) {
-        if (link != null) link.close();
-        else peer.connection.close();
+        if (link != null) {
+          link.send(
+            encServerMessage.encode({
+              type: "error",
+              error: { type: "hostLeft" },
+            })
+          );
+          link.close();
+        } else {
+          peer.connection.close();
+        }
       }
       guests.clear();
     };
 
-    const welcome = (id: string, iceServers: IceServer[]) => {
+    const welcome = (id: ConnectionId, iceServers: IceServer[]) => {
       const peer = createPeer(iceServers, data => {
         dispatch.send({ type: "signal", to: id, data });
       });
@@ -72,7 +93,7 @@ export const hostRoom = (
     };
 
     // Those already connected no longer need the dispatch server.
-    const abandon = (id: string) => {
+    const abandon = (id: ConnectionId) => {
       const guest = guests.get(id);
       if (guest == null || guest.link != null) return;
 
@@ -109,7 +130,7 @@ export const hostRoom = (
 
     const dispatch = connectDispatch(
       url,
-      { type: "create", version: PROTOCOL_VERSION, password },
+      { type: "create", version: PROTOCOL_VERSION, password, secret },
       {
         reply,
         closed: () => {
