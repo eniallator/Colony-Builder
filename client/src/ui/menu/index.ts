@@ -1,4 +1,3 @@
-export * from "./host.ts";
 export * from "./join.ts";
 export * from "./main.ts";
 export * from "./room.ts";

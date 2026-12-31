@@ -5,12 +5,15 @@ import {
   getWorldConfig,
   MAX_MESSAGE_BYTES,
   regionPosToId,
+  regionsAround,
+  THUMBNAIL_PATH,
   tiles,
   tileToId,
   unsafeEntityId,
   unsafeRegionPos,
   uuidV7,
   worldPosToRegionIds,
+  worldToRegionPos,
   type Character,
   type ClientMessage,
   type PlayerId,
@@ -35,9 +38,11 @@ import {
 import { messageHandler, streamToPlayers } from "./network/index.ts";
 import {
   createSaveStore,
+  drawThumbnail,
   memoryStorage,
   openSave,
   type Ids,
+  type SaveStorage,
   type SaveStore,
 } from "./save/index.ts";
 import type { State } from "./state.ts";
@@ -51,6 +56,7 @@ vi.mock("./network/index.ts", () => ({
 }));
 vi.mock("./save/index.ts", () => ({
   createSaveStore: vi.fn(),
+  drawThumbnail: vi.fn(),
   memoryStorage: vi.fn(),
   openSave: vi.fn(),
 }));
@@ -92,6 +98,7 @@ beforeEach(() => {
       })
     );
   vi.mocked(createWorldGenerator).mockReset().mockReturnValue(flatGenerator);
+  vi.mocked(drawThumbnail).mockReset();
   for (const system of serverSystems) vi.mocked(system).mockReset();
 });
 
@@ -652,7 +659,9 @@ describe("createGame", () => {
 
   describe("saving", () => {
     const interval = 5;
-    const config = configWith({ save: { interval } });
+    const config = configWith({
+      save: { ...defaultWorldConfig.save, interval },
+    });
 
     it("happens once each interval has passed", async () => {
       const game = await createGame(storage, config);
@@ -703,6 +712,127 @@ describe("createGame", () => {
       expect(inUse()).toContain(held);
       expect(inUse()).toContain(away);
       expect(inUse()).toContain(regionPosToId(unsafeRegionPos([0, 0])));
+    });
+  });
+
+  describe("the picture", () => {
+    const image = Uint8Array.of(1);
+    const colours = () => undefined;
+
+    const pictureStorage = (existing?: Uint8Array<ArrayBuffer>) => ({
+      read: vi.fn<SaveStorage["read"]>(() => Promise.resolve(existing)),
+      write: vi.fn<SaveStorage["write"]>(() => Promise.resolve()),
+    });
+
+    const configOnSave = (thumbnailOnSave: boolean) =>
+      configWith({ save: { ...defaultWorldConfig.save, thumbnailOnSave } });
+
+    // Changes the ground where players start, in the tick this runs.
+    const changeGround = (game: Game) => {
+      const [system] = serverSystems;
+      vi.mocked(
+        system ?? raise(new Error("No systems"))
+      ).mockImplementationOnce(state => {
+        state.world.terrain.addTile(
+          [...getWorldConfig().world.spawnPos],
+          tileToId(tiles[1])
+        );
+      });
+      game.tick(timeStep(0));
+    };
+
+    beforeEach(() => {
+      vi.mocked(drawThumbnail).mockReturnValue(image);
+    });
+
+    it("is made of the loaded regions around the spawn, once there are any", async () => {
+      const saves = pictureStorage();
+      const game = await createGame(saves, defaultWorldConfig, colours);
+
+      await join(game);
+      await join(game);
+
+      const { spawnPos, loadedSideLength } = defaultWorldConfig.world;
+      expect(drawThumbnail).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        regionsAround(worldToRegionPos(spawnPos), loadedSideLength),
+        colours
+      );
+      expect(saves.write).toHaveBeenCalledExactlyOnceWith(
+        new Map([[THUMBNAIL_PATH, image]])
+      );
+    });
+
+    it("is not made without colours to draw it in", async () => {
+      await join(await createGame(pictureStorage()));
+
+      expect(drawThumbnail).not.toHaveBeenCalled();
+    });
+
+    it("is left alone as a world with one is opened", async () => {
+      const saves = pictureStorage(image);
+      const game = await createGame(saves, defaultWorldConfig, colours);
+
+      await join(game);
+      await game.save();
+
+      expect(drawThumbnail).not.toHaveBeenCalled();
+    });
+
+    it("is drawn again on a save after the ground there changes", async () => {
+      const game = await createGame(
+        pictureStorage(image),
+        configOnSave(true),
+        colours
+      );
+      await join(game);
+
+      changeGround(game);
+      await game.save();
+      await game.save();
+
+      expect(drawThumbnail).toHaveBeenCalledOnce();
+    });
+
+    it("is not drawn again on a save if the config says so", async () => {
+      const game = await createGame(
+        pictureStorage(image),
+        configOnSave(false),
+        colours
+      );
+      await join(game);
+
+      changeGround(game);
+      await game.save();
+
+      expect(drawThumbnail).not.toHaveBeenCalled();
+    });
+
+    it("waits for every region before writing one", async () => {
+      vi.mocked(drawThumbnail).mockReturnValue(undefined);
+      const saves = pictureStorage();
+      const game = await createGame(saves, defaultWorldConfig, colours);
+
+      await game.save();
+
+      expect(saves.write).not.toHaveBeenCalled();
+    });
+
+    it("is tried again after failing to be written", async () => {
+      const log = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const error = new Error("Disk full");
+      const saves = pictureStorage();
+      saves.write.mockRejectedValueOnce(error);
+      const game = await createGame(saves, defaultWorldConfig, colours);
+
+      await game.save();
+      await game.save();
+
+      expect(log).toHaveBeenCalledWith(error);
+      expect(saves.write).toHaveBeenCalledTimes(2);
+      log.mockRestore();
     });
   });
 });

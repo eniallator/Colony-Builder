@@ -12,13 +12,12 @@ import {
   createWorld,
   deleteWorld,
   listWorlds,
-  updateWorld,
+  thumbnailUrl,
   type SavedWorld,
 } from "../../worlds/index.ts";
 import { setupForm } from "../form.ts";
 import { worldRowParser } from "../parsers.ts";
 import { showScreen } from "../screen.ts";
-import { setupHostDialog } from "./host.ts";
 import type { GameChoice } from "./types.ts";
 
 const say = (message: string): void => {
@@ -26,7 +25,6 @@ const say = (message: string): void => {
 };
 
 const setupList = (play: (choice: GameChoice) => void): void => {
-  const askToHost = setupHostDialog(play);
   const container = getElement("#worlds");
 
   const show = () => {
@@ -53,14 +51,10 @@ const setupList = (play: (choice: GameChoice) => void): void => {
           play: world => {
             play({ type: "world", world });
           },
-          host: askToHost,
-          rename: ({ id }, name) => {
-            if (name !== "") updateWorld(id, { name });
-            show();
-          },
           remove: world => {
             void remove(world);
           },
+          picture: ({ id }) => thumbnailUrl(id),
         }),
       }),
     }),

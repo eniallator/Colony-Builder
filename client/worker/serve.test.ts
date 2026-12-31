@@ -52,6 +52,8 @@ const storage: SaveStorage = {
   write: () => Promise.resolve(),
 };
 
+const colours = () => undefined;
+
 interface FakePort {
   port: WorkerPort;
   postMessage: Mock<WorkerPort["postMessage"]>;
@@ -97,7 +99,9 @@ const serve = () => {
   const addEventListener = vi.fn<WorkerScope["addEventListener"]>();
   const close = vi.fn<WorkerScope["close"]>();
   const storageFor = vi.fn(() => storage);
-  serveGame({ addEventListener, close }, storageFor);
+  serveGame({ addEventListener, close }, storageFor, () =>
+    Promise.resolve(colours)
+  );
 
   const [, onConnect] =
     addEventListener.mock.calls[0] ??
@@ -162,7 +166,11 @@ describe("serveGame", () => {
 
       expect(tab.replies()).toEqual([{ type: "claimed" }]);
       expect(storageFor).toHaveBeenCalledExactlyOnceWith(world.id);
-      expect(createGame).toHaveBeenCalledExactlyOnceWith(storage, world.config);
+      expect(createGame).toHaveBeenCalledExactlyOnceWith(
+        storage,
+        world.config,
+        colours
+      );
     });
 
     it("refuses every other tab", async () => {

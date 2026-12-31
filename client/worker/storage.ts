@@ -31,21 +31,31 @@ const committed = (transaction: IDBTransaction): Promise<void> =>
     });
   });
 
+const readFile = async (database: IDBDatabase, path: string) => {
+  const transaction = database.transaction(FILES);
+  const request = transaction.objectStore(FILES).get(path);
+  await committed(transaction);
+
+  const file: unknown = request.result;
+  if (file === undefined) return undefined;
+  return isBytes(file) ? file : raise(new Error(`${path} is not bytes`));
+};
+
+// One file of a save, without holding its database open.
+export const readSaved = async (name: string, path: string) => {
+  const database = await openDatabase(name);
+  return readFile(database, path).finally(() => {
+    database.close();
+  });
+};
+
 // A save kept in one of the browser's databases, as one entry for each file.
 export const indexedDbStorage = (name: string): SaveStorage => {
   let database: Promise<IDBDatabase> | undefined;
   const open = () => (database ??= openDatabase(name));
 
   return {
-    read: async path => {
-      const transaction = (await open()).transaction(FILES);
-      const request = transaction.objectStore(FILES).get(path);
-      await committed(transaction);
-
-      const file: unknown = request.result;
-      if (file === undefined) return undefined;
-      return isBytes(file) ? file : raise(new Error(`${path} is not bytes`));
-    },
+    read: async path => readFile(await open(), path),
     // One transaction, so that either every file is written or none are.
     write: async files => {
       const transaction = (await open()).transaction(FILES, "readwrite");

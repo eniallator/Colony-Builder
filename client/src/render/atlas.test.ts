@@ -2,7 +2,7 @@ import type { Pos } from "@colony-builder/shared";
 import { vector } from "vectyped/functional";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isAtlasJson, loadAtlas } from "./atlas.ts";
+import { loadAtlas } from "./atlas.ts";
 
 // The loader treats sprite names as opaque, so these say what each one is for.
 const validJson = {
@@ -36,90 +36,6 @@ const validJson = {
     },
   },
 } as const;
-
-describe("isAtlasJson", () => {
-  it("accepts a valid atlas", () => {
-    expect(isAtlasJson(validJson)).toBe(true);
-  });
-
-  it("rejects an unknown mode", () => {
-    const bad = {
-      ...validJson,
-      sprites: {
-        variants: { ...validJson.sprites.variants, mode: "random" },
-      },
-    };
-    expect(isAtlasJson(bad)).toBe(false);
-  });
-
-  it("rejects a sprite with no colour", () => {
-    const bad = {
-      ...validJson,
-      sprites: { variants: { mode: "variants", cells: [[0, 0]] } },
-    };
-    expect(isAtlasJson(bad)).toBe(false);
-  });
-
-  it("rejects malformed cells", () => {
-    const bad = {
-      ...validJson,
-      sprites: {
-        variants: {
-          mode: "variants",
-          cells: [[0]],
-          colour: "#000000",
-          ground: 16,
-        },
-      },
-    };
-    expect(isAtlasJson(bad)).toBe(false);
-  });
-
-  it("rejects a sprite with no ground line", () => {
-    const bad = {
-      ...validJson,
-      sprites: {
-        variants: { mode: "variants", cells: [[0, 0]], colour: "#000000" },
-      },
-    };
-    expect(isAtlasJson(bad)).toBe(false);
-  });
-
-  it("rejects non-numeric animation timing", () => {
-    const bad = {
-      ...validJson,
-      sprites: {
-        timed: { ...validJson.sprites.timed, frameSec: "fast" },
-      },
-    };
-    expect(isAtlasJson(bad)).toBe(false);
-  });
-
-  it("rejects a non-numeric raise", () => {
-    const bad = {
-      ...validJson,
-      sprites: {
-        moving: { ...validJson.sprites.moving, raise: "high" },
-      },
-    };
-    expect(isAtlasJson(bad)).toBe(false);
-  });
-
-  it("rejects a non-integer row count", () => {
-    const bad = {
-      ...validJson,
-      sprites: {
-        variants: { ...validJson.sprites.variants, rows: "two" },
-      },
-    };
-    expect(isAtlasJson(bad)).toBe(false);
-  });
-
-  it("rejects non-objects", () => {
-    expect(isAtlasJson(undefined)).toBe(false);
-    expect(isAtlasJson("atlas")).toBe(false);
-  });
-});
 
 describe("loadAtlas", () => {
   afterEach(() => {

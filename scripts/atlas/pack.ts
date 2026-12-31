@@ -1,20 +1,20 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { TypeFromGuard } from "deep-guards";
 import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import { defaultClientConfig } from "../../client/src/config/defaults.ts";
-import type { Cell, isAtlasJson } from "../../client/src/render/atlas.ts";
-import { idxToPos, posToIdx } from "../../shared/src/index.ts";
+import {
+  idxToPos,
+  posToIdx,
+  type AtlasJson,
+  type Cell,
+} from "../../shared/src/index.ts";
 import { byteAt, hex, pixelAt, TILE, tilesTall, type Pixels } from "./core.ts";
 import { PALETTE } from "./palette.ts";
 import { blit, encodePng } from "./png.ts";
 import type { Sprite } from "./sprites/define.ts";
 import { cloudMap } from "./sprites/fog.ts";
-
-// What `atlas.json` holds, as the client checks it.
-type AtlasJson = TypeFromGuard<typeof isAtlasJson>;
 
 export const OUT_DIR = new URL(
   "../../client/public/textures/",

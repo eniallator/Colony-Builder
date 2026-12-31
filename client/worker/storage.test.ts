@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { indexedDbStorage } from "./storage.ts";
+import { indexedDbStorage, readSaved } from "./storage.ts";
 
 // A database held in memory, with as much of the API as is used.
 const fakeIndexedDb = () => {
@@ -8,7 +8,9 @@ const fakeIndexedDb = () => {
   const stores: string[] = [];
   const failing = { open: false, commit: false };
 
+  const close = vi.fn();
   const database = {
+    close,
     createObjectStore: (name: string) => {
       stores.push(name);
     },
@@ -51,7 +53,7 @@ const fakeIndexedDb = () => {
     return request;
   });
 
-  return { open, files, stores, failing };
+  return { open, close, files, stores, failing };
 };
 
 let fake = fakeIndexedDb();
@@ -63,6 +65,24 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("readSaved", () => {
+  it("reads a file, then lets the database go", async () => {
+    fake.files.set("a.data", Uint8Array.of(1));
+
+    await expect(readSaved("save", "a.data")).resolves.toEqual(
+      Uint8Array.of(1)
+    );
+    expect(fake.close).toHaveBeenCalledOnce();
+  });
+
+  it("lets it go even when the file can't be read", async () => {
+    fake.files.set("a.data", "text");
+
+    await expect(readSaved("save", "a.data")).rejects.toThrow("not bytes");
+    expect(fake.close).toHaveBeenCalledOnce();
+  });
 });
 
 describe("indexedDbStorage", () => {

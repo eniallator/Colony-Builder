@@ -8,6 +8,7 @@ import {
   advanceTime,
   encServerMessage,
   getWorldConfig,
+  type FlatColours,
   type Time,
   type WorldConfig,
 } from "@colony-builder/shared";
@@ -51,10 +52,11 @@ interface RunningGame {
 // A game made and ticking.
 const startGame = async (
   storage: SaveStorage,
-  config: WorldConfig
+  config: WorldConfig,
+  colours: FlatColours | undefined
 ): Promise<RunningGame> => {
   // Only a new world takes this, as a saved one keeps its own.
-  const game = await createGame(storage, config);
+  const game = await createGame(storage, config, colours);
 
   const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
   let timer: number | undefined;
@@ -130,7 +132,8 @@ const serveGuest = (
  */
 export const serveGame = (
   scope: WorkerScope,
-  storageFor: (worldId: string) => SaveStorage
+  storageFor: (worldId: string) => SaveStorage,
+  loadColours: () => Promise<FlatColours | undefined>
 ): void => {
   let holder: WorkerPort | undefined;
   let worldId: string | undefined;
@@ -162,8 +165,10 @@ export const serveGame = (
         if (world == null) return;
 
         worldId = world.id;
+        const colours = loadColours();
         running = attemptAsync(
-          () => startGame(storageFor(world.id), world.config),
+          async () =>
+            startGame(storageFor(world.id), world.config, await colours),
           err => {
             console.error(err);
             reply({ type: "openFailed" });

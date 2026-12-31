@@ -2,7 +2,12 @@ import { hairStyles } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getClientConfig } from "../../config/index.ts";
+import {
+  defaultClientConfig,
+  getClientConfig,
+  loadClientConfig,
+  setClientConfig,
+} from "../../config/index.ts";
 import { showMenu } from "../menu/index.ts";
 import { showScreen } from "../screen.ts";
 import { paintItemIcon } from "../widgets/item.ts";
@@ -25,6 +30,7 @@ const toggle = () => getElement("#new-world-panel summary");
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  setClientConfig(defaultClientConfig);
   document.body.replaceChildren(
     toElement('<button id="settings-btn"></button>'),
     toElement('<div id="settings"></div>'),
@@ -46,19 +52,18 @@ describe("setupSettings", () => {
     change("initial-zoom", "3");
 
     expect(getClientConfig().camera.initialZoom).toBe(3);
-    setupSettings();
-    expect(input("initial-zoom").value).toBe("3");
-    expect(getClientConfig().camera.initialZoom).toBe(3);
+    expect(loadClientConfig().camera.initialZoom).toBe(3);
   });
 
-  it("keeps the character with the other settings", () => {
+  it("shows the active config", () => {
+    setClientConfig({
+      ...defaultClientConfig,
+      character: { ...defaultClientConfig.character, name: "Ada" },
+    });
+
     setupSettings();
 
-    change("character-name", "Ada");
-    setupSettings();
-
-    expect(getClientConfig().character.name).toBe("Ada");
-    expect(localStorage).toHaveLength(1);
+    expect(input("character-name").value).toBe("Ada");
   });
 
   it("moves the character to its own screen", () => {

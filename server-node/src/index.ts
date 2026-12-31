@@ -8,11 +8,15 @@ import {
 } from "@colony-builder/shared";
 import { WebSocketServer } from "ws";
 
+import { loadColours } from "./colours.ts";
 import { env } from "./env.ts";
 import { fileStorage } from "./storage.ts";
 
 const game = await createGame(
-  fileStorage(fileURLToPath(new URL("../save", import.meta.url)))
+  fileStorage(fileURLToPath(new URL("../save", import.meta.url))),
+  // A new world starts on the game's own config.
+  undefined,
+  await loadColours()
 );
 const server = new WebSocketServer({
   port: env.port,

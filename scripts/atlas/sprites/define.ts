@@ -21,7 +21,7 @@
 
 import { typedRange } from "niall-utils/data";
 
-import type { SpriteMode } from "../../../client/src/render/atlas.ts";
+import type { SpriteMode } from "../../../shared/src/atlas/index.ts";
 import type { Facing } from "../../../shared/src/geometry/facing.ts";
 import { hash, mulberry32, type Pixels, type Rng } from "../core.ts";
 

@@ -64,9 +64,8 @@ describe("worldRowParser", () => {
   const world = { id: "a", name: "Home", seed: "seed", lastPlayed: 0 };
   const actions = {
     play: vi.fn(),
-    host: vi.fn(),
-    rename: vi.fn(),
     remove: vi.fn(),
+    picture: vi.fn<() => Promise<string | undefined>>(),
   };
 
   const row = () => {
@@ -79,18 +78,39 @@ describe("worldRowParser", () => {
     });
     const element = parser.html(null, null, false);
     const part = (selector: string) => getElement(selector, element);
-    const name = () => getElement<HTMLInputElement>(".name", element);
-    return { parser, element, part, name };
+    return { parser, element, part };
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    actions.picture.mockResolvedValue(undefined);
+  });
+
+  it("puts the world's picture behind it", async () => {
+    actions.picture.mockResolvedValue("data:picture");
+
+    const { element } = row();
+
+    expect(actions.picture).toHaveBeenCalledExactlyOnceWith(world);
+    await vi.waitFor(() => {
+      expect(element.style.getPropertyValue("--thumbnail")).toBe(
+        'url("data:picture")'
+      );
+    });
+  });
+
+  it("is left plain without a picture", async () => {
+    const { element } = row();
+
+    await Promise.resolve();
+
+    expect(element.style.getPropertyValue("--thumbnail")).toBe("");
   });
 
   it("shows the world, and gives it back", () => {
-    const { parser, element, part, name } = row();
+    const { parser, element, part } = row();
 
-    expect(name().value).toBe(world.name);
+    expect(part(".name").textContent).toBe(world.name);
     expect(part(".details").textContent).toContain(world.seed);
     expect(parser.getValue(element)).toBe(world);
     // Nothing is kept of a row, and a list draws it afresh.
@@ -100,19 +120,37 @@ describe("worldRowParser", () => {
     }).not.toThrow();
   });
 
-  it.each(["play", "host"] as const)("can %s it", action => {
-    row().part(`.${action}`).click();
+  it.each([".name", ".details"])("plays it on a click of %s", on => {
+    row().part(on).click();
 
-    expect(actions[action]).toHaveBeenCalledExactlyOnceWith(world);
+    expect(actions.play).toHaveBeenCalledExactlyOnceWith(world);
   });
 
-  it("renames it, without the space around the name", () => {
-    const input = row().name();
-    input.value = "  New name ";
+  const press = (on: HTMLElement, key: string) =>
+    on.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+    );
 
-    input.dispatchEvent(new Event("change"));
+  it.each(["Enter", " "])("plays it on %o with the row in focus", key => {
+    const unhandled = press(row().element, key);
 
-    expect(actions.rename).toHaveBeenCalledExactlyOnceWith(world, "New name");
+    expect(unhandled).toBe(false);
+    expect(actions.play).toHaveBeenCalledExactlyOnceWith(world);
+  });
+
+  it("leaves other keys, and those on its button, alone", () => {
+    const { element, part } = row();
+
+    press(element, "a");
+    press(part(".delete"), "Enter");
+
+    expect(actions.play).not.toHaveBeenCalled();
+  });
+
+  it("plays it on a click of the row itself", () => {
+    row().element.click();
+
+    expect(actions.play).toHaveBeenCalledExactlyOnceWith(world);
   });
 
   it("removes it only on the second press", () => {
@@ -120,9 +158,13 @@ describe("worldRowParser", () => {
 
     button.click();
     expect(actions.remove).not.toHaveBeenCalled();
+    // Shown as a tick, and said to be one which confirms.
+    expect(button.dataset["confirm"]).toBeDefined();
+    expect(button.getAttribute("aria-label")).toBe(button.dataset["tip"]);
 
     button.click();
     expect(actions.remove).toHaveBeenCalledExactlyOnceWith(world);
+    expect(actions.play).not.toHaveBeenCalled();
   });
 });
 

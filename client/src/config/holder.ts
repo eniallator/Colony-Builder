@@ -1,14 +1,12 @@
-import { raise } from "niall-utils/core";
-
+import { loadClientConfig } from "./saved.ts";
 import type { ClientConfig } from "./types.ts";
 
-let activeClient: ClientConfig | null = null;
+let activeClient: ClientConfig = loadClientConfig();
 
 // Makes `config` the one the player's view reads.
 export const setClientConfig = (config: ClientConfig): void => {
   activeClient = config;
 };
 
-// The client config in force. It throws if none has been set.
-export const getClientConfig = (): ClientConfig =>
-  activeClient ?? raise(new Error("The client config has not been set"));
+// The client config in force.
+export const getClientConfig = (): ClientConfig => activeClient;

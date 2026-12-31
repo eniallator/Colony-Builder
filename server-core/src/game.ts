@@ -7,9 +7,11 @@ import {
   MAX_MESSAGE_BYTES,
   regionsAround,
   setWorldConfig,
+  THUMBNAIL_PATH,
   World,
   worldToRegionPos,
   type EntityId,
+  type FlatColours,
   type JoinMessage,
   type PlayerId,
   type Pos,
@@ -22,6 +24,7 @@ import {
 import { messageHandler, streamToPlayers } from "./network/index.ts";
 import {
   createSaveStore,
+  drawThumbnail,
   memoryStorage,
   openSave,
   type SaveStorage,
@@ -57,11 +60,13 @@ export interface Game {
 
 /**
  * Creates the game saved in `storage`, or a new one on `config`. The config the
- * game runs on is what each player is sent.
+ * game runs on is what each player is sent. A picture of the world is saved
+ * too, if there are colours to draw it in.
  */
 export const createGame = async (
   storage: SaveStorage = memoryStorage(),
-  config: WorldConfig = defaultWorldConfig
+  config: WorldConfig = defaultWorldConfig,
+  colours?: FlatColours
 ): Promise<Game> => {
   const saved = await openSave(storage, config);
   setWorldConfig(saved.config);
@@ -89,8 +94,37 @@ export const createGame = async (
       getWorldConfig().world.loadedSideLength
     );
 
-  const save = (): Promise<void> =>
-    store.save(
+  // The picture is of the regions around where players start.
+  const pictured = new Set(regionsAt(saved.config.world.spawnPos));
+  // Whether the save has one, and whether it is behind the world.
+  let hasPicture = (await storage.read(THUMBNAIL_PATH)) != null;
+  let isStale = !hasPicture;
+
+  const saveThumbnail = async (): Promise<void> => {
+    if (colours == null || !isStale) return;
+    const image = drawThumbnail(state.world, [...pictured], colours);
+    // Left for later, as not all of the regions are here.
+    if (image == null) return;
+    isStale = false;
+
+    // The game goes on without its picture.
+    await storage
+      .write(new Map([[THUMBNAIL_PATH, image]]))
+      .then(() => {
+        hasPicture = true;
+      })
+      .catch((error: unknown) => {
+        isStale = true;
+        console.error(error);
+      });
+  };
+
+  const save = async (): Promise<void> => {
+    // Drawn first, as saving drops the regions nobody is near.
+    const drawing = getWorldConfig().save.thumbnailOnSave
+      ? saveThumbnail()
+      : undefined;
+    await store.save(
       () =>
         new Set([
           ...[...state.players].flatMap(([id, { loadedRegions }]) => [
@@ -100,6 +134,8 @@ export const createGame = async (
           ...[...joining.values()].flatMap(regionsAt),
         ])
     );
+    await drawing;
+  };
 
   return {
     onlinePlayers: () =>
@@ -132,7 +168,7 @@ export const createGame = async (
         connected.add(joiner);
 
         const known = store.players.get(joiner);
-        const position = known?.pos ?? [0, 0];
+        const position = known?.pos ?? saved.config.world.spawnPos;
         joining.set(joiner, position);
         await store.load(regionsAt(position));
         // Whoever left while loading has been forgotten already.
@@ -159,6 +195,8 @@ export const createGame = async (
         state.world.entities.add(playerId, "appearance", appearance);
 
         state.world.loadWorldAround(position, worldGenerator);
+        // So that a new world has one as soon as its regions are made.
+        if (!hasPicture) void saveThumbnail();
         state.players.set(playerId, { send, loadedRegions: new Set() });
         send({
           type: "init",
@@ -235,6 +273,9 @@ export const createGame = async (
         { previous, structures, entities },
         terrain,
         store.isReady
+      );
+      isStale ||= [...terrain, ...structures.keys()].some(id =>
+        pictured.has(id)
       );
       store.mark({
         regions: [...terrain, ...structures.keys()],

@@ -29,7 +29,14 @@ const box = ({ fill, hi, lo }: { fill: string; hi: string; lo: string }) => {
   return s;
 };
 
-const { panel, button, buttonHover, buttonDisabled } = PALETTE.ui;
+const {
+  panel,
+  button,
+  buttonHover,
+  buttonDisabled,
+  buttonDanger,
+  buttonDangerHover,
+} = PALETTE.ui;
 
 const BLANK_ROW = ".".repeat(16);
 
@@ -95,6 +102,32 @@ export const ui = [
     "..tttttttt.mmm..",
     "..tttttttt.mmm..",
     "..tttttttt.mmm..",
+  ]),
+  // A lidded bin: delete.
+  icon("trash", [
+    "......tttt......",
+    "...tttttttttt...",
+    "...tttttttttt...",
+    "................",
+    "....tttttttt....",
+    "....tt.tt.tt....",
+    "....tt.tt.tt....",
+    "....tt.tt.tt....",
+    "....tt.tt.tt....",
+    "....tt.tt.tt....",
+    "....tttttttt....",
+  ]),
+  // A tick: confirm.
+  icon("tick", [
+    "............tt..",
+    "...........ttt..",
+    "..........ttt...",
+    ".........ttt....",
+    "..tt....ttt.....",
+    "..ttt..ttt......",
+    "...tttttt.......",
+    "....tttt........",
+    ".....tt.........",
   ]),
   // An arrow down onto the ground: drop an item.
   icon("drop", [
@@ -171,4 +204,11 @@ export const ui = [
   still("ui_button_disabled", box(buttonDisabled)),
   // Pressed: the lighting is flipped so the button looks pushed in.
   still("ui_button_down", box({ ...button, hi: button.lo, lo: button.hi })),
+  // The same, for what can't be undone.
+  still("ui_button_danger", box(buttonDanger)),
+  still("ui_button_danger_hover", box(buttonDangerHover)),
+  still(
+    "ui_button_danger_down",
+    box({ ...buttonDanger, hi: buttonDanger.lo, lo: buttonDanger.hi })
+  ),
 ];

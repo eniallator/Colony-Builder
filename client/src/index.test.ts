@@ -8,7 +8,6 @@ import {
   tileToId,
   unsafeEntityId,
   unsafePublicHostId,
-  unsafeRawPassword,
   unsafeRegionPos,
   unsafeRoomCode,
   World,
@@ -570,14 +569,6 @@ describe("startGame", () => {
       });
       expect(showRoom).toHaveBeenLastCalledWith({ type: "closed" });
       expect(openRoom).not.toHaveBeenCalled();
-    });
-
-    it("starts with the game, if chosen", async () => {
-      const password = unsafeRawPassword("p");
-
-      const { state } = await started({ ...worldChoice, host: { password } });
-
-      expect(openRoom).toHaveBeenCalledExactlyOnceWith(state, password);
     });
 
     it("can't be done from a dedicated server", async () => {

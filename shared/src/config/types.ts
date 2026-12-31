@@ -1,5 +1,6 @@
 import {
   encArrayOf,
+  encBoolean,
   encCount,
   encExact,
   encFloat,
@@ -15,6 +16,7 @@ import {
   type EncodableType,
 } from "../encoding/index.ts";
 import { encBounds } from "../geometry/bounds/types.ts";
+import { encPos } from "../geometry/pos.ts";
 import { encItemType } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import { encPortKind } from "../process/types.ts";
@@ -101,6 +103,8 @@ export const encWorldConfig = encObjectOf({
   save: encObjectOf({
     // Seconds between saves.
     interval: encFloat,
+    // Whether the world's picture is drawn again as it is saved.
+    thumbnailOnSave: encBoolean,
   }),
 
   time: encObjectOf({
@@ -121,6 +125,8 @@ export const encWorldConfig = encObjectOf({
     unloadedSideLength: encNumber("u8"),
     // Regions along one side of what is simulated around each player.
     simulatedSideLength: encNumber("u8"),
+    // Where a player starts the first time.
+    spawnPos: encPos,
   }),
 
   player: encObjectOf({

@@ -38,46 +38,64 @@ export const passwordParser = (label: string) =>
 
 export interface WorldActions {
   play: (world: SavedWorld) => void;
-  host: (world: SavedWorld) => void;
-  rename: (world: SavedWorld, name: string) => void;
   remove: (world: SavedWorld) => void;
+  // The URL of its picture, if it has one.
+  picture: (world: SavedWorld) => Promise<string | undefined>;
 }
 
 // One saved world, with what can be done with it.
-export const worldRowParser = ({ play, host, rename, remove }: WorldActions) =>
+export const worldRowParser = ({ play, remove, picture }: WorldActions) =>
   valueParser<SavedWorld>(({ getValue }) => ({
     html: () => {
-      const row = toElement(`<div class="world">
-        <input class="name" aria-label="World name" maxlength="40">
+      const row = toElement(`<div class="world" tabindex="0">
+        <output class="name"></output>
+        <button type="button" class="delete" data-tip="Delete" aria-label="Delete">
+          <span class="px-icon"></span>
+        </button>
         <span class="details"></span>
-        <button type="button" class="play">Play</button>
-        <button type="button" class="host">Host</button>
-        <button type="button" class="delete">Delete</button>
       </div>`);
       const { name, seed, lastPlayed } = getValue();
-      const input = getElement<HTMLInputElement>(".name", row);
-      input.value = name;
-      getElement(".details", row).textContent =
-        `Seed ${seed}, played ${new Date(lastPlayed).toLocaleDateString()}`;
+      getElement(".name", row).textContent = name;
+      const details = getElement(".details", row);
+      for (const [label, value] of [
+        ["Seed", seed],
+        ["Played", new Date(lastPlayed).toLocaleDateString()],
+      ] as const) {
+        const item = toElement(
+          '<span class="meta"><span class="meta-label"></span> <span class="meta-value"></span></span>'
+        );
+        // Set as text, as a seed is whatever was typed.
+        getElement(".meta-label", item).textContent = label;
+        getElement(".meta-value", item).textContent = value;
+        details.append(item);
+      }
 
-      addListener(input, "change", () => {
-        rename(getValue(), input.value.trim());
+      void picture(getValue()).then(url => {
+        if (url != null) row.style.setProperty("--thumbnail", `url("${url}")`);
       });
-      addListener(getElement(".play", row), "click", () => {
+
+      const button = getElement(".delete", row);
+      // Anywhere but delete.
+      addListener(row, "click", ({ target }) => {
+        if (target instanceof Node && !button.contains(target)) {
+          play(getValue());
+        }
+      });
+      // Only with the row itself in focus.
+      addListener(row, "keydown", evt => {
+        if (evt.target !== row || !["Enter", " "].includes(evt.key)) return;
+        evt.preventDefault();
         play(getValue());
       });
-      addListener(getElement(".host", row), "click", () => {
-        host(getValue());
-      });
       // Only on the second press.
-      const button = getElement(".delete", row);
       addListener(button, "click", () => {
         if (button.dataset["confirm"] != null) {
           remove(getValue());
           return;
         }
         button.dataset["confirm"] = "";
-        button.textContent = "Confirm";
+        button.dataset["tip"] = "Confirm delete";
+        button.setAttribute("aria-label", "Confirm delete");
       });
       return row;
     },

@@ -27,7 +27,7 @@ const dropConstant = (type: ItemType, value: number): Drop => ({
 export const defaultWorldConfig: WorldConfig = {
   // A change to the layout of anything saved bumps the major.
   version: [0, 0, 0],
-  save: { interval: 30 },
+  save: { interval: 30, thumbnailOnSave: true },
   time: { tps: 20, maxDelta: 1 / 10 },
   world: {
     regionSideLength: 16,
@@ -35,6 +35,7 @@ export const defaultWorldConfig: WorldConfig = {
     loadedSideLength: 16,
     unloadedSideLength: 20,
     simulatedSideLength: 12,
+    spawnPos: [0, 0],
   },
   player: { speed: 7, startingInventory: {} },
   robot: { speed: 5 },

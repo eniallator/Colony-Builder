@@ -158,10 +158,6 @@ export const startGame = async (
       state.send({ type: "join", playerId: playerIdFor(scope), character });
     }
   });
-
-  if (choice.type === "world" && choice.host != null) {
-    void openRoom(state, choice.host.password);
-  }
 };
 
 // Leaves the game, if there is one, and returns to the menu once it is saved.
@@ -201,7 +197,6 @@ export const leaveGame = async (state: State): Promise<void> => {
 
 // Sets up the page, and gives the state its games are played in.
 export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
-  // First, as it puts the client config in force.
   setupSettings();
 
   // One state for the life of the page, which each game starts over.

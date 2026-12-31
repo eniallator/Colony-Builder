@@ -221,6 +221,55 @@ main[data-screen="error"] > section[data-screen="error"] {
 
   .world {
     flex: 1;
+    /* The button sits against the name. */
+    column-gap: 0;
+    /* The whole row plays its world. */
+    cursor: pointer;
+
+    /* The world's picture, dimmed so that the text over it reads. */
+    --veil: var(--px-panel-lo);
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--veil) 65%, transparent) 0 100%),
+      var(--thumbnail, none);
+    background-position: center;
+    background-size:
+      auto,
+      100% auto;
+    image-rendering: pixelated;
+
+    &:hover {
+      --veil: color-mix(in srgb, #6c757d 55%, var(--px-panel-lo));
+      background-color: var(--veil);
+    }
+    /* None above or right, so the button fills that corner. */
+    padding: 0 0 0.5rem 0.5rem;
+    border: var(--art-px) solid var(--px-outline);
+    background-color: var(--px-panel-lo);
+
+    &:focus-visible {
+      outline: var(--art-px) solid var(--px-text);
+      outline-offset: var(--art-px);
+    }
+
+    .delete {
+      width: 2.75rem;
+      padding: 0;
+      --button-hover-image: var(--ui-button-danger-hover);
+      --button-hover-colour: #b84c4c;
+      --button-down-image: var(--ui-button-danger-down);
+      --button-down-colour: #5c2026;
+      border-color: #5c2026;
+      border-image-source: var(--ui-button-danger);
+      background-color: #963438;
+
+      .px-icon {
+        --px-icon: var(--ui-icon-trash);
+      }
+
+      &[data-confirm] .px-icon {
+        --px-icon: var(--ui-icon-tick);
+      }
+    }
   }
 
   /* Every list seriform makes can be folded away, though not this one. */
@@ -230,7 +279,8 @@ main[data-screen="error"] > section[data-screen="error"] {
 
   #worlds .name {
     flex: 1;
-    width: auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   #no-worlds {
@@ -246,11 +296,6 @@ main[data-screen="error"] > section[data-screen="error"] {
   button {
     box-sizing: border-box;
     height: 2.75rem;
-  }
-
-  /* The same width at the end of every row, so their fields line up. */
-  .world > button {
-    width: 6rem;
   }
 
   /* Its fields side by side, the name taking what the button leaves. */
@@ -276,7 +321,6 @@ main[data-screen="error"] > section[data-screen="error"] {
   /* Each field on a line of its own, and then the button across them all. */
   #join-server,
   #join-room,
-  #host-world,
   #open-room {
     flex-direction: column;
     align-items: stretch;
@@ -320,7 +364,15 @@ main[data-screen="error"] > section[data-screen="error"] {
   .details {
     order: 1;
     flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1rem;
+    font-size: 14px;
     overflow-wrap: anywhere;
+  }
+
+  .meta-label {
+    opacity: 0.65;
   }
 
   > button,
@@ -415,14 +467,15 @@ main[data-screen="error"] > section[data-screen="error"] {
   font: inherit;
   image-rendering: pixelated;
 
+  /* A button in other colours sets these variables. */
   &:hover {
-    border-image-source: var(--ui-button-hover);
-    background-color: var(--px-button-hover);
+    border-image-source: var(--button-hover-image, var(--ui-button-hover));
+    background-color: var(--button-hover-colour, var(--px-button-hover));
   }
 
   &:active {
-    border-image-source: var(--ui-button-down);
-    background-color: var(--px-button-lo);
+    border-image-source: var(--button-down-image, var(--ui-button-down));
+    background-color: var(--button-down-colour, var(--px-button-lo));
   }
 
   &:focus-visible {

@@ -31,7 +31,6 @@ import {
 
 import {
   controlNames,
-  defaultClientConfig,
   getClientConfig,
   type ClientConfig,
   type ControlName,
@@ -40,7 +39,6 @@ import {
 import { itemCountParser } from "./item-count.ts";
 import { keyBindingParser } from "./key-binding.ts";
 
-const { camera } = defaultClientConfig;
 const world = defaultWorldConfig;
 const { stone } = world.generation;
 
@@ -87,59 +85,61 @@ const controlFields = (): Record<
   ControlName,
   InitParser<Required<Parser<KeyBinding>>>
 > => {
-  const names = getClientConfig().localisation.controls;
+  const { controls, localisation } = getClientConfig();
   return typedFromEntries(
     controlNames.map(name =>
-      tuple(
-        name,
-        keyBindingParser(names[name], defaultClientConfig.controls[name])
-      )
+      tuple(name, keyBindingParser(localisation.controls[name], controls[name]))
     )
   );
 };
 
-const { appearance } = defaultClientConfig.character;
-
 // Each colour is held without its `#`.
-const colourParser = (part: ColouredPart) =>
-  colorParser({
-    label: getClientConfig().localisation.colouredParts[part],
-    default: appearance.colours[part].slice(1),
+const colourParser = (part: ColouredPart) => {
+  const { character, localisation } = getClientConfig();
+  return colorParser({
+    label: localisation.colouredParts[part],
+    default: character.appearance.colours[part].slice(1),
   });
+};
 
 // A style is followed by its colour.
-const characterFields = () => ({
-  name: textParser({
-    label: "Name",
-    default: defaultClientConfig.character.name,
-    attrs: { maxlength: MAX_NAME_LENGTH, autocomplete: "off" },
-  }),
-  skin: colourParser("skin"),
-  eyes: colourParser("eyes"),
-  hair: selectParser({
-    label: "Hair",
-    options: hairStyles,
-    default: appearance.hair,
-  }),
-  "hair-colour": colourParser("hair"),
-  top: selectParser({
-    label: "Top",
-    options: topStyles,
-    default: appearance.top,
-  }),
-  "top-colour": colourParser("top"),
-  legs: selectParser({
-    label: "Legs",
-    options: legStyles,
-    default: appearance.legs,
-  }),
-  "legs-colour": colourParser("legs"),
-});
+const characterFields = () => {
+  const { name, appearance } = getClientConfig().character;
 
-// The player's own view, controls and character, named as the active config has
-// them.
-export const createViewParsers = () =>
-  createParsers({
+  return {
+    name: textParser({
+      label: "Name",
+      default: name,
+      attrs: { maxlength: MAX_NAME_LENGTH, autocomplete: "off" },
+    }),
+    skin: colourParser("skin"),
+    eyes: colourParser("eyes"),
+    hair: selectParser({
+      label: "Hair",
+      options: hairStyles,
+      default: appearance.hair,
+    }),
+    "hair-colour": colourParser("hair"),
+    top: selectParser({
+      label: "Top",
+      options: topStyles,
+      default: appearance.top,
+    }),
+    "top-colour": colourParser("top"),
+    legs: selectParser({
+      label: "Legs",
+      options: legStyles,
+      default: appearance.legs,
+    }),
+    "legs-colour": colourParser("legs"),
+  };
+};
+
+// The player's own view, controls and character, as the active config has them.
+export const createViewParsers = () => {
+  const { camera } = getClientConfig();
+
+  return createParsers({
     character: groupParser({ children: characterFields() }),
     "initial-zoom": numTupleParser(
       "Starting zoom",
@@ -151,6 +151,7 @@ export const createViewParsers = () =>
     "controls-heading": headingContent({ text: "Controls", level: 3 }),
     controls: groupParser({ children: controlFields() }),
   });
+};
 
 // The rules of a new world.
 export const worldParsers = createParsers({
@@ -282,10 +283,10 @@ const characterFrom = (chosen: ViewSettings["character"]): Character => {
   const spaced = name.trim().replace(/\s+/g, " ");
 
   return {
-    // A name which can't be used gives way to the default.
+    // A name which can't be used gives way to the one in force.
     name: encPlayerName.guard(spaced)
       ? spaced
-      : defaultClientConfig.character.name,
+      : getClientConfig().character.name,
     appearance: {
       hair,
       top,

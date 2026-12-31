@@ -181,6 +181,8 @@ export const PALETTE = {
     button: { fill: "#2e7344", hi: "#4a9552", lo: "#173f27" },
     buttonHover: { fill: "#4a9552", hi: "#6fb468", lo: "#22583a" },
     buttonDisabled: { fill: "#5e5d66", hi: "#7a7984", lo: "#42414a" },
+    buttonDanger: { fill: "#963438", hi: "#b84c4c", lo: "#5c2026" },
+    buttonDangerHover: { fill: "#b84c4c", hi: "#d06a62", lo: "#72282e" },
     text: "#f4ecd8",
   },
 

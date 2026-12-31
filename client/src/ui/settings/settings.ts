@@ -4,8 +4,8 @@ import { addListener, getElement, toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";
 
 import {
-  defaultClientConfig,
   getClientConfig,
+  saveClientConfig,
   setClientConfig,
 } from "../../config/index.ts";
 import { showMenu } from "../menu/index.ts";
@@ -19,9 +19,6 @@ import {
   type WorldSettings,
 } from "./form.ts";
 import { paintPreview } from "./preview.ts";
-
-// Where the browser keeps what its player has changed.
-const SETTINGS_KEY = "settings";
 
 let worldForm: SeriForm<WorldSettings> | undefined;
 
@@ -37,15 +34,11 @@ const nameOptions = (element: Element): void => {
   }
 };
 
-// Builds the settings screen, and puts the player's own settings in force.
+// Builds the settings screen, showing the active config.
 const setupViewSettings = (): void => {
   const element = getElement("#settings");
   element.replaceChildren();
-  // The forms are named from the active config, so there must be one first.
-  setClientConfig(defaultClientConfig);
-  const settings = new SeriForm(createViewParsers(), element, {
-    query: localStorage.getItem(SETTINGS_KEY) ?? "",
-  });
+  const settings = new SeriForm(createViewParsers(), element, { query: "" });
 
   nameOptions(element);
   // The character has a screen of its own, beside a picture of it.
@@ -59,13 +52,10 @@ const setupViewSettings = (): void => {
     );
   };
 
-  const apply = () => {
-    setClientConfig(clientConfigFrom(settings.getAllValues()));
-  };
-  apply();
   settings.addListener(() => {
-    localStorage.setItem(SETTINGS_KEY, settings.serialiseToUrlParams());
-    apply();
+    const config = clientConfigFrom(settings.getAllValues());
+    setClientConfig(config);
+    saveClientConfig(config);
     preview();
   });
 

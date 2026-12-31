@@ -21,7 +21,7 @@ interface FakeSession {
   disconnect: Mock<() => void>;
 }
 
-const { servers, game, sessions } = vi.hoisted(() => {
+const { servers, game, sessions, createGame, colours } = vi.hoisted(() => {
   const servers: FakeServer[] = [];
   const sessions: FakeSession[] = [];
   const game = {
@@ -39,7 +39,9 @@ const { servers, game, sessions } = vi.hoisted(() => {
     tick: vi.fn((_time: Time) => undefined),
     save: vi.fn<() => Promise<void>>(),
   };
-  return { servers, game, sessions };
+  const createGame = vi.fn((..._args: unknown[]) => Promise.resolve(game));
+  const colours = () => undefined;
+  return { servers, game, sessions, createGame, colours };
 });
 
 vi.mock("ws", async () => {
@@ -59,8 +61,9 @@ vi.mock("ws", async () => {
 });
 
 // What the game does is not under test here, only how it is served.
-vi.mock("@colony-builder/server-core", () => ({
-  createGame: () => Promise.resolve(game),
+vi.mock("@colony-builder/server-core", () => ({ createGame }));
+vi.mock("./colours.ts", () => ({
+  loadColours: () => Promise.resolve(colours),
 }));
 vi.mock("./storage.ts", () => ({ fileStorage: vi.fn() }));
 vi.mock("./env.ts", () => ({ env: { port: 1234 } }));
@@ -108,6 +111,12 @@ afterEach(() => {
 });
 
 describe("server", () => {
+  it("makes its game with colours to draw the world in", async () => {
+    await load();
+
+    expect(createGame).toHaveBeenLastCalledWith(undefined, undefined, colours);
+  });
+
   it("listens on the port it is given", async () => {
     const server = await load();
 

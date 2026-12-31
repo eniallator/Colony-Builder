@@ -1,3 +1,4 @@
+export * from "./atlas/index.ts";
 export * from "./config/index.ts";
 export * from "./encoding/index.ts";
 export * from "./geometry/index.ts";
