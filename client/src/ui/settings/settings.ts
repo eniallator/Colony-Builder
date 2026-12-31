@@ -1,5 +1,6 @@
 import type { WorldConfig } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
+import { debounce } from "niall-utils/timing";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";
 
@@ -19,6 +20,9 @@ import {
   type WorldSettings,
 } from "./form.ts";
 import { paintPreview } from "./preview.ts";
+
+// How long after the last change the player's settings are taken up.
+export const APPLY_DELAY_MS = 500;
 
 let worldForm: SeriForm<WorldSettings> | undefined;
 
@@ -52,11 +56,18 @@ const setupViewSettings = (): void => {
     );
   };
 
-  settings.addListener(() => {
-    const config = clientConfigFrom(settings.getAllValues());
-    setClientConfig(config);
-    saveClientConfig(config);
-    preview();
+  const chosen = () => clientConfigFrom(settings.getAllValues());
+  settings.addListener(
+    debounce(() => {
+      const config = chosen();
+      setClientConfig(config);
+      saveClientConfig(config);
+      preview();
+    }, APPLY_DELAY_MS)
+  );
+  // So that a change made just before leaving is kept.
+  window.addEventListener("pagehide", () => {
+    saveClientConfig(chosen());
   });
 
   addListener(getElement("#player-btn"), "click", () => {

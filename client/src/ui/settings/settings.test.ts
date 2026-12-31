@@ -1,6 +1,6 @@
 import { hairStyles } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   defaultClientConfig,
@@ -12,7 +12,12 @@ import { showMenu } from "../menu/index.ts";
 import { showScreen } from "../screen.ts";
 import { paintItemIcon } from "../widgets/item.ts";
 import { paintPreview } from "./preview.ts";
-import { newWorldConfig, newWorldSeed, setupSettings } from "./settings.ts";
+import {
+  APPLY_DELAY_MS,
+  newWorldConfig,
+  newWorldSeed,
+  setupSettings,
+} from "./settings.ts";
 
 vi.mock("../menu/index.ts", () => ({ showMenu: vi.fn() }));
 vi.mock("../screen.ts", () => ({ showScreen: vi.fn() }));
@@ -46,12 +51,34 @@ beforeEach(() => {
 });
 
 describe("setupSettings", () => {
-  it("applies a change to the player's own settings, and keeps it", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("applies and keeps a change once the changes stop", () => {
     setupSettings();
+    const before = getClientConfig().camera.initialZoom;
 
     change("initial-zoom", "3");
+    vi.advanceTimersByTime(APPLY_DELAY_MS - 1);
 
+    expect(getClientConfig().camera.initialZoom).toBe(before);
+    expect(loadClientConfig().camera.initialZoom).toBe(before);
+    vi.advanceTimersByTime(1);
     expect(getClientConfig().camera.initialZoom).toBe(3);
+    expect(loadClientConfig().camera.initialZoom).toBe(3);
+  });
+
+  it("keeps a change made just before the page is left", () => {
+    setupSettings();
+    change("initial-zoom", "3");
+
+    window.dispatchEvent(new Event("pagehide"));
+
     expect(loadClientConfig().camera.initialZoom).toBe(3);
   });
 
@@ -91,8 +118,10 @@ describe("setupSettings", () => {
     // A colour reports as it is picked.
     input("character-hair-colour").value = "#00ff00";
     input("character-hair-colour").dispatchEvent(new Event("input"));
+    expect(paintPreview).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(APPLY_DELAY_MS);
 
-    expect(paintPreview).toHaveBeenLastCalledWith(
+    expect(paintPreview).toHaveBeenCalledExactlyOnceWith(
       getElement("#character-preview"),
       getClientConfig().character.appearance
     );
