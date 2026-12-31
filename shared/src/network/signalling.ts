@@ -2,6 +2,7 @@
 import {
   isAnyRecord,
   isArrayOf,
+  isBoolean,
   isDiscriminatedObjectOf,
   isInteger,
   isObjectOf,
@@ -11,6 +12,7 @@ import {
   isUnionOf,
   type TypeFromGuard,
 } from "deep-guards";
+import { tuple } from "niall-utils/core";
 
 import {
   encConnectionId,
@@ -35,6 +37,18 @@ export const isIceServer = isObjectOf({
 });
 export type IceServer = TypeFromGuard<typeof isIceServer>;
 
+// What only a host may say of its room.
+const roomRequests = tuple(
+  isDiscriminatedObjectOf("lock", isObjectOf({ locked: isBoolean })),
+  isDiscriminatedObjectOf(
+    "setPassword",
+    isObjectOf({ password: isOptional(encRawPassword.guard) })
+  ),
+  isDiscriminatedObjectOf("newInvite", isAnyRecord)
+);
+export const isRoomRequest = isUnionOf(...roomRequests);
+export type RoomRequest = TypeFromGuard<typeof isRoomRequest>;
+
 export const isDispatchRequest = isUnionOf(
   // Makes a room, with whoever asks as its host.
   isDiscriminatedObjectOf(
@@ -57,6 +71,7 @@ export const isDispatchRequest = isUnionOf(
     "joinInvite",
     isObjectOf({ version: isInteger, token: encRawToken.guard })
   ),
+  ...roomRequests,
   // Connection details for the other end. Only a host says which guest.
   isDiscriminatedObjectOf(
     "signal",
@@ -68,6 +83,8 @@ export type DispatchRequest = TypeFromGuard<typeof isDispatchRequest>;
 export const isDispatchError = isOneOf(
   // There is no such room, or the password or token is wrong.
   "refused",
+  // The host isn't letting anyone else in.
+  "locked",
   "versionMismatch",
   "rateLimited",
   "alreadyInRoom",
@@ -81,6 +98,8 @@ export const isDispatchReply = isUnionOf(
     "created",
     isObjectOf({ code: encRoomCode.guard, token: encRawToken.guard })
   ),
+  // Said to a host who asked for a new token.
+  isDiscriminatedObjectOf("invite", isObjectOf({ token: encRawToken.guard })),
   // Said to a guest who has been let in.
   isDiscriminatedObjectOf(
     "joined",

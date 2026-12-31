@@ -54,6 +54,14 @@ describe("takeBundle", () => {
     expect(second).toBeUndefined();
     expect(world.terrain.optGet(empty ?? regionOfPos(pos))).toBeUndefined();
   });
+
+  it("takes a region which no one offline is in", () => {
+    const { world } = source();
+
+    const [first] = takeBundle(world, new Map(), bundle);
+
+    expect([...(first?.entities.keys() ?? [])]).toEqual([live]);
+  });
 });
 
 describe("applyBundle", () => {

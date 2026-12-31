@@ -26,10 +26,12 @@ const { game, session } = vi.hoisted(() => {
     game: {
       connect: vi.fn(
         (
-          _send: (bytes: Uint8Array<ArrayBuffer>) => void
+          _send: (bytes: Uint8Array<ArrayBuffer>) => void,
+          _drop?: () => void
         ): PlayerSession | undefined => session
       ),
       tick: vi.fn((_time: Time) => undefined),
+      kick: vi.fn(),
       save: vi.fn(() => Promise.resolve()),
     },
   };
@@ -141,6 +143,7 @@ beforeEach(() => {
   game.tick.mockClear();
   game.save.mockReset().mockResolvedValue(undefined);
   session.receive.mockClear();
+  game.kick.mockClear();
   createGame.mockReset().mockResolvedValue(game);
 });
 
@@ -290,6 +293,37 @@ describe("serveGame", () => {
 
       expect(session.receive).not.toHaveBeenCalled();
       expect(session.disconnect).not.toHaveBeenCalled();
+    });
+
+    it("kicks who the tab with the game says to", async () => {
+      const { tab, connect } = await playing();
+
+      await connect().send({ type: "kick", id: 1 });
+      expect(game.kick).not.toHaveBeenCalled();
+
+      await tab.send({ type: "kick", id: 2 });
+      expect(game.kick).toHaveBeenCalledExactlyOnceWith(2);
+    });
+
+    it("has nobody to kick without a game", async () => {
+      const tab = serve().connect();
+      await tab.send({ type: "open" });
+
+      await tab.send({ type: "kick", id: 1 });
+
+      expect(game.kick).not.toHaveBeenCalled();
+    });
+
+    it("drops one the game kicks", async () => {
+      const { tab } = await playing();
+      const guest = await guestOf(tab);
+      const [, kick] = game.connect.mock.lastCall ?? [];
+
+      kick?.();
+
+      expect(session.disconnect).toHaveBeenCalledOnce();
+      expect(guest.replies()).toEqual([{ type: "dropped", reason: "kicked" }]);
+      expect(guest.close).toHaveBeenCalledOnce();
     });
 
     it("drops one whose message can't be handled", async () => {

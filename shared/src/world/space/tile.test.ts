@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { defaultWorldConfig } from "../../config/index.ts";
 import type { Pos } from "../../geometry/pos.ts";
-import { tileKeyToPos, tilePosToKey, unsafeTilePos } from "./tile.ts";
+import {
+  tileKeyToPos,
+  tilePosToKey,
+  unsafeTilePos,
+  worldToTilePos,
+} from "./tile.ts";
+
+describe("worldToTilePos", () => {
+  it("gives the tile a position is in, either side of zero", () => {
+    expect(worldToTilePos([1.5, -0.5])).toEqual([1, -1]);
+  });
+});
 
 describe("tilePosToKey / tileKeyToPos", () => {
   // The first and last tile of the furthest regions each way.

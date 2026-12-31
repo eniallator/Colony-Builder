@@ -60,6 +60,18 @@ describe("paintPreview", () => {
     );
   });
 
+  it("draws only the ways asked for, as wide as they need", () => {
+    const canvas = canvasWith({ drawImage });
+
+    paintPreview(canvas, appearance, ["down"]);
+
+    expect([canvas.width, canvas.height]).toEqual([
+      look.tileSize,
+      look.tileSize,
+    ]);
+    expect(drawImage).toHaveBeenCalledOnce();
+  });
+
   it("waits for the atlas to load", () => {
     const frames = vi.fn();
     vi.stubGlobal("requestAnimationFrame", frames);

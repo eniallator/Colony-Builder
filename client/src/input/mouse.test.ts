@@ -15,6 +15,19 @@ const createTouchEvent = (
 ): TouchEvent =>
   ({ type, touches: [{ clientX, clientY }] }) as unknown as TouchEvent;
 
+describe("Mouse over an element with no size", () => {
+  it("has no position relative to it", () => {
+    const element = document.createElement("div");
+    const mouse = new Mouse(element);
+
+    element.onmousemove?.(
+      new MouseEvent("mousemove", { clientX: 5, clientY: 6 })
+    );
+
+    expect(mouse.relativePos).toEqual([0, 0]);
+  });
+});
+
 describe("Mouse", () => {
   it("should update position and relative position on mouse move", () => {
     const element = createElementWithRect();

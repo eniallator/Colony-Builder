@@ -6,7 +6,14 @@ import {
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeRoom, openRoom, type Hosting } from "./hosting.ts";
+import {
+  closeRoom,
+  getCurrentRoom,
+  lockRoom,
+  openRoom,
+  type Hosting,
+} from "./hosting.ts";
+import { INVITE_PREFIX } from "./invite.ts";
 import type { State } from "./state.ts";
 import {
   hostRoom,
@@ -25,13 +32,30 @@ const fakeRoom = () => ({
   code,
   token: unsafeRawToken("token"),
   close: vi.fn<HostedRoom["close"]>(),
+  setLocked: vi.fn<HostedRoom["setLocked"]>(),
+  setPassword: vi.fn<HostedRoom["setPassword"]>(),
+  newInvite: vi.fn<HostedRoom["newInvite"]>(),
+});
+
+// What is shown of an open room.
+const shownAs = (token: string, isLocked: boolean) => ({
+  type: "open",
+  code,
+  link: expect.stringContaining(`${INVITE_PREFIX}${token}`) as string,
+  isLocked,
 });
 
 // Only what hosting reads of the state is there.
 const stateOf = (partial: Partial<State>) => partial as State;
 
 const hostingState = () => {
-  const hosting: Hosting = { addGuest: vi.fn(), rooms: [], isOpening: false };
+  const hosting: Hosting = {
+    addGuest: vi.fn(),
+    kick: vi.fn(),
+    rooms: [],
+    isOpening: false,
+    isLocked: false,
+  };
   return { hosting, state: stateOf({ hosting }) };
 };
 
@@ -60,7 +84,29 @@ describe("openRoom", () => {
       expect.objectContaining({ addGuest: hosting.addGuest })
     );
     expect(hosting.rooms).toEqual([room]);
-    expect(showRoom).toHaveBeenLastCalledWith({ type: "open", code });
+    expect(showRoom).toHaveBeenLastCalledWith(shownAs("token", false));
+  });
+
+  it("shows the new token of the current room", async () => {
+    const { state } = hostingState();
+    await openRoom(state, undefined);
+    room.token = unsafeRawToken("new");
+
+    events().invited(room);
+
+    expect(showRoom).toHaveBeenLastCalledWith(shownAs("new", false));
+  });
+
+  it("says nothing of the token of another room", async () => {
+    const { state } = hostingState();
+    await openRoom(state, undefined);
+    vi.mocked(showRoom).mockClear();
+
+    events().invited(fakeRoom());
+    delete state.hosting;
+    events().invited(room);
+
+    expect(showRoom).not.toHaveBeenCalled();
   });
 
   it("does nothing for a game which can't be hosted", async () => {
@@ -135,6 +181,37 @@ describe("openRoom", () => {
 
       expect(showRoom).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("getCurrentRoom", () => {
+  it("gives the last room made, if any", () => {
+    const { hosting } = hostingState();
+    expect(getCurrentRoom(hosting)).toBeUndefined();
+    expect(getCurrentRoom(undefined)).toBeUndefined();
+
+    hosting.rooms = [fakeRoom(), room];
+
+    expect(getCurrentRoom(hosting)).toBe(room);
+  });
+});
+
+describe("lockRoom", () => {
+  it.each([true, false])("locks the room or not: %o", async isLocked => {
+    const { state } = hostingState();
+    await openRoom(state, undefined);
+
+    lockRoom(state, isLocked);
+
+    expect(room.setLocked).toHaveBeenCalledExactlyOnceWith(isLocked);
+    expect(showRoom).toHaveBeenLastCalledWith(shownAs("token", isLocked));
+  });
+
+  it("does nothing without a room", () => {
+    lockRoom(hostingState().state, true);
+    lockRoom(stateOf({}), true);
+
+    expect(showRoom).not.toHaveBeenCalled();
   });
 });
 

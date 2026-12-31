@@ -1,9 +1,18 @@
-import { unsafeRoomCode } from "@colony-builder/shared";
+import { unsafeEntityId, unsafeRoomCode } from "@colony-builder/shared";
+import { testCharacter } from "@colony-builder/shared/testing";
 import { getElement, toElement } from "niall-utils/ui";
 import { createParsers, SeriForm } from "seriform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { passwordParser, roomCodeParser, worldRowParser } from "./parsers.ts";
+import {
+  passwordParser,
+  playerRowParser,
+  roomCodeParser,
+  worldRowParser,
+} from "./parsers.ts";
+import { paintPreview } from "./settings/preview.ts";
+
+vi.mock("./settings/preview.ts", () => ({ paintPreview: vi.fn() }));
 
 const build = () => {
   const container = toElement("<div></div>");
@@ -196,6 +205,61 @@ describe.each([
     methods.updateValue(other, false);
 
     expect(methods.getValue(other) ?? "").toBe(empty ?? "");
+  });
+});
+
+describe("playerRowParser", () => {
+  const player = {
+    id: unsafeEntityId(2),
+    character: testCharacter,
+    canKick: true,
+  };
+
+  const row = (shown = player) => {
+    const parser = playerRowParser(vi.fn()).methods({
+      id: null,
+      onChange: vi.fn(),
+      getValue: () => shown,
+      siblings: undefined,
+    });
+    const element = parser.html(null, null, false);
+    return { parser, element, button: getElement(".kick", element) };
+  };
+
+  it("shows the player, pictured facing down", () => {
+    const { parser, element } = row();
+
+    expect(getElement(".name", element).textContent).toBe(testCharacter.name);
+    expect(paintPreview).toHaveBeenLastCalledWith(
+      getElement("canvas", element),
+      testCharacter.appearance,
+      ["down"]
+    );
+    expect(parser.getValue(element)).toBe(player);
+    expect(parser.serialise(false)).toBeNull();
+    expect(() => {
+      parser.updateValue(element, false);
+    }).not.toThrow();
+  });
+
+  it("removes them on a press of its button", () => {
+    const kick = vi.fn();
+    const element = playerRowParser(kick)
+      .methods({
+        id: null,
+        onChange: vi.fn(),
+        getValue: () => player,
+        siblings: undefined,
+      })
+      .html(null, null, false);
+
+    getElement(".kick", element).click();
+
+    expect(kick).toHaveBeenCalledExactlyOnceWith(player.id);
+  });
+
+  it.each([true, false])("offers to remove them or not: %o", canKick => {
+    expect(row({ ...player, canKick }).button.hidden).toBe(!canKick);
   });
 });
 

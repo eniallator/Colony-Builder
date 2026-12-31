@@ -7,18 +7,23 @@ import { buttonContent, createParsers } from "seriform";
 import { setupForm } from "../form.ts";
 import { passwordParser } from "../parsers.ts";
 import { ERROR_TEXT, type ErrorName } from "../screen.ts";
+import { setupCopyPanel } from "../widgets/copy-panel.ts";
+import { setupPages } from "../widgets/pages.ts";
 
 export type RoomView =
   // The game isn't one which can be hosted from here.
   | { type: "unavailable" }
   | { type: "closed" }
   | { type: "opening" }
-  | { type: "open"; code: RoomCode }
+  | { type: "open"; code: RoomCode; link: string; isLocked: boolean }
   | { type: "failed"; error: ErrorName };
 
 export interface RoomActions {
   open: (password: RawPassword | undefined) => void;
   close: () => void;
+  setLocked: (isLocked: boolean) => void;
+  setPassword: (password: RawPassword | undefined) => void;
+  newInvite: () => void;
 }
 
 const messageOf = (view: RoomView): string => {
@@ -44,11 +49,19 @@ export const showRoom = (view: RoomView): void => {
   getElement("#close-room").hidden = view.type !== "open";
   getElement("#room-message").textContent = messageOf(view);
 
-  // The corner button is there while there is a room to tell of.
+  // The corner button is there while there are others, or were, to tell of.
   getElement("#room-btn").hidden =
-    view.type !== "open" && view.type !== "failed";
-  getElement("#room-details").hidden = view.type !== "open";
+    view.type === "closed" || view.type === "opening";
+  getElement("#room-share").hidden = view.type !== "open";
   getElement("#room-code").textContent = view.type === "open" ? view.code : "";
+  getElement("#room-link").textContent = view.type === "open" ? view.link : "";
+  const lock = getElement("#room-lock");
+  const isLocked = view.type === "open" && view.isLocked;
+  const lockLabel = isLocked ? "Unlock room" : "Lock room";
+  lock.hidden = view.type !== "open";
+  lock.dataset["tip"] = lockLabel;
+  lock.setAttribute("aria-label", lockLabel);
+  lock.setAttribute("aria-pressed", String(isLocked));
   getElement("#room-failure").textContent =
     view.type === "failed" ? ERROR_TEXT[view.error] : "";
 
@@ -58,7 +71,13 @@ export const showRoom = (view: RoomView): void => {
   }
 };
 
-export const setupRoom = ({ open, close }: RoomActions): void => {
+export const setupRoom = ({
+  open,
+  close,
+  setLocked,
+  setPassword,
+  newInvite,
+}: RoomActions): void => {
   const empty = setupForm(
     getElement("#open-room"),
     createParsers({
@@ -72,12 +91,30 @@ export const setupRoom = ({ open, close }: RoomActions): void => {
   );
   addListener(getElement("#close-room"), "click", close);
 
+  const dialog = getElement<HTMLDialogElement>("#room");
+  const showRoot = setupPages(dialog);
   addListener(getElement("#room-btn"), "click", () => {
-    getElement<HTMLDialogElement>("#room").showModal();
+    showRoot();
+    dialog.showModal();
   });
-  addListener(getElement("#room-copy"), "click", () => {
-    // Without a secure context there is no clipboard, and the code is typed.
-    if (!("clipboard" in navigator)) return;
-    void navigator.clipboard.writeText(getElement("#room-code").textContent);
+  setupCopyPanel(getElement("#room-code-panel"), "Copy code");
+  setupCopyPanel(getElement("#room-link-panel"), "Copy invite link");
+  addListener(getElement("#room-new-invite"), "click", newInvite);
+
+  const lock = getElement("#room-lock");
+  addListener(lock, "click", () => {
+    setLocked(lock.getAttribute("aria-pressed") !== "true");
   });
+
+  const emptyPassword = setupForm(
+    getElement("#room-password"),
+    createParsers({
+      "changed-password": passwordParser("New password (none if empty)"),
+      "change-password": buttonContent({ text: "Change password" }),
+    }),
+    values => {
+      emptyPassword();
+      setPassword(values["changed-password"]);
+    }
+  );
 };

@@ -1,8 +1,9 @@
-// Opening the game being played to others, and closing it again.
-import type { RawPassword } from "@colony-builder/shared";
+// Opening the game being played to others, running the room, and closing it.
+import type { EntityId, RawPassword } from "@colony-builder/shared";
 
 import { env } from "./env.ts";
 import { hostSecret } from "./identity.ts";
+import { INVITE_PREFIX } from "./invite.ts";
 import type { State } from "./state.ts";
 import { hostRoom, type HostedRoom } from "./transport/index.ts";
 import { showRoom } from "./ui/index.ts";
@@ -10,10 +11,25 @@ import { showRoom } from "./ui/index.ts";
 // What a game which can be hosted from here holds.
 export interface Hosting {
   addGuest: (port: MessagePort) => void;
+  kick: (id: EntityId) => void;
   // The last is the current one. A lost one still holds its guests.
   rooms: HostedRoom[];
   isOpening: boolean;
+  // Whether the current room is letting nobody else in.
+  isLocked: boolean;
 }
+
+// The room others can now join by, if one has been made.
+export const getCurrentRoom = (
+  hosting: Hosting | undefined
+): HostedRoom | undefined => hosting?.rooms.at(-1);
+
+// Shows an open room as it now is.
+const showOpenRoom = ({ code, token }: HostedRoom, isLocked: boolean): void => {
+  const page = `${location.origin}${location.pathname}`;
+  const link = `${page}${INVITE_PREFIX}${token}`;
+  showRoom({ type: "open", code, link, isLocked });
+};
 
 export const closeRoom = ({ hosting }: State): void => {
   if (hosting == null) return;
@@ -42,6 +58,14 @@ export const openRoom = async (
           showRoom({ type: "failed", error: "roomLost" });
         }
       },
+      invited: invitedTo => {
+        if (
+          state.hosting === hosting &&
+          getCurrentRoom(hosting) === invitedTo
+        ) {
+          showOpenRoom(invitedTo, hosting.isLocked);
+        }
+      },
     }
   );
   hosting.isOpening = false;
@@ -53,6 +77,16 @@ export const openRoom = async (
     showRoom({ type: "failed", error: room });
   } else {
     hosting.rooms.push(room);
-    showRoom({ type: "open", code: room.code });
+    hosting.isLocked = false;
+    showOpenRoom(room, false);
   }
+};
+
+export const lockRoom = ({ hosting }: State, isLocked: boolean): void => {
+  const room = getCurrentRoom(hosting);
+  if (hosting == null || room == null) return;
+
+  room.setLocked(isLocked);
+  hosting.isLocked = isLocked;
+  showOpenRoom(room, isLocked);
 };

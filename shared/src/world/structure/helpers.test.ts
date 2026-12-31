@@ -4,7 +4,11 @@ import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultWorldConfig } from "../../config/index.ts";
-import { posToCornerPos, type Bounds } from "../../geometry/bounds/index.ts";
+import {
+  posToCornerPos,
+  TILE_BOUNDS,
+  type Bounds,
+} from "../../geometry/bounds/index.ts";
 import { FACINGS, facingToVec, type Facing } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
 import {
@@ -37,6 +41,12 @@ const covers = (
 
 describe("structureBoundsOf", () => {
   const tiles = 3;
+
+  it("is a single tile for a pump", () => {
+    expect(structureBoundsOf("pump", { facing: FACINGS[0] })).toEqual(
+      TILE_BOUNDS
+    );
+  });
 
   it.each(typedKeys(defaultWorldConfig.structures.bounds))(
     "is the size the config gives a %s",

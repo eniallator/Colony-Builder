@@ -18,6 +18,7 @@ import {
   type Tile,
 } from "./terrain/index.ts";
 import { World } from "./world.ts";
+import { entityComponents } from "#test/entity";
 import { flatGenerator } from "#test/world";
 
 // What the flat generator makes every region of.
@@ -27,6 +28,46 @@ const flatTiles = (tile: Tile): RegionTiles =>
   Array.from({ length: defaultWorldConfig.world.regionSideLength ** 2 }, () =>
     tileToId(tile)
   );
+
+describe("World unloading", () => {
+  const { regionSideLength } = defaultWorldConfig.world;
+  const centre = unsafeRegionPos([0, 0]);
+  const near: Pos = [0, 0];
+  const far: Pos = [regionSideLength * 10, 0];
+  const nearId = regionPosToId(centre);
+  const farId = regionPosToId(unsafeRegionPos([10, 0]));
+
+  const populated = () => {
+    const world = new World();
+    world.loadRegions([nearId, farId], flatGenerator);
+    const [kept, dropped] = [near, far].map(position =>
+      world.entities.spawn(entityComponents({ position }))
+    );
+    return { world, kept, dropped };
+  };
+
+  it("drops the regions outside a square, and what is in them", () => {
+    const { world, kept, dropped } = populated();
+
+    expect(world.unloadOutside(centre, 2)).toEqual([farId]);
+
+    expect([...world.terrain.ids]).toEqual([nearId]);
+    expect([...world.entities.ids]).toEqual([kept]);
+    expect(world.lookup.at(far)).not.toContainEqual({
+      domain: "entity",
+      id: dropped,
+    });
+  });
+
+  it("drops only the entities outside a square", () => {
+    const { world, kept, dropped } = populated();
+
+    expect(world.unloadEntitiesOutside(centre, 2)).toEqual([dropped]);
+
+    expect([...world.entities.ids]).toEqual([kept]);
+    expect(world.terrain.optGet(farId)).toBeDefined();
+  });
+});
 
 describe("World", () => {
   it("exposes an entity, terrain and structure store", () => {

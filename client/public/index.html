@@ -135,15 +135,51 @@
           </button>
         </div>
         <dialog id="room" class="menu">
-          <h2>Room</h2>
-          <div id="room-details">
-            <output id="room-code"></output>
-            <button type="button" id="room-copy">Copy code</button>
-          </div>
-          <output id="room-failure"></output>
-          <form method="dialog">
-            <button>Close</button>
-          </form>
+          <!-- A stack of pages, of which only the top one is shown. -->
+          <section data-page="root">
+            <header id="room-heading">
+              <h2>Room</h2>
+              <button type="button" id="room-lock" hidden>
+                <span class="px-icon"></span>
+              </button>
+            </header>
+            <output id="room-failure"></output>
+            <div id="room-players" class="sunken"></div>
+            <form method="dialog" class="button-row">
+              <button>Close</button>
+              <button type="button" id="room-share" data-to="share" hidden>
+                <span class="px-icon"></span>
+                Share
+              </button>
+            </form>
+          </section>
+          <section data-page="share" hidden>
+            <header>
+              <button type="button" class="back" aria-label="Back">
+                <span class="px-icon"></span>
+              </button>
+              <h2>Share options</h2>
+            </header>
+            <h2>Code</h2>
+            <div id="room-code-panel" class="copy-panel sunken">
+              <output id="room-code"></output>
+            </div>
+            <form id="room-password"></form>
+            <h2>Invite link</h2>
+            <div id="room-invite">
+              <div id="room-link-panel" class="copy-panel sunken">
+                <output id="room-link"></output>
+              </div>
+              <button
+                type="button"
+                id="room-new-invite"
+                data-tip="New invite link"
+                aria-label="New invite link"
+              >
+                <span class="px-icon"></span>
+              </button>
+            </div>
+          </section>
         </dialog>
         <dialog id="game-menu" class="menu">
           <!-- A stack of pages, of which only the top one is shown. -->

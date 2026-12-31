@@ -1,3 +1,4 @@
+import type { EntityId } from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 
 import {
@@ -48,6 +49,8 @@ export const openWorldId = async (): Promise<string | undefined> => {
 export interface LocalTransport extends ClientTransport {
   // Has the game serve another player over the port.
   addGuest: (port: MessagePort) => void;
+  // Removes another player from the game.
+  kick: (id: EntityId) => void;
 }
 
 /**
@@ -74,6 +77,10 @@ export const claimGame = async (
     addGuest: guest => {
       const message: WorkerRequest = { type: "guest" };
       port.postMessage(message, [guest]);
+    },
+    kick: id => {
+      const message: WorkerRequest = { type: "kick", id };
+      port.postMessage(message);
     },
     send: bytes => {
       port.postMessage(bytes, [bytes.buffer]);

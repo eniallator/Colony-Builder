@@ -43,6 +43,7 @@ const room: Room = {
   version: 1,
   passwordHash: undefined,
   inviteHash: unsafeTag<HashedToken>()("#token"),
+  isLocked: false,
 };
 
 const services = () => {
@@ -54,6 +55,7 @@ const services = () => {
     findByInvite: vi.fn<Services["store"]["findByInvite"]>(() =>
       Promise.resolve(room)
     ),
+    update: vi.fn<Services["store"]["update"]>(() => Promise.resolve()),
     keepAlive: vi.fn<Services["store"]["keepAlive"]>(() => Promise.resolve()),
     delete: vi.fn<Services["store"]["delete"]>(() =>
       Promise.resolve([
@@ -122,6 +124,7 @@ beforeEach(() => {
   hashPassword.mockReset().mockResolvedValue(HASH);
   isPassword.mockReset().mockResolvedValue(true);
   room.passwordHash = undefined;
+  room.isLocked = false;
 });
 
 afterEach(() => {
@@ -147,6 +150,7 @@ describe("creating a room", () => {
       version: 1,
       passwordHash: HASH,
       inviteHash: "#token",
+      isLocked: false,
     });
     expect(host.sent).toEqual([
       { type: "created", code: room.code, token: "token" },
@@ -302,6 +306,71 @@ describe("joining a room", () => {
       error: "alreadyInRoom",
     });
     expect(guest.store.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("a locked room", () => {
+  it.each([
+    { type: "join", version: 1, code: "code" },
+    { type: "joinInvite", version: 1, token: "token" },
+  ])("turns away a $type", async request => {
+    room.isLocked = true;
+    const guest = connect();
+
+    await guest.say(request);
+
+    expect(guest.sent).toEqual([{ type: "error", error: "locked" }]);
+    expect(guest.published).toEqual([]);
+    expect(guest.store.addGuest).not.toHaveBeenCalled();
+  });
+});
+
+describe("managing a room", () => {
+  it.each([true, false])("locks it or not as asked: %o", async locked => {
+    const host = await hosting();
+
+    await host.say({ type: "lock", locked });
+
+    expect(host.store.update).toHaveBeenCalledExactlyOnceWith(room.code, {
+      isLocked: locked,
+    });
+  });
+
+  it.each([
+    ["password", HASH],
+    ["", undefined],
+    [undefined, undefined],
+  ])("sets the password %o", async (password, passwordHash) => {
+    const host = await hosting();
+
+    await host.say({ type: "setPassword", password });
+
+    expect(host.store.update).toHaveBeenCalledExactlyOnceWith(room.code, {
+      passwordHash,
+    });
+  });
+
+  it("replaces the invite, telling the host the token", async () => {
+    const host = await hosting();
+
+    await host.say({ type: "newInvite" });
+
+    expect(host.store.update).toHaveBeenCalledExactlyOnceWith(room.code, {
+      inviteHash: "#token",
+    });
+    expect(host.sent.at(-1)).toEqual({ type: "invite", token: "token" });
+  });
+
+  it.each([
+    ["a guest", joined],
+    ["a connection outside a room", () => Promise.resolve(connect())],
+  ])("is not for %s", async (_, made) => {
+    const other = await made();
+
+    await other.say({ type: "lock", locked: true });
+
+    expect(other.sent.at(-1)).toEqual({ type: "error", error: "badMessage" });
+    expect(other.store.update).not.toHaveBeenCalled();
   });
 });
 

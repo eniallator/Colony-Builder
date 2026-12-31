@@ -11,19 +11,18 @@ import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultClientConfig, placedName } from "../../../config/index.ts";
-import {
-  getAtlas,
-  type Atlas,
-  type AtlasSprite,
-} from "../../../render/atlas.ts";
 import type { State } from "../../../state.ts";
 import { createStateful } from "../../types.ts";
+import { paintItemIcon } from "../../widgets/item.ts";
 import type { Dialog } from "../dialog.ts";
 import { inventoryTab, renderInventoryList } from "./inventory.ts";
 import { addTestDialog } from "#test/dialog";
 import { createSystemArgs } from "#test/render";
 
-vi.mock("../../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
+vi.mock(import("../../widgets/item.ts"), async importOriginal => ({
+  ...(await importOriginal()),
+  paintItemIcon: vi.fn(),
+}));
 
 const { items: itemLabels } = defaultClientConfig.localisation;
 
@@ -63,21 +62,6 @@ const itemWhich = (placeable: boolean): ItemType =>
 
 // A stack of `id` big enough to place one, if it can be placed.
 const enoughOf = (id: ItemType) => stackOf(placeables[id]?.cost ?? smallCount);
-
-const atlasWith = (sprites: Atlas["sprites"]): Atlas => ({
-  tileSize: 16,
-  ink: { tintBase: 128, outline: "#000000" },
-  sheet: { width: 64, height: 32 } as ImageBitmap,
-  sprites,
-});
-
-const itemSprite = {
-  mode: "variants",
-  cells: [[2, 1]],
-  colour: "#b07840",
-  ground: 0,
-  frames: [],
-} satisfies AtlasSprite;
 
 const texts = (list: HTMLUListElement) =>
   [...list.children].map(child =>
@@ -215,62 +199,12 @@ describe("renderInventoryList place buttons", () => {
 });
 
 describe("renderInventoryList icons", () => {
-  const held = holding({ [itemA]: stackOf(smallCount) });
-  const icon = (list: HTMLUListElement) => getElement(".icon", list);
-
-  beforeEach(() => {
-    vi.mocked(getAtlas).mockReset();
-  });
-
-  it("leaves the icon blank until the atlas loads", () => {
+  it("has each row's icon painted as its item", () => {
     const list = toElement("<ul></ul>");
 
-    renderInventoryList(list, "", held);
+    renderInventoryList(list, "", holding({ [itemA]: stackOf(smallCount) }));
 
-    expect(icon(list).dataset["painted"]).toBeUndefined();
-  });
-
-  it("leaves the icon blank when the atlas has no sprite for the item", () => {
-    vi.mocked(getAtlas).mockReturnValue(atlasWith(new Map()));
-    const list = toElement("<ul></ul>");
-
-    renderInventoryList(list, "", held);
-
-    expect(icon(list).dataset["painted"]).toBeUndefined();
-  });
-
-  it("offsets the atlas sheet to the item's cell and tints the row", () => {
-    vi.mocked(getAtlas).mockReturnValue(
-      atlasWith(new Map([[`item_${itemA}`, itemSprite]]))
-    );
-    const list = toElement("<ul></ul>");
-
-    renderInventoryList(list, "", held);
-
-    const { style, dataset } = icon(list);
-    expect(dataset["painted"]).toBe("");
-    expect(style.getPropertyValue("--atlas-url")).toBe(
-      'url("textures/atlas.png")'
-    );
-    expect(style.getPropertyValue("--cell-x")).toBe("2");
-    expect(style.getPropertyValue("--cell-y")).toBe("1");
-    expect(style.getPropertyValue("--sheet-cols")).toBe("4");
-    expect(style.getPropertyValue("--sheet-rows")).toBe("2");
-    expect(getElement("li", list).style.getPropertyValue("--item-color")).toBe(
-      itemSprite.colour
-    );
-  });
-
-  it("paints each row only once", () => {
-    vi.mocked(getAtlas).mockReturnValue(
-      atlasWith(new Map([[`item_${itemA}`, itemSprite]]))
-    );
-    const list = toElement("<ul></ul>");
-
-    renderInventoryList(list, "", held);
-    renderInventoryList(list, "", held);
-
-    expect(getAtlas).toHaveBeenCalledOnce();
+    expect(paintItemIcon).toHaveBeenCalledWith(getElement("li", list), itemA);
   });
 });
 

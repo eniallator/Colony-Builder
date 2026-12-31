@@ -1,5 +1,5 @@
 // The picture of their character which a player sees while changing it.
-import { idxToPos, type Appearance } from "@colony-builder/shared";
+import { idxToPos, type Appearance, type Facing } from "@colony-builder/shared";
 import { raise, tuple } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 
@@ -11,28 +11,30 @@ const SHOWN = tuple("down", "right", "up", "left");
 export const COLUMNS = 2;
 
 /**
- * Draws `appearance` on `canvas`, facing each way. The atlas loads lazily, so
- * this waits for it.
+ * Draws `appearance` on `canvas`, facing each way asked for. The atlas loads
+ * lazily, so this waits for it.
  */
 export const paintPreview = (
   canvas: HTMLCanvasElement,
-  appearance: Appearance
+  appearance: Appearance,
+  shown: readonly Facing[] = SHOWN
 ): void => {
   const atlas = getAtlas();
   if (atlas == null) {
     requestAnimationFrame(() => {
-      paintPreview(canvas, appearance);
+      paintPreview(canvas, appearance, shown);
     });
     return;
   }
+  const columns = Math.min(COLUMNS, shown.length);
 
   const { tileSize, sheet, sprites } = lookAtlas(atlas, appearance);
   const ctx = canvas.getContext("2d") ?? raise(new Error("No 2D context"));
   // Sizing it also clears it.
-  canvas.width = COLUMNS * tileSize;
-  canvas.height = Math.ceil(SHOWN.length / COLUMNS) * tileSize;
+  canvas.width = columns * tileSize;
+  canvas.height = Math.ceil(shown.length / columns) * tileSize;
 
-  SHOWN.forEach((dir, i) => {
+  shown.forEach((dir, i) => {
     const cell = sprites.get(`player_${dir}`)?.cells[0];
     if (cell == null) return;
     ctx.drawImage(
@@ -40,7 +42,7 @@ export const paintPreview = (
       ...vector.multiply(cell, tileSize),
       tileSize,
       tileSize,
-      ...vector.multiply(idxToPos(i, COLUMNS), tileSize),
+      ...vector.multiply(idxToPos(i, columns), tileSize),
       tileSize,
       tileSize
     );

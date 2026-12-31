@@ -3,9 +3,10 @@ import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 
 import { defaultWorldConfig } from "../../config/index.ts";
-import { unsafeBounds } from "../../geometry/bounds/index.ts";
+import { TILE_BOUNDS, unsafeBounds } from "../../geometry/bounds/index.ts";
 import { FACINGS, facingToVec } from "../../geometry/facing.ts";
 import type { Pos } from "../../geometry/pos.ts";
+import { unsafeEntityId } from "../entity/id.ts";
 import {
   regionPosToId,
   unsafeRegionPos,
@@ -39,6 +40,16 @@ const regionWith = (
   new Map(
     entries.map(([pos, data]) => [subTilePosToId(unsafeSubTilePos(pos)), data])
   );
+
+describe("structureAt among entities", () => {
+  it("passes over an entity", () => {
+    const index = new TileIndex();
+    const here: Pos = [2.5, 3.5];
+    index.set({ domain: "entity", id: unsafeEntityId(1) }, here, TILE_BOUNDS);
+
+    expect(new StructureStore(index).structureAt(here)).toBeNull();
+  });
+});
 
 describe("StructureStore", () => {
   describe("add / optGet / get", () => {

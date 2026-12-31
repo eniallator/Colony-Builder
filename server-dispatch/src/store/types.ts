@@ -14,13 +14,21 @@ export interface Room {
   version: number;
   passwordHash: HashedPassword | undefined;
   inviteHash: HashedToken;
+  // Whether nobody else is to be let in.
+  isLocked: boolean;
 }
+
+// What a host may change about their room.
+export type RoomChanges = Partial<
+  Pick<Room, "passwordHash" | "inviteHash" | "isLocked">
+>;
 
 export interface RoomStore {
   // False if the code is already taken.
   create: (room: Room) => Promise<boolean>;
   get: (code: RoomCode) => Promise<Room | undefined>;
   findByInvite: (inviteHash: HashedToken) => Promise<Room | undefined>;
+  update: (code: RoomCode, changes: RoomChanges) => Promise<void>;
   // Puts off the room expiring.
   keepAlive: (code: RoomCode) => Promise<void>;
   // Gives the guests who were in it.

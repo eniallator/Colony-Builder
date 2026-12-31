@@ -2,6 +2,7 @@ import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setupJoin } from "./join.ts";
+import { loadPage } from "#test/page";
 
 const play = vi.fn();
 
@@ -16,12 +17,7 @@ const submit = (form: string) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  document.body.innerHTML = `
-    <main data-screen="menu">
-      <button id="join-btn"></button>
-      <form id="join-server"></form>
-      <form id="join-room"></form>
-    </main>`;
+  loadPage();
   setupJoin(play);
 });
 

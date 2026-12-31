@@ -1,4 +1,4 @@
-import { encWorldConfig } from "@colony-builder/shared";
+import { encEntityId, encWorldConfig } from "@colony-builder/shared";
 import {
   isAnyRecord,
   isDiscriminatedObjectOf,
@@ -27,7 +27,9 @@ export const isWorkerRequest = isUnionOf(
   isDiscriminatedObjectOf("close", isAnyRecord),
   isDiscriminatedObjectOf("query", isAnyRecord),
   // Comes with a port for someone to play over, from the tab which has the game.
-  isDiscriminatedObjectOf("guest", isAnyRecord)
+  isDiscriminatedObjectOf("guest", isAnyRecord),
+  // Also only from that tab.
+  isDiscriminatedObjectOf("kick", isObjectOf({ id: encEntityId.guard }))
 );
 export type WorkerRequest = TypeFromGuard<typeof isWorkerRequest>;
 
@@ -52,7 +54,7 @@ export type GuestRequest = TypeFromGuard<typeof isGuestRequest>;
 // Said on a guest's port when the worker stops serving them.
 export const isGuestReply = isDiscriminatedObjectOf(
   "dropped",
-  isObjectOf({ reason: isOneOf("full", "badMessage", "noGame") })
+  isObjectOf({ reason: isOneOf("full", "badMessage", "noGame", "kicked") })
 );
 export type GuestReply = TypeFromGuard<typeof isGuestReply>;
 

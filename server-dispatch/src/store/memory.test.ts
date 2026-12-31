@@ -21,6 +21,7 @@ const room = {
   version: 1,
   passwordHash: undefined,
   inviteHash: hashed("invite"),
+  isLocked: false,
 };
 
 const storeWithRoom = async () => {
@@ -45,6 +46,22 @@ describe("memoryRoomStore", () => {
     await expect(store.findByInvite(room.inviteHash)).resolves.toEqual(room);
     await expect(store.get(OTHER)).resolves.toBeUndefined();
     await expect(store.findByInvite(hashed("other"))).resolves.toBeUndefined();
+  });
+
+  it("changes a room it has", async () => {
+    const store = await storeWithRoom();
+    const inviteHash = hashed("new");
+
+    await store.update(room.code, { isLocked: true, inviteHash });
+    await store.update(OTHER, { isLocked: true });
+
+    await expect(store.findByInvite(inviteHash)).resolves.toEqual({
+      ...room,
+      isLocked: true,
+      inviteHash,
+    });
+    await expect(store.findByInvite(room.inviteHash)).resolves.toBeUndefined();
+    await expect(store.get(OTHER)).resolves.toBeUndefined();
   });
 
   it("won't give out a code twice", async () => {

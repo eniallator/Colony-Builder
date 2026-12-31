@@ -9,6 +9,7 @@ import { World } from "../world/index.ts";
 import {
   canWork,
   holdsMaterials,
+  isActiveProcess,
   isDismantlable,
   isWorkable,
   progressOf,
@@ -48,6 +49,17 @@ const siteIn = (world: World) =>
     process: { type: "queued", recipe: recipeId },
     result: { type: builtType },
   });
+
+describe("isActiveProcess", () => {
+  it.each<[Process | undefined, boolean]>([
+    [{ type: "crafting", recipe: recipeId, progress: 0 }, true],
+    [{ type: "queued", recipe: recipeId }, false],
+    [IDLE_PROCESS, false],
+    [undefined, false],
+  ])("says whether %o is work under way", (process, isActive) => {
+    expect(isActiveProcess(process)).toBe(isActive);
+  });
+});
 
 describe("progressOf", () => {
   const worked = (

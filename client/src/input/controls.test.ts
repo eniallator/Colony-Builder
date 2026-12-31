@@ -11,6 +11,7 @@ import type { State } from "../state.ts";
 import { openDialog } from "../ui/index.ts";
 import { pressControl, zoomBy } from "./controls.ts";
 import { standInModal } from "#test/modal";
+import { loadPage } from "#test/page";
 
 vi.mock("../ui/index.ts", () => ({ openDialog: vi.fn() }));
 
@@ -44,11 +45,8 @@ const dialog = () => getElement<HTMLDialogElement>("#dialog");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  document.body.innerHTML = `
-    <main data-screen="game">
-      <dialog id="dialog"></dialog>
-      <dialog id="other"></dialog>
-    </main>`;
+  loadPage();
+  getElement("main").dataset["screen"] = "game";
   document.querySelectorAll("dialog").forEach(standInModal);
 });
 
@@ -169,7 +167,7 @@ describe("pressControl", () => {
     });
 
     it("does nothing under another modal", () => {
-      getElement<HTMLDialogElement>("#other").showModal();
+      getElement<HTMLDialogElement>("#game-menu").showModal();
 
       press(keyFor("inventory"));
 

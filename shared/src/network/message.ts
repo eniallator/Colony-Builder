@@ -1,5 +1,6 @@
 import { encWorldConfig } from "../config/types.ts";
 import {
+  encArrayOf,
   encExact,
   encNonEmptyArray,
   encObjectOf,
@@ -77,11 +78,26 @@ export const encRegionsMessage = encObjectOf({
 });
 export type RegionsMessage = EncodableType<typeof encRegionsMessage>;
 
+// Someone who is in the world, as the others may know them.
+export const encPlayerInfo = encObjectOf({
+  id: encEntityId,
+  character: encCharacter,
+});
+export type PlayerInfo = EncodableType<typeof encPlayerInfo>;
+
+// Everyone who is in the world, sent whenever that changes.
+export const encPlayersMessage = encObjectOf({
+  type: encExact("players"),
+  players: encArrayOf(encPlayerInfo),
+});
+export type PlayersMessage = EncodableType<typeof encPlayersMessage>;
+
 // Why the server cannot let a client play.
 export const encServerError = encUnionOf(
   encObjectOf({ type: encExact("alreadyConnected") }),
   encObjectOf({ type: encExact("serverFull") }),
-  encObjectOf({ type: encExact("hostLeft") })
+  encObjectOf({ type: encExact("hostLeft") }),
+  encObjectOf({ type: encExact("kicked") })
 );
 export type ServerError = EncodableType<typeof encServerError>;
 
@@ -94,6 +110,7 @@ export type ErrorMessage = EncodableType<typeof encErrorMessage>;
 export const encServerMessage = encUnionOf(
   encInitMessage,
   encRegionsMessage,
-  encErrorMessage
+  encErrorMessage,
+  encPlayersMessage
 );
 export type ServerMessage = EncodableType<typeof encServerMessage>;

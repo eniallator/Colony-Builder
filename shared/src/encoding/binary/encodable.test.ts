@@ -8,6 +8,7 @@ import {
   encArrayOf,
   encExact,
   encFixedArrayOf,
+  encMapOf,
   encMatch,
   encNonEmptyArray,
   encNumber,
@@ -544,6 +545,20 @@ describe("encExactObjectOf", () => {
     expect(entity.guard({ id: "1", tag: "e" })).toBe(false);
     expect(entity.guard({ id: 1, tag: "e", extra: 1 })).toBe(false);
     expect(entity.guard(null)).toBe(false);
+  });
+});
+
+describe("encMapOf", () => {
+  const { guard } = encMapOf(encNumber("u8"), encString());
+
+  it.each<[unknown, boolean]>([
+    [new Map([[1, "a"]]), true],
+    [new Map(), true],
+    [new Map([["a", "a"]]), false],
+    [new Map([[1, 1]]), false],
+    [{}, false],
+  ])("accepts %o only if it is a map of the two", (value, isMap) => {
+    expect(guard(value)).toBe(isMap);
   });
 });
 

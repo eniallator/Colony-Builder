@@ -1,4 +1,4 @@
-import { defaultWorldConfig } from "@colony-builder/shared";
+import { defaultWorldConfig, unsafeEntityId } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -134,6 +134,18 @@ describe("claimGame", () => {
     transport.onStatusChange(listener);
 
     expect(listener).toHaveBeenCalledExactlyOnceWith("closed");
+  });
+
+  it("asks the worker to kick a player", async () => {
+    const transport = await claim();
+    const id = unsafeEntityId(2);
+
+    transport.kick(id);
+
+    expect(lastWorker().port.postMessage).toHaveBeenLastCalledWith({
+      type: "kick",
+      id,
+    });
   });
 
   it("hands a guest's port to the worker", async () => {

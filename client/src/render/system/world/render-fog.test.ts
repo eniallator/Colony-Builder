@@ -8,7 +8,7 @@ import {
   type Pos,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { toElement } from "niall-utils/ui";
+import { getElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +20,7 @@ import {
   renderFogEdge,
   renderFogIntro,
 } from "./render-fog.ts";
+import { loadPage } from "#test/page";
 import {
   atlasOf,
   createFakeContext,
@@ -97,8 +98,8 @@ describe("renderFogBackdrop", () => {
   let backdrop: HTMLElement;
 
   beforeEach(() => {
-    backdrop = toElement('<div id="fog"></div>');
-    document.body.append(backdrop);
+    loadPage();
+    backdrop = getElement("#fog");
   });
 
   afterEach(() => {

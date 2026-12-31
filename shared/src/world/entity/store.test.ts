@@ -21,6 +21,16 @@ const component = (overrides: Partial<Components> = {}): Components =>
     ...overrides,
   });
 
+describe("peekDirtyEntities", () => {
+  it("lists what has changed, and keeps it listed", () => {
+    const store = new EntityStore(new TileIndex());
+    store.add(a, "speed", speed);
+
+    expect(store.peekDirtyEntities()).toEqual([a]);
+    expect(store.peekDirtyEntities()).toEqual([a]);
+  });
+});
+
 describe("EntityStore", () => {
   describe("add / optGet / get", () => {
     it("stores and returns components per entity", () => {

@@ -1,6 +1,8 @@
 import { raise } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 
+import { setupPages } from "../widgets/pages.ts";
+
 const ZOOM_SETTINGS = ["initial-zoom", "min-zoom", "max-zoom"];
 
 // The settings which are the player's own, in the order their screen has them.
@@ -19,29 +21,12 @@ const itemOf = (id: string): Element =>
 export const setupGameMenu = (onChange: () => void): void => {
   const dialog = getElement<HTMLDialogElement>("#game-menu");
 
-  // The pages opened from the root, the one shown last.
-  let stack: string[] = [];
-  const showTop = () => {
-    const top = stack.at(-1) ?? "root";
-    for (const page of dialog.querySelectorAll<HTMLElement>("[data-page]")) {
-      page.hidden = page.dataset["page"] !== top;
-    }
-  };
-  addListener(dialog, "click", ({ target }) => {
-    if (!(target instanceof Element)) return;
-    const button = target.closest<HTMLElement>("[data-to], .back");
-    if (button == null) return;
-    const to = button.dataset["to"];
-    if (to != null) stack.push(to);
-    else stack.pop();
-    showTop();
-  });
+  const showRoot = setupPages(dialog);
 
   addListener(getElement("#game-menu-btn"), "click", () => {
     getElement("#game-settings").append(...ZOOM_SETTINGS.map(itemOf));
     getElement("#game-controls").append(itemOf("controls"));
-    stack = [];
-    showTop();
+    showRoot();
     dialog.showModal();
   });
   addListener(dialog, "change", onChange);

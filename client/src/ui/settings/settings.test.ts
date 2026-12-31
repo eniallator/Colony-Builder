@@ -1,5 +1,5 @@
 import { hairStyles } from "@colony-builder/shared";
-import { getElement, toElement } from "niall-utils/ui";
+import { getElement } from "niall-utils/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -18,6 +18,7 @@ import {
   newWorldSeed,
   setupSettings,
 } from "./settings.ts";
+import { loadPage } from "#test/page";
 
 vi.mock("../menu/index.ts", () => ({ showMenu: vi.fn() }));
 vi.mock("../screen.ts", () => ({ showScreen: vi.fn() }));
@@ -36,18 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   setClientConfig(defaultClientConfig);
-  document.body.replaceChildren(
-    toElement('<button id="settings-btn"></button>'),
-    toElement('<div id="settings"></div>'),
-    toElement('<button id="settings-back"></button>'),
-    toElement('<button id="player-btn"></button>'),
-    toElement('<div id="player-form"></div>'),
-    toElement('<canvas id="character-preview"></canvas>'),
-    toElement(`<details id="new-world-panel">
-      <summary></summary>
-      <div id="new-world-settings"></div>
-    </details>`)
-  );
+  loadPage();
 });
 
 describe("setupSettings", () => {

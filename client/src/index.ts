@@ -11,7 +11,7 @@ import { addListener, getElement } from "niall-utils/ui";
 
 import { getClientConfig } from "./config/index.ts";
 import { env } from "./env.ts";
-import { closeRoom, openRoom } from "./hosting.ts";
+import { closeRoom, getCurrentRoom, lockRoom, openRoom } from "./hosting.ts";
 import { playerIdFor, type PlayerScope } from "./identity.ts";
 import {
   INITIAL_POINTER_DETAILS,
@@ -41,11 +41,13 @@ import {
   setupDialog,
   setupGameMenu,
   setupMenu,
+  setupPlayers,
   setupRoom,
   setupSettings,
   setupTooltip,
   showError,
   showMenu,
+  showPlayers,
   showRoom,
   showScreen,
   type AppContext,
@@ -61,7 +63,7 @@ interface Connected {
   // Who the player is known as there.
   scope: PlayerScope;
   // There if others can be let into the game from here.
-  addGuest?: LocalTransport["addGuest"];
+  host?: Pick<LocalTransport, "addGuest" | "kick">;
 }
 
 // A game played elsewhere, which holds this browser's claim until closed.
@@ -83,7 +85,7 @@ const connect = async (choice: GameChoice): Promise<Connected | ErrorName> => {
     const game = await claimGame({ id, config: newWorldConfig(seed) });
     return game == null
       ? "alreadyConnected"
-      : { transport: game, scope: `world:${id}`, addGuest: game.addGuest };
+      : { transport: game, scope: `world:${id}`, host: game };
   }
 
   const claim = await claimGame();
@@ -97,8 +99,11 @@ const connect = async (choice: GameChoice): Promise<Connected | ErrorName> => {
     };
   }
 
-  const { code, password } = choice;
-  const guest = await joinRoom(env.dispatchUrl, { code, password });
+  const key =
+    choice.type === "invite"
+      ? { token: choice.token }
+      : { code: choice.code, password: choice.password };
+  const guest = await joinRoom(env.dispatchUrl, key);
   if (typeof guest === "string") {
     await claim.close();
     return guest;
@@ -120,7 +125,7 @@ export const startGame = async (
     showError(connected);
     return;
   }
-  const { transport, scope, addGuest } = connected;
+  const { transport, scope, host } = connected;
   if (choice.type === "world") {
     updateWorld(choice.world.id, { lastPlayed: Date.now() });
   }
@@ -135,10 +140,18 @@ export const startGame = async (
   state.pointerDetails.setValue(INITIAL_POINTER_DETAILS);
 
   delete state.hosting;
-  if (addGuest != null) {
-    state.hosting = { addGuest, rooms: [], isOpening: false };
+  if (host != null) {
+    const { addGuest, kick } = host;
+    state.hosting = {
+      addGuest,
+      kick,
+      rooms: [],
+      isOpening: false,
+      isLocked: false,
+    };
   }
-  showRoom({ type: addGuest != null ? "closed" : "unavailable" });
+  showRoom({ type: host != null ? "closed" : "unavailable" });
+  showPlayers([], undefined, false);
 
   // Why the game has refused to carry on, if it has said.
   let isRefused = false;
@@ -226,6 +239,18 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
     close: () => {
       closeRoom(state);
     },
+    setLocked: isLocked => {
+      lockRoom(state, isLocked);
+    },
+    setPassword: password => {
+      getCurrentRoom(state.hosting)?.setPassword(password);
+    },
+    newInvite: () => {
+      getCurrentRoom(state.hosting)?.newInvite();
+    },
+  });
+  setupPlayers(id => {
+    state.hosting?.kick(id);
   });
 
   const leave = () => {

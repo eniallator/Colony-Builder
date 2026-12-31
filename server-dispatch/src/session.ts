@@ -1,12 +1,15 @@
 // What one connection may do: host a room, or join one and reach its host.
 import {
   isDispatchRequest,
+  isRoomRequest,
   unsafeRawPassword,
   unsafeRoomCode,
   type ConnectionId,
   type DispatchError,
   type DispatchRequest,
+  type RawPassword,
   type RoomCode,
+  type RoomRequest,
 } from "@colony-builder/shared";
 import { attempt, raise } from "niall-utils/core";
 
@@ -62,18 +65,19 @@ export const createSession = (
     send({ type: "error", error });
   };
 
+  // A room has no password if none, or an empty one, is given.
+  const hashOf = async (password: RawPassword | undefined) =>
+    password != null && password !== "" ? hashPassword(password) : undefined;
+
   const create = async ({ version, password, secret }: Request<"create">) => {
     const token = newToken();
-    const passwordHash =
-      password != null && password !== ""
-        ? await hashPassword(password)
-        : undefined;
     const room = {
       hostConnectionId: id,
       publicHostId: publicHostId(secret),
       version,
-      passwordHash,
+      passwordHash: await hashOf(password),
       inviteHash: hashToken(token),
+      isLocked: false,
     };
 
     let code: RoomCode | undefined;
@@ -123,6 +127,12 @@ export const createSession = (
       return;
     }
 
+    // Said only to whoever could otherwise have got in.
+    if (room.isLocked) {
+      fail("locked");
+      return;
+    }
+
     held = room;
     await store.addGuest(room.code, id);
     // The host hears of them before anything they go on to send.
@@ -136,6 +146,22 @@ export const createSession = (
       iceServers: await ice.issue(id),
       publicHostId: room.publicHostId,
     });
+  };
+
+  // Changes the room, for its host alone.
+  const manage = async (request: RoomRequest) => {
+    if (held?.hostConnectionId !== id) {
+      fail("badMessage");
+    } else if (request.type === "lock") {
+      await store.update(held.code, { isLocked: request.locked });
+    } else if (request.type === "setPassword") {
+      const passwordHash = await hashOf(request.password);
+      await store.update(held.code, { passwordHash });
+    } else {
+      const token = newToken();
+      await store.update(held.code, { inviteHash: hashToken(token) });
+      send({ type: "invite", token });
+    }
   };
 
   // Only ever between a host and a guest it has been told of.
@@ -161,6 +187,8 @@ export const createSession = (
       fail("badMessage");
     } else if (request.type === "signal") {
       await relay(request);
+    } else if (isRoomRequest(request)) {
+      await manage(request);
     } else if (held != null) {
       fail("alreadyInRoom");
     } else if (request.type === "create") {

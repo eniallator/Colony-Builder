@@ -2,6 +2,8 @@
 import {
   unsafeRawPassword,
   unsafeRoomCode,
+  type EntityId,
+  type PlayerInfo,
   type RawPassword,
   type RoomCode,
 } from "@colony-builder/shared";
@@ -9,6 +11,7 @@ import { addListener, getElement, toAttrs, toElement } from "niall-utils/ui";
 import { valueParser } from "seriform";
 
 import type { SavedWorld } from "../worlds/index.ts";
+import { paintPreview } from "./settings/preview.ts";
 
 // A masked field, whose value is never kept.
 export const passwordParser = (label: string) =>
@@ -96,6 +99,41 @@ export const worldRowParser = ({ play, remove, picture }: WorldActions) =>
         button.dataset["confirm"] = "";
         button.dataset["tip"] = "Confirm delete";
         button.setAttribute("aria-label", "Confirm delete");
+      });
+      return row;
+    },
+    getValue,
+    // A list draws its rows afresh instead.
+    updateValue: () => undefined,
+    serialise: () => null,
+  }));
+
+// Someone in the world, and whether they can be removed from it.
+export type PlayerRow = PlayerInfo & { canKick: boolean };
+
+// One player: how they look, their name and what can be done to them.
+export const playerRowParser = (kick: (id: EntityId) => void) =>
+  valueParser<PlayerRow>(({ getValue }) => ({
+    html: () => {
+      const row = toElement(`<div class="player">
+        <canvas></canvas>
+        <output class="name"></output>
+        <button type="button" class="kick" data-tip="Kick" aria-label="Kick">
+          <span class="px-icon"></span>
+        </button>
+      </div>`);
+      const { id, character, canKick } = getValue();
+      getElement(".name", row).textContent = character.name;
+      paintPreview(
+        getElement<HTMLCanvasElement>("canvas", row),
+        character.appearance,
+        ["down"]
+      );
+
+      const button = getElement(".kick", row);
+      button.hidden = !canKick;
+      addListener(button, "click", () => {
+        kick(id);
       });
       return row;
     },

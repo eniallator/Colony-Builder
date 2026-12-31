@@ -2,7 +2,7 @@ import { setWorldConfig, type ServerMessage } from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";
-import { showError } from "../ui/index.ts";
+import { showError, showPlayers } from "../ui/index.ts";
 
 export const messageHandler = (state: State, message: ServerMessage): void => {
   switch (message.type) {
@@ -26,6 +26,10 @@ export const messageHandler = (state: State, message: ServerMessage): void => {
 
     case "error":
       showError(message.error.type);
+      break;
+
+    case "players":
+      showPlayers(message.players, state.playerId, state.hosting != null);
       break;
 
     default:

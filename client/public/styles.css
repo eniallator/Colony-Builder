@@ -252,16 +252,6 @@ main[data-screen="error"] > section[data-screen="error"] {
     }
 
     .delete {
-      width: 2.75rem;
-      padding: 0;
-      --button-hover-image: var(--ui-button-danger-hover);
-      --button-hover-colour: #b84c4c;
-      --button-down-image: var(--ui-button-danger-down);
-      --button-down-colour: #5c2026;
-      border-color: #5c2026;
-      border-image-source: var(--ui-button-danger);
-      background-color: #963438;
-
       .px-icon {
         --px-icon: var(--ui-icon-trash);
       }
@@ -272,8 +262,163 @@ main[data-screen="error"] > section[data-screen="error"] {
     }
   }
 
-  /* Every list seriform makes can be folded away, though not this one. */
-  #worlds .heading {
+  /* A player's picture, name and buttons. */
+  .player {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.5rem;
+
+    canvas {
+      width: calc(var(--art-px) * 16);
+      height: calc(var(--art-px) * 16);
+      image-rendering: pixelated;
+    }
+
+    .name {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .kick .px-icon {
+      --px-icon: var(--ui-icon-cross);
+    }
+  }
+
+  /* What can't be undone. */
+  .world .delete,
+  .player .kick {
+    width: 2.75rem;
+    padding: 0;
+    --button-hover-image: var(--ui-button-danger-hover);
+    --button-hover-colour: #b84c4c;
+    --button-down-image: var(--ui-button-danger-down);
+    --button-down-colour: #5c2026;
+    border-color: #5c2026;
+    border-image-source: var(--ui-button-danger);
+    background-color: #963438;
+  }
+
+  [data-page="share"] > h2 {
+    text-align: start;
+  }
+
+  /* The darker background of a panel. */
+  .sunken {
+    border: var(--art-px) solid var(--px-outline);
+    background-color: var(--px-panel-lo);
+  }
+
+  #room-players {
+    margin-top: 1rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  /* The link, with the button for a new one beside it, as tall as each other. */
+  #room-invite {
+    display: flex;
+    align-items: stretch;
+    gap: 0.25rem;
+
+    .copy-panel {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Cut short to keep to one line. */
+    output {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    > button {
+      flex: none;
+      width: 2.75rem;
+      height: auto;
+      padding: 0;
+
+      .px-icon {
+        --px-icon: var(--ui-icon-loop);
+      }
+    }
+  }
+
+  /* With a button to copy its text floating in its corner. */
+  .copy-panel {
+    position: relative;
+    box-sizing: border-box;
+    min-height: calc(2.75rem + var(--art-px) * 2);
+    /* Room for the button. */
+    padding: 0.5rem 2.75rem 0.5rem 0.5rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    output {
+      user-select: all;
+    }
+
+    .copy {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 2.75rem;
+      padding: 0;
+
+      .px-icon {
+        --px-icon: var(--ui-icon-copy);
+      }
+    }
+  }
+
+  /* Only its icon shows, until pointed at. */
+  .ghost {
+    border: 0;
+    border-image: none;
+    background: none;
+
+    &:hover {
+      background-color: rgb(255 255 255 / 0.12);
+    }
+
+    &:active {
+      background-color: rgb(255 255 255 / 0.06);
+    }
+  }
+
+  /* The title in the middle, with the lock on its right. */
+  #room-heading h2 {
+    grid-column: 2;
+    margin: 0;
+  }
+
+  #room-share {
+    gap: 0.5rem;
+
+    .px-icon {
+      --px-icon: var(--ui-icon-share);
+    }
+  }
+
+  #room-lock {
+    grid-column: 3;
+    width: 2.75rem;
+    padding: 0;
+
+    .px-icon {
+      --px-icon: var(--ui-icon-unlock);
+    }
+
+    &[aria-pressed="true"] .px-icon {
+      --px-icon: var(--ui-icon-lock);
+    }
+  }
+
+  /* Every list seriform makes can be folded away, though not these. */
+  #worlds .heading,
+  #room-players .heading {
     display: none;
   }
 
@@ -321,7 +466,8 @@ main[data-screen="error"] > section[data-screen="error"] {
   /* Each field on a line of its own, and then the button across them all. */
   #join-server,
   #join-room,
-  #open-room {
+  #open-room,
+  #room-password {
     flex-direction: column;
     align-items: stretch;
 
@@ -335,7 +481,6 @@ main[data-screen="error"] > section[data-screen="error"] {
     }
   }
 
-  #room-details,
   [data-page="hosting"] {
     text-align: center;
   }

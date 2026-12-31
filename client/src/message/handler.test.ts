@@ -12,19 +12,21 @@ import {
   type Tile,
   type WorldConfig,
 } from "@colony-builder/shared";
+import { testCharacter } from "@colony-builder/shared/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../input/clickable.ts";
 import type { Picking } from "../input/picking.ts";
 import type { State } from "../state.ts";
 import type { Dialog } from "../ui/dialog/dialog.ts";
-import { showError } from "../ui/index.ts";
+import { showError, showPlayers } from "../ui/index.ts";
 import { createStateful } from "../ui/types.ts";
 import { messageHandler } from "./handler.ts";
 
 vi.mock(import("../ui/index.ts"), async importOriginal => ({
   ...(await importOriginal()),
   showError: vi.fn(),
+  showPlayers: vi.fn(),
 }));
 
 const createState = (): State => ({
@@ -46,6 +48,21 @@ const loaded = (regionTiles: RegionTiles) => ({ tiles: regionTiles });
 const [firstTile, secondTile] = tiles;
 
 describe("messageHandler", () => {
+  it.each([true, false])("lists the players, to a host: %o", isHost => {
+    const state = createState();
+    state.playerId = unsafeEntityId(3);
+    if (isHost) state.hosting = {} as NonNullable<State["hosting"]>; // as-never-needed: only that it is there is read
+    const players = [{ id: unsafeEntityId(3), character: testCharacter }];
+
+    messageHandler(state, { type: "players", players });
+
+    expect(showPlayers).toHaveBeenLastCalledWith(
+      players,
+      state.playerId,
+      isHost
+    );
+  });
+
   it("stores the player id from an init message", () => {
     const state = createState();
 

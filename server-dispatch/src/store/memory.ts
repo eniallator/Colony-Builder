@@ -40,6 +40,11 @@ export const memoryRoomStore = (ttlMs: number): RoomStore => {
           .map(code => find(code)?.room)
           .find(room => room?.inviteHash === inviteHash)
       ),
+    update: (code, changes) => {
+      const held = find(code);
+      if (held != null) held.room = { ...held.room, ...changes };
+      return Promise.resolve();
+    },
     keepAlive: code => {
       const held = find(code);
       if (held != null) held.expiresAt = Date.now() + ttlMs;

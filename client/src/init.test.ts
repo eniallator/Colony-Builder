@@ -20,6 +20,7 @@ import type { Picking } from "./input/index.ts";
 import type { State } from "./state.ts";
 import type { Dialog } from "./ui/dialog/dialog.ts";
 import { createStateful, type AppContext } from "./ui/index.ts";
+import { loadPage } from "#test/page";
 
 const {
   init,
@@ -28,6 +29,8 @@ const {
   getAtlas,
   paintUiTextures,
   showMenu,
+  startGame,
+  takeInvite,
 } = vi.hoisted(
   (): {
     init: Mock<(ctx: AppContext) => State>;
@@ -36,7 +39,11 @@ const {
     getAtlas: Mock<() => object | undefined>;
     paintUiTextures: Mock<() => void>;
     showMenu: Mock<() => void>;
+    startGame: Mock<(state: State, choice: object) => Promise<void>>;
+    takeInvite: Mock<() => string | undefined>;
   } => ({
+    startGame: vi.fn(),
+    takeInvite: vi.fn(),
     init: vi.fn(),
     frame: vi.fn(),
     requestAnimationFrame: vi.fn(() => 0),
@@ -46,7 +53,8 @@ const {
   })
 );
 
-vi.mock("./index.ts", () => ({ init, frame }));
+vi.mock("./index.ts", () => ({ init, frame, startGame }));
+vi.mock("./invite.ts", () => ({ takeInvite }));
 vi.mock("./render/atlas.ts", () => ({ getAtlas }));
 vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
 vi.mock("./ui/menu/main.ts", () => ({ showMenu }));
@@ -90,14 +98,13 @@ beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", requestAnimationFrame);
 
   document.head.innerHTML = "";
-  document.body.innerHTML = `
-    <main data-screen="loading">
-      <canvas id="canvas"></canvas>
-    </main>`;
+  loadPage();
 
   getAtlas.mockReset().mockReturnValue({});
   paintUiTextures.mockReset();
   showMenu.mockReset();
+  startGame.mockReset();
+  takeInvite.mockReset();
   init.mockReset().mockReturnValue(createState());
   frame.mockReset();
   requestAnimationFrame.mockClear();
@@ -109,6 +116,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("an invite", () => {
+  it("is joined once the page is ready", async () => {
+    takeInvite.mockReturnValue("token");
+
+    await load();
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith(
+      init.mock.results[0]?.value,
+      { type: "invite", token: "token" }
+    );
+  });
+
+  it("starts nothing when the page was opened without one", async () => {
+    await load();
+
+    expect(startGame).not.toHaveBeenCalled();
+  });
+});
+
 describe("canvas", () => {
   it("is sized to its bounding rect", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
@@ -117,7 +143,7 @@ describe("canvas", () => {
 
     await load();
 
-    const canvas = getElement<HTMLCanvasElement>("canvas");
+    const canvas = getElement<HTMLCanvasElement>("#canvas");
     expect([canvas.width, canvas.height]).toEqual([300, 150]);
   });
 
@@ -129,12 +155,12 @@ describe("canvas", () => {
 
     window.onresize?.(new UIEvent("resize"));
 
-    const canvas = getElement<HTMLCanvasElement>("canvas");
+    const canvas = getElement<HTMLCanvasElement>("#canvas");
     expect([canvas.width, canvas.height]).toEqual([640, 480]);
   });
 
   it("throws when there is no 2d context", async () => {
-    getElement<HTMLCanvasElement>("canvas").getContext = () => null;
+    getElement<HTMLCanvasElement>("#canvas").getContext = () => null;
 
     await expect(load()).rejects.toThrow(
       "Could not get a 2D rendering context"
@@ -147,7 +173,7 @@ describe("app context", () => {
     await load();
 
     const ctx = initCtx();
-    const canvas = getElement<HTMLCanvasElement>("canvas");
+    const canvas = getElement<HTMLCanvasElement>("#canvas");
     expect(init).toHaveBeenCalledOnce();
     expect(ctx.canvas).toBe(canvas);
     expect(ctx.ctx).toBe(canvas.getContext("2d"));
@@ -222,7 +248,7 @@ describe("animation loop", () => {
     init.mockReturnValue(state);
     await load();
     const main = getElement("main");
-    const canvas = getElement<HTMLCanvasElement>("canvas");
+    const canvas = getElement<HTMLCanvasElement>("#canvas");
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
       new DOMRect(0, 0, 320, 200)
     );

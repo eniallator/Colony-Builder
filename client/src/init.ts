@@ -2,8 +2,9 @@ import { advanceTime } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 
-import { frame, init } from "./index.ts";
+import { frame, init, startGame } from "./index.ts";
 import { Keyboard, Mouse } from "./input/index.ts";
+import { takeInvite } from "./invite.ts";
 import { getAtlas } from "./render/atlas.ts";
 import { showMenu, showScreen, type AppContext } from "./ui/index.ts";
 import { paintUiTextures } from "./ui/ui-textures.ts";
@@ -31,6 +32,8 @@ const appCtx: AppContext = {
 };
 
 const state = init(appCtx);
+// Taken at once, so that it doesn't stay in the address.
+const invite = takeInvite();
 
 window.onresize = () => {
   updateCanvasBounds(canvas);
@@ -46,6 +49,9 @@ const animate = () => {
       isReady = true;
       paintUiTextures();
       showMenu();
+      if (invite != null) {
+        void startGame(state, { type: "invite", token: invite });
+      }
     }
 
     // A game is stepped once the server has said who the player is.

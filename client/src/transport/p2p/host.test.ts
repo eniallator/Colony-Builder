@@ -35,7 +35,7 @@ vi.mock("./peer.ts", () => ({ createPeer }));
 vi.mock("./bridge.ts", () => ({ bridgeGuest }));
 
 const dispatch = { send: vi.fn(), close: vi.fn() };
-const events = { addGuest: vi.fn(), closed: vi.fn() };
+const events = { addGuest: vi.fn(), closed: vi.fn(), invited: vi.fn() };
 
 const fakePeer = () => ({
   connection: Object.assign(new EventTarget(), { close: vi.fn() }),
@@ -99,6 +99,7 @@ beforeEach(() => {
   dispatch.close.mockClear();
   events.addGuest.mockClear();
   events.closed.mockClear();
+  events.invited.mockClear();
   vi.stubGlobal(
     "MessageChannel",
     class {
@@ -110,6 +111,41 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("a hosted room", () => {
+  it("is locked, and has its password and invite changed", async () => {
+    const room = await hosting();
+    const password = unsafeRawPassword("p");
+
+    room.setLocked(true);
+    room.setPassword(password);
+    room.newInvite();
+
+    expect(dispatch.send.mock.calls).toEqual([
+      [{ type: "lock", locked: true }],
+      [{ type: "setPassword", password }],
+      [{ type: "newInvite" }],
+    ]);
+  });
+
+  it("takes the new token, and says so", async () => {
+    const room = await hosting();
+    const token = unsafeRawToken("new");
+
+    hear({ type: "invite", token });
+
+    expect(room.token).toBe(token);
+    expect(events.invited).toHaveBeenCalledExactlyOnceWith(room);
+  });
+
+  it("is told of no token before there is a room", () => {
+    void host();
+
+    hear({ type: "invite", token: TOKEN });
+
+    expect(events.invited).not.toHaveBeenCalled();
+  });
 });
 
 describe("hostRoom", () => {

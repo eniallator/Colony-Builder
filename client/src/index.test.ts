@@ -1,5 +1,4 @@
 import {
-  createPlayer,
   defaultWorldConfig,
   encClientMessage,
   encServerMessage,
@@ -8,6 +7,8 @@ import {
   tileToId,
   unsafeEntityId,
   unsafePublicHostId,
+  unsafeRawPassword,
+  unsafeRawToken,
   unsafeRegionPos,
   unsafeRoomCode,
   World,
@@ -19,7 +20,7 @@ import {
   type Time,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
-import { getElement, toElement } from "niall-utils/ui";
+import { getElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
 import {
   afterEach,
@@ -32,7 +33,7 @@ import {
 } from "vitest";
 
 import { defaultClientConfig, setClientConfig } from "./config/index.ts";
-import { closeRoom, openRoom } from "./hosting.ts";
+import { closeRoom, getCurrentRoom, lockRoom, openRoom } from "./hosting.ts";
 import { playerIdFor } from "./identity.ts";
 import { init, leaveGame, frame as runFrame, startGame } from "./index.ts";
 import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
@@ -49,16 +50,20 @@ import {
   type ClientTransport,
   type ConnectionStatus,
   type GuestTransport,
+  type HostedRoom,
+  type LocalTransport,
 } from "./transport/index.ts";
 import type { Dialog } from "./ui/dialog/dialog.ts";
 import type { AppContext, GameChoice } from "./ui/index.ts";
 import { setupMenu, showMenu } from "./ui/menu/main.ts";
+import { setupPlayers } from "./ui/menu/players.ts";
 import { setupRoom, showRoom } from "./ui/menu/room.ts";
 import { setupGameMenu } from "./ui/settings/game-menu.ts";
 import { newWorldConfig, setupSettings } from "./ui/settings/settings.ts";
 import { createStateful } from "./ui/types.ts";
 import { updateWorld } from "./worlds/index.ts";
 import { addTestDialog } from "#test/dialog";
+import { loadPage } from "#test/page";
 
 const { systems } = vi.hoisted((): { systems: Mock<ClientSystem>[] } => ({
   systems: [vi.fn(), vi.fn()],
@@ -78,8 +83,17 @@ vi.mock("./ui/menu/room.ts", () => ({
   setupRoom: vi.fn(),
   showRoom: vi.fn(),
 }));
+vi.mock("./ui/menu/players.ts", () => ({
+  setupPlayers: vi.fn(),
+  showPlayers: vi.fn(),
+}));
 vi.mock("./env.ts", () => ({ env: { dispatchUrl: "ws://dispatch" } }));
-vi.mock("./hosting.ts", () => ({ closeRoom: vi.fn(), openRoom: vi.fn() }));
+vi.mock("./hosting.ts", () => ({
+  closeRoom: vi.fn(),
+  getCurrentRoom: vi.fn(),
+  lockRoom: vi.fn(),
+  openRoom: vi.fn(),
+}));
 vi.mock("./identity.ts", () => ({
   playerIdFor: vi.fn(() => "01900000-0000-7000-8000-000000000000"),
 }));
@@ -109,6 +123,7 @@ const createTransport = () => {
 
   return {
     addGuest: vi.fn<(port: MessagePort) => void>(),
+    kick: vi.fn<LocalTransport["kick"]>(),
     send: vi.fn<ClientTransport["send"]>(),
     close: vi.fn<ClientTransport["close"]>(() => Promise.resolve()),
     onMessage: vi.fn<ClientTransport["onMessage"]>(listener => {
@@ -136,18 +151,15 @@ const worldChoice: GameChoice = {
 };
 
 const createAppContext = (): AppContext => {
-  const canvas = toElement("<canvas></canvas>");
+  loadPage();
+  getElement("main").dataset["screen"] = "menu";
+  // Swapped for one built from the real dialogs.
+  getElement("#dialog").remove();
+  addTestDialog();
+
+  const canvas = getElement<HTMLCanvasElement>("#canvas");
   canvas.width = 100;
   canvas.height = 50;
-
-  document.body.replaceChildren(
-    toElement('<button id="leave-btn"></button>'),
-    toElement('<button id="back-btn"></button>'),
-    toElement(
-      '<main data-screen="menu"><section data-screen="error"><output></output></section></main>'
-    )
-  );
-  addTestDialog();
 
   return {
     canvas,
@@ -548,6 +560,16 @@ describe("startGame", () => {
       expect(transport.close).toHaveBeenCalledOnce();
     });
 
+    it("joins by the token of an invite", async () => {
+      const token = unsafeRawToken("token");
+
+      await started({ type: "invite", token });
+
+      expect(joinRoom).toHaveBeenCalledExactlyOnceWith("ws://dispatch", {
+        token,
+      });
+    });
+
     it("does not join while another tab has the game", async () => {
       vi.mocked(claimGame).mockResolvedValue(undefined);
 
@@ -564,8 +586,10 @@ describe("startGame", () => {
 
       expect(state.hosting).toEqual({
         addGuest: transport.addGuest,
+        kick: transport.kick,
         rooms: [],
         isOpening: false,
+        isLocked: false,
       });
       expect(showRoom).toHaveBeenLastCalledWith({ type: "closed" });
       expect(openRoom).not.toHaveBeenCalled();
@@ -588,6 +612,27 @@ describe("startGame", () => {
 
       expect(openRoom).toHaveBeenCalledExactlyOnceWith(state, undefined);
       expect(closeRoom).toHaveBeenCalledExactlyOnceWith(state);
+    });
+
+    it("is run from the game, and its players removed", async () => {
+      const { state } = await started();
+      const actions = vi.mocked(setupRoom).mock.calls[0]?.[0];
+      const room = { setPassword: vi.fn(), newInvite: vi.fn() };
+      vi.mocked(getCurrentRoom).mockReturnValue(
+        room as Partial<HostedRoom> as HostedRoom
+      );
+      const password = unsafeRawPassword("p");
+      const id = unsafeEntityId(2);
+
+      actions?.setLocked(true);
+      actions?.setPassword(password);
+      actions?.newInvite();
+      vi.mocked(setupPlayers).mock.calls[0]?.[0](id);
+
+      expect(lockRoom).toHaveBeenCalledExactlyOnceWith(state, true);
+      expect(room.setPassword).toHaveBeenCalledExactlyOnceWith(password);
+      expect(room.newInvite).toHaveBeenCalledOnce();
+      expect(transport.kick).toHaveBeenCalledExactlyOnceWith(id);
     });
 
     it("ends as the game is left", async () => {
@@ -715,7 +760,10 @@ describe("frame", () => {
     return {
       camera: { center: [0, 0], zoom: 0 },
       world,
-      playerId: createPlayer(world, playerPosition),
+      playerId: world.entities.spawn({
+        type: "player",
+        position: playerPosition ?? [0, 0],
+      }),
       pointerDetails: createStateful(INITIAL_POINTER_DETAILS),
       dialog: createStateful<Dialog | null>(null),
       picking: createStateful<Picking | null>(null),

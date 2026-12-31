@@ -14,6 +14,7 @@ import {
   type FlatColours,
   type JoinMessage,
   type PlayerId,
+  type PlayerInfo,
   type Pos,
   type RegionId,
   type ServerMessage,
@@ -44,16 +45,15 @@ export interface PlayerSession {
   disconnect: () => void;
 }
 
-// Someone who is in the world at the moment.
-export interface OnlinePlayer {
-  id: EntityId;
-  name: string;
-}
-
 export interface Game {
-  // Gives nothing if there is no room for another player.
-  connect: (connection: ConnectionSend) => PlayerSession | undefined;
-  onlinePlayers: () => OnlinePlayer[];
+  // Gives nothing if there is no room for another player. Only a connection
+  // which says how to drop it can be kicked.
+  connect: (
+    connection: ConnectionSend,
+    drop?: () => void
+  ) => PlayerSession | undefined;
+  onlinePlayers: () => PlayerInfo[];
+  kick: (id: EntityId) => void;
   tick: (time: Time) => void;
   save: () => Promise<void>;
 }
@@ -86,6 +86,25 @@ export const createGame = async (
   let savedAt = now;
   // How many connections are open, whether or not they have joined.
   let connections = 0;
+  // How to drop each player who can be kicked.
+  const drops = new Map<EntityId, () => void>();
+
+  const onlinePlayers = (): PlayerInfo[] =>
+    Array.from(state.players.keys(), id => ({
+      id,
+      character: {
+        name: state.world.entities.get(id, "name"),
+        appearance: state.world.entities.get(id, "appearance"),
+      },
+    }));
+
+  // Tells everyone who is here.
+  const announce = (): void => {
+    const players = onlinePlayers();
+    for (const { send } of state.players.values()) {
+      send({ type: "players", players });
+    }
+  };
 
   // The regions a player at `position` has loaded.
   const regionsAt = (position: Pos): RegionId[] =>
@@ -138,13 +157,21 @@ export const createGame = async (
   };
 
   return {
-    onlinePlayers: () =>
-      Array.from(state.players.keys(), id => ({
-        id,
-        name: state.world.entities.get(id, "name"),
-      })),
+    onlinePlayers,
 
-    connect: connectionSend => {
+    kick: id => {
+      const drop = drops.get(id);
+      if (drop == null) return;
+
+      // Says why, before the connection goes.
+      state.players.get(id)?.send({
+        type: "error",
+        error: { type: "kicked" },
+      });
+      drop();
+    },
+
+    connect: (connectionSend, drop) => {
       if (connections >= MAX_PLAYERS) return undefined;
       connections++;
 
@@ -204,6 +231,8 @@ export const createGame = async (
           time: state.time,
           config: saved.config,
         });
+        if (drop != null) drops.set(playerId, drop);
+        announce();
       };
 
       const handle = (bytes: Uint8Array): void => {
@@ -245,8 +274,10 @@ export const createGame = async (
           if (playerId == null) return;
 
           state.players.delete(playerId);
+          drops.delete(playerId);
           store.offline.set(playerId, state.world.entities.read(playerId));
           state.world.entities.despawn(playerId);
+          announce();
         },
       };
     },

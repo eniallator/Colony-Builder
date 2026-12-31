@@ -23,6 +23,10 @@ export interface HostedRoom {
   token: RawToken;
   // Ends the room, and everyone's connection to it.
   close: () => void;
+  setLocked: (locked: boolean) => void;
+  setPassword: (password: RawPassword | undefined) => void;
+  // Replaces the token, which is told of once the server has it.
+  newInvite: () => void;
 }
 
 export interface RoomOptions {
@@ -36,6 +40,8 @@ export interface HostEvents {
   addGuest: (port: MessagePort) => void;
   // The room has been lost, though those already connected stay.
   closed: () => void;
+  // The room has a new token.
+  invited: (room: HostedRoom) => void;
 }
 
 interface Guest {
@@ -48,14 +54,15 @@ interface Guest {
 export const hostRoom = (
   url: string,
   { password, secret }: RoomOptions,
-  { addGuest, closed }: HostEvents
+  { addGuest, closed, invited }: HostEvents
 ): Promise<HostedRoom | JoinFailure> =>
   new Promise(resolve => {
     const guests = new Map<ConnectionId, Guest>();
-    let isHosting = false;
+    // There once the server has made the room.
+    let hosted: HostedRoom | undefined;
 
     const end = () => {
-      isHosting = false;
+      hosted = undefined;
       dispatch.close();
       for (const { peer, link } of guests.values()) {
         if (link != null) {
@@ -104,12 +111,30 @@ export const hostRoom = (
     const reply = (message: DispatchReply) => {
       switch (message.type) {
         case "created":
-          isHosting = true;
-          resolve({ code: message.code, token: message.token, close: end });
+          hosted = {
+            code: message.code,
+            token: message.token,
+            close: end,
+            setLocked: locked => {
+              dispatch.send({ type: "lock", locked });
+            },
+            setPassword: changed => {
+              dispatch.send({ type: "setPassword", password: changed });
+            },
+            newInvite: () => {
+              dispatch.send({ type: "newInvite" });
+            },
+          };
+          resolve(hosted);
+          break;
+        case "invite":
+          if (hosted == null) return;
+          hosted.token = message.token;
+          invited(hosted);
           break;
         case "error":
           // Once hosting, an error is only about one thing which was sent.
-          if (isHosting) return;
+          if (hosted != null) return;
           dispatch.close();
           resolve(message.error);
           break;
@@ -134,7 +159,7 @@ export const hostRoom = (
       {
         reply,
         closed: () => {
-          if (isHosting) closed();
+          if (hosted != null) closed();
           else resolve("unreachable");
         },
       }

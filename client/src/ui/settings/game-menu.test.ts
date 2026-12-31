@@ -1,10 +1,15 @@
 import { getElement, toElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setupPages } from "../widgets/pages.ts";
 import { setupGameMenu } from "./game-menu.ts";
 import { standInModal } from "#test/modal";
+import { loadPage } from "#test/page";
+
+vi.mock(import("../widgets/pages.ts"), () => ({ setupPages: vi.fn() }));
 
 const onChange = vi.fn();
+const showRoot = vi.fn();
 const dialog = () => getElement<HTMLDialogElement>("#game-menu");
 const idsIn = (selector: string) =>
   [...document.querySelectorAll(`${selector} [id]`)].map(({ id }) => id);
@@ -21,36 +26,16 @@ const setting = (id: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  document.body.replaceChildren(
-    toElement(
-      `<div id="settings">${["other", ...own].map(setting).join("")}</div>`
-    ),
-    toElement('<button id="game-menu-btn"></button>'),
-    toElement(`
-      <dialog id="game-menu">
-        <section data-page="root">
-          <button data-to="settings"></button>
-          <button data-to="controls"><span></span></button>
-          <p></p>
-        </section>
-        <section data-page="settings">
-          <button class="back"></button>
-          <div id="game-settings"></div>
-        </section>
-        <section data-page="controls">
-          <button class="back"></button>
-          <div id="game-controls"></div>
-        </section>
-      </dialog>`)
+  vi.mocked(setupPages).mockReturnValue(showRoot);
+  loadPage();
+  // As the settings screen fills it.
+  getElement("#settings").append(
+    ...["other", ...own].map(id => toElement(setting(id)))
   );
   standInModal(dialog());
   setupGameMenu(onChange);
 });
 
-const shownPages = () =>
-  [...document.querySelectorAll<HTMLElement>("[data-page]")]
-    .filter(({ hidden }) => !hidden)
-    .map(({ dataset }) => dataset["page"]);
 const click = (selector: string) => {
   getElement(selector).click();
 };
@@ -68,43 +53,12 @@ describe("setupGameMenu", () => {
     expect(idsIn("#game-controls")).toEqual(["controls"]);
   });
 
-  it.each(["settings", "controls"])("goes to %s and back", page => {
-    click("#game-menu-btn");
-    expect(shownPages()).toEqual(["root"]);
-
-    click(`[data-to="${page}"]`);
-    expect(shownPages()).toEqual([page]);
-
-    click(`[data-page="${page}"] .back`);
-    expect(shownPages()).toEqual(["root"]);
-  });
-
-  it("goes by a click on what is inside a button", () => {
-    click("#game-menu-btn");
-
-    click('[data-to="controls"] span');
-
-    expect(shownPages()).toEqual(["controls"]);
-  });
-
-  it("stays put on a click elsewhere", () => {
-    click("#game-menu-btn");
-    click('[data-to="settings"]');
-
-    click("p");
-    dialog().firstChild?.dispatchEvent(new Event("click", { bubbles: true }));
-
-    expect(shownPages()).toEqual(["settings"]);
-  });
-
-  it("opens on the root again", () => {
-    click("#game-menu-btn");
-    click('[data-to="settings"]');
-    dialog().close();
+  it("has pages, and opens on the root one", () => {
+    expect(setupPages).toHaveBeenCalledExactlyOnceWith(dialog());
 
     click("#game-menu-btn");
 
-    expect(shownPages()).toEqual(["root"]);
+    expect(showRoot).toHaveBeenCalledOnce();
   });
 
   it("puts them back where they were once closed", () => {

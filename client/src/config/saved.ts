@@ -17,17 +17,18 @@ const isObject = isRecordOf(isString);
 // Each value which was changed, after the keys leading to it.
 const isChanges = isArrayOf(isTupleOf(isArrayOf(isString), isUnknown));
 
-const hasSameKeys = (a: object, b: object): boolean =>
-  Object.keys(a).length === Object.keys(b).length &&
-  Object.keys(a).every(key => Object.hasOwn(b, key));
-
 // What of `value` differs from `base`. Objects of another shape are kept whole.
 const changesFrom = (
   base: unknown,
   value: unknown,
   path: string[] = []
 ): [string[], unknown][] => {
-  if (isObject(base) && isObject(value) && hasSameKeys(base, value)) {
+  if (
+    isObject(base) &&
+    isObject(value) &&
+    Object.keys(base).length === Object.keys(value).length &&
+    Object.keys(base).every(key => Object.hasOwn(value, key))
+  ) {
     return Object.keys(value).flatMap(key =>
       changesFrom(base[key], value[key], [...path, key])
     );

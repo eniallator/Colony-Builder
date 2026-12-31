@@ -17,6 +17,7 @@ import {
   type Character,
   type ClientMessage,
   type PlayerId,
+  type PlayerInfo,
   type RegionId,
   type ServerMessage,
   type WorldConfig,
@@ -105,13 +106,16 @@ beforeEach(() => {
 // A connection which decodes whatever it is sent.
 const connection = () => {
   const received: ServerMessage[] = [];
+  // Who it has been told is here, kept apart from everything else.
+  const lists: PlayerInfo[][] = [];
   const send: ConnectionSend = bytes => {
-    received.push(
+    const message =
       encServerMessage.decode(bytes) ??
-        raise(new Error("Could not decode a message"))
-    );
+      raise(new Error("Could not decode a message"));
+    if (message.type === "players") lists.push(message.players);
+    else received.push(message);
   };
-  return { received, send };
+  return { received, lists, send };
 };
 
 const playerIdOf = (received: ServerMessage[]) => {
@@ -439,10 +443,28 @@ describe("createGame", () => {
       const second = await join(game);
       connectTo(game);
 
-      const { name } = testCharacter;
       expect(game.onlinePlayers()).toEqual([
-        { id: first.id, name },
-        { id: second.id, name },
+        { id: first.id, character: testCharacter },
+        { id: second.id, character: testCharacter },
+      ]);
+    });
+
+    it("is sent to everyone as people come and go", async () => {
+      const game = await createGame();
+      const watcher = connection();
+      connectTo(game, watcher.send).receive(joinOf(newPlayerId()));
+      await vi.waitFor(() => {
+        expect(watcher.lists).toHaveLength(1);
+      });
+
+      const { session, id } = await join(game);
+      session.disconnect();
+
+      const own = playerIdOf(watcher.received);
+      expect(watcher.lists.map(list => list.map(player => player.id))).toEqual([
+        [own],
+        [own, id],
+        [own],
       ]);
     });
 
@@ -453,6 +475,46 @@ describe("createGame", () => {
       session.disconnect();
 
       expect(game.onlinePlayers()).toEqual([]);
+    });
+  });
+
+  describe("kick", () => {
+    const joinWith = async (game: Game, drop?: () => void) => {
+      const { received, send } = connection();
+      const session = game.connect(send, drop) ?? raise(new Error("No room"));
+      session.receive(joinOf(newPlayerId()));
+      await vi.waitFor(() => {
+        expect(received).not.toHaveLength(0);
+      });
+      return { received, session, id: playerIdOf(received) };
+    };
+
+    it("tells the player why, then drops them", async () => {
+      const game = await createGame();
+      const drop = vi.fn();
+      const { id, received } = await joinWith(game, drop);
+
+      game.kick(id);
+
+      expect(received.at(-1)).toEqual({
+        type: "error",
+        error: { type: "kicked" },
+      });
+      expect(drop).toHaveBeenCalledOnce();
+    });
+
+    it("leaves alone whoever can't be dropped, or has left", async () => {
+      const game = await createGame();
+      const drop = vi.fn();
+      const host = await joinWith(game);
+      const gone = await joinWith(game, drop);
+      gone.session.disconnect();
+
+      game.kick(host.id);
+      game.kick(gone.id);
+
+      expect(host.received).toHaveLength(1);
+      expect(drop).not.toHaveBeenCalled();
     });
   });
 

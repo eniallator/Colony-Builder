@@ -1,4 +1,4 @@
-import type { RawPassword, RoomCode } from "@colony-builder/shared";
+import type { RawPassword, RawToken, RoomCode } from "@colony-builder/shared";
 
 import type { SavedWorld } from "../../worlds/index.ts";
 
@@ -6,4 +6,5 @@ import type { SavedWorld } from "../../worlds/index.ts";
 export type GameChoice =
   | { type: "world"; world: SavedWorld }
   | { type: "server"; host: string }
-  | { type: "room"; code: RoomCode; password: RawPassword | undefined };
+  | { type: "room"; code: RoomCode; password: RawPassword | undefined }
+  | { type: "invite"; token: RawToken };

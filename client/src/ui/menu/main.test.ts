@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setupJoin } from "./join.ts";
 import { setupMenu, showMenu } from "./main.ts";
 import { setupWorlds } from "./worlds.ts";
+import { loadPage } from "#test/page";
 
 vi.mock("./join.ts", () => ({ setupJoin: vi.fn() }));
 vi.mock("./worlds.ts", () => ({ setupWorlds: vi.fn() }));
@@ -14,11 +15,7 @@ const screen = () => getElement("main").dataset["screen"];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  document.body.innerHTML = `
-    <main data-screen="loading">
-      <div class="menu"><header><button class="back"></button></header></div>
-      <header><button id="other" class="back"></button></header>
-    </main>`;
+  loadPage();
   setupMenu(play, newSeed);
 });
 
@@ -30,13 +27,13 @@ describe("the main menu", () => {
   });
 
   it("is returned to by a back button", () => {
-    getElement(".back").click();
+    getElement('section[data-screen="worlds"] .back').click();
 
     expect(screen()).toBe("menu");
   });
 
   it("leaves the back buttons within a screen alone", () => {
-    getElement("#other").click();
+    getElement("#game-menu .back").click();
 
     expect(screen()).toBe("loading");
   });

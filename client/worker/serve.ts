@@ -45,6 +45,7 @@ export interface WorkerScope {
 interface RunningGame {
   // Adds a player, if there is room.
   connect: Game["connect"];
+  kick: Game["kick"];
   save: Game["save"];
   stop: () => void;
 }
@@ -69,6 +70,7 @@ const startGame = async (
 
   return {
     connect: game.connect,
+    kick: game.kick,
     save: game.save,
     stop: () => {
       clearTimeout(timer);
@@ -97,7 +99,10 @@ const serveGuest = (
       drop("noGame");
       return undefined;
     }
-    const made = game.connect(sendTo(port));
+    const made = game.connect(sendTo(port), () => {
+      made?.disconnect();
+      drop("kicked");
+    });
     if (made == null) {
       // Says why, before the connection goes.
       sendTo(port)(
@@ -182,6 +187,8 @@ export const serveGame = (
         for (const guest of ports) {
           serveGuest(guest, running ?? Promise.resolve(undefined));
         }
+      } else if (data.type === "kick") {
+        (await running)?.kick(data.id);
       } else {
         const game = await running;
         if (game != null) {

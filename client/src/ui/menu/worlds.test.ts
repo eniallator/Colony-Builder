@@ -11,6 +11,7 @@ import {
   type SavedWorld,
 } from "../../worlds/index.ts";
 import { setupWorlds } from "./worlds.ts";
+import { loadPage } from "#test/page";
 
 vi.mock("../../transport/local.ts", () => ({ openWorldId: vi.fn() }));
 // How worlds are kept is not under test here, only what the menu does to them.
@@ -49,14 +50,7 @@ beforeEach(() => {
   vi.mocked(listWorlds).mockReturnValue([world]);
   vi.mocked(createWorld).mockReturnValue(world);
   vi.mocked(thumbnailUrl).mockResolvedValue(undefined);
-  document.body.innerHTML = `
-    <main data-screen="loading">
-      <button id="worlds-btn"></button>
-      <div id="worlds"></div>
-      <p id="no-worlds"></p>
-      <form id="create-world"></form>
-      <output id="menu-message"></output>
-    </main>`;
+  loadPage();
   setupWorlds(play, () => "seed");
   getElement("#worlds-btn").click();
 });

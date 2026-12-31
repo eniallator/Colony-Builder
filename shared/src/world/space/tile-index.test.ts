@@ -115,6 +115,14 @@ describe("TileIndex", () => {
 
       expect(index.at(here)).toEqual([entity]);
     });
+
+    it("does nothing for a region with nothing in it", () => {
+      const index = indexWith(entity);
+
+      index.deleteRegion(beside);
+
+      expect(index.at(here)).toEqual([entity]);
+    });
   });
 });
 
