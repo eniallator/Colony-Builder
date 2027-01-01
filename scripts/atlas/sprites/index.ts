@@ -1,6 +1,5 @@
-// The sprite registry. Order here is the packing order in the atlas, so new
-// categories can be appended freely: the atlas grows in rows automatically.
-// Adding content never needs changes outside the category's own file.
+// The sprite registry. Sprites are packed by size, then in the order here, so
+// related categories are listed together.
 
 import { buildings } from "./buildings.ts";
 import { conveyors } from "./conveyors.ts";
@@ -17,17 +16,21 @@ import { terrain } from "./terrain.ts";
 import { ui } from "./ui.ts";
 
 export const SPRITES: Sprite[] = [
+  // The world.
   ...terrain,
   ...effects,
   ...fog,
-  ...items,
-  ...piles,
+  ...structures,
+  // What carries items, then the items.
   ...conveyors,
   ...pipes,
   ...pumps,
-  ...entities,
-  ...structures,
+  ...items,
+  // Entities.
+  ...piles,
   ...buildings,
+  ...entities,
+
   ...ui,
 ];
 

@@ -2,6 +2,7 @@
 // `draw(dir, frame)` and add a `directional(...)` line. Sprite names must be
 // `<entityType>_<dir>`. Frame 1 bobs up 1px; shadows are drawn separately.
 
+import { tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
@@ -535,8 +536,10 @@ const bodyParts = typedKeys(characterPieces("down", 0)).flatMap(piece =>
 );
 
 // What a player holds or reaches with, drawn behind or in front of the body.
-const overlayParts = (["behind", "front"] as const).flatMap(side => [
-  ...DIRS.flatMap(dir => {
+const OVERLAY_SIDES = tuple("behind", "front");
+
+const gatherParts = OVERLAY_SIDES.flatMap(side =>
+  DIRS.flatMap(dir => {
     const swings = SWINGS[SWING_OF[dir]];
     return partSprites(
       `gather_${side}`,
@@ -553,8 +556,11 @@ const overlayParts = (["behind", "front"] as const).flatMap(side => [
       }),
       { ...GATHER, poses: swings.map(({ lift }) => lift) }
     );
-  }),
-  ...DIRS.flatMap(dir => {
+  })
+);
+
+const processParts = OVERLAY_SIDES.flatMap(side =>
+  DIRS.flatMap(dir => {
     const beats = BEATS[SWING_OF[dir]];
     return partSprites(
       `process_${side}`,
@@ -565,8 +571,8 @@ const overlayParts = (["behind", "front"] as const).flatMap(side => [
       }),
       { ...PROCESS, poses: beats.map(({ lift }) => lift) }
     );
-  }),
-]);
+  })
+);
 
 // Every sprite of a robot shares one zoomed-out colour.
 const ROBOT = { colour: PALETTE.flat.robot };
@@ -577,5 +583,6 @@ export const entities = [
   ...energySprites("robot", robot, ROBOT),
   // Players have no sprite of their own: the client builds each from these.
   ...bodyParts,
-  ...overlayParts,
+  ...gatherParts,
+  ...processParts,
 ];

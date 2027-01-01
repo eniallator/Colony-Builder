@@ -264,9 +264,9 @@ export const ui = [
     ".......t........",
   ]),
   still("ui_panel", box(panel)),
+  still("ui_button_disabled", box(buttonDisabled)),
   still("ui_button", box(button)),
   still("ui_button_hover", box(buttonHover)),
-  still("ui_button_disabled", box(buttonDisabled)),
   // Pressed: the lighting is flipped so the button looks pushed in.
   still("ui_button_down", box({ ...button, hi: button.lo, lo: button.hi })),
   // The same, for what can't be undone.
