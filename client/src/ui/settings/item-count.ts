@@ -4,6 +4,8 @@ import { addListener, getElement, toElement } from "niall-utils/ui";
 import { valueParser } from "seriform";
 
 import { getClientConfig } from "../../config/index.ts";
+import { requestAtlas } from "../../render/atlas.ts";
+import { paintItemIcon } from "../widgets/item.ts";
 
 const inputOf = (row: Element): HTMLInputElement =>
   getElement<HTMLInputElement>("input", row);
@@ -32,6 +34,9 @@ export const itemCountParser = (max: number) =>
           </label>`);
         addListener(inputOf(row), "change", () => {
           onChange(read(row));
+        });
+        void requestAtlas().then(() => {
+          paintItemIcon(row, type);
         });
         return row;
       },

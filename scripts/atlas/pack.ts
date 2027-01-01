@@ -13,6 +13,7 @@ import {
 import { byteAt, hex, pixelAt, TILE, tilesTall, type Pixels } from "./core.ts";
 import { PALETTE } from "./palette.ts";
 import { blit, encodePng } from "./png.ts";
+import { COMPOSED } from "./sprites/composed.ts";
 import type { Sprite } from "./sprites/define.ts";
 import { cloudMap } from "./sprites/fog.ts";
 
@@ -221,6 +222,7 @@ export const writeAtlas = (
         describe(sprite, cellsOf(sprite.name)),
       ])
     ),
+    composed: COMPOSED,
   };
   writeFileSync(
     new URL("atlas.json", OUT_DIR),

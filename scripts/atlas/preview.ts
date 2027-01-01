@@ -5,16 +5,15 @@ import { writeFileSync } from "node:fs";
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 
-import { characterFrame, partName } from "../../client/src/art/character.ts";
-import { defaultClientConfig } from "../../client/src/config/defaults.ts";
+import { composedFrame, layerName } from "../../client/src/art/composed.ts";
 import { variantIndex } from "../../client/src/render/sprites/sprite.ts";
 import { conduitSpriteName } from "../../client/src/render/sprites/structure-sprites.ts";
-import { FACINGS } from "../../shared/src/geometry/facing.ts";
 import type { Pos } from "../../shared/src/geometry/pos.ts";
 import type { Tile } from "../../shared/src/world/terrain/types.ts";
 import { hex, TILE, tilesTall, type Pixels } from "./core.ts";
 import { PALETTE } from "./palette.ts";
 import { blit, encodePng } from "./png.ts";
+import { COMPOSED } from "./sprites/composed.ts";
 import type { Sprite } from "./sprites/define.ts";
 
 // A sprite placed on a tile of the scene, showing its first frame unless told.
@@ -89,32 +88,34 @@ const SCENE_BELTS: Placed[] = [
 ];
 const SCALE = 4;
 
-// The frames of the default player's walking and gathering, by sprite name.
-const playerFrames = (sprites: readonly Sprite[]): [string, Pixels[]][] => {
+// The frames of each composed sprite with nothing chosen, by sprite name.
+const composedFrames = (sprites: readonly Sprite[]): [string, Pixels[]][] => {
   const byName = new Map(sprites.map(sprite => [sprite.name, sprite]));
-  const { appearance } = defaultClientConfig.character;
   const [tintBase] = hex(PALETTE.tint.mid);
   const ink = { tintBase, outline: PALETTE.outline, cut: PALETTE.cut };
 
-  return (["walk", "gather"] as const).flatMap(animation =>
-    FACINGS.map((dir): [string, Pixels[]] => {
+  return Object.entries(COMPOSED.sprites).map(
+    ([name, sprite]): [string, Pixels[]] => {
+      const look =
+        COMPOSED.looks[sprite.look] ??
+        raise(new Error(`There is no look "${sprite.look}"`));
+      const { overlay, view } = sprite;
+      const posesOf = (side: "behind" | "front") =>
+        byName.get(layerName(sprite.look, `${overlay}_${side}`, "fixed", view))
+          ?.poses;
       const poses =
-        animation === "walk"
-          ? [0, 1]
-          : (
-              byName.get(partName("gather_front", "fixed", dir)) ??
-              byName.get(partName("gather_behind", "fixed", dir))
-            )?.poses;
+        overlay == null ? [0, 1] : (posesOf("front") ?? posesOf("behind"));
+
       return [
-        animation === "walk" ? `player_${dir}` : `player_${animation}_${dir}`,
+        name,
         (poses ?? []).map(
           (pose, frame) =>
             new Uint8Array(
-              characterFrame(
-                (name, index) => byName.get(name)?.frames[index],
-                appearance,
-                animation,
-                dir,
+              composedFrame(
+                (layer, index) => byName.get(layer)?.frames[index],
+                look,
+                sprite,
+                { parts: {}, colours: {} },
                 frame,
                 pose,
                 ink,
@@ -123,7 +124,7 @@ const playerFrames = (sprites: readonly Sprite[]): [string, Pixels[]][] => {
             )
         ),
       ];
-    })
+    }
   );
 };
 
@@ -133,7 +134,7 @@ export const writePreview = (
 ): void => {
   const frames = new Map(sprites.map(({ name, frames }) => [name, frames]));
   // Players have no sprites of their own, so they are composed as they start.
-  for (const [name, composed] of playerFrames(sprites)) {
+  for (const [name, composed] of composedFrames(sprites)) {
     frames.set(name, composed);
   }
   const frameOf = (name: string, index: number): Pixels => {

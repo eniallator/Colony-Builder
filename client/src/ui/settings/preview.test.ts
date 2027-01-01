@@ -2,14 +2,14 @@ import { testCharacter } from "@colony-builder/shared/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAtlas } from "../../render/atlas.ts";
-import { lookAtlas } from "../../render/sprites/index.ts";
+import { atlasFor } from "../../render/sprites/index.ts";
 import { COLUMNS, paintPreview } from "./preview.ts";
 import { atlasOf, spriteOf } from "#test/render";
 
 vi.mock("../../render/atlas.ts", () => ({ getAtlas: vi.fn() }));
-vi.mock("../../render/sprites/index.ts", () => ({ lookAtlas: vi.fn() }));
+vi.mock("../../render/sprites/index.ts", () => ({ atlasFor: vi.fn() }));
 
-const { appearance } = testCharacter;
+const { look: chosen } = testCharacter;
 const atlas = atlasOf({});
 const drawImage = vi.fn();
 const canvasWith = (context: unknown) => {
@@ -26,7 +26,7 @@ const look = atlasOf({ player_down: spriteOf({ cells: [[1, 2]] }) });
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getAtlas).mockReturnValue(atlas);
-  vi.mocked(lookAtlas).mockReturnValue(look);
+  vi.mocked(atlasFor).mockReturnValue(look);
 });
 
 afterEach(() => {
@@ -37,9 +37,13 @@ describe("paintPreview", () => {
   it("draws the look chosen, a tile to each facing", () => {
     const canvas = canvasWith({ drawImage });
 
-    paintPreview(canvas, appearance);
+    paintPreview(canvas, chosen);
 
-    expect(lookAtlas).toHaveBeenCalledExactlyOnceWith(atlas, appearance);
+    expect(atlasFor).toHaveBeenCalledExactlyOnceWith(
+      atlas,
+      "player_down",
+      chosen
+    );
     const size = look.tileSize;
     // Four ways to face.
     const rows = Math.ceil(4 / COLUMNS);
@@ -63,7 +67,7 @@ describe("paintPreview", () => {
   it("draws only the ways asked for, as wide as they need", () => {
     const canvas = canvasWith({ drawImage });
 
-    paintPreview(canvas, appearance, ["down"]);
+    paintPreview(canvas, chosen, ["down"]);
 
     expect([canvas.width, canvas.height]).toEqual([
       look.tileSize,
@@ -77,7 +81,7 @@ describe("paintPreview", () => {
     vi.stubGlobal("requestAnimationFrame", frames);
     vi.mocked(getAtlas).mockReturnValueOnce(undefined);
 
-    paintPreview(canvasWith({ drawImage }), appearance);
+    paintPreview(canvasWith({ drawImage }), chosen);
     expect(drawImage).not.toHaveBeenCalled();
 
     const [retry] = frames.mock.calls[0] as [FrameRequestCallback];
@@ -87,7 +91,7 @@ describe("paintPreview", () => {
 
   it("fails where there is no canvas to draw on", () => {
     expect(() => {
-      paintPreview(canvasWith(null), appearance);
+      paintPreview(canvasWith(null), chosen);
     }).toThrow("No 2D context");
   });
 });

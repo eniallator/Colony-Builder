@@ -1,25 +1,23 @@
 import {
   allEntityTypes,
-  colouredParts,
   encCharacter,
+  encColourName,
   encExact,
   encFloat,
+  encLookName,
   encName,
   encNumber,
   encObjectOf,
   encOneOf,
   encOptional,
+  encPartName,
   encRecordOf,
+  encSlotName,
   encString,
   encU32AtLeast,
-  faceStyles,
-  hairStyles,
-  hatStyles,
   itemTypes,
-  legStyles,
   structureTypes,
   tiles,
-  topStyles,
   type EncodableType,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
@@ -80,12 +78,15 @@ export const encClientConfig = encObjectOf({
   // What each kind of game object is called, as the player reads it.
   localisation: encObjectOf({
     controls: encRecordOf(encOneOf(controlNames), encName),
-    hairStyles: encRecordOf(encOneOf(hairStyles), encName),
-    faceStyles: encRecordOf(encOneOf(faceStyles), encName),
-    hatStyles: encRecordOf(encOneOf(hatStyles), encName),
-    topStyles: encRecordOf(encOneOf(topStyles), encName),
-    legStyles: encRecordOf(encOneOf(legStyles), encName),
-    colouredParts: encRecordOf(encOneOf(colouredParts), encName),
+    // By the name of each look in the atlas, whose names these must match.
+    looks: encRecordOf(
+      encLookName,
+      encObjectOf({
+        slots: encRecordOf(encSlotName, encName),
+        parts: encRecordOf(encSlotName, encRecordOf(encPartName, encName)),
+        colours: encRecordOf(encColourName, encName),
+      })
+    ),
     items: encRecordOf(encOneOf(itemTypes), encName),
     tiles: encRecordOf(encOneOf(tiles), encName),
     structures: encRecordOf(encOneOf(structureTypes), encName),

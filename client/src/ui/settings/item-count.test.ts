@@ -1,9 +1,15 @@
 import { itemTypes } from "@colony-builder/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { createParsers, listParser, SeriForm } from "seriform";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { paintItemIcon } from "../widgets/item.ts";
 import { itemCountParser } from "./item-count.ts";
+
+vi.mock("../../render/atlas.ts", () => ({
+  requestAtlas: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("../widgets/item.ts", () => ({ paintItemIcon: vi.fn() }));
 
 const [first, second] = itemTypes;
 const none = [first, second].map(type => ({ type, count: 0 }));
@@ -33,6 +39,21 @@ describe("itemCountParser", () => {
 
     expect(element.querySelectorAll("[data-item] .icon")).toHaveLength(2);
     expect(input(first).value).toBe("0");
+  });
+
+  it("has each row's icon painted once the atlas answers", async () => {
+    vi.clearAllMocks();
+
+    const { element } = build();
+
+    await vi.waitFor(() => {
+      expect(vi.mocked(paintItemIcon).mock.calls).toEqual(
+        [...element.querySelectorAll("[data-item]")].map((row, i) => [
+          row,
+          none[i]?.type,
+        ])
+      );
+    });
   });
 
   it("holds the count filled in", () => {

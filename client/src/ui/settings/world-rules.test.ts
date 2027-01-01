@@ -16,6 +16,12 @@ import {
   type WorldRuleSettings,
 } from "./world-rules.ts";
 
+// The rows of items ask for their icons.
+vi.mock("../../render/atlas.ts", () => ({
+  getAtlas: vi.fn(),
+  requestAtlas: vi.fn(() => Promise.resolve()),
+}));
+
 // What the rules shared with a new world come to is not under test here.
 vi.mock(import("./form.ts"), async importOriginal => ({
   ...(await importOriginal()),

@@ -6,6 +6,8 @@ import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
+import { layerName } from "../../../client/src/art/composed.ts";
+import { unsafeColourName } from "../../../shared/src/atlas/look.ts";
 import type { Facing } from "../../../shared/src/geometry/facing.ts";
 import { posToIdx, type Pos } from "../../../shared/src/geometry/pos.ts";
 import {
@@ -24,6 +26,7 @@ import { PALETTE } from "../palette.ts";
 import { blit } from "../png.ts";
 import { characterPieces, type Layers } from "./character.ts";
 import { stamp } from "./compose.ts";
+import { PLAYER } from "./composed.ts";
 import { directional, DIRS, type Sprite, type SpriteMeta } from "./define.ts";
 
 // Draws an entity facing `dir`.
@@ -506,7 +509,12 @@ const partSprites = (
   meta: SpriteMeta
 ): Sprite[] =>
   [...new Set(frames.flatMap(layers => typedKeys(layers)))].map(tint => ({
-    name: `player_part_${piece}_${tint}_${dir}`,
+    name: layerName(
+      PLAYER,
+      piece,
+      tint === "fixed" ? tint : unsafeColourName(tint),
+      dir
+    ),
     frames: frames.map(layers => layers[tint] ?? blank()),
     ...meta,
     // Never seen as it is, so it takes the player's own zoomed-out colour.
@@ -520,7 +528,7 @@ const bodyParts = typedKeys(characterPieces("down", 0)).flatMap(piece =>
     partSprites(
       piece,
       dir,
-      [0, 1].map(frame => characterPieces(dir, frame)[piece]),
+      [0, 1].map(frame => characterPieces(dir, frame)[piece] ?? {}),
       WALK
     )
   )

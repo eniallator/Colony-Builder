@@ -4,7 +4,6 @@ import { isAnyRecord } from "deep-guards";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";
 
-import { paintItemIcon } from "../widgets/item.ts";
 import { worldRuleParsers, worldRulesFrom } from "./world-rules.ts";
 
 // Whether two values hold the same, in whatever order.
@@ -57,9 +56,6 @@ export const setupWorldMenu = (
     const form = new SeriForm(worldRuleParsers(getWorldConfig()), holder, {
       query: "",
     });
-    for (const { type } of form.getValue("starting")) {
-      paintItemIcon(getElement(`[data-item="${type}"]`, holder), type);
-    }
     prefixIds(holder);
 
     // What the fields make of the config in force.

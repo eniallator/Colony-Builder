@@ -1,13 +1,12 @@
 import {
   biomes,
   defaultWorldConfig,
-  encCharacter,
   encWorldConfig,
   itemTypes,
 } from "@colony-builder/shared";
 import { toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { defaultClientConfig } from "../../config/index.ts";
 import {
@@ -16,6 +15,12 @@ import {
   worldConfigFrom,
   worldParsers,
 } from "./form.ts";
+
+// The rows of items ask for their icons.
+vi.mock("../../render/atlas.ts", () => ({
+  getAtlas: vi.fn(),
+  requestAtlas: vi.fn(() => Promise.resolve()),
+}));
 
 // What the forms hold before anything is changed.
 const options = { query: "" };
@@ -71,29 +76,6 @@ describe("clientConfigFrom", () => {
 
     expect(minZoom).toBeGreaterThan(0);
     expect(maxZoom).toBeLessThan(99);
-  });
-});
-
-describe("the character", () => {
-  const chosen = (values: Partial<typeof view.character>) =>
-    clientConfigFrom({
-      ...view,
-      character: { ...view.character, ...values },
-    }).character;
-
-  it("tidies the spaces of a name", () => {
-    expect(chosen({ name: "  Ada   Lovelace " }).name).toBe("Ada Lovelace");
-  });
-
-  it.each(["", "<b>"])("takes the default name in place of %j", name => {
-    expect(chosen({ name }).name).toBe(defaultClientConfig.character.name);
-  });
-
-  it("writes each colour as it is sent", () => {
-    const character = chosen({ "hair-colour": "00ff00" });
-
-    expect(character.appearance.colours.hair).toBe("#00ff00");
-    expect(encCharacter.guard(character)).toBe(true);
   });
 });
 

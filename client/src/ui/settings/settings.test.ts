@@ -1,5 +1,6 @@
-import { hairStyles } from "@colony-builder/shared";
+import { unsafeLookName } from "@colony-builder/shared";
 import { getElement } from "niall-utils/ui";
+import { textParser } from "seriform";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,9 +9,9 @@ import {
   loadClientConfig,
   setClientConfig,
 } from "../../config/index.ts";
-import { showMenu } from "../menu/index.ts";
+import { requestAtlas } from "../../render/atlas.ts";
 import { showScreen } from "../screen.ts";
-import { paintItemIcon } from "../widgets/item.ts";
+import { characterFields, characterFrom } from "./character-form.ts";
 import { paintPreview } from "./preview.ts";
 import {
   APPLY_DELAY_MS,
@@ -19,9 +20,18 @@ import {
   setupSettings,
 } from "./settings.ts";
 import { loadPage } from "#test/page";
+import { atlasOf } from "#test/render";
 
-vi.mock("../menu/index.ts", () => ({ showMenu: vi.fn() }));
 vi.mock("../screen.ts", () => ({ showScreen: vi.fn() }));
+vi.mock("../../render/atlas.ts", () => ({ requestAtlas: vi.fn() }));
+vi.mock("./character-form.ts", () => ({
+  characterFields: vi.fn(),
+  characterFrom: vi.fn(),
+}));
+
+const PLAYER = unsafeLookName("player");
+const look = { slots: [] };
+const built = { name: "Built", look: { parts: {}, colours: {} } };
 vi.mock("../widgets/item.ts", () => ({ paintItemIcon: vi.fn() }));
 vi.mock("./preview.ts", () => ({ paintPreview: vi.fn() }));
 
@@ -38,6 +48,14 @@ beforeEach(() => {
   localStorage.clear();
   setClientConfig(defaultClientConfig);
   loadPage();
+  vi.mocked(requestAtlas).mockResolvedValue({
+    ...atlasOf({}),
+    composed: { looks: { [PLAYER]: look }, sprites: {} },
+  });
+  vi.mocked(characterFields).mockReturnValue({
+    nickname: textParser({ label: "Nickname" }),
+  });
+  vi.mocked(characterFrom).mockReturnValue(built);
 });
 
 describe("setupSettings", () => {
@@ -72,22 +90,34 @@ describe("setupSettings", () => {
     expect(loadClientConfig().camera.initialZoom).toBe(3);
   });
 
-  it("shows the active config", () => {
-    setClientConfig({
-      ...defaultClientConfig,
-      character: { ...defaultClientConfig.character, name: "Ada" },
-    });
-
+  // The character's form is built once the atlas has answered.
+  const ready = async () => {
     setupSettings();
+    await vi.advanceTimersByTimeAsync(0);
+  };
 
-    expect(input("character-name").value).toBe("Ada");
+  it("builds the character's form on its own screen", async () => {
+    await ready();
+
+    expect(characterFields).toHaveBeenCalledExactlyOnceWith(
+      look,
+      getClientConfig().localisation.looks[PLAYER]
+    );
+    expect(input("nickname").closest("#player-form")).not.toBeNull();
   });
 
-  it("moves the character to its own screen", () => {
-    setupSettings();
+  it.each([
+    ["no atlas", undefined],
+    ["no look for a player", atlasOf({})],
+  ])("has no character form with %s", async (_, atlas) => {
+    vi.mocked(requestAtlas).mockResolvedValue(atlas);
 
-    expect(input("character-name").closest("#player-form")).not.toBeNull();
-    expect(input("initial-zoom").closest("#settings")).not.toBeNull();
+    await ready();
+
+    expect(characterFields).not.toHaveBeenCalled();
+    change("initial-zoom", "3");
+    vi.advanceTimersByTime(APPLY_DELAY_MS);
+    expect(getClientConfig().character).toEqual(defaultClientConfig.character);
   });
 
   it("opens the character screen with its picture painted", () => {
@@ -98,74 +128,35 @@ describe("setupSettings", () => {
     expect(showScreen).toHaveBeenCalledExactlyOnceWith("player");
     expect(paintPreview).toHaveBeenCalledExactlyOnceWith(
       getElement("#character-preview"),
-      getClientConfig().character.appearance
+      getClientConfig().character.look
     );
   });
 
-  it("repaints the picture as the character changes", () => {
-    setupSettings();
+  it("applies and repaints as the character changes", async () => {
+    await ready();
 
-    // A colour reports as it is picked.
-    input("character-hair-colour").value = "#00ff00";
-    input("character-hair-colour").dispatchEvent(new Event("input"));
+    change("nickname", "Ada");
     expect(paintPreview).not.toHaveBeenCalled();
     vi.advanceTimersByTime(APPLY_DELAY_MS);
 
+    expect(characterFrom).toHaveBeenLastCalledWith(look, { nickname: "Ada" });
+    expect(getClientConfig().character).toBe(built);
     expect(paintPreview).toHaveBeenCalledExactlyOnceWith(
       getElement("#character-preview"),
-      getClientConfig().character.appearance
-    );
-    expect(getClientConfig().character.appearance.colours.hair).toBe("#00ff00");
-  });
-
-  it("names each style in its list", () => {
-    setupSettings();
-
-    const [style] = hairStyles;
-    expect(getElement(`option[value="${style}"]`).textContent).toBe(
-      getClientConfig().localisation.hairStyles[style]
+      built.look
     );
   });
 
-  it("opens the settings, and returns to the menu from them", () => {
+  it("opens the settings", () => {
     setupSettings();
 
     getElement("#settings-btn").click();
-    expect(showScreen).toHaveBeenCalledExactlyOnceWith("settings");
 
-    getElement("#settings-back").click();
-    expect(showMenu).toHaveBeenCalledOnce();
+    expect(showScreen).toHaveBeenCalledExactlyOnceWith("settings");
   });
 });
 
 describe("the new world settings", () => {
-  it("have the icon of every listed item painted once shown", async () => {
-    setupSettings();
-
-    toggle().click();
-
-    const rows = [...panel().querySelectorAll("[data-item]")];
-    expect(rows.length).toBeGreaterThan(0);
-    await vi.waitFor(() => {
-      expect(vi.mocked(paintItemIcon).mock.calls.map(([row]) => row)).toEqual(
-        rows
-      );
-    });
-  });
-
-  it("have nothing painted as they close", async () => {
-    setupSettings();
-    const toggled = vi.fn();
-    panel().addEventListener("toggle", toggled);
-
-    panel().dispatchEvent(new Event("toggle"));
-
-    await vi.waitFor(() => {
-      expect(toggled).toHaveBeenCalled();
-    });
-    expect(paintItemIcon).not.toHaveBeenCalled();
-  });
-
   it("are not kept", () => {
     setupSettings();
     const before = input("player-speed").value;

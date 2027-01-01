@@ -27,11 +27,10 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getClientConfig } from "../../../config/index.ts";
 import { INITIAL_POINTER_DETAILS } from "../../../input/clickable.ts";
 import type { ClientSystemContext } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
-import { lookAtlas } from "../../sprites/character-sprites.ts";
+import { atlasFor } from "../../sprites/composed-sprites.ts";
 import { PILE_SPRITE } from "../../sprites/pile-sprites.ts";
 import { portSpriteName, portSpriteNames } from "../../sprites/port-sprites.ts";
 import { variantIndex } from "../../sprites/sprite.ts";
@@ -53,7 +52,7 @@ import {
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
 // How a look is composed is not under test here, only whose is asked for.
-vi.mock("../../sprites/character-sprites.ts", () => ({ lookAtlas: vi.fn() }));
+vi.mock("../../sprites/composed-sprites.ts", () => ({ atlasFor: vi.fn() }));
 // Which chunks fill first is not under test here, only how many are drawn.
 vi.mock(import("../../sprites/fill-order.ts"), async importOriginal => ({
   ...(await importOriginal()),
@@ -178,7 +177,7 @@ describe("renderAboveGround", () => {
   });
 
   beforeEach(() => {
-    vi.mocked(lookAtlas).mockReset().mockReturnValue(atlas);
+    vi.mocked(atlasFor).mockReset().mockReturnValue(atlas);
   });
 
   describe("buildings", () => {
@@ -623,32 +622,15 @@ describe("renderAboveGround", () => {
     it("draws a player from the atlas of the look they chose", () => {
       const world = new World();
       const id = createPlayer(world, here);
-      world.entities.add(id, "appearance", testCharacter.appearance);
+      world.entities.add(id, "look", testCharacter.look);
 
       run(world, here);
 
-      expect(lookAtlas).toHaveBeenCalledWith(atlas, testCharacter.appearance);
-    });
-
-    it("gives a player with no look the configured one", () => {
-      const world = new World();
-      createPlayer(world, here);
-
-      run(world, here);
-
-      expect(lookAtlas).toHaveBeenCalledWith(
+      expect(atlasFor).toHaveBeenCalledWith(
         atlas,
-        getClientConfig().character.appearance
+        "player_down",
+        testCharacter.look
       );
-    });
-
-    it("draws a robot from the atlas as it is", () => {
-      const world = new World();
-      createRobot(world, here);
-
-      run(world, here);
-
-      expect(lookAtlas).not.toHaveBeenCalled();
     });
 
     describe("gathering", () => {

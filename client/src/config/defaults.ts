@@ -1,3 +1,10 @@
+import {
+  unsafeColourName,
+  unsafeLookName,
+  unsafePartName,
+  unsafeSlotName,
+} from "@colony-builder/shared";
+
 import type { ClientConfig } from "./types.ts";
 
 // The configuration a player's view starts with unless they have their own.
@@ -5,20 +12,8 @@ export const defaultClientConfig: ClientConfig = {
   camera: { initialZoom: 6, minZoom: 2, maxZoom: 6 },
   character: {
     name: "Player",
-    appearance: {
-      hair: "short",
-      face: "none",
-      hat: "none",
-      top: "overalls",
-      legs: "trousers",
-      colours: {
-        skin: "#f0c8a0",
-        eyes: "#24406a",
-        hair: "#5a3a22",
-        top: "#2f8f86",
-        legs: "#5a5f8a",
-      },
-    },
+    // Nothing chosen, so the atlas's defaults.
+    look: { parts: {}, colours: {} },
   },
   controls: {
     fullscreen: { code: "KeyF" },
@@ -52,49 +47,65 @@ export const defaultClientConfig: ClientConfig = {
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
     },
-    hairStyles: {
-      short: "Short",
-      bald: "Bald",
-      ponytail: "Ponytail",
-      bun: "Bun",
-      mohawk: "Mohawk",
-      pigtails: "Pigtails",
-      afro: "Afro",
-    },
-    hatStyles: {
-      none: "None",
-      straw: "Straw hat",
-      hard_hat: "Hard hat",
-      beanie: "Beanie",
-      cap: "Cap",
-    },
-    faceStyles: {
-      none: "None",
-      glasses: "Glasses",
-      goggles: "Goggles",
-      beard: "Beard",
-      moustache: "Moustache",
-    },
-    topStyles: {
-      apron: "Leather apron",
-      overalls: "Overalls",
-      coat: "Long coat",
-      waistcoat: "Waistcoat",
-      hi_vis: "Hi-vis vest",
-      scarf: "Scarf",
-    },
-    legStyles: {
-      trousers: "Trousers",
-      shorts: "Shorts",
-      skirt: "Short skirt",
-      long_skirt: "Long skirt",
-    },
-    colouredParts: {
-      skin: "Skin",
-      eyes: "Eyes",
-      hair: "Hair colour",
-      top: "Top colour",
-      legs: "Legs colour",
+    looks: {
+      [unsafeLookName("player")]: {
+        slots: {
+          [unsafeSlotName("legs")]: "Legs",
+          [unsafeSlotName("top")]: "Top",
+          [unsafeSlotName("head")]: "Head",
+          [unsafeSlotName("hair")]: "Hair",
+          [unsafeSlotName("face")]: "Face",
+          [unsafeSlotName("hat")]: "Hat",
+        },
+        parts: {
+          [unsafeSlotName("legs")]: {
+            [unsafePartName("trousers")]: "Trousers",
+            [unsafePartName("shorts")]: "Shorts",
+            [unsafePartName("skirt")]: "Short skirt",
+            [unsafePartName("long_skirt")]: "Long skirt",
+          },
+          [unsafeSlotName("top")]: {
+            [unsafePartName("apron")]: "Leather apron",
+            [unsafePartName("overalls")]: "Overalls",
+            [unsafePartName("coat")]: "Long coat",
+            [unsafePartName("waistcoat")]: "Waistcoat",
+            [unsafePartName("hi_vis")]: "Hi-vis vest",
+            [unsafePartName("scarf")]: "Scarf",
+          },
+          [unsafeSlotName("head")]: { [unsafePartName("head")]: "Head" },
+          [unsafeSlotName("hair")]: {
+            [unsafePartName("short")]: "Short",
+            [unsafePartName("bald")]: "Bald",
+            [unsafePartName("ponytail")]: "Ponytail",
+            [unsafePartName("bun")]: "Bun",
+            [unsafePartName("mohawk")]: "Mohawk",
+            [unsafePartName("pigtails")]: "Pigtails",
+            [unsafePartName("afro")]: "Afro",
+          },
+          [unsafeSlotName("face")]: {
+            [unsafePartName("none")]: "None",
+            [unsafePartName("glasses")]: "Glasses",
+            [unsafePartName("goggles")]: "Goggles",
+            [unsafePartName("beard")]: "Beard",
+            [unsafePartName("moustache")]: "Moustache",
+          },
+          [unsafeSlotName("hat")]: {
+            [unsafePartName("none")]: "None",
+            [unsafePartName("straw")]: "Straw hat",
+            [unsafePartName("hard_hat")]: "Hard hat",
+            [unsafePartName("beanie")]: "Beanie",
+            [unsafePartName("cap")]: "Cap",
+          },
+        },
+        colours: {
+          [unsafeColourName("skin")]: "Skin",
+          [unsafeColourName("eyes")]: "Eyes",
+          [unsafeColourName("hair")]: "Hair colour",
+          [unsafeColourName("face")]: "Facial hair colour",
+          [unsafeColourName("top")]: "Top colour",
+          [unsafeColourName("legs")]: "Legs colour",
+        },
+      },
     },
     items: {
       iron_ore: "Iron Ore",

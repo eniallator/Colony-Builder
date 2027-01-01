@@ -101,7 +101,7 @@ export const createGame = async (
       id,
       character: {
         name: state.world.entities.get(id, "name"),
-        appearance: state.world.entities.get(id, "appearance"),
+        look: state.world.entities.get(id, "look"),
       },
     }));
 
@@ -205,7 +205,7 @@ export const createGame = async (
 
       const join = async ({
         playerId: joiner,
-        character: { name, appearance },
+        character: { name, look },
       }: JoinMessage): Promise<void> => {
         if (identity != null) return;
         if (connected.has(joiner)) {
@@ -240,7 +240,7 @@ export const createGame = async (
 
         // As the player is now, whether or not they have been here before.
         state.world.entities.add(playerId, "name", name);
-        state.world.entities.add(playerId, "appearance", appearance);
+        state.world.entities.add(playerId, "look", look);
 
         state.world.loadWorldAround(position, worldGenerator);
         // So that a new world has one as soon as its regions are made.

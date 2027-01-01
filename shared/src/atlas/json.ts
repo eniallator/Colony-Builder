@@ -13,6 +13,13 @@ import {
 } from "deep-guards";
 import { tuple } from "niall-utils/core";
 
+import {
+  encColourName,
+  encLookName,
+  encPartName,
+  encSlotName,
+} from "./look.ts";
+
 const SPRITE_MODES = tuple("variants", "frames");
 const isSpriteMode = isOneOf(...SPRITE_MODES);
 export type SpriteMode = TypeFromGuard<typeof isSpriteMode>;
@@ -46,6 +53,34 @@ const isSpriteJson = isObjectOf({
 });
 export type SpriteJson = TypeFromGuard<typeof isSpriteJson>;
 
+const isPartJson = isObjectOf({
+  // The default of each colour which this part owns.
+  colours: isOptional(isRecordOf(encColourName.guard, isString)),
+});
+export type PartJson = TypeFromGuard<typeof isPartJson>;
+
+const isLookJson = isObjectOf({
+  // In drawing order, bottom first.
+  slots: isArrayOf(
+    isObjectOf({
+      name: encSlotName.guard,
+      // The part used when none is chosen.
+      default: encPartName.guard,
+      parts: isRecordOf(encPartName.guard, isPartJson),
+    })
+  ),
+});
+export type LookJson = TypeFromGuard<typeof isLookJson>;
+
+const isComposedSpriteJson = isObjectOf({
+  // Which look it is drawn from, and which way it is seen.
+  look: encLookName.guard,
+  view: isString,
+  // The layers drawn behind and in front of the slots, if any.
+  overlay: isOptional(isString),
+});
+export type ComposedSpriteJson = TypeFromGuard<typeof isComposedSpriteJson>;
+
 export const isAtlasJson = isObjectOf({
   tileSize: isInteger,
   columns: isInteger,
@@ -53,6 +88,11 @@ export const isAtlasJson = isObjectOf({
   // the colour which clears what is under it.
   ink: isObjectOf({ tintBase: isInteger, outline: isString, cut: isString }),
   sprites: isRecordOf(isString, isSpriteJson),
+  // Sprites which are put together from layers as they are drawn.
+  composed: isObjectOf({
+    looks: isRecordOf(encLookName.guard, isLookJson),
+    sprites: isRecordOf(isString, isComposedSpriteJson),
+  }),
 });
 export type AtlasJson = TypeFromGuard<typeof isAtlasJson>;
 

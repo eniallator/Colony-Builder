@@ -156,4 +156,5 @@ export const atlasOf = (sprites: Record<string, AtlasSprite>): Atlas => ({
   ink: { tintBase: 128, outline: "#000000", cut: "#ff00ff" },
   sheet: {} as ImageBitmap,
   sprites: new Map(Object.entries(sprites)),
+  composed: { looks: {}, sprites: {} },
 });

@@ -2,6 +2,7 @@ import { isOneOf } from "deep-guards";
 import { tuple } from "niall-utils/core";
 import { mapObject, typedKeys } from "niall-utils/data";
 
+import { encLook } from "../../atlas/look.ts";
 import {
   encExact,
   encObjectOf,
@@ -20,7 +21,7 @@ import { encInventory } from "../../item/types.ts";
 import { encBuildingPorts, encProcess } from "../../process/index.ts";
 import { encTaskList } from "../../task/types.ts";
 import { buildingTypes } from "./buildings.ts";
-import { encAppearance, encPlayerName } from "./character.ts";
+import { encPlayerName } from "./character.ts";
 import { encEntityId } from "./id.ts";
 
 export * from "./buildings.ts";
@@ -56,8 +57,8 @@ const componentEncs = {
   bounds: encBounds,
   // What a player is called.
   name: encOptional(encPlayerName),
-  // How a player looks.
-  appearance: encOptional(encAppearance),
+  // The parts and colours chosen for a composed sprite.
+  look: encOptional(encLook),
   // Which way an entity is looking.
   facing: encOptional(encFacing),
   // Point the entity is walking towards.

@@ -35,6 +35,7 @@ const validJson = {
       raise: 3,
     },
   },
+  composed: { looks: {}, sprites: {} },
 } as const;
 
 describe("loadAtlas", () => {

@@ -9,6 +9,7 @@ import {
   THUMBNAIL_PATH,
   tiles,
   tileToId,
+  unsafeColourName,
   unsafeEntityId,
   unsafeRegionPos,
   uuidV7,
@@ -277,12 +278,11 @@ describe("createGame", () => {
       const playerId = newPlayerId();
       const first = await join(game, playerId);
       first.session.disconnect();
-      const { appearance } = testCharacter;
       const chosen: Character = {
         name: "Ada",
-        appearance: {
-          ...appearance,
-          colours: { ...appearance.colours, hair: "#ffffff" },
+        look: {
+          ...testCharacter.look,
+          colours: { [unsafeColourName("hair")]: "#ffffff" },
         },
       };
       const { received, send } = connection();
@@ -296,9 +296,7 @@ describe("createGame", () => {
       const { world } = stateOf();
       const id = playerIdOf(received);
       expect(world.entities.optGet(id, "name")).toBe(chosen.name);
-      expect(world.entities.optGet(id, "appearance")).toEqual(
-        chosen.appearance
-      );
+      expect(world.entities.optGet(id, "look")).toEqual(chosen.look);
     });
 
     it("loads the bundles around the player before letting them in", async () => {

@@ -1,14 +1,21 @@
 // The inputs which seriform has no parser for.
 import {
+  unsafePartName,
   unsafeRawPassword,
   unsafeRoomCode,
   type EntityId,
+  type PartName,
   type PlayerInfo,
   type RawPassword,
   type RoomCode,
 } from "@colony-builder/shared";
 import { addListener, getElement, toAttrs, toElement } from "niall-utils/ui";
-import { valueParser } from "seriform";
+import {
+  selectParser,
+  valueParser,
+  type InitParser,
+  type Parser,
+} from "seriform";
 
 import type { SavedWorld } from "../worlds/index.ts";
 import { paintPreview } from "./settings/preview.ts";
@@ -126,7 +133,7 @@ export const playerRowParser = (kick: (id: EntityId) => void) =>
       getElement(".name", row).textContent = character.name;
       paintPreview(
         getElement<HTMLCanvasElement>("canvas", row),
-        character.appearance,
+        character.look,
         ["down"]
       );
 
@@ -142,6 +149,33 @@ export const playerRowParser = (kick: (id: EntityId) => void) =>
     updateValue: () => undefined,
     serialise: () => null,
   }));
+
+// A choice of parts, each shown by its name.
+export const partParser = (
+  label: string,
+  names: Partial<Record<PartName, string>>,
+  options: readonly [PartName, ...PartName[]],
+  initial: PartName
+): InitParser<Required<Parser<PartName>>> => {
+  const select = selectParser({ label, options, default: initial });
+  return {
+    ...select,
+    methods: context => {
+      const parser = select.methods(context);
+      return {
+        ...parser,
+        html: (id, query, shortUrl) => {
+          const element = parser.html(id, query, shortUrl);
+          for (const option of element.querySelectorAll("option")) {
+            option.textContent =
+              names[unsafePartName(option.value)] ?? option.value;
+          }
+          return element;
+        },
+      };
+    },
+  };
+};
 
 // A field for a room's code, which is all capitals.
 export const roomCodeParser = (label: string) =>

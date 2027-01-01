@@ -22,6 +22,7 @@ const atlasWith = (names: string[]): Atlas => ({
   ink: { tintBase: 128, outline: "#000000", cut: "#ff00ff" },
   sheet: bitmap,
   sprites: new Map(names.map(name => [name, spriteWith([bitmap])])),
+  composed: { looks: {}, sprites: {} },
 });
 
 const cssVar = (name: string) =>

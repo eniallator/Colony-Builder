@@ -1,27 +1,22 @@
-// The pieces a player is drawn from, each split into layers by what colours it.
+// The parts a player is drawn from, each split into layers by what colours it.
 // Facing left mirrors facing right, but is lit from the same side.
 
-import { typedFromEntries, typedKeys } from "niall-utils/data";
+import { tuple } from "niall-utils/core";
+import { typedFromEntries, typedKeys, typedToEntries } from "niall-utils/data";
 
-import type { Facing } from "../../../shared/src/geometry/facing.ts";
-import type { Pos } from "../../../shared/src/geometry/pos.ts";
+import type { LookJson } from "../../../shared/src/atlas/json.ts";
 import {
-  faceStyles,
-  hairStyles,
-  hatStyles,
-  legStyles,
-  topStyles,
-  type ColouredPart,
-  type FaceStyle,
-  type HairStyle,
-  type HatStyle,
-  type LegStyle,
-  type TopStyle,
-} from "../../../shared/src/world/entity/character.ts";
+  unsafeColourName,
+  unsafePartName,
+  unsafeSlotName,
+} from "../../../shared/src/atlas/look.ts";
+import { FACINGS, type Facing } from "../../../shared/src/geometry/facing.ts";
+import type { Pos } from "../../../shared/src/geometry/pos.ts";
 import { blank, pixelAt, rect, TILE, type Pixels } from "../core.ts";
 import { PALETTE } from "../palette.ts";
 
-export type Tint = ColouredPart | "fixed";
+// What may colour a layer, or nothing.
+export type Tint = keyof typeof PALETTE.look | "fixed";
 export type Layers = Partial<Record<Tint, Pixels>>;
 
 interface Shades {
@@ -150,7 +145,7 @@ const AFRO: Record<View, readonly Span[]> = {
 };
 
 // Nothing reaches above row 1, so a bob never cuts into it.
-const HAIR: Record<HairStyle, (pen: Pen) => void> = {
+const HAIR: Record<string, (pen: Pen) => void> = {
   short: shortHair,
   bald: () => {
     // Nothing to draw.
@@ -196,7 +191,7 @@ const hat =
     draw(pen);
   };
 
-const HATS: Record<HatStyle, (pen: Pen) => void> = {
+const HATS: Record<string, (pen: Pen) => void> = {
   none: () => {
     // Nothing to draw.
   },
@@ -233,7 +228,7 @@ const HATS: Record<HatStyle, (pen: Pen) => void> = {
 };
 
 // Drawn over the hair, and nothing of it shows from behind.
-const FACES: Record<FaceStyle, (pen: Pen) => void> = {
+const FACES: Record<string, (pen: Pen) => void> = {
   none: () => {
     // Nothing to draw.
   },
@@ -265,17 +260,17 @@ const FACES: Record<FaceStyle, (pen: Pen) => void> = {
       box("fixed", [x, 4], [2, 2], lens);
   },
   beard: ({ view, box, fill }) => {
-    if (view === "side") box("hair", [8, 7], [3, 3]);
+    if (view === "side") box("face", [8, 7], [3, 3]);
     if (view !== "down") return;
-    box("hair", [5, 7], [6, 3]);
+    box("face", [5, 7], [6, 3]);
     // The mouth.
-    fill("hair", [7, 8], [2, 1], PALETTE.tint.dark);
+    fill("face", [7, 8], [2, 1], PALETTE.tint.dark);
   },
   moustache: ({ view, fill, dots }) => {
-    if (view === "side") fill("hair", [9, 7], [2, 1]);
+    if (view === "side") fill("face", [9, 7], [2, 1]);
     if (view !== "down") return;
-    fill("hair", [6, 7], [4, 1]);
-    dots("hair", PALETTE.tint.mid, [
+    fill("face", [6, 7], [4, 1]);
+    dots("face", PALETTE.tint.mid, [
       [5, 8],
       [10, 8],
     ]);
@@ -283,7 +278,7 @@ const FACES: Record<FaceStyle, (pen: Pen) => void> = {
 };
 
 // Tops cover rows 9 to 11, over the legs.
-const TOPS: Record<TopStyle, (pen: Pen) => void> = {
+const TOPS: Record<string, (pen: Pen) => void> = {
   apron: ({ view, box, fill }) => {
     const { leather } = PALETTE.player;
     box("top", [4, 9], [8, 3]);
@@ -373,49 +368,60 @@ const head = ({ view, box, fill, dots }: Pen) => {
   dots("eyes", PALETTE.tint.mid, eyes[view]);
 };
 
+const LEGS: Record<string, (pen: Pen) => void> = {
+  trousers: ({ box }) => {
+    box("legs", [5, 12], [3, 3]);
+    box("legs", [8, 12], [3, 3]);
+  },
+  shorts: ({ box, fill }) => {
+    box("legs", [5, 12], [6, 1]);
+    fill("skin", [5, 13], [2, 1]);
+    fill("skin", [9, 13], [2, 1]);
+  },
+  skirt: ({ box }) => {
+    box("legs", [5, 12], [6, 1]);
+    box("legs", [3, 13], [10, 1]);
+  },
+  long_skirt: ({ box, dots }) => {
+    box("legs", [5, 12], [6, 1]);
+    box("legs", [4, 13], [8, 1]);
+    box("legs", [3, 14], [10, 1]);
+    dots("legs", PALETTE.tint.dark, [
+      [6, 13],
+      [9, 13],
+      [5, 14],
+      [8, 14],
+      [11, 14],
+    ]);
+  },
+};
+
+// How far the body above the boots bobs.
+const bob = (frame: number): number => (frame === 1 ? -1 : 0);
+
+// A part facing `dir`, on walk frame `frame`.
+type Draw = (dir: Facing, frame: number) => Layers;
+
+const worn =
+  (draw: (pen: Pen) => void): Draw =>
+  (dir, frame) =>
+    piece(dir, bob(frame), draw);
+
 /**
  * The legs, with the boots planted on the bottom row whether or not the body
- * above bobs. Boots narrow on the second step.
+ * above bobs. Boots narrow on the second step. Boots which are `covered` are
+ * hung over by the legs.
  */
-const legPieces = (style: LegStyle, dir: Facing, frame: number): Layers => {
-  const dy = frame === 1 ? -1 : 0;
-  const boots = piece(dir, 0, ({ fill }) => {
-    for (const x of [5, 9])
-      fill("fixed", [x, 14], [frame === 1 ? 1 : 2, 1], PALETTE.player.boot);
-  });
-  const draw: Record<LegStyle, (pen: Pen) => void> = {
-    trousers: ({ box }) => {
-      box("legs", [5, 12], [3, 3]);
-      box("legs", [8, 12], [3, 3]);
-    },
-    shorts: ({ box, fill }) => {
-      box("legs", [5, 12], [6, 1]);
-      fill("skin", [5, 13], [2, 1]);
-      fill("skin", [9, 13], [2, 1]);
-    },
-    skirt: ({ box }) => {
-      box("legs", [5, 12], [6, 1]);
-      box("legs", [3, 13], [10, 1]);
-    },
-    long_skirt: ({ box, dots }) => {
-      box("legs", [5, 12], [6, 1]);
-      box("legs", [4, 13], [8, 1]);
-      box("legs", [3, 14], [10, 1]);
-      dots("legs", PALETTE.tint.dark, [
-        [6, 13],
-        [9, 13],
-        [5, 14],
-        [8, 14],
-        [11, 14],
-      ]);
-    },
+const onBoots =
+  (draw: (pen: Pen) => void, covered: boolean): Draw =>
+  (dir, frame) => {
+    const boots = piece(dir, 0, ({ fill }) => {
+      for (const x of [5, 9])
+        fill("fixed", [x, 14], [frame === 1 ? 1 : 2, 1], PALETTE.player.boot);
+    });
+    const legs = worn(draw)(dir, frame);
+    return covered ? stackPieces(boots, legs) : stackPieces(legs, boots);
   };
-  const legs = piece(dir, dy, draw[style]);
-  // A long skirt hangs over the boots; everything else ends above them.
-  return style === "long_skirt"
-    ? stackPieces(boots, legs)
-    : stackPieces(legs, boots);
-};
 
 // `over` on top of `under`, as one set of layers.
 const stackPieces = (under: Layers, over: Layers): Layers => {
@@ -439,29 +445,87 @@ const stackPieces = (under: Layers, over: Layers): Layers => {
   );
 };
 
-export type PieceName =
-  | "head"
-  | `hair_${HairStyle}`
-  | `face_${FaceStyle}`
-  | `hat_${HatStyle}`
-  | `top_${TopStyle}`
-  | `legs_${LegStyle}`;
+const wornAll = (
+  draws: Record<string, (pen: Pen) => void>
+): Record<string, Draw> =>
+  typedFromEntries(
+    typedToEntries(draws).map(([name, draw]) => [name, worn(draw)])
+  );
+
+interface Slot {
+  name: string;
+  default: string;
+  // The default of each colour the slot's parts own.
+  colours: Partial<Record<Tint, string>>;
+  parts: Record<string, Draw>;
+}
+
+const { skin, eyes, hair, face, top, legs } = PALETTE.look;
+
+// In drawing order, bottom first.
+const SLOTS: readonly Slot[] = [
+  {
+    name: "legs",
+    default: "trousers",
+    colours: { legs },
+    parts: typedFromEntries(
+      typedToEntries(LEGS).map(([name, draw]) => [
+        name,
+        // A long skirt hangs over the boots; everything else ends above them.
+        onBoots(draw, name === "long_skirt"),
+      ])
+    ),
+  },
+  { name: "top", default: "overalls", colours: { top }, parts: wornAll(TOPS) },
+  {
+    name: "head",
+    default: "head",
+    colours: { skin, eyes },
+    parts: { head: worn(head) },
+  },
+  { name: "hair", default: "short", colours: { hair }, parts: wornAll(HAIR) },
+  { name: "face", default: "none", colours: { face }, parts: wornAll(FACES) },
+  { name: "hat", default: "none", colours: {}, parts: wornAll(HATS) },
+];
 
 /**
- * Every piece of a player facing `dir`, on walk frame `frame`. The second
- * frame bobs up a pixel.
+ * Every part of a player facing `dir`, on walk frame `frame`, by its slot and
+ * name. The second frame bobs up a pixel.
  */
 export const characterPieces = (
   dir: Facing,
   frame: number
-): Record<PieceName, Layers> => {
-  const dy = frame === 1 ? -1 : 0;
-  return Object.fromEntries([
-    ["head", piece(dir, dy, head)],
-    ...hairStyles.map(style => [`hair_${style}`, piece(dir, dy, HAIR[style])]),
-    ...faceStyles.map(style => [`face_${style}`, piece(dir, dy, FACES[style])]),
-    ...hatStyles.map(style => [`hat_${style}`, piece(dir, dy, HATS[style])]),
-    ...topStyles.map(style => [`top_${style}`, piece(dir, dy, TOPS[style])]),
-    ...legStyles.map(style => [`legs_${style}`, legPieces(style, dir, frame)]),
-  ]) as Record<PieceName, Layers>;
-};
+): Record<string, Layers> =>
+  typedFromEntries(
+    SLOTS.flatMap(({ name: slot, parts }) =>
+      typedToEntries(parts).map(([part, draw]) =>
+        tuple(`${slot}_${part}`, draw(dir, frame))
+      )
+    )
+  );
+
+// What there is to choose, and the colours each part owns.
+export const playerLook = (): LookJson => ({
+  slots: SLOTS.map(({ name, default: fallback, colours, parts }) => ({
+    name: unsafeSlotName(name),
+    default: unsafePartName(fallback),
+    parts: Object.fromEntries(
+      typedToEntries(parts).map(([part, draw]) => {
+        const used = new Set<string>(
+          FACINGS.flatMap(dir => typedKeys(draw(dir, 0)))
+        );
+        const owned = Object.fromEntries(
+          typedToEntries(colours).flatMap(([tint, colour]) =>
+            used.has(tint) && colour != null
+              ? [tuple(unsafeColourName(tint), colour)]
+              : []
+          )
+        );
+        return tuple(
+          unsafePartName(part),
+          Object.keys(owned).length > 0 ? { colours: owned } : {}
+        );
+      })
+    ),
+  })),
+});

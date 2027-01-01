@@ -6,12 +6,14 @@ import {
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { paintItemIcon } from "../widgets/item.ts";
 import { setupWorldMenu } from "./world-menu.ts";
 import { worldRulesFrom } from "./world-rules.ts";
 import { loadPage } from "#test/page";
 
-vi.mock("../widgets/item.ts", () => ({ paintItemIcon: vi.fn() }));
+vi.mock("../../render/atlas.ts", () => ({
+  getAtlas: vi.fn(),
+  requestAtlas: vi.fn(() => Promise.resolve()),
+}));
 // A form of one number and one item stands in for the rules.
 vi.mock("./world-rules.ts", async () => {
   const { createParsers, listParser, numberParser } = await import("seriform");
@@ -67,10 +69,6 @@ describe("setupWorldMenu", () => {
     open();
 
     expect(getElement("#world-rules").childElementCount).toBe(1);
-    expect(paintItemIcon).toHaveBeenCalledExactlyOnceWith(
-      expect.any(HTMLElement),
-      itemTypes[0]
-    );
     expect(apply().disabled).toBe(true);
     expect(alert().hidden).toBe(true);
   });

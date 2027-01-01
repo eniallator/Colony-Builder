@@ -33,6 +33,20 @@ const validJson = {
       raise: 3,
     },
   },
+  composed: {
+    looks: {
+      creature: {
+        slots: [
+          {
+            name: "body",
+            default: "plain",
+            parts: { plain: {}, dyed: { colours: { cloth: "#000000" } } },
+          },
+        ],
+      },
+    },
+    sprites: { standing: { look: "creature", view: "down" } },
+  },
 } as const;
 
 describe("isAtlasJson", () => {
@@ -108,6 +122,22 @@ describe("isAtlasJson", () => {
       ...validJson,
       sprites: {
         variants: { ...validJson.sprites.variants, rows: "two" },
+      },
+    };
+    expect(isAtlasJson(bad)).toBe(false);
+  });
+
+  it("rejects a part whose name is no name", () => {
+    const { creature } = validJson.composed.looks;
+    const bad = {
+      ...validJson,
+      composed: {
+        ...validJson.composed,
+        looks: {
+          creature: {
+            slots: [{ ...creature.slots[0], default: "Not a name" }],
+          },
+        },
       },
     };
     expect(isAtlasJson(bad)).toBe(false);

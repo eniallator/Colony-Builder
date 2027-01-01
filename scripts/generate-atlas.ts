@@ -13,7 +13,7 @@
 // two colours which can sit side by side but are too close to tell apart.
 
 import { checkContrast, MIN_CONTRAST } from "./atlas/contrast.ts";
-import { checkCoverage } from "./atlas/coverage.ts";
+import { checkCoverage, checkNames } from "./atlas/coverage.ts";
 import { writeAtlas } from "./atlas/pack.ts";
 import { writePalette } from "./atlas/palette-export.ts";
 import { writePreview } from "./atlas/preview.ts";
@@ -69,4 +69,10 @@ const clashing = report(checkContrast(SPRITES), {
     `${contrast.toFixed(1).padStart(4)}  ${ids.join(" / ")} (${colours.join(" / ")})`,
 });
 
-if (strict && (uncovered || clashing)) process.exit(1);
+const misnamed = report(checkNames(), {
+  pass: "Names: the localisation has exactly what can be chosen.",
+  fail: count => `${count} names don't match:`,
+  line: ({ path, missingFrom }) => `${path} is missing from ${missingFrom}`,
+});
+
+if (strict && (uncovered || clashing || misnamed)) process.exit(1);

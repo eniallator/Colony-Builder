@@ -96,6 +96,7 @@ const atlas: Atlas = {
   ink: { tintBase: 128, outline: "#000000", cut: "#ff00ff" },
   sheet: { width: 16, height: 32 } as ImageBitmap,
   sprites: new Map([[structure.type, structureSprite]]),
+  composed: { looks: {}, sprites: {} },
 };
 
 // Where structures stand is covered by the popover placement tests below.

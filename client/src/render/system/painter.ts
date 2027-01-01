@@ -6,6 +6,7 @@ import {
   posToCornerPos,
   type ConduitData,
   type ConduitType,
+  type Look,
   type Pos,
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
@@ -13,6 +14,7 @@ import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
 import type { Atlas, AtlasSprite } from "../atlas.ts";
+import { atlasFor } from "../sprites/composed-sprites.ts";
 import { CHUNK_PX, spriteFillOrder } from "../sprites/fill-order.ts";
 import { patternFor, variantIndex } from "../sprites/sprite.ts";
 import {
@@ -34,7 +36,16 @@ export interface PaintOptions {
   animate?: boolean;
   // The tile whose position picks which look of a sprite made of variants to show.
   variantTile?: readonly [x: number, y: number];
+  // What is chosen for a composed sprite.
+  look?: Look | undefined;
 }
+
+// `painter`, able to draw the sprite `name` with what is chosen for it.
+export const withLook = (
+  painter: Painter,
+  name: string,
+  look?: Look
+): Painter => ({ ...painter, atlas: atlasFor(painter.atlas, name, look) });
 
 /**
  * Where `sprite` is drawn on screen when standing on `foot`, `size` pixels to
@@ -80,13 +91,14 @@ export const paintSprite = (
   name: string,
   foot: Pos,
   size: number,
-  { animate = false, variantTile = [0, 0] }: PaintOptions = {}
+  { animate = false, variantTile = [0, 0], look }: PaintOptions = {}
 ) => {
-  const { ctx, atlas, textured, now } = painter;
+  const drawing = withLook(painter, name, look);
+  const { ctx, atlas, textured, now } = drawing;
   const sprite = atlas.sprites.get(name);
   if (sprite == null) return;
 
-  const { topLeft, dimensions } = spriteRect(painter, sprite, foot, size);
+  const { topLeft, dimensions } = spriteRect(drawing, sprite, foot, size);
   if (!textured) {
     ctx.fillStyle = sprite.colour;
     ctx.fillRect(...topLeft, ...dimensions);

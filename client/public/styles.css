@@ -872,12 +872,7 @@ dialog {
   }
 }
 
-/* Set apart from the last of the settings. */
-#settings-back {
-  margin-top: 2rem;
-}
-
-/* A screen's heading in the middle, with the way back in its top left. */
+/* A screen's heading in the middle, with the way back to the left of it. */
 .menu header {
   display: grid;
   grid-template-columns: 2.75rem 1fr 2.75rem;
@@ -887,7 +882,6 @@ dialog {
   .back {
     width: 2.75rem;
     padding: 0;
-    align-self: start;
   }
 
   .back .px-icon {
@@ -937,13 +931,19 @@ section[data-screen="player"] .menu {
 }
 
 /* A style and its colour share a line; everything else takes one to itself. */
-#character {
+#player-form {
   display: grid;
   grid-template-columns: 1fr auto;
+  align-content: start;
   column-gap: 0.5rem;
 
   > .config-item {
     grid-column: 1 / -1;
+  }
+
+  /* A colour which nothing chosen has takes its name with it. */
+  > .config-item:has(> .hidden) {
+    display: none;
   }
 
   > .config-item:has(select) {

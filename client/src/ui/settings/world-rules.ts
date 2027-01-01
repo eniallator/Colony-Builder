@@ -113,7 +113,7 @@ export const worldRuleParsers = (config: WorldConfig) => {
       WORLD_RANGES.saveSeconds
     ),
     "save-picture": checkboxParser({
-      label: "Picture the world as it saves",
+      label: "Update the world's thumbnail on save",
       default: config.save.thumbnailOnSave,
     }),
     "spawn-x": numTupleParser(

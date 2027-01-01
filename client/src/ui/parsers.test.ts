@@ -1,10 +1,15 @@
-import { unsafeEntityId, unsafeRoomCode } from "@colony-builder/shared";
+import {
+  unsafeEntityId,
+  unsafePartName,
+  unsafeRoomCode,
+} from "@colony-builder/shared";
 import { testCharacter } from "@colony-builder/shared/testing";
 import { getElement, toElement } from "niall-utils/ui";
 import { createParsers, SeriForm } from "seriform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  partParser,
   passwordParser,
   playerRowParser,
   roomCodeParser,
@@ -32,6 +37,40 @@ const build = () => {
   };
   return { form, input, type };
 };
+
+describe("partParser", () => {
+  const named = unsafePartName("named");
+  const other = unsafePartName("other");
+  const parts = () => {
+    const container = toElement("<div></div>");
+    const form = new SeriForm(
+      createParsers({
+        part: partParser("Part", { [named]: "Named" }, [named, other], other),
+      }),
+      container,
+      { query: "" }
+    );
+    return { form, container };
+  };
+
+  it("shows each part by its name, or else its ID", () => {
+    const { container } = parts();
+
+    expect(
+      [...container.querySelectorAll("option")].map(option => [
+        option.value,
+        option.text,
+      ])
+    ).toEqual([
+      [named, "Named"],
+      [other, other],
+    ]);
+  });
+
+  it("starts on the part given", () => {
+    expect(parts().form.getValue("part")).toBe(other);
+  });
+});
 
 describe("passwordParser", () => {
   it("is a masked field, starting with no password", () => {
@@ -232,7 +271,7 @@ describe("playerRowParser", () => {
     expect(getElement(".name", element).textContent).toBe(testCharacter.name);
     expect(paintPreview).toHaveBeenLastCalledWith(
       getElement("canvas", element),
-      testCharacter.appearance,
+      testCharacter.look,
       ["down"]
     );
     expect(parser.getValue(element)).toBe(player);

@@ -17,7 +17,6 @@ import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
-import { getClientConfig } from "../../../config/index.ts";
 import type {
   ClickableTarget,
   EntityTarget,
@@ -25,7 +24,6 @@ import type {
 import type { ClientSystem } from "../../../system.ts";
 import { getAtlas } from "../../atlas.ts";
 import { pxPerTileOf, screenOrigin } from "../../camera.ts";
-import { lookAtlas } from "../../sprites/character-sprites.ts";
 import { PILE_SPRITE, stanceOf } from "../../sprites/pile-sprites.ts";
 import { portSpriteOf } from "../../sprites/port-sprites.ts";
 import { usesTextures } from "../../sprites/sprite.ts";
@@ -40,6 +38,7 @@ import {
   paintSprite,
   paintWithShadow,
   sqrDistToSpriteMiddle,
+  withLook,
   type Painter,
 } from "../painter.ts";
 import { conduitBend } from "./conduit-bend.ts";
@@ -286,38 +285,27 @@ export const renderAboveGround: ClientSystem = ({
             ? `${entityType}_${animation}_${facing}`
             : `${entityType}_${facing}`;
 
-        // A player is drawn as they chose to look.
-        const using =
-          entityType === "player"
-            ? {
-                ...painter,
-                atlas: lookAtlas(
-                  atlas,
-                  world.entities.optGet(id, "appearance") ??
-                    getClientConfig().character.appearance
-                ),
-              }
-            : painter;
+        const look = world.entities.optGet(id, "look");
 
         considerTarget(
           { domain: "entity", type: entityType, id },
           spriteName,
           pos,
           pxPerTile,
-          using
+          withLook(painter, spriteName, look)
         );
 
         aboveGround.push({
           depth: pos[1],
           paint: () => {
             paintWithShadow(
-              using,
+              painter,
               "shadow",
               spriteName,
               footOf(pos),
               pxPerTile,
               // Animate while walking or doing a task; otherwise stand still.
-              { animate: destination != null || animation != null }
+              { animate: destination != null || animation != null, look }
             );
           },
         });

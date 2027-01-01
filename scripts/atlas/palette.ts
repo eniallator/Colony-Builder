@@ -166,6 +166,15 @@ export const PALETTE = {
   tint: { light: "#9c9c9c", mid: "#808080", dark: "#5a5a5a" },
   // Never seen: a pixel of it clears whatever is drawn under it.
   cut: "#ff00ff",
+  // The colours a player starts in, where they haven't chosen their own.
+  look: {
+    skin: "#f0c8a0",
+    eyes: "#24406a",
+    hair: "#5a3a22",
+    face: "#5a3a22",
+    top: "#2f8f86",
+    legs: "#5a5f8a",
+  },
   // The parts of a player which keep their colour.
   player: {
     boot: "#5a3a22",
