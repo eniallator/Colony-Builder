@@ -8,7 +8,7 @@ import {
   type LookJson,
   type LookName,
   type PartName,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 import { typedKeys, typedToEntries } from "niall-utils/data";
 import {

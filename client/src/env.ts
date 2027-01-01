@@ -1,5 +1,5 @@
 // Everything about the page which is set by how it is built and served.
-import { DEFAULT_DISPATCH_PORT } from "@colony-builder/shared";
+import { DEFAULT_DISPATCH_PORT } from "@little-foundry/shared";
 
 const scheme = location.protocol === "https:" ? "wss" : "ws";
 

@@ -1,4 +1,4 @@
-import type { Item } from "@colony-builder/shared";
+import type { Item } from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 import { valueParser } from "seriform";

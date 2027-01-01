@@ -13,7 +13,7 @@ services:
       - --log-file=stdout
       - --use-auth-secret
       - --static-auth-secret=${TURN_SECRET:?Set TURN_SECRET}
-      - --realm=colony-builder
+      - --realm=little-foundry
       # The address players reach this machine at.
       - --external-ip=${TURN_ADDRESS:?Set TURN_ADDRESS}
       - --min-port=49160

@@ -18,7 +18,7 @@ import {
   type ClientMessage,
   type PlacedKind,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { getElement, toElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";
@@ -59,7 +59,7 @@ import {
 } from "#test/render";
 
 vi.mock("../../atlas.ts", () => ({ getAtlas: vi.fn() }));
-vi.mock(import("@colony-builder/shared"), async importOriginal => {
+vi.mock(import("@little-foundry/shared"), async importOriginal => {
   const original = await importOriginal();
   return { ...original, placementAt: vi.fn(original.placementAt) };
 });

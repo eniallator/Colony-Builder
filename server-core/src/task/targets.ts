@@ -5,7 +5,7 @@ import {
   type RegionId,
   type Task,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 // The entity a task is aimed at, if any, along with the task itself.
 const aimOf = (task: Task) => {

@@ -8,8 +8,8 @@ import {
   type Pos,
   type Task,
   type TaskAction,
-} from "@colony-builder/shared";
-import { taskListOf } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { taskListOf } from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -1,5 +1,5 @@
 // Opening the game being played to others, running the room, and closing it.
-import type { EntityId, RawPassword } from "@colony-builder/shared";
+import type { EntityId, RawPassword } from "@little-foundry/shared";
 
 import { env } from "./env.ts";
 import {

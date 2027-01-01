@@ -3,7 +3,7 @@ import {
   defaultWorldConfig,
   encWorldConfig,
   itemTypes,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";
 import { describe, expect, it, vi } from "vitest";

@@ -5,8 +5,8 @@ import {
   type Drop,
   type Inventory,
   type Pos,
-} from "@colony-builder/shared";
-import { droppedItems, entityParams } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { droppedItems, entityParams } from "@little-foundry/shared/testing";
 import { vector } from "vectyped/functional";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

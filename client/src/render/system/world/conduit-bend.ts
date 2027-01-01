@@ -9,7 +9,7 @@ import {
   type Facing,
   type Pos,
   type StructureStore,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { vector } from "vectyped/functional";
 
 import type { ConduitBend } from "../../sprites/structure-sprites.ts";

@@ -6,7 +6,7 @@ import {
   type Facing,
   type Port,
   type PortKind,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 
 const portKinds = tuple("input", "output") satisfies readonly PortKind[];

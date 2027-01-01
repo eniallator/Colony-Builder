@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
-import { unsafeConnectionId } from "@colony-builder/shared";
+import { unsafeConnectionId } from "@little-foundry/shared";
 import { WebSocketServer } from "ws";
 
 import { memoryBroker } from "./broker/index.ts";

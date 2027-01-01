@@ -11,7 +11,7 @@ import {
   portsOfEntity,
   progressOf,
   TILE_BOUNDS,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 

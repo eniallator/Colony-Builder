@@ -15,8 +15,8 @@ import {
   type EntityId,
   type Task,
   type TaskMode,
-} from "@colony-builder/shared";
-import { taskListOf } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { taskListOf } from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";

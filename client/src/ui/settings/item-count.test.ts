@@ -1,4 +1,4 @@
-import { itemTypes } from "@colony-builder/shared";
+import { itemTypes } from "@little-foundry/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { createParsers, listParser, SeriForm } from "seriform";
 import { describe, expect, it, vi } from "vitest";

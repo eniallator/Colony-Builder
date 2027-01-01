@@ -9,7 +9,7 @@ import {
   type RawPassword,
   type RawToken,
   type RoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import { bridgeGuest } from "./bridge.ts";
 import { connectDispatch } from "./dispatch.ts";

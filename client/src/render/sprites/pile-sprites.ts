@@ -1,4 +1,4 @@
-import type { EntityType, Pos } from "@colony-builder/shared";
+import type { EntityType, Pos } from "@little-foundry/shared";
 import { vector } from "vectyped/functional";
 
 // The sprite a pile draws as. It never shows what it holds.

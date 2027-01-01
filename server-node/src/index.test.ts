@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { defaultWorldConfig, type Time } from "@colony-builder/shared";
+import { defaultWorldConfig, type Time } from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import {
   afterEach,
@@ -61,7 +61,7 @@ vi.mock("ws", async () => {
 });
 
 // What the game does is not under test here, only how it is served.
-vi.mock("@colony-builder/server-core", () => ({ createGame }));
+vi.mock("@little-foundry/server-core", () => ({ createGame }));
 vi.mock("./colours.ts", () => ({
   loadColours: () => Promise.resolve(colours),
 }));
@@ -80,7 +80,7 @@ const TICK_MS = 1e3 / tps;
 
 const load = async () => {
   // A fresh copy of the module is loaded, which has no config yet.
-  const { setWorldConfig } = await import("@colony-builder/shared");
+  const { setWorldConfig } = await import("@little-foundry/shared");
   setWorldConfig(defaultWorldConfig);
   await import("./index.ts");
   return servers.at(-1) ?? raise(new Error("No server was created"));
@@ -125,7 +125,7 @@ describe("server", () => {
 
   it("limits the size of a message", async () => {
     const server = await load();
-    const { MAX_MESSAGE_BYTES } = await import("@colony-builder/shared");
+    const { MAX_MESSAGE_BYTES } = await import("@little-foundry/shared");
 
     expect(server.options.maxPayload).toBe(MAX_MESSAGE_BYTES);
   });

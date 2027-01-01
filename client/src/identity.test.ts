@@ -1,4 +1,4 @@
-import { encPlayerId } from "@colony-builder/shared";
+import { encPlayerId } from "@little-foundry/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { hostSecret, playerIdFor } from "./identity.ts";

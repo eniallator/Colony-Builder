@@ -22,12 +22,12 @@ import {
   type Pos,
   type RecipeId,
   type TaskList,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   findRecipeId,
   taskListOf,
   timeStep,
-} from "@colony-builder/shared/testing";
+} from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";
@@ -40,7 +40,7 @@ import { outputSystem, portSystem, processSystem } from "./system.ts";
 import { yieldItems } from "./yield.ts";
 
 // Where things are dropped and put is not under test here, nor the pace.
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   dropInventory: vi.fn(),
   portsOfEntity: vi.fn(),

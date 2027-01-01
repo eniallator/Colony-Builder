@@ -15,7 +15,7 @@ import {
   type Pos,
   type RegionId,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { isOneOf } from "deep-guards";
 import { mapFilter, pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";

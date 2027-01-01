@@ -4,7 +4,7 @@ import {
   unsafeRoomCode,
   type MemberRequest,
   type RawPassword,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise, unsafeTag } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

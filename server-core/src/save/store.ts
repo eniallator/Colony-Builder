@@ -3,7 +3,7 @@ import {
   type EntityId,
   type RegionId,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise, tuple } from "niall-utils/core";
 
 import {

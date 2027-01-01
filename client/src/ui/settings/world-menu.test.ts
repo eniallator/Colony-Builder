@@ -2,7 +2,7 @@ import {
   getWorldConfig,
   itemTypes,
   type WorldConfig,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,7 +17,7 @@ vi.mock("../../render/atlas.ts", () => ({
 // A form of one number and one item stands in for the rules.
 vi.mock("./world-rules.ts", async () => {
   const { createParsers, listParser, numberParser } = await import("seriform");
-  const { itemTypes } = await import("@colony-builder/shared");
+  const { itemTypes } = await import("@little-foundry/shared");
   const { itemCountParser } = await import("./item-count.ts");
 
   return {

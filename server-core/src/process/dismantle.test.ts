@@ -10,12 +10,12 @@ import {
   type Item,
   type ItemType,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   droppedItems,
   entityParams,
   findRecipeId,
-} from "@colony-builder/shared/testing";
+} from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { describe, expect, it } from "vitest";
 

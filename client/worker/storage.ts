@@ -1,4 +1,4 @@
-import type { SaveStorage } from "@colony-builder/server-core";
+import type { SaveStorage } from "@little-foundry/server-core";
 import { isInstance } from "deep-guards";
 import { raise } from "niall-utils/core";
 

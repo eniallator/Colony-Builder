@@ -9,7 +9,7 @@ import {
   termsOf,
   type PlacedKind,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { getElement } from "niall-utils/ui";

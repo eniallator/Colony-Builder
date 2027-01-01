@@ -1,5 +1,5 @@
 // The picture of their character which a player sees while changing it.
-import { idxToPos, type Facing, type Look } from "@colony-builder/shared";
+import { idxToPos, type Facing, type Look } from "@little-foundry/shared";
 import { raise, tuple } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 

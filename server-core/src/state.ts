@@ -5,7 +5,7 @@ import type {
   ServerMessage,
   Time,
   World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 interface PlayerState {
   send: (message: ServerMessage) => void;

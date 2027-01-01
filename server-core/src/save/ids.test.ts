@@ -1,4 +1,4 @@
-import { unsafeEntityId, uuidV7, type PlayerId } from "@colony-builder/shared";
+import { unsafeEntityId, uuidV7, type PlayerId } from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import { encIds } from "./ids.ts";

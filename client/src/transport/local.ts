@@ -2,7 +2,7 @@ import {
   worldConfigUpdateOf,
   type EntityId,
   type WorldConfigUpdate,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { isInstance } from "deep-guards";
 
 import {

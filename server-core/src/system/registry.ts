@@ -1,4 +1,4 @@
-import { predictionSystems } from "@colony-builder/shared";
+import { predictionSystems } from "@little-foundry/shared";
 
 import { outputSystem, portSystem, processSystem } from "../process/index.ts";
 import { taskSystem } from "../task/index.ts";

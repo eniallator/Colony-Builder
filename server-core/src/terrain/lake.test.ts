@@ -5,7 +5,7 @@ import {
   tiles,
   type Pos,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createLakeTileAt } from "./lake.ts";

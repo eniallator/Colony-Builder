@@ -1,5 +1,5 @@
 // Making a room or taking one back, and what its host may then do.
-import type { RawPassword, RoomCode } from "@colony-builder/shared";
+import type { RawPassword, RoomCode } from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 
 import {

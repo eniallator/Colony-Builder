@@ -1,5 +1,5 @@
 // The room a game is hosted in: its code, and opening and closing it.
-import type { RawPassword, RoomCode } from "@colony-builder/shared";
+import type { RawPassword, RoomCode } from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 import { buttonContent, createParsers } from "seriform";

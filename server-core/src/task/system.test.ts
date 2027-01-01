@@ -6,8 +6,8 @@ import {
   type Pos,
   type Task,
   type TaskList,
-} from "@colony-builder/shared";
-import { taskListOf, timeStep } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { taskListOf, timeStep } from "@little-foundry/shared/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { taskSystem } from "./system.ts";

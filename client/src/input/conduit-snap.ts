@@ -9,7 +9,7 @@ import {
   type PortKind,
   type Pos,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { vector } from "vectyped/functional";
 
 import { getClientConfig } from "../config/index.ts";

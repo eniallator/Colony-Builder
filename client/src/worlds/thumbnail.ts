@@ -1,4 +1,4 @@
-import { THUMBNAIL_PATH } from "@colony-builder/shared";
+import { THUMBNAIL_PATH } from "@little-foundry/shared";
 import { attemptAsync } from "niall-utils/core";
 
 import { databaseOf } from "../../worker/protocol.ts";

@@ -1,4 +1,4 @@
-import { testCharacter } from "@colony-builder/shared/testing";
+import { testCharacter } from "@little-foundry/shared/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAtlas } from "../../render/atlas.ts";

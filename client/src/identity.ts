@@ -6,7 +6,7 @@ import {
   type HostSecret,
   type PlayerId,
   type PublicHostId,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 const HOST_SECRET_KEY = "host-secret";
 const SECRET_BYTES = 16;

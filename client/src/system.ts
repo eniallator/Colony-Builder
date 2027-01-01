@@ -1,4 +1,4 @@
-import { predictionSystems, type System } from "@colony-builder/shared";
+import { predictionSystems, type System } from "@little-foundry/shared";
 
 import type { Keyboard, Mouse } from "./input/index.ts";
 import {

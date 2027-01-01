@@ -1,4 +1,4 @@
-import type { Item, ItemType } from "@colony-builder/shared";
+import type { Item, ItemType } from "@little-foundry/shared";
 import { getElement } from "niall-utils/ui";
 
 import { getClientConfig } from "../../config/index.ts";

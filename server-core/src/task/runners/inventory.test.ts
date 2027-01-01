@@ -8,8 +8,8 @@ import {
   type Inventory,
   type Pos,
   type TransferInventory,
-} from "@colony-builder/shared";
-import { droppedItems, taskContext } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { droppedItems, taskContext } from "@little-foundry/shared/testing";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 

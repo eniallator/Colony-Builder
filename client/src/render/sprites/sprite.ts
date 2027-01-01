@@ -1,4 +1,4 @@
-import type { Pos } from "@colony-builder/shared";
+import type { Pos } from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 
 const MIN_TEXTURE_PX_PER_TILE = 8;

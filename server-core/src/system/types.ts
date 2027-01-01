@@ -1,4 +1,4 @@
-import type { System } from "@colony-builder/shared";
+import type { System } from "@little-foundry/shared";
 
 import type { State } from "../state.ts";
 

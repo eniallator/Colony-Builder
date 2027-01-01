@@ -7,7 +7,7 @@ import {
   type RegionId,
   type WorldChanges,
   type WorldGenerator,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import type { State } from "../state.ts";
 

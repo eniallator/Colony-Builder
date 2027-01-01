@@ -3,7 +3,7 @@ import type {
   Occupant,
   Pos,
   StructureType,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 export type EntityTarget = Extract<Occupant, { domain: "entity" }> & {
   type: EntityType;

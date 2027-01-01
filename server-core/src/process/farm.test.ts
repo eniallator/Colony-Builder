@@ -11,7 +11,7 @@ import {
   type Item,
   type Pos,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { typedRange } from "niall-utils/data";
 import { vector } from "vectyped/functional";

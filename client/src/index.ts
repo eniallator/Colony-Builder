@@ -5,7 +5,7 @@ import {
   uuidV7,
   World,
   worldToRegionPos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { attemptAsync } from "niall-utils/core";
 import { addListener, getElement } from "niall-utils/ui";
 

@@ -11,7 +11,7 @@ import {
   type DismantlingProcess,
   type EntityId,
   type WorkProcess,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import {
   finishDismantling,

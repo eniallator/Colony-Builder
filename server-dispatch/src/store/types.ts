@@ -2,7 +2,7 @@ import type {
   ConnectionId,
   PublicHostId,
   RoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import type { HashedPassword, HashedToken } from "../types.ts";
 

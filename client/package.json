@@ -1,5 +1,5 @@
 {
-  "name": "@colony-builder/client",
+  "name": "@little-foundry/client",
   "private": true,
   "type": "module",
   "version": "1.0.0",
@@ -8,8 +8,8 @@
     "#test/*": "./testing/*.ts"
   },
   "dependencies": {
-    "@colony-builder/server-core": "workspace:*",
-    "@colony-builder/shared": "workspace:*",
+    "@little-foundry/server-core": "workspace:*",
+    "@little-foundry/shared": "workspace:*",
     "alea": "1.0.1",
     "deep-guards": "^2.0.0",
     "method-monitor": "^1.0.0",

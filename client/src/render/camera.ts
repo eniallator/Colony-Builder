@@ -1,4 +1,4 @@
-import type { Pos } from "@colony-builder/shared";
+import type { Pos } from "@little-foundry/shared";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 

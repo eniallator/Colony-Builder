@@ -1,4 +1,4 @@
-import type { ConnectionId, DispatchReply } from "@colony-builder/shared";
+import type { ConnectionId, DispatchReply } from "@little-foundry/shared";
 
 export type Deliver = (message: DispatchReply) => void;
 

@@ -1,4 +1,4 @@
-import { unsafeConnectionId } from "@colony-builder/shared";
+import { unsafeConnectionId } from "@little-foundry/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { memoryBroker } from "./memory.ts";

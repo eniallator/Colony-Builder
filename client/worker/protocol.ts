@@ -2,7 +2,7 @@ import {
   encEntityId,
   encWorldConfig,
   encWorldConfigUpdate,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   isAnyRecord,
   isDiscriminatedObjectOf,

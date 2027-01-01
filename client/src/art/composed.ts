@@ -7,7 +7,7 @@ import {
   type LookJson,
   type LookName,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { typedToEntries } from "niall-utils/data";
 
 import type { Atlas } from "../render/atlas.ts";

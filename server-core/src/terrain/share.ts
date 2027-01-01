@@ -1,4 +1,4 @@
-import { idxToPos, type Pos } from "@colony-builder/shared";
+import { idxToPos, type Pos } from "@little-foundry/shared";
 import { pipe } from "niall-utils/functional";
 import type { NoiseFunction3D } from "simplex-noise";
 import { vector } from "vectyped/functional";

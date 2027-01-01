@@ -8,7 +8,7 @@ import {
   type RawPassword,
   type RawToken,
   type RoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { isOneOf } from "deep-guards";
 
 import { getClientConfig } from "../../config/index.ts";

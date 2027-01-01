@@ -1,4 +1,4 @@
-import type { ServerError } from "@colony-builder/shared";
+import type { ServerError } from "@little-foundry/shared";
 import { getElement } from "niall-utils/ui";
 
 import type { JoinFailure } from "../transport/p2p/index.ts";

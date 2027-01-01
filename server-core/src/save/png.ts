@@ -1,6 +1,6 @@
 // A palette PNG, written without compression so that it needs nothing of the
 // platform.
-import type { Pos } from "@colony-builder/shared";
+import type { Pos } from "@little-foundry/shared";
 
 const SIGNATURE = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
 // The most one uncompressed block can hold.

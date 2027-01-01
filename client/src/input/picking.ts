@@ -22,7 +22,7 @@ import {
   type StructureType,
   type Task,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 import { mapFind } from "niall-utils/functional";
 import { vector } from "vectyped/functional";

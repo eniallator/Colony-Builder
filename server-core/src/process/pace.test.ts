@@ -5,8 +5,8 @@ import {
   World,
   type ActiveProcess,
   type EntityType,
-} from "@colony-builder/shared";
-import { findRecipeId } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { findRecipeId } from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { typedKeys, typedToEntries } from "niall-utils/data";
 import { describe, expect, it } from "vitest";

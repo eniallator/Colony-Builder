@@ -24,12 +24,12 @@ import {
   type ServerMessage,
   type World,
   type WorldConfig,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   flatGenerator,
   testCharacter,
   timeStep,
-} from "@colony-builder/shared/testing";
+} from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

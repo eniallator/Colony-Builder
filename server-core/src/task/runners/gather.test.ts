@@ -27,12 +27,12 @@ import {
   type Pos,
   type Task,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   droppedItems,
   findRecipeId,
   taskContext,
-} from "@colony-builder/shared/testing";
+} from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { typedKeys, typedToEntries } from "niall-utils/data";
 import { vector } from "vectyped/functional";

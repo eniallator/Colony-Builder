@@ -5,7 +5,7 @@ import {
   type ItemType,
   type WorldConfig,
   type WorldConfigUpdate,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 import {
   checkboxParser,

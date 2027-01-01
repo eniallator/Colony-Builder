@@ -1,4 +1,4 @@
-import { unsafeEntityId, type EntityId } from "@colony-builder/shared";
+import { unsafeEntityId, type EntityId } from "@little-foundry/shared";
 import { getElement } from "niall-utils/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

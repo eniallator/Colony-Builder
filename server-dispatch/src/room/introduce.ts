@@ -1,4 +1,4 @@
-import type { ConnectionId } from "@colony-builder/shared";
+import type { ConnectionId } from "@little-foundry/shared";
 
 import type { Services } from "./types.ts";
 

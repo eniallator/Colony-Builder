@@ -1,4 +1,4 @@
-import type { Pos } from "@colony-builder/shared";
+import type { Pos } from "@little-foundry/shared";
 import alea from "alea";
 import { createNoise3D, type NoiseFunction3D } from "simplex-noise";
 import { vector } from "vectyped/functional";

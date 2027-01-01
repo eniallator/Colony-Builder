@@ -8,11 +8,11 @@ import {
   World,
   type PlayerId,
   type RegionId,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   entityComponents,
   flatGenerator,
-} from "@colony-builder/shared/testing";
+} from "@little-foundry/shared/testing";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { bundlePath, bundleSideLength, regionBundleId } from "./bundle.ts";

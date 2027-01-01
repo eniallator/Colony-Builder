@@ -2,7 +2,7 @@ import {
   isAtlasJson,
   type AtlasJson,
   type SpriteJson,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { attemptAsync, raise } from "niall-utils/core";
 import { typedToEntries } from "niall-utils/data";
 import { vector } from "vectyped/functional";

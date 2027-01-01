@@ -8,7 +8,7 @@ import {
   type EntityId,
   type ProcessAction,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import { yieldItems } from "./yield.ts";

@@ -1,4 +1,4 @@
-import { unsafeRawToken, unsafeRoomCode } from "@colony-builder/shared";
+import { unsafeRawToken, unsafeRoomCode } from "@little-foundry/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { forgetRoom, recallRoom, rememberRoom } from "./hosted-room.ts";

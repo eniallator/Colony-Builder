@@ -20,8 +20,8 @@ import {
   type Process,
   type StructureData,
   type Task,
-} from "@colony-builder/shared";
-import { findRecipeId, testCharacter } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { findRecipeId, testCharacter } from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";

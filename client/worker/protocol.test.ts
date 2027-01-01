@@ -1,7 +1,7 @@
 import {
   defaultWorldConfig,
   worldConfigUpdateOf,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import {

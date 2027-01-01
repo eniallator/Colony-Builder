@@ -6,7 +6,7 @@ import {
   unsafeRegionPos,
   World,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { vector } from "vectyped/functional";

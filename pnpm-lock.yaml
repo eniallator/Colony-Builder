@@ -224,10 +224,10 @@ importers:
 
   client:
     dependencies:
-      '@colony-builder/server-core':
+      '@little-foundry/server-core':
         specifier: workspace:*
         version: link:../server-core
-      '@colony-builder/shared':
+      '@little-foundry/shared':
         specifier: workspace:*
         version: link:../shared
       alea:
@@ -264,7 +264,7 @@ importers:
 
   server-core:
     dependencies:
-      '@colony-builder/shared':
+      '@little-foundry/shared':
         specifier: workspace:*
         version: link:../shared
       alea:
@@ -289,7 +289,7 @@ importers:
 
   server-dispatch:
     dependencies:
-      '@colony-builder/shared':
+      '@little-foundry/shared':
         specifier: workspace:*
         version: link:../shared
       niall-utils:
@@ -308,10 +308,10 @@ importers:
 
   server-node:
     dependencies:
-      '@colony-builder/server-core':
+      '@little-foundry/server-core':
         specifier: workspace:*
         version: link:../server-core
-      '@colony-builder/shared':
+      '@little-foundry/shared':
         specifier: workspace:*
         version: link:../shared
       niall-utils:

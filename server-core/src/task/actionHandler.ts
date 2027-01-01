@@ -6,7 +6,7 @@ import {
   type TaskId,
   type TaskList,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import { taskRunnerRegistry } from "./runners/index.ts";

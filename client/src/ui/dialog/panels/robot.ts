@@ -9,7 +9,7 @@ import {
   type Task,
   type TaskMode,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted, tuple } from "niall-utils/core";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 

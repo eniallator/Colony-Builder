@@ -1,5 +1,5 @@
 // Who is in the world being played.
-import type { EntityId, PlayerInfo } from "@colony-builder/shared";
+import type { EntityId, PlayerInfo } from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { createParsers, listParser, SeriForm } from "seriform";

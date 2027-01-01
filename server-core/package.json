@@ -1,5 +1,5 @@
 {
-  "name": "@colony-builder/server-core",
+  "name": "@little-foundry/server-core",
   "private": true,
   "type": "module",
   "version": "1.0.0",
@@ -10,7 +10,7 @@
     "#src/*": "./src/*.ts"
   },
   "dependencies": {
-    "@colony-builder/shared": "workspace:*",
+    "@little-foundry/shared": "workspace:*",
     "alea": "1.0.1",
     "deep-guards": "^2.0.0",
     "niall-utils": "^4.2.0",

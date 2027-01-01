@@ -1,4 +1,4 @@
-import { conduitTypes, type PlacedKind } from "@colony-builder/shared";
+import { conduitTypes, type PlacedKind } from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import { defaultClientConfig } from "./defaults.ts";

@@ -1,4 +1,4 @@
-import type { Time } from "@colony-builder/shared";
+import type { Time } from "@little-foundry/shared";
 
 import type { Keyboard } from "../input/keyboard.ts";
 import type { Mouse } from "../input/mouse.ts";

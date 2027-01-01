@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { ConnectionId, IceServer } from "@colony-builder/shared";
+import type { ConnectionId, IceServer } from "@little-foundry/shared";
 
 export interface TurnConfig {
   urls: string[];

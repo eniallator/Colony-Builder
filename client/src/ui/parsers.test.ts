@@ -2,8 +2,8 @@ import {
   unsafeEntityId,
   unsafePartName,
   unsafeRoomCode,
-} from "@colony-builder/shared";
-import { testCharacter } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { testCharacter } from "@little-foundry/shared/testing";
 import { getElement, toElement } from "niall-utils/ui";
 import { createParsers, SeriForm } from "seriform";
 import { beforeEach, describe, expect, it, vi } from "vitest";

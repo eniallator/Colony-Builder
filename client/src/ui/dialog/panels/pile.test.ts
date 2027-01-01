@@ -11,7 +11,7 @@ import {
   type Inventory,
   type Process,
   type RecipeId,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -8,8 +8,8 @@ import {
   type EntityId,
   type Item,
   type Pos,
-} from "@colony-builder/shared";
-import { taskListOf, timeStep } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { taskListOf, timeStep } from "@little-foundry/shared/testing";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pickupSystem } from "./pickup.ts";
 
 // Which ports a spot is at is not under test here.
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   portsAt: vi.fn(),
 }));

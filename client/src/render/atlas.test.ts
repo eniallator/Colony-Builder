@@ -1,4 +1,4 @@
-import type { Pos } from "@colony-builder/shared";
+import type { Pos } from "@little-foundry/shared";
 import { vector } from "vectyped/functional";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

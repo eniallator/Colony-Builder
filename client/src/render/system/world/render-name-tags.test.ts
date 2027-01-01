@@ -1,5 +1,5 @@
-import { World } from "@colony-builder/shared";
-import { entityComponents } from "@colony-builder/shared/testing";
+import { World } from "@little-foundry/shared";
+import { entityComponents } from "@little-foundry/shared/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { getClientConfig } from "../../../config/index.ts";

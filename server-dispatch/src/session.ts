@@ -5,7 +5,7 @@ import {
   type DispatchError,
   type DispatchRequest,
   type MemberRequest,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { attempt } from "niall-utils/core";
 
 import {

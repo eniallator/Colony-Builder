@@ -3,7 +3,7 @@ import {
   itemTypes,
   type Inventory,
   type ItemType,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { mapFilter } from "niall-utils/functional";

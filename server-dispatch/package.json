@@ -1,5 +1,5 @@
 {
-  "name": "@colony-builder/server-dispatch",
+  "name": "@little-foundry/server-dispatch",
   "private": true,
   "type": "module",
   "version": "1.0.0",
@@ -8,7 +8,7 @@
     "#test/*": "./testing/*.ts"
   },
   "dependencies": {
-    "@colony-builder/shared": "workspace:*",
+    "@little-foundry/shared": "workspace:*",
     "niall-utils": "^4.2.0",
     "ws": "^8.23.4"
   },

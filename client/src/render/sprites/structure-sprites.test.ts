@@ -2,7 +2,7 @@ import {
   conduitTypes,
   FACINGS,
   structureRegistry,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { typedKeys } from "niall-utils/data";
 import { describe, expect, it } from "vitest";
 

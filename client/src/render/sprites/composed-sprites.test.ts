@@ -2,7 +2,7 @@ import {
   unsafeColourName,
   unsafeLookName,
   type Look,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { composedFrame, piecesOf, tintsOf } from "../../art/index.ts";

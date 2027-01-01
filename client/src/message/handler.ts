@@ -3,7 +3,7 @@ import {
   getWorldConfig,
   setWorldConfig,
   type ServerMessage,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";

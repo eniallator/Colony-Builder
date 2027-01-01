@@ -1,5 +1,5 @@
 // The links which let someone straight into a room.
-import { unsafeRawToken, type RawToken } from "@colony-builder/shared";
+import { unsafeRawToken, type RawToken } from "@little-foundry/shared";
 
 // What comes before a link's token. After the `#`, no server is sent it.
 export const INVITE_PREFIX = "#join=";

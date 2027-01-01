@@ -8,7 +8,7 @@ import {
   unsafeRegionPos,
   World,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { typedRange } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

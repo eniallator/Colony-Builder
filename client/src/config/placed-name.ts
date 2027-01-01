@@ -1,4 +1,4 @@
-import type { PlacedKind } from "@colony-builder/shared";
+import type { PlacedKind } from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import { getClientConfig } from "./holder.ts";

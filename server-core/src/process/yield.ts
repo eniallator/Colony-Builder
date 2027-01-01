@@ -5,7 +5,7 @@ import {
   type EntityId,
   type Item,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 // Gives `items` out from `processor`: into a building, or else onto the ground.
 export const yieldItems = (

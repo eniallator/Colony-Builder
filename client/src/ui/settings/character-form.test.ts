@@ -5,7 +5,7 @@ import {
   unsafePartName,
   unsafeSlotName,
   type LookJson,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { getElement, toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";
 import { beforeEach, describe, expect, it, vi } from "vitest";

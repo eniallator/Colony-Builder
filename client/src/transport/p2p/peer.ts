@@ -1,5 +1,5 @@
 // One end of a connection between two pages, and how the other end is told of it.
-import type { IceServer } from "@colony-builder/shared";
+import type { IceServer } from "@little-foundry/shared";
 import {
   isDiscriminatedObjectOf,
   isInteger,

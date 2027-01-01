@@ -29,7 +29,7 @@ export const writePalette = (): number => {
   const entries = flatten();
   const gpl = [
     "GIMP Palette",
-    "Name: Colony Builder",
+    "Name: Little Foundry",
     "Columns: 8",
     "#",
     ...entries.map(([name, h]) => {

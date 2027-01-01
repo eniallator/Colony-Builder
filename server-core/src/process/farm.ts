@@ -10,7 +10,7 @@ import {
   type PlantType,
   type Pos,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { typedRange } from "niall-utils/data";
 import { vector } from "vectyped/functional";
 

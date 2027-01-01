@@ -5,7 +5,7 @@ import {
   World,
   type BuildingPorts,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";

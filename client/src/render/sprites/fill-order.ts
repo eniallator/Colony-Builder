@@ -1,4 +1,4 @@
-import { idxToPos, posToIdx, type Pos } from "@colony-builder/shared";
+import { idxToPos, posToIdx, type Pos } from "@little-foundry/shared";
 import alea from "alea";
 import { raise } from "niall-utils/core";
 import { memoize, typedRange } from "niall-utils/data";

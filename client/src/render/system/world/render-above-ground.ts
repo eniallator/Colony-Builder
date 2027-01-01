@@ -11,7 +11,7 @@ import {
   type ConduitType,
   type Pos,
   type Structure,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";

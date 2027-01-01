@@ -1,5 +1,5 @@
 // The room this tab is hosting, kept so that a reload can take it back.
-import { encRawToken, encRoomCode } from "@colony-builder/shared";
+import { encRawToken, encRoomCode } from "@little-foundry/shared";
 import { isObjectOf, isString, type TypeFromGuard } from "deep-guards";
 import { attempt } from "niall-utils/core";
 

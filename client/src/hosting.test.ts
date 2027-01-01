@@ -2,7 +2,7 @@ import {
   unsafeRawPassword,
   unsafeRawToken,
   unsafeRoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

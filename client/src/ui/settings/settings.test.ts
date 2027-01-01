@@ -1,4 +1,4 @@
-import { unsafeLookName } from "@colony-builder/shared";
+import { unsafeLookName } from "@little-foundry/shared";
 import { getElement } from "niall-utils/ui";
 import { textParser } from "seriform";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

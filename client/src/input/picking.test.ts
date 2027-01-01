@@ -18,7 +18,7 @@ import {
   type PlacedKind,
   type Pos,
   type RunFacings,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise, tuple } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";

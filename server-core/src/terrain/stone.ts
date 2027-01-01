@@ -1,4 +1,4 @@
-import { getWorldConfig, type Pos, type Tile } from "@colony-builder/shared";
+import { getWorldConfig, type Pos, type Tile } from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 import { clamp } from "niall-utils/math";
 

@@ -1,4 +1,4 @@
-import type { RawPassword, RawToken, RoomCode } from "@colony-builder/shared";
+import type { RawPassword, RawToken, RoomCode } from "@little-foundry/shared";
 
 import type { SavedWorld } from "../../worlds/index.ts";
 

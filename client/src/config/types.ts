@@ -19,7 +19,7 @@ import {
   structureTypes,
   tiles,
   type EncodableType,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 
 // The controls whose keys the player can change.

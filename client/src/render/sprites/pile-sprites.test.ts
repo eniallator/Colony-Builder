@@ -1,4 +1,4 @@
-import type { EntityType } from "@colony-builder/shared";
+import type { EntityType } from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import { stanceOf } from "./pile-sprites.ts";

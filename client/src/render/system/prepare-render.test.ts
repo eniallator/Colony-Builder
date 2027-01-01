@@ -3,7 +3,7 @@ import {
   unsafeEntityId,
   World,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import { prepareRender } from "./prepare-render.ts";

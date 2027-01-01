@@ -1,4 +1,4 @@
-import type { ClientMessage, EntityId, World } from "@colony-builder/shared";
+import type { ClientMessage, EntityId, World } from "@little-foundry/shared";
 
 import type { Hosting } from "./hosting.ts";
 import type { Picking, PointerDetails } from "./input/index.ts";

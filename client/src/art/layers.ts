@@ -1,5 +1,5 @@
 // Art built from layers of RGBA pixels, tinted and outlined as they are stacked.
-import { idxToPos, posToIdx, type Pos } from "@colony-builder/shared";
+import { idxToPos, posToIdx, type Pos } from "@little-foundry/shared";
 import { typedRange } from "niall-utils/data";
 import { parseHexChannels } from "niall-utils/ui";
 import { vector } from "vectyped/functional";

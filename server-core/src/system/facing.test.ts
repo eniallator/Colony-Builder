@@ -1,5 +1,5 @@
-import { facingOf, World, type Pos } from "@colony-builder/shared";
-import { timeStep } from "@colony-builder/shared/testing";
+import { facingOf, World, type Pos } from "@little-foundry/shared";
+import { timeStep } from "@little-foundry/shared/testing";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +7,7 @@ import type { State } from "../state.ts";
 import { facingSystem } from "./facing.ts";
 
 // Which way a move faces is not under test here.
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   facingOf: vi.fn(),
 }));

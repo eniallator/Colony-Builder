@@ -6,7 +6,7 @@ import {
   unsafeRegionPos,
   World,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientSystemContext } from "../../../system.ts";

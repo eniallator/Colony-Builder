@@ -1,4 +1,4 @@
-import { advanceTime } from "@colony-builder/shared";
+import { advanceTime } from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 

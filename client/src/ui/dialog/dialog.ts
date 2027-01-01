@@ -1,4 +1,4 @@
-import type { EntityId, World } from "@colony-builder/shared";
+import type { EntityId, World } from "@little-foundry/shared";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 
 import type { State } from "../../state.ts";

@@ -3,7 +3,7 @@ import {
   unsafeLookName,
   unsafePartName,
   unsafeSlotName,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import type { ClientConfig } from "./types.ts";
 

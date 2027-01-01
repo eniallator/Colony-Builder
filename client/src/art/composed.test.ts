@@ -4,7 +4,7 @@ import {
   unsafePartName,
   unsafeSlotName,
   type LookJson,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

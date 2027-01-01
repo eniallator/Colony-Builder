@@ -1,4 +1,4 @@
-import { facingOf } from "@colony-builder/shared";
+import { facingOf } from "@little-foundry/shared";
 import { vector } from "vectyped/functional";
 
 import type { ServerSystem } from "./types.ts";

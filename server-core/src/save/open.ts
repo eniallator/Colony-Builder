@@ -3,7 +3,7 @@ import {
   encWorldConfig,
   unsafeEntityId,
   type WorldConfig,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 
 import { encIds, IDS_PATH, type Ids } from "./ids.ts";

@@ -12,8 +12,8 @@ import {
   type Task,
   type TaskList,
   type TileRef,
-} from "@colony-builder/shared";
-import { findRecipeId } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { findRecipeId } from "@little-foundry/shared/testing";
 import { vector } from "vectyped/functional";
 import { describe, expect, it } from "vitest";
 

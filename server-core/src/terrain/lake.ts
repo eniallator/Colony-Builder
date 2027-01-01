@@ -3,7 +3,7 @@ import {
   type Biome,
   type Pos,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { memoize } from "niall-utils/data";
 

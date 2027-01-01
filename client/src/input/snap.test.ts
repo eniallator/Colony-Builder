@@ -1,4 +1,4 @@
-import { World, type Pos } from "@colony-builder/shared";
+import { World, type Pos } from "@little-foundry/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { snapped, tilesNear, type SnapSource } from "./snap.ts";

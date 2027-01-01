@@ -3,7 +3,7 @@ import {
   setWorldConfig,
   type Pos,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

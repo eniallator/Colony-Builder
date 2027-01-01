@@ -18,12 +18,12 @@ import {
   type Pos,
   type ProcessAction,
   type WorkProcess,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   findRecipeId,
   taskContext,
   taskListOf,
-} from "@colony-builder/shared/testing";
+} from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { typedKeys } from "niall-utils/data";
 import { vector } from "vectyped/functional";
@@ -44,7 +44,7 @@ vi.mock("../../process/index.ts", () => ({
   pacedBy: vi.fn(),
   workDurationOf: vi.fn(),
 }));
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   canWork: vi.fn(),
   holdsMaterials: vi.fn(),

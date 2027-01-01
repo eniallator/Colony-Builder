@@ -4,7 +4,7 @@ import {
   place,
   placementAt,
   type Place,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import { approach } from "../helpers.ts";
 import type { TaskRunner } from "../types.ts";

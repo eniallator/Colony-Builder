@@ -13,7 +13,7 @@ import {
   World,
   type Components,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { encodePng } from "./png.ts";
@@ -21,7 +21,7 @@ import { drawThumbnail } from "./thumbnail.ts";
 
 vi.mock("./png.ts", () => ({ encodePng: vi.fn() }));
 // What a structure covers is for each test to say.
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   tilesCovered: vi.fn(),
 }));

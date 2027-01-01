@@ -5,7 +5,7 @@ import type {
   Task,
   Time,
   World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 export interface EntityParams {
   id: EntityId;

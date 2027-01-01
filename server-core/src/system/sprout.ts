@@ -8,7 +8,7 @@ import {
   TILE_BOUNDS,
   type Pos,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { vector } from "vectyped/functional";
 
 import { byChance } from "../terrain/chance.ts";

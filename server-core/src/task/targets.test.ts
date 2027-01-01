@@ -10,8 +10,8 @@ import {
   World,
   type Pos,
   type Task,
-} from "@colony-builder/shared";
-import { flatGenerator } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { flatGenerator } from "@little-foundry/shared/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { isTargetLoaded, noteTarget } from "./targets.ts";

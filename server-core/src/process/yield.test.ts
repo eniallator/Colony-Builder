@@ -6,13 +6,13 @@ import {
   type EntityType,
   type Item,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { yieldItems } from "./yield.ts";
 
 // Where things land is not under test here.
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   dropItem: vi.fn(),
 }));

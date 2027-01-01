@@ -1,4 +1,4 @@
-import { unsafeLookName, type WorldConfig } from "@colony-builder/shared";
+import { unsafeLookName, type WorldConfig } from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { debounce } from "niall-utils/timing";
 import { addListener, getElement, toElement } from "niall-utils/ui";

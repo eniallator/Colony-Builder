@@ -1,4 +1,4 @@
-import { cleanTask } from "@colony-builder/shared";
+import { cleanTask } from "@little-foundry/shared";
 
 import type { ServerSystem } from "../system/types.ts";
 import { taskRunnerRegistry } from "./runners/index.ts";

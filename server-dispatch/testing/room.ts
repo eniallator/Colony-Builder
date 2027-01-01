@@ -3,7 +3,7 @@ import {
   unsafePublicHostId,
   unsafeRoomCode,
   type DispatchReply,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { unsafeTag } from "niall-utils/core";
 import { vi } from "vitest";
 

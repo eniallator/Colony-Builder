@@ -6,7 +6,7 @@ import {
   type MemberRequest,
   type RawPassword,
   type RoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise, unsafeTag } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

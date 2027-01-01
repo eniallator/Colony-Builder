@@ -3,7 +3,7 @@ import {
   type Game,
   type PlayerSession,
   type SaveStorage,
-} from "@colony-builder/server-core";
+} from "@little-foundry/server-core";
 import {
   advanceTime,
   encServerMessage,
@@ -11,7 +11,7 @@ import {
   type FlatColours,
   type Time,
   type WorldConfig,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { isInstance } from "deep-guards";
 import { attemptAsync } from "niall-utils/core";
 

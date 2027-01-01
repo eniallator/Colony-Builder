@@ -1,4 +1,4 @@
-import { uuidV7 } from "@colony-builder/shared";
+import { uuidV7 } from "@little-foundry/shared";
 import {
   isArrayOf,
   isNumber,

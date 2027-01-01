@@ -2,7 +2,7 @@ import {
   isDispatchReply,
   type DispatchReply,
   type DispatchRequest,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { attempt } from "niall-utils/core";
 
 export interface Dispatch {

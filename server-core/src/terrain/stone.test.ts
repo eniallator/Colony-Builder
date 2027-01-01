@@ -1,4 +1,4 @@
-import { idxToPos } from "@colony-builder/shared";
+import { idxToPos } from "@little-foundry/shared";
 import { memoize } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";

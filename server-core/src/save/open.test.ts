@@ -4,7 +4,7 @@ import {
   encWorldConfig,
   unsafeEntityId,
   type WorldConfig,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import { encIds, IDS_PATH } from "./ids.ts";

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { unsafeConnectionId } from "@colony-builder/shared";
+import { unsafeConnectionId } from "@little-foundry/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sharedSecretIce } from "./ice.ts";

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { flatColoursOf, type FlatColours } from "@colony-builder/shared";
+import { flatColoursOf, type FlatColours } from "@little-foundry/shared";
 import { attemptAsync } from "niall-utils/core";
 
 // The flat colours of the generated atlas, if it can be had.

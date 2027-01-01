@@ -1,5 +1,5 @@
-import { unsafeEntityId } from "@colony-builder/shared";
-import { testCharacter } from "@colony-builder/shared/testing";
+import { unsafeEntityId } from "@little-foundry/shared";
+import { testCharacter } from "@little-foundry/shared/testing";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

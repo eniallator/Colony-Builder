@@ -5,7 +5,7 @@ import {
   encPlayerId,
   encPos,
   type EncodableType,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 export const IDS_PATH = "ids.data";
 

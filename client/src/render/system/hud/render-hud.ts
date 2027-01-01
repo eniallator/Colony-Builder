@@ -5,7 +5,7 @@ import {
   type Pos,
   type Task,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted, type NonEmptyArray } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { addListener, toElement } from "niall-utils/ui";

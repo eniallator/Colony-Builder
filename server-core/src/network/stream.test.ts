@@ -12,8 +12,8 @@ import {
   type Pos,
   type RegionId,
   type ServerMessage,
-} from "@colony-builder/shared";
-import { flatGenerator, timeStep } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { flatGenerator, timeStep } from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { beforeAll, describe, expect, it, vi } from "vitest";

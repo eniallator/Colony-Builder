@@ -1,4 +1,4 @@
-import { selfMovementSystem } from "@colony-builder/shared";
+import { selfMovementSystem } from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import { outputSystem } from "../process/system.ts";

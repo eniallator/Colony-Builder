@@ -1,4 +1,4 @@
-import { idxToPos, type Pos, type World } from "@colony-builder/shared";
+import { idxToPos, type Pos, type World } from "@little-foundry/shared";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 

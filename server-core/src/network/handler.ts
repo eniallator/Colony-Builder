@@ -2,7 +2,7 @@ import type {
   ClientMessage,
   EntityId,
   JoinMessage,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";

@@ -3,7 +3,7 @@ import {
   unsafeRawPassword,
   unsafeRoomCode,
   type RoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import { hashToken, isPassword } from "../secrets.ts";
 import type { Room } from "../store/index.ts";

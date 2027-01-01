@@ -1,4 +1,4 @@
-import { unsafeEntityId } from "@colony-builder/shared";
+import { unsafeEntityId } from "@little-foundry/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { updateTabs, type Dialog } from "../../../ui/dialog/dialog.ts";

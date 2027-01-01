@@ -8,7 +8,7 @@ import {
   type ConduitType,
   type Look,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";

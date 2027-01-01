@@ -1,6 +1,6 @@
 {
   "author": "eniallator",
-  "description": "Colony builder",
+  "description": "Little Foundry",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
@@ -12,7 +12,7 @@
     "node": ">=25.4.0"
   },
   "license": "MIT",
-  "name": "colony-builder",
+  "name": "little-foundry",
   "packageManager": "pnpm@12.31.0",
   "private": true,
   "type": "module",
@@ -43,14 +43,14 @@
     "vitest-canvas-mock": "^1.2.0"
   },
   "scripts": {
-    "build": "pnpm --filter @colony-builder/client build",
+    "build": "pnpm --filter @little-foundry/client build",
     "watch": "pnpm -r --parallel run watch",
     "start": "pnpm -r --parallel run start",
-    "client": "pnpm --filter @colony-builder/client run",
-    "server-core": "pnpm --filter @colony-builder/server-core run",
-    "server-node": "pnpm --filter @colony-builder/server-node run",
-    "server-dispatch": "pnpm --filter @colony-builder/server-dispatch run",
-    "shared": "pnpm --filter @colony-builder/shared run",
+    "client": "pnpm --filter @little-foundry/client run",
+    "server-core": "pnpm --filter @little-foundry/server-core run",
+    "server-node": "pnpm --filter @little-foundry/server-node run",
+    "server-dispatch": "pnpm --filter @little-foundry/server-dispatch run",
+    "shared": "pnpm --filter @little-foundry/shared run",
     "typecheck": "tsc -p scripts && pnpm -r --no-sort --no-bail typecheck",
     "lint": "oxlint -c .oxlintrc.json scripts && pnpm -r --no-sort --no-bail lint",
     "format": "prettier --write .",

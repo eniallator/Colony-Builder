@@ -11,8 +11,8 @@ import {
   type ServerMessage,
   type Tile,
   type WorldConfig,
-} from "@colony-builder/shared";
-import { testCharacter } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { testCharacter } from "@little-foundry/shared/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { INITIAL_POINTER_DETAILS } from "../input/clickable.ts";

@@ -6,7 +6,7 @@ import {
   type Pos,
   type RegionId,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 
 import { bundleRegionIds, type BundleId, type BundleSave } from "./bundle.ts";

@@ -4,7 +4,7 @@ import {
   itemTypes,
   type Biome,
   type WorldConfig,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { isOneOf } from "deep-guards";
 import { tuple } from "niall-utils/core";
 import { typedFromEntries } from "niall-utils/data";

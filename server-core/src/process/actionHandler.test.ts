@@ -14,8 +14,8 @@ import {
   type Pos,
   type ProcessAction,
   type RecipeId,
-} from "@colony-builder/shared";
-import { findRecipeId } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { findRecipeId } from "@little-foundry/shared/testing";
 import { raise } from "niall-utils/core";
 import { typedKeys, typedToEntries } from "niall-utils/data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ import { handleProcessAction } from "./actionHandler.ts";
 import { yieldItems } from "./yield.ts";
 
 // What giving out and dismantling allow is not under test here.
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   isDismantlable: vi.fn(),
 }));

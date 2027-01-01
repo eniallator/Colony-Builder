@@ -4,11 +4,11 @@ import {
   unsafeEntityId,
   World,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import {
   entityComponents,
   flatGenerator,
-} from "@colony-builder/shared/testing";
+} from "@little-foundry/shared/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { bundlePosToId, bundleRegionIds, unsafeBundlePos } from "./bundle.ts";

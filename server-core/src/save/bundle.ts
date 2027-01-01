@@ -18,7 +18,7 @@ import {
   type Pos,
   type RegionId,
   type RegionPos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { unsafeTag, type Tagged } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 

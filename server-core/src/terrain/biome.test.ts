@@ -3,7 +3,7 @@ import {
   defaultWorldConfig,
   setWorldConfig,
   type Biome,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { memoize, typedToEntries } from "niall-utils/data";
 import { afterEach, describe, expect, it } from "vitest";
 

@@ -1,4 +1,4 @@
-import { World } from "@colony-builder/shared";
+import { World } from "@little-foundry/shared";
 import { toElement } from "niall-utils/ui";
 import { vi, type Mock } from "vitest";
 

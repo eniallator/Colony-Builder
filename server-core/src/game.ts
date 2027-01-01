@@ -23,7 +23,7 @@ import {
   type Time,
   type WorldConfig,
   type WorldConfigUpdate,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import { messageHandler, streamToPlayers } from "./network/index.ts";
 import {

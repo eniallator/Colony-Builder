@@ -2,7 +2,7 @@ import {
   unsafeHostSecret,
   unsafeRawPassword,
   unsafeRawToken,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { describe, expect, it } from "vitest";
 
 import {

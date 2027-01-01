@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { flatColoursOf } from "@colony-builder/shared";
+import { flatColoursOf } from "@little-foundry/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadColours } from "./colours.ts";
 
 vi.mock("node:fs/promises", () => ({ readFile: vi.fn() }));
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   flatColoursOf: vi.fn(),
 }));

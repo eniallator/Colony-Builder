@@ -1,4 +1,4 @@
-import { facingToVec, type Pos } from "@colony-builder/shared";
+import { facingToVec, type Pos } from "@little-foundry/shared";
 import { mapFilter, pipe } from "niall-utils/functional";
 import { addListener } from "niall-utils/ui";
 import { vector } from "vectyped/functional";

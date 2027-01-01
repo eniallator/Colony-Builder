@@ -3,7 +3,7 @@ import {
   type Pos,
   type RegionTiles,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { isString } from "deep-guards";
 import { raise } from "niall-utils/core";
 import { memoize } from "niall-utils/data";

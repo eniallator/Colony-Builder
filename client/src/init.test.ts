@@ -2,7 +2,7 @@ import {
   defaultWorldConfig,
   unsafeEntityId,
   World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import {
@@ -79,7 +79,7 @@ const createState = (): State => ({
 // Loads the page as it is once the server has sent the config.
 const load = async () => {
   // A fresh copy of the module is loaded, which has no config yet.
-  const { setWorldConfig } = await import("@colony-builder/shared");
+  const { setWorldConfig } = await import("@little-foundry/shared");
   setWorldConfig(defaultWorldConfig);
   await import("./init.ts");
 };

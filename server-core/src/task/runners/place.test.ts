@@ -7,15 +7,15 @@ import {
   type Place,
   type Placement,
   type Pos,
-} from "@colony-builder/shared";
-import { taskContext } from "@colony-builder/shared/testing";
+} from "@little-foundry/shared";
+import { taskContext } from "@little-foundry/shared/testing";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { placeRunner } from "./place.ts";
 
 // What placing does is not under test here, only when the runner asks for it.
-vi.mock(import("@colony-builder/shared"), async importOriginal => ({
+vi.mock(import("@little-foundry/shared"), async importOriginal => ({
   ...(await importOriginal()),
   canAfford: vi.fn(),
   place: vi.fn(),

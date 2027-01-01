@@ -3,7 +3,7 @@ import {
   type ConduitType,
   type Facing,
   type StructureType,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 
 // The ways the head of a conduit can turn.

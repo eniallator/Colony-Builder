@@ -3,7 +3,7 @@ import {
   regionPosToId,
   setWorldConfig,
   unsafeRegionPos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {

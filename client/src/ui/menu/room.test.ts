@@ -1,4 +1,4 @@
-import { unsafeRoomCode } from "@colony-builder/shared";
+import { unsafeRoomCode } from "@little-foundry/shared";
 import { getElement } from "niall-utils/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

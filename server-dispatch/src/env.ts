@@ -1,5 +1,5 @@
 // Everything about the server which is set by whoever runs it.
-import { DEFAULT_DISPATCH_PORT } from "@colony-builder/shared";
+import { DEFAULT_DISPATCH_PORT } from "@little-foundry/shared";
 
 const DEFAULT_STUN_URLS = ["stun:stun.cloudflare.com:3478"];
 

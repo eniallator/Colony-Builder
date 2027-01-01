@@ -6,7 +6,7 @@ import {
   type Item,
   type Pos,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 

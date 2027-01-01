@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
-import { createGame } from "@colony-builder/server-core";
+import { createGame } from "@little-foundry/server-core";
 import {
   advanceTime,
   getWorldConfig,
   MAX_MESSAGE_BYTES,
   type Time,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { WebSocketServer } from "ws";
 
 import { loadColours } from "./colours.ts";

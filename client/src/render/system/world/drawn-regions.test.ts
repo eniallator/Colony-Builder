@@ -5,7 +5,7 @@ import {
   type Pos,
   type RegionTiles,
   type Tile,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import {

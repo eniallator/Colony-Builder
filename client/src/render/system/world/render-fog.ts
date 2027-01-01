@@ -7,7 +7,7 @@ import {
   type RegionId,
   type RegionPos,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { positiveMod } from "niall-utils/math";

@@ -4,7 +4,7 @@ import {
   unsafeRegionPos,
   type Pos,
   type RegionTiles,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";

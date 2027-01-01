@@ -3,7 +3,7 @@ import type {
   DispatchError,
   DispatchRequest,
   MemberRequest,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import type { Broker, Deliver } from "../broker/index.ts";
 import type { IceServerProvider } from "../ice.ts";

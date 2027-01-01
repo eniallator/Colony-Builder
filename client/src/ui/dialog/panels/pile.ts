@@ -10,7 +10,7 @@ import {
   type ProcessAction,
   type Recipe,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 

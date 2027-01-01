@@ -8,7 +8,7 @@ import {
   type EntityId,
   type Inventory,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 import { collect } from "../task/helpers.ts";
 import type { EntityParams } from "../task/types.ts";

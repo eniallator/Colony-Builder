@@ -1,11 +1,11 @@
-import type { PlayerSession, SaveStorage } from "@colony-builder/server-core";
+import type { PlayerSession, SaveStorage } from "@little-foundry/server-core";
 import {
   defaultWorldConfig,
   encServerMessage,
   setWorldConfig,
   worldConfigUpdateOf,
   type Time,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import {
   afterEach,
@@ -39,7 +39,7 @@ const { game, session } = vi.hoisted(() => {
   };
 });
 const createGame = vi.hoisted(() => vi.fn());
-vi.mock("@colony-builder/server-core", () => ({ createGame }));
+vi.mock("@little-foundry/server-core", () => ({ createGame }));
 
 const { maxDelta, tps } = defaultWorldConfig.time;
 const TICK_MS = 1e3 / tps;

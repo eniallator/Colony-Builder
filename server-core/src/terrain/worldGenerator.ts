@@ -15,7 +15,7 @@ import {
   type StructureData,
   type Tile,
   type WorldGenerator,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import alea from "alea";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";

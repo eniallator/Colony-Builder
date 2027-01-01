@@ -1,4 +1,4 @@
-import type { ConnectionId, RoomCode } from "@colony-builder/shared";
+import type { ConnectionId, RoomCode } from "@little-foundry/shared";
 
 import type { Limiter, Room, RoomStore } from "./types.ts";
 

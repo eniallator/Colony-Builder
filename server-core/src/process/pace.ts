@@ -5,7 +5,7 @@ import {
   type DismantlingProcess,
   type EntityId,
   type World,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 
 /**
  * How long a processor's work takes one worker, or undefined for something

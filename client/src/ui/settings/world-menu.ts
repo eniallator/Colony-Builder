@@ -1,5 +1,5 @@
 // The page of the game menu which changes the rules of the world being played.
-import { getWorldConfig, type WorldConfig } from "@colony-builder/shared";
+import { getWorldConfig, type WorldConfig } from "@little-foundry/shared";
 import { isAnyRecord } from "deep-guards";
 import { addListener, getElement, toElement } from "niall-utils/ui";
 import { SeriForm } from "seriform";

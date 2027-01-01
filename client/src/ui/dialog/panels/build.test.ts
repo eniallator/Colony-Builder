@@ -6,7 +6,7 @@ import {
   unsafeEntityId,
   World,
   type Inventory,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

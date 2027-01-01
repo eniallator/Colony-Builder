@@ -6,7 +6,7 @@ import {
   type ConduitType,
   type Facing,
   type Pos,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 import { beforeEach, describe, expect, it, vi } from "vitest";

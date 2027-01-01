@@ -2,7 +2,7 @@ import {
   unsafeConnectionId,
   unsafePublicHostId,
   unsafeRoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { unsafeTag } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

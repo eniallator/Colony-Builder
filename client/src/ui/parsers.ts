@@ -8,7 +8,7 @@ import {
   type PlayerInfo,
   type RawPassword,
   type RoomCode,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { addListener, getElement, toAttrs, toElement } from "niall-utils/ui";
 import {
   selectParser,

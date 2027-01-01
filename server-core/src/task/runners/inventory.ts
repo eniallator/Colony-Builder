@@ -4,7 +4,7 @@ import {
   moveItems,
   type DropInventory,
   type TransferInventory,
-} from "@colony-builder/shared";
+} from "@little-foundry/shared";
 import { tuple } from "niall-utils/core";
 
 import { approach, centreOf } from "../helpers.ts";
