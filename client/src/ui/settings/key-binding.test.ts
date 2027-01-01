@@ -42,6 +42,22 @@ describe("keyBindingParser", () => {
     expect(form.getValue("bind")).toEqual(initial);
   });
 
+  it.each([
+    [false, false],
+    [true, true],
+  ])("can't be pressed only if fixed: %s", (isFixed, disabled) => {
+    const element = toElement("<div></div>");
+    new SeriForm(
+      createParsers({ bind: keyBindingParser("Bind", initial, isFixed) }),
+      element,
+      { query: "" }
+    );
+
+    expect(getElement<HTMLButtonElement>("#bind", element).disabled).toBe(
+      disabled
+    );
+  });
+
   it("takes the next key pressed, with its modifiers", () => {
     const { form, button, record, changed } = build();
 

@@ -54,9 +54,14 @@ const parseBinding = (text: string): KeyBinding => {
 
 /**
  * A button showing the key bound to a control. Once pressed, it takes the next
- * key, with the modifiers held, as the new one. Escape gives up.
+ * key, with the modifiers held, as the new one. Escape gives up. A fixed one
+ * only shows its key.
  */
-export const keyBindingParser = (label: string, initial: KeyBinding) =>
+export const keyBindingParser = (
+  label: string,
+  initial: KeyBinding,
+  isFixed = false
+) =>
   valueParser<KeyBinding>(({ onChange, getValue }) => {
     // What the button shows, apart from while it records.
     let bound = initial;
@@ -72,6 +77,7 @@ export const keyBindingParser = (label: string, initial: KeyBinding) =>
           `<button type="button" id="${id ?? ""}"></button>`
         );
         show(button, query == null ? initial : parseBinding(query));
+        button.toggleAttribute("disabled", isFixed);
         // The code last recorded, whose release mustn't press the button.
         let recorded: string | undefined;
 

@@ -188,7 +188,7 @@ describe("renderHUD", () => {
   afterEach(() => {
     for (const spy of sizeSpies.splice(0)) spy.mockRestore();
     // Clears any popover left on screen.
-    pressEscape();
+    dismissClickHud();
   });
 
   const run = (args: Partial<ClientSystemContext> = {}) => {
@@ -238,12 +238,6 @@ describe("renderHUD", () => {
     pointerDetails.setValue({ target: null, worldPos, clicked: false });
     run();
   };
-  const pressEscape = () => {
-    document.body.dispatchEvent(
-      new KeyboardEvent("keydown", { code: "Escape", bubbles: true })
-    );
-  };
-
   it("throws for a target of a kind it does not know", () => {
     expect(() => {
       // @ts-expect-error the domain is not one of the clickable targets
@@ -251,14 +245,15 @@ describe("renderHUD", () => {
     }).toThrow("Value not exhausted");
   });
 
-  it("takes its popover down when told to", () => {
+  it("takes its popover down when told to, saying whether one was up", () => {
     stubPopoverSize(10, 10);
     click(target);
     expect(popovers()).toHaveLength(1);
 
-    dismissClickHud();
+    expect(dismissClickHud()).toBe(true);
 
     expect(popovers()).toHaveLength(0);
+    expect(dismissClickHud()).toBe(false);
   });
 
   it("does nothing before the pointer is known", () => {
@@ -937,25 +932,6 @@ describe("renderHUD", () => {
 
       popover().dispatchEvent(new Event("pointerdown", { bubbles: true }));
       nextFrame();
-
-      expect(popovers()).toHaveLength(1);
-    });
-
-    it("dismisses for good on Escape", () => {
-      click(target);
-
-      pressEscape();
-      nextFrame();
-
-      expect(popovers()).toHaveLength(0);
-    });
-
-    it("ignores other keys", () => {
-      click(target);
-
-      document.body.dispatchEvent(
-        new KeyboardEvent("keydown", { code: "KeyA", bubbles: true })
-      );
 
       expect(popovers()).toHaveLength(1);
     });

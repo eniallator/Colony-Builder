@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { defaultClientConfig } from "./defaults.ts";
 import { loadClientConfig, saveClientConfig } from "./saved.ts";
-import { controlNames, type ClientConfig } from "./types.ts";
+import { editableControlNames, type ClientConfig } from "./types.ts";
 
-const [control] = controlNames;
+const [control] = editableControlNames;
 const { camera, controls } = defaultClientConfig;
 const changed: ClientConfig = {
   ...defaultClientConfig,

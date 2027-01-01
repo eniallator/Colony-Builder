@@ -126,14 +126,20 @@ describe("setupWorldMenu", () => {
     expect(apply().disabled).toBe(false);
   });
 
-  it("does nothing with a change until it is applied", () => {
+  it.each([
+    ["the page's button", apply],
+    [
+      "the alert's button",
+      () => getElement<HTMLButtonElement>("button", alert()),
+    ],
+  ])("does nothing with a change until applied by %s", (_name, button) => {
     open();
 
     type("1");
 
     expect(configure).not.toHaveBeenCalled();
 
-    apply().click();
+    button().click();
 
     expect(configure).toHaveBeenCalledOnce();
     expect(configure.mock.lastCall?.[0].save.interval).toBe(

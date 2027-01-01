@@ -34,6 +34,8 @@ import {
 
 import {
   controlNames,
+  editableControlNames,
+  fixedControls,
   getClientConfig,
   type ClientConfig,
   type ControlName,
@@ -89,9 +91,17 @@ const controlFields = (): Record<
   InitParser<Required<Parser<KeyBinding>>>
 > => {
   const { controls, localisation } = getClientConfig();
+  const bindings = { ...controls, ...fixedControls };
   return typedFromEntries(
     controlNames.map(name =>
-      tuple(name, keyBindingParser(localisation.controls[name], controls[name]))
+      tuple(
+        name,
+        keyBindingParser(
+          localisation.controls[name],
+          bindings[name],
+          Object.hasOwn(fixedControls, name)
+        )
+      )
     )
   );
 };
@@ -344,7 +354,9 @@ export const clientConfigFrom = (settings: ViewSettings): ClientConfig => {
 
   return {
     ...getClientConfig(),
-    controls: settings.controls,
+    controls: typedFromEntries(
+      editableControlNames.map(name => tuple(name, settings.controls[name]))
+    ),
     character: characterFrom(settings.character),
     camera: {
       initialZoom: clamp(

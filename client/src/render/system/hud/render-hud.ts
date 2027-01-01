@@ -39,26 +39,24 @@ interface Shown {
 // The popover on screen, if any. At most one exists at a time.
 let shown: Shown | null = null;
 
-// Takes down the popover, if one is up.
-export const dismissClickHud = (): void => {
+// Takes down the popover, if one is up, and says whether one was.
+export const dismissClickHud = (): boolean => {
+  const wasShown = shown != null;
   shown?.popover.remove();
   shown = null;
+  return wasShown;
 };
 
 /**
- * Dismisses the popover on a pointer press anywhere outside it, or on Escape.
- * The popover is manual (not light-dismissing) so that the press which opened
- * it is not also what closes it. Set up once; the listeners act on whatever
- * popover is shown.
+ * Dismisses the popover on a pointer press anywhere outside it. The popover is
+ * manual (not light-dismissing) so that the press which opened it is not also
+ * what closes it. Set up once; the listener acts on whatever popover is shown.
  */
 export const setupClickHud = (): void => {
   addListener(document.body, "pointerdown", ({ target }) => {
     if (!(target instanceof Node && shown?.popover.contains(target))) {
       dismissClickHud();
     }
-  });
-  addListener(document.body, "keydown", ({ code }) => {
-    if (code === "Escape") dismissClickHud();
   });
 };
 

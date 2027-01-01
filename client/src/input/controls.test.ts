@@ -3,10 +3,12 @@ import { getElement } from "niall-utils/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  fixedControls,
   getClientConfig,
   setClientConfig,
-  type ControlName,
+  type EditableControlName,
 } from "../config/index.ts";
+import { dismissClickHud } from "../render/system/hud/index.ts";
 import type { State } from "../state.ts";
 import { openDialog } from "../ui/index.ts";
 import { pressControl, zoomBy } from "./controls.ts";
@@ -14,6 +16,7 @@ import { standInModal } from "#test/modal";
 import { loadPage } from "#test/page";
 
 vi.mock("../ui/index.ts", () => ({ openDialog: vi.fn() }));
+vi.mock("../render/system/hud/index.ts", () => ({ dismissClickHud: vi.fn() }));
 
 const { minZoom, maxZoom } = getClientConfig().camera;
 
@@ -38,7 +41,7 @@ const press = (
   return evt;
 };
 
-const keyFor = (control: ControlName) =>
+const keyFor = (control: EditableControlName) =>
   getClientConfig().controls[control].code;
 
 const dialog = () => getElement<HTMLDialogElement>("#dialog");
@@ -105,6 +108,53 @@ describe("pressControl", () => {
 
     press(keyFor("zoomIn"), state, { ctrlKey: true });
     expect(state.camera.zoom).toBe(minZoom + 1);
+  });
+
+  describe("menu", () => {
+    const menu = () => getElement<HTMLDialogElement>("#game-menu");
+    const opened = vi.fn();
+
+    const pressMenu = () => press(fixedControls.menu.code);
+
+    beforeEach(() => {
+      getElement("#game-menu-btn").addEventListener("click", opened);
+    });
+
+    it("opens the menu over a game", () => {
+      expect(pressMenu().defaultPrevented).toBe(true);
+
+      expect(opened).toHaveBeenCalledOnce();
+    });
+
+    it("only takes down a popover which is up", () => {
+      vi.mocked(dismissClickHud).mockReturnValueOnce(true);
+      dialog().showModal();
+
+      pressMenu();
+
+      expect(dialog().open).toBe(true);
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a dialog", dialog],
+      ["the menu", menu],
+    ])("only closes %s which is open", (_name, element) => {
+      element().showModal();
+
+      pressMenu();
+
+      expect(element().open).toBe(false);
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it("does not open off the game screen", () => {
+      getElement("main").dataset["screen"] = "menu";
+
+      pressMenu();
+
+      expect(opened).not.toHaveBeenCalled();
+    });
   });
 
   describe("fullscreen", () => {

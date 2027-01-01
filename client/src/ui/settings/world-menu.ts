@@ -41,11 +41,13 @@ export const setupWorldMenu = (
 ): void => {
   const container = getElement("#world-rules");
   const alert = getElement('#game-menu [data-page="world"] .page-alert');
+  const message = getElement("span", alert);
+  const alertApply = getElement<HTMLButtonElement>("button", alert);
   const apply = getElement<HTMLButtonElement>("#world-apply");
 
   const showUnsaved = (isUnsaved: boolean): void => {
     apply.disabled = !isUnsaved;
-    alert.textContent = "Unsaved changes";
+    message.textContent = "Unsaved changes";
     alert.hidden = !isUnsaved;
   };
 
@@ -67,10 +69,12 @@ export const setupWorldMenu = (
       showUnsaved(!isSame(edited(), getWorldConfig()));
     });
     // Takes the place of what an earlier opening had it do.
-    apply.onclick = () => {
+    const applyEdited = (): void => {
       configure(edited());
       showUnsaved(false);
     };
+    apply.onclick = applyEdited;
+    alertApply.onclick = applyEdited;
     showUnsaved(false);
   });
 };

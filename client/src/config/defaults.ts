@@ -46,6 +46,7 @@ export const defaultClientConfig: ClientConfig = {
   },
   localisation: {
     controls: {
+      menu: "Menu",
       fullscreen: "Fullscreen",
       inventory: "Inventory",
       zoomIn: "Zoom in",

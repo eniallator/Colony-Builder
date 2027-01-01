@@ -24,12 +24,23 @@ import {
 } from "@colony-builder/shared";
 import { tuple } from "niall-utils/core";
 
-// Everything a key can be bound to do.
-export const controlNames = tuple(
+// The controls whose keys the player can change.
+export const editableControlNames = tuple(
   "fullscreen",
   "inventory",
   "zoomIn",
   "zoomOut"
+);
+export type EditableControlName = (typeof editableControlNames)[number];
+
+// The controls whose keys can't be changed.
+export const fixedControlNames = tuple("menu");
+export type FixedControlName = (typeof fixedControlNames)[number];
+
+// Everything a key can be bound to do.
+export const controlNames = tuple(
+  ...fixedControlNames,
+  ...editableControlNames
 );
 export type ControlName = (typeof controlNames)[number];
 
@@ -43,6 +54,10 @@ export const encKeyBinding = encObjectOf({
 });
 export type KeyBinding = EncodableType<typeof encKeyBinding>;
 
+export const fixedControls: Record<FixedControlName, KeyBinding> = {
+  menu: { code: "Escape" },
+};
+
 // Every tunable value of how one player sees and controls the game, by domain.
 export const encClientConfig = encObjectOf({
   camera: encObjectOf({
@@ -55,7 +70,7 @@ export const encClientConfig = encObjectOf({
   character: encCharacter,
 
   // The key for each control.
-  controls: encRecordOf(encOneOf(controlNames), encKeyBinding),
+  controls: encRecordOf(encOneOf(editableControlNames), encKeyBinding),
 
   conveyor: encObjectOf({
     // How near, in tiles, the pointer must be to something a belt can join for it to snap there.
