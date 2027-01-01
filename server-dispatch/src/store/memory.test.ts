@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HashedToken } from "../types.ts";
 import { memoryLimiter, memoryRoomStore } from "./memory.ts";
 
-const TTL = 1000;
+const TTL = 1e3;
 const hashed = unsafeTag<HashedToken>();
 const OTHER = unsafeRoomCode("OTHER");
 const GUEST = unsafeConnectionId("guest");
@@ -22,6 +22,7 @@ const room = {
   passwordHash: undefined,
   inviteHash: hashed("invite"),
   isLocked: false,
+  isHostAway: false,
 };
 
 const storeWithRoom = async () => {
@@ -96,6 +97,8 @@ describe("memoryRoomStore", () => {
     await store.addGuest(room.code, GUEST);
     await expect(store.isGuest(room.code, GUEST)).resolves.toBe(true);
     await expect(store.isGuest(room.code, STRANGER)).resolves.toBe(false);
+    await expect(store.guestsOf(room.code)).resolves.toEqual([GUEST]);
+    await expect(store.guestsOf(OTHER)).resolves.toEqual([]);
 
     await store.removeGuest(room.code, GUEST);
     await expect(store.isGuest(room.code, GUEST)).resolves.toBe(false);

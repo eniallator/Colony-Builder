@@ -44,10 +44,31 @@ const roomRequests = tuple(
     "setPassword",
     isObjectOf({ password: isOptional(encRawPassword.guard) })
   ),
-  isDiscriminatedObjectOf("newInvite", isAnyRecord)
+  isDiscriminatedObjectOf("newInvite", isAnyRecord),
+  // Ends the room there and then.
+  isDiscriminatedObjectOf("closeRoom", isAnyRecord),
+  // Puts a guest out, who is not to come back by themselves.
+  isDiscriminatedObjectOf(
+    "remove",
+    isObjectOf({ guest: encConnectionId.guard })
+  )
 );
 export const isRoomRequest = isUnionOf(...roomRequests);
 export type RoomRequest = TypeFromGuard<typeof isRoomRequest>;
+
+// What is only asked by a connection which is in a room.
+const memberRequests = tuple(
+  // Asks to be introduced to the host again, by a guest already let in.
+  isDiscriminatedObjectOf("rejoin", isAnyRecord),
+  ...roomRequests,
+  // Connection details for the other end. Only a host says which guest.
+  isDiscriminatedObjectOf(
+    "signal",
+    isObjectOf({ to: isOptional(encConnectionId.guard), data: isString })
+  )
+);
+export const isMemberRequest = isUnionOf(...memberRequests);
+export type MemberRequest = TypeFromGuard<typeof isMemberRequest>;
 
 export const isDispatchRequest = isUnionOf(
   // Makes a room, with whoever asks as its host.
@@ -71,12 +92,16 @@ export const isDispatchRequest = isUnionOf(
     "joinInvite",
     isObjectOf({ version: isInteger, token: encRawToken.guard })
   ),
-  ...roomRequests,
-  // Connection details for the other end. Only a host says which guest.
+  // Takes back a room whose host has gone, as the same host.
   isDiscriminatedObjectOf(
-    "signal",
-    isObjectOf({ to: isOptional(encConnectionId.guard), data: isString })
-  )
+    "reclaim",
+    isObjectOf({
+      version: isInteger,
+      code: encRoomCode.guard,
+      secret: encHostSecret.guard,
+    })
+  ),
+  ...memberRequests
 );
 export type DispatchRequest = TypeFromGuard<typeof isDispatchRequest>;
 
@@ -88,6 +113,8 @@ export const isDispatchError = isOneOf(
   "versionMismatch",
   "rateLimited",
   "alreadyInRoom",
+  // The host has gone, though the room is still held for them.
+  "hostAway",
   "badMessage",
   "failed"
 );
@@ -120,7 +147,16 @@ export const isDispatchReply = isUnionOf(
     "guestLeft",
     isObjectOf({ id: encConnectionId.guard })
   ),
-  // Said to each guest once their host has gone.
+  // Said to a host who has taken their room back.
+  isDiscriminatedObjectOf("reclaimed", isObjectOf({ isLocked: isBoolean })),
+  // Said to each guest while their host is away.
+  isDiscriminatedObjectOf("hostAway", isAnyRecord),
+  // Said to a guest who is to connect to the host again.
+  isDiscriminatedObjectOf(
+    "reopened",
+    isObjectOf({ iceServers: isArrayOf(isIceServer) })
+  ),
+  // Said to a guest once there is no longer a room for them.
   isDiscriminatedObjectOf("closed", isAnyRecord),
   // The sender is named only to a host.
   isDiscriminatedObjectOf(

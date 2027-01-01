@@ -40,6 +40,9 @@ export const defaultClientConfig: ClientConfig = {
     chunkBytes: 16 * 1024,
     bufferedBytes: 1024 * 1024,
     maxReceivedBytes: 16 * 1024 * 1024,
+    reconnectDelayMs: 2e3,
+    reconnectAttemptMs: 1e4,
+    reconnectForMs: 6e4,
   },
   localisation: {
     controls: {

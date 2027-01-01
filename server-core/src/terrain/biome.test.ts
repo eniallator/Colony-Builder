@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { biomeTile, createBiomeAt } from "./biome.ts";
 
-const EXTENT = 2000;
+const EXTENT = 2e3;
 const STEP = 64;
 // A strip narrower than twice this counts as a sliver.
 const SLIVER_HALF_WIDTH = 6;
@@ -98,8 +98,8 @@ describe("createBiomeAt", () => {
   it("differs between seeds", () => {
     const probe = (seed: string) => {
       const biomeAt = createBiomeAt(seed);
-      return Array.from({ length: 1000 }, (_, i) =>
-        biomeAt([(i * 7919) % 4000, (i * 104729) % 4000])
+      return Array.from({ length: 1e3 }, (_, i) =>
+        biomeAt([(i * 7919) % 4e3, (i * 104729) % 4e3])
       );
     };
 

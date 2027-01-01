@@ -7,6 +7,7 @@ import { memoryBroker } from "./broker/index.ts";
 import {
   CODE_LENGTH,
   HEARTBEAT_MS,
+  HOST_GRACE_MS,
   JOIN_ATTEMPTS,
   JOIN_WINDOW_MS,
   MAX_SIGNAL_BYTES,
@@ -14,7 +15,8 @@ import {
 } from "./constants.ts";
 import { env } from "./env.ts";
 import { sharedSecretIce } from "./ice.ts";
-import { createSession, type Services } from "./session.ts";
+import type { Services } from "./room/index.ts";
+import { createSession } from "./session.ts";
 import { memoryLimiter, memoryRoomStore } from "./store/index.ts";
 
 // Swapping these is all it takes to keep rooms elsewhere.
@@ -25,6 +27,7 @@ const services: Services = {
   ice: sharedSecretIce(env.stunUrls, env.turn),
   codeLength: CODE_LENGTH,
   roomTtlMs: ROOM_TTL_MS,
+  hostGraceMs: HOST_GRACE_MS,
 };
 
 // A trusted proxy adds where it heard from to the end of what it was told.

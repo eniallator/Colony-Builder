@@ -40,7 +40,7 @@ const createGame = vi.hoisted(() => vi.fn());
 vi.mock("@colony-builder/server-core", () => ({ createGame }));
 
 const { maxDelta, tps } = defaultWorldConfig.time;
-const TICK_MS = 1000 / tps;
+const TICK_MS = 1e3 / tps;
 const world = {
   id: "world",
   config: {
@@ -408,7 +408,7 @@ describe("serveGame", () => {
 
     it("caps a long gap between ticks at the longest step", async () => {
       await playing();
-      vi.setSystemTime(Date.now() + 10 * maxDelta * 1000);
+      vi.setSystemTime(Date.now() + 10 * maxDelta * 1e3);
 
       vi.advanceTimersByTime(TICK_MS);
 

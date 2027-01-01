@@ -71,7 +71,7 @@ export const createGame = async (
   const saved = await openSave(storage, config);
   setWorldConfig(saved.config);
   // A player who connects before the first tick is told the time as it is.
-  const now = Date.now() / 1000;
+  const now = Date.now() / 1e3;
   const state: State = {
     world: new World({ trackChanges: true }),
     time: { start: now, lastFrame: now, now, delta: 0 },

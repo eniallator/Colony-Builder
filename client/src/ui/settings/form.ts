@@ -55,7 +55,7 @@ const RANGES = {
   workRadius: tuple(0.5, 5),
   placeRadius: tuple(1, 20),
   farmReach: tuple(1, 6),
-  capacity: tuple(1, 1000),
+  capacity: tuple(1, 1e3),
   maxTasks: tuple(1, 255),
   biomeSize: tuple(50, 600),
   water: tuple(-1, 0),

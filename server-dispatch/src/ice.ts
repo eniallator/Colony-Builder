@@ -26,7 +26,7 @@ export const sharedSecretIce = (
     const stun = { urls: stunUrls };
     if (turn == null) return Promise.resolve([stun]);
 
-    const expiry = Math.floor(Date.now() / 1000) + turn.ttlSec;
+    const expiry = Math.floor(Date.now() / 1e3) + turn.ttlSec;
     const username = `${expiry}:${connectionId}`;
     const credential = createHmac("sha1", turn.secret)
       .update(username)

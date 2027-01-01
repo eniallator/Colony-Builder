@@ -21,6 +21,8 @@ export interface HostedRoom {
   code: RoomCode;
   // What an invite link lets someone in with.
   token: RawToken;
+  // Whether it was letting nobody in when it was opened.
+  isLocked: boolean;
   // Ends the room, and everyone's connection to it.
   close: () => void;
   setLocked: (locked: boolean) => void;
@@ -33,6 +35,8 @@ export interface RoomOptions {
   password: RawPassword | undefined;
   // Which host this is, whatever room they are in.
   secret: HostSecret;
+  // A room to take back, rather than make a new one.
+  reclaim?: { code: RoomCode; token: RawToken } | undefined;
 }
 
 export interface HostEvents {
@@ -50,10 +54,15 @@ interface Guest {
   link?: Link;
 }
 
-// Makes a room for others to join this tab's game through.
+const disconnect = ({ peer, link }: Guest): void => {
+  if (link != null) link.close();
+  else peer.connection.close();
+};
+
+// Makes a room for others to join this tab's game through, or takes one back.
 export const hostRoom = (
   url: string,
-  { password, secret }: RoomOptions,
+  { password, secret, reclaim }: RoomOptions,
   { addGuest, closed, invited }: HostEvents
 ): Promise<HostedRoom | JoinFailure> =>
   new Promise(resolve => {
@@ -63,24 +72,25 @@ export const hostRoom = (
 
     const end = () => {
       hosted = undefined;
+      dispatch.send({ type: "closeRoom" });
       dispatch.close();
-      for (const { peer, link } of guests.values()) {
-        if (link != null) {
-          link.send(
-            encServerMessage.encode({
-              type: "error",
-              error: { type: "hostLeft" },
-            })
-          );
-          link.close();
-        } else {
-          peer.connection.close();
-        }
+      for (const guest of guests.values()) {
+        guest.link?.send(
+          encServerMessage.encode({
+            type: "error",
+            error: { type: "hostLeft" },
+          })
+        );
+        disconnect(guest);
       }
       guests.clear();
     };
 
     const welcome = (id: ConnectionId, iceServers: IceServer[]) => {
+      // One who is connecting again is done with what they had.
+      const old = guests.get(id);
+      if (old != null) disconnect(old);
+
       const peer = createPeer(iceServers, data => {
         dispatch.send({ type: "signal", to: id, data });
       });
@@ -91,10 +101,12 @@ export const hostRoom = (
         const link = channelLink(peer.connection, channel, MAX_MESSAGE_BYTES);
         guest.link = link;
         link.onClose(() => {
-          guests.delete(id);
+          if (guests.get(id) === guest) guests.delete(id);
         });
         const { port1, port2 } = new MessageChannel();
-        bridgeGuest(link, port1);
+        bridgeGuest(link, port1, () => {
+          dispatch.send({ type: "remove", guest: id });
+        });
         addGuest(port2);
       });
     };
@@ -108,24 +120,34 @@ export const hostRoom = (
       guests.delete(id);
     };
 
+    const open = (code: RoomCode, token: RawToken, isLocked: boolean) => {
+      hosted = {
+        code,
+        token,
+        isLocked,
+        close: end,
+        setLocked: locked => {
+          dispatch.send({ type: "lock", locked });
+        },
+        setPassword: changed => {
+          dispatch.send({ type: "setPassword", password: changed });
+        },
+        newInvite: () => {
+          dispatch.send({ type: "newInvite" });
+        },
+      };
+      resolve(hosted);
+    };
+
     const reply = (message: DispatchReply) => {
       switch (message.type) {
         case "created":
-          hosted = {
-            code: message.code,
-            token: message.token,
-            close: end,
-            setLocked: locked => {
-              dispatch.send({ type: "lock", locked });
-            },
-            setPassword: changed => {
-              dispatch.send({ type: "setPassword", password: changed });
-            },
-            newInvite: () => {
-              dispatch.send({ type: "newInvite" });
-            },
-          };
-          resolve(hosted);
+          open(message.code, message.token, false);
+          break;
+        case "reclaimed":
+          if (reclaim != null) {
+            open(reclaim.code, reclaim.token, message.isLocked);
+          }
           break;
         case "invite":
           if (hosted == null) return;
@@ -155,7 +177,14 @@ export const hostRoom = (
 
     const dispatch = connectDispatch(
       url,
-      { type: "create", version: PROTOCOL_VERSION, password, secret },
+      reclaim != null
+        ? {
+            type: "reclaim",
+            version: PROTOCOL_VERSION,
+            code: reclaim.code,
+            secret,
+          }
+        : { type: "create", version: PROTOCOL_VERSION, password, secret },
       {
         reply,
         closed: () => {

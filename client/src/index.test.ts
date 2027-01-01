@@ -33,9 +33,16 @@ import {
 } from "vitest";
 
 import { defaultClientConfig, setClientConfig } from "./config/index.ts";
+import { recallRoom } from "./hosted-room.ts";
 import { closeRoom, getCurrentRoom, lockRoom, openRoom } from "./hosting.ts";
 import { playerIdFor } from "./identity.ts";
-import { init, leaveGame, frame as runFrame, startGame } from "./index.ts";
+import {
+  init,
+  leaveGame,
+  resumeHosting,
+  frame as runFrame,
+  startGame,
+} from "./index.ts";
 import { INITIAL_POINTER_DETAILS } from "./input/clickable.ts";
 import { pressControl, zoomBy } from "./input/controls.ts";
 import { Keyboard, Mouse, type Picking } from "./input/index.ts";
@@ -61,7 +68,7 @@ import { setupRoom, showRoom } from "./ui/menu/room.ts";
 import { setupGameMenu } from "./ui/settings/game-menu.ts";
 import { newWorldConfig, setupSettings } from "./ui/settings/settings.ts";
 import { createStateful } from "./ui/types.ts";
-import { updateWorld } from "./worlds/index.ts";
+import { listWorlds, updateWorld } from "./worlds/index.ts";
 import { addTestDialog } from "#test/dialog";
 import { loadPage } from "#test/page";
 
@@ -114,7 +121,11 @@ vi.mock("./render/system/hud/index.ts", () => ({
 vi.mock("./render/system/hud/picking-hud.ts", () => ({
   hidePickingHud: vi.fn(),
 }));
-vi.mock("./worlds/index.ts", () => ({ updateWorld: vi.fn() }));
+vi.mock("./worlds/index.ts", () => ({
+  listWorlds: vi.fn(),
+  updateWorld: vi.fn(),
+}));
+vi.mock("./hosted-room.ts", () => ({ recallRoom: vi.fn() }));
 
 // A connection which the test drives from the far end.
 const createTransport = () => {
@@ -271,6 +282,25 @@ describe("init", () => {
     window.dispatchEvent(new Event("pagehide"));
 
     expect(transport.close).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["keeps the room of a page which may be reloading", false, false],
+    ["closes the room of a page which is only put away", true, true],
+  ])("%s", async (_, persisted, isClosed) => {
+    const { state } = await started();
+
+    window.dispatchEvent(
+      Object.assign(new Event("pagehide"), { persisted: persisted })
+    );
+    await vi.waitFor(() => {
+      expect(state.hosting).toBeUndefined();
+    });
+
+    // Pages of earlier tests are listening too.
+    expect(
+      vi.mocked(closeRoom).mock.calls.some(([closed]) => closed === state)
+    ).toBe(isClosed);
   });
 
   it("sets up the settings before reading the client config", () => {
@@ -578,6 +608,117 @@ describe("startGame", () => {
       expect(joinRoom).not.toHaveBeenCalled();
       expect(screen()).toBe("error");
     });
+
+    describe("once the connection is lost", () => {
+      const retry = vi.fn();
+      const abandon = vi.fn();
+
+      beforeEach(() => {
+        Object.assign(guest, { retry, abandon });
+      });
+
+      const alreadyConnected: ServerMessage = {
+        type: "error",
+        error: { type: "alreadyConnected" },
+      };
+      const said = () =>
+        getElement('section[data-screen="error"] output').textContent;
+
+      const reconnecting = async () => {
+        const { state } = await started(choice);
+        guest.receive(initMessage);
+        guest.setStatus("reconnecting");
+        return state;
+      };
+
+      it("starts the game over, and says it is reconnecting", async () => {
+        const { state } = await started(choice);
+        guest.receive(initMessage);
+        const { world, worldId } = state;
+
+        guest.setStatus("reconnecting");
+
+        expect(state.world).not.toBe(world);
+        expect(state.worldId).not.toBe(worldId);
+        expect(state.playerId).toBeUndefined();
+        expect(screen()).toBe("error");
+        expect(said()).toBe("Reconnecting…");
+      });
+
+      it("joins again once it is back", async () => {
+        await reconnecting();
+        guest.send.mockClear();
+
+        guest.setStatus("open");
+
+        expect(
+          guest.send.mock.calls.map(
+            ([bytes]) => encClientMessage.decode(bytes)?.type
+          )
+        ).toEqual(["join"]);
+      });
+
+      it("tries again while the host still has the old player", async () => {
+        await reconnecting();
+
+        guest.receive(alreadyConnected);
+
+        expect(retry).toHaveBeenCalledOnce();
+        expect(abandon).not.toHaveBeenCalled();
+        expect(said()).toBe("Reconnecting…");
+      });
+
+      it("takes the same to be final once back in", async () => {
+        await reconnecting();
+        guest.receive(initMessage);
+
+        guest.receive(alreadyConnected);
+
+        expect(retry).not.toHaveBeenCalled();
+        expect(abandon).toHaveBeenCalledOnce();
+        expect(said()).not.toBe("Reconnecting…");
+      });
+    });
+  });
+
+  describe("resuming", () => {
+    const remembered = {
+      worldId: "a",
+      code: unsafeRoomCode("CODE"),
+      token: unsafeRawToken("token"),
+    };
+    const world = { id: "a", name: "Home", seed: "seed", lastPlayed: 0 };
+
+    it("goes back to the world, and takes back its room", async () => {
+      vi.mocked(recallRoom).mockReturnValue(remembered);
+      vi.mocked(listWorlds).mockReturnValue([world]);
+      const state = init(createAppContext());
+
+      await resumeHosting(state);
+
+      expect(claimGame).toHaveBeenCalledExactlyOnceWith({
+        id: "a",
+        config: defaultWorldConfig,
+      });
+      expect(openRoom).toHaveBeenCalledExactlyOnceWith(
+        state,
+        undefined,
+        remembered
+      );
+    });
+
+    it.each([
+      ["nothing was hosted", undefined, [world]],
+      ["its world has gone", remembered, []],
+    ])("does nothing when %s", async (_, room, worlds) => {
+      vi.mocked(recallRoom).mockReturnValue(room);
+      vi.mocked(listWorlds).mockReturnValue(worlds);
+
+      await resumeHosting(init(createAppContext()));
+
+      expect(claimGame).not.toHaveBeenCalled();
+      expect(openRoom).not.toHaveBeenCalled();
+    });
   });
 
   describe("hosting", () => {
@@ -585,6 +726,7 @@ describe("startGame", () => {
       const { state } = await started();
 
       expect(state.hosting).toEqual({
+        worldId: "a",
         addGuest: transport.addGuest,
         kick: transport.kick,
         rooms: [],
@@ -682,6 +824,15 @@ describe("startGame", () => {
       expect(state.playerId).toBe(4);
     });
 
+    it("does not take an ordinary message as a refusal", async () => {
+      await started();
+
+      transport.receive({ type: "players", players: [] });
+      transport.setStatus("closed");
+
+      expect(screen()).toBe("error");
+    });
+
     it("ignores binary data that is not a valid message", async () => {
       const { state } = await started();
 
@@ -716,6 +867,9 @@ describe("leaveGame", () => {
   it("closes the connection, clears what was on screen and shows the menu", async () => {
     const { state } = await started();
     transport.receive(initMessage);
+    // Starting the game cleared them too.
+    vi.mocked(dismissClickHud).mockClear();
+    vi.mocked(hidePickingHud).mockClear();
 
     await leaveGame(state);
 

@@ -5,6 +5,7 @@ import {
   isDispatchReply,
   isDispatchRequest,
   isIceServer,
+  isMemberRequest,
   isRoomRequest,
 } from "./signalling.ts";
 
@@ -56,6 +57,8 @@ describe("isRoomRequest", () => {
     { type: "setPassword" },
     { type: "setPassword", password: "p" },
     { type: "newInvite" },
+    { type: "closeRoom" },
+    { type: "remove", guest: "g" },
   ])("accepts a host's %o", request => {
     expect(isRoomRequest(request)).toBe(true);
   });
@@ -66,6 +69,24 @@ describe("isRoomRequest", () => {
       expect(isRoomRequest(request)).toBe(false);
     }
   );
+});
+
+describe("isMemberRequest", () => {
+  it.each([
+    { type: "rejoin" },
+    { type: "signal", data: "d" },
+    { type: "lock", locked: true },
+  ])("accepts %o, asked from inside a room", request => {
+    expect(isMemberRequest(request)).toBe(true);
+  });
+
+  it.each([
+    { type: "create", version: 1, secret: "s" },
+    { type: "join", version: 1, code: "c" },
+    { type: "signal" },
+  ])("rejects %o", request => {
+    expect(isMemberRequest(request)).toBe(false);
+  });
 });
 
 describe("isDispatchReply", () => {

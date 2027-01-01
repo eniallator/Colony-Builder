@@ -11,6 +11,7 @@ import { addListener, getElement } from "niall-utils/ui";
 
 import { getClientConfig } from "./config/index.ts";
 import { env } from "./env.ts";
+import { recallRoom } from "./hosted-room.ts";
 import { closeRoom, getCurrentRoom, lockRoom, openRoom } from "./hosting.ts";
 import { playerIdFor, type PlayerScope } from "./identity.ts";
 import {
@@ -56,7 +57,7 @@ import {
   type GameChoice,
 } from "./ui/index.ts";
 import { setupUiScale } from "./ui/ui-textures.ts";
-import { updateWorld } from "./worlds/index.ts";
+import { listWorlds, updateWorld } from "./worlds/index.ts";
 
 interface Connected {
   transport: ClientTransport;
@@ -114,6 +115,21 @@ const connect = async (choice: GameChoice): Promise<Connected | ErrorName> => {
   };
 };
 
+// Forgets all that is known of a game, ready to be told of it afresh.
+const resetGame = (state: State): void => {
+  state.world = new World({ trackChanges: false });
+  state.worldId = uuidV7();
+  delete state.playerId;
+  delete state.serverOffset;
+  state.camera = { center: [0, 0], zoom: getClientConfig().camera.initialZoom };
+  state.picking.setValue(null);
+  state.pointerDetails.setValue(INITIAL_POINTER_DETAILS);
+  resetDialog();
+  dismissClickHud();
+  hidePickingHud();
+  showPlayers([], undefined, false);
+};
+
 // Starts over on the chosen game.
 export const startGame = async (
   state: State,
@@ -130,19 +146,14 @@ export const startGame = async (
     updateWorld(choice.world.id, { lastPlayed: Date.now() });
   }
 
-  state.world = new World({ trackChanges: false });
-  state.worldId = uuidV7();
+  resetGame(state);
   state.transport = transport;
-  delete state.playerId;
-  delete state.serverOffset;
-  state.camera = { center: [0, 0], zoom: getClientConfig().camera.initialZoom };
-  state.picking.setValue(null);
-  state.pointerDetails.setValue(INITIAL_POINTER_DETAILS);
 
   delete state.hosting;
-  if (host != null) {
+  if (choice.type === "world" && host != null) {
     const { addGuest, kick } = host;
     state.hosting = {
+      worldId: choice.world.id,
       addGuest,
       kick,
       rooms: [],
@@ -151,21 +162,39 @@ export const startGame = async (
     };
   }
   showRoom({ type: host != null ? "closed" : "unavailable" });
-  showPlayers([], undefined, false);
 
   // Why the game has refused to carry on, if it has said.
   let isRefused = false;
+  let isReconnecting = false;
   // Whatever arrives from a game which has been left is ignored.
   transport.onMessage(bytes => {
     const message = encServerMessage.decode(bytes);
-    if (message != null && state.transport === transport) {
-      isRefused ||= message.type === "error";
-      messageHandler(state, message);
+    if (message == null || state.transport !== transport) return;
+
+    if (message.type === "init") isReconnecting = false;
+    else if (message.type === "error") {
+      // The host may not yet have noticed that the old connection has gone.
+      if (
+        isReconnecting &&
+        message.error.type === "alreadyConnected" &&
+        transport.retry != null
+      ) {
+        transport.retry();
+        return;
+      }
+      isRefused = true;
+      transport.abandon?.();
     }
+    messageHandler(state, message);
   });
   transport.onStatusChange(status => {
     if (state.transport !== transport) return;
     if (status === "closed" && !isRefused) showError("disconnected");
+    if (status === "reconnecting") {
+      isReconnecting = true;
+      resetGame(state);
+      showError("reconnecting");
+    }
     if (status === "open") {
       const { character } = getClientConfig();
       state.send({ type: "join", playerId: playerIdFor(scope), character });
@@ -173,8 +202,24 @@ export const startGame = async (
   });
 };
 
-// Leaves the game, if there is one, and returns to the menu once it is saved.
-export const leaveGame = async (state: State): Promise<void> => {
+// Goes back to hosting what this tab was, if it was hosting.
+export const resumeHosting = async (state: State): Promise<void> => {
+  const room = recallRoom();
+  const world = listWorlds().find(({ id }) => id === room?.worldId);
+  if (room == null || world == null) return;
+
+  await startGame(state, { type: "world", world });
+  await openRoom(state, undefined, room);
+};
+
+/**
+ * Leaves the game, if there is one, and returns to the menu once it is saved. A
+ * room which is kept is left for its host to come back to.
+ */
+export const leaveGame = async (
+  state: State,
+  { keepRoom = false } = {}
+): Promise<void> => {
   const { transport } = state;
   if (transport != null) {
     // Taken first, so that closing isn't reported as losing the connection.
@@ -196,7 +241,7 @@ export const leaveGame = async (state: State): Promise<void> => {
     }
 
     // Once saved, so that guests are only let go as the game ends.
-    closeRoom(state);
+    if (!keepRoom) closeRoom(state);
     delete state.hosting;
     showRoom({ type: "unavailable" });
     delete state.playerId;
@@ -258,8 +303,11 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   };
   addListener(getElement("#leave-btn"), "click", leave);
   addListener(getElement("#back-btn"), "click", leave);
-  // Saves, and frees the game for another tab.
-  window.addEventListener("pagehide", leave);
+  // Saves, and frees the game for another tab. A page which is going for good
+  // may only be reloading.
+  window.addEventListener("pagehide", ({ persisted }) => {
+    void leaveGame(state, { keepRoom: !persisted });
+  });
 
   addListener(canvas, "contextmenu", evt => {
     evt.preventDefault();

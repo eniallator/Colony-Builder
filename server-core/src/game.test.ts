@@ -241,7 +241,7 @@ describe("createGame", () => {
     });
 
     it("tells a player who joins before the first tick the time as it is", async () => {
-      const before = Date.now() / 1000;
+      const before = Date.now() / 1e3;
 
       const {
         received: [init],
@@ -727,7 +727,7 @@ describe("createGame", () => {
 
     it("happens once each interval has passed", async () => {
       const game = await createGame(storage, config);
-      const start = Date.now() / 1000;
+      const start = Date.now() / 1e3;
 
       game.tick({ ...timeStep(0), now: start });
       expect(store.save).not.toHaveBeenCalled();
@@ -745,7 +745,7 @@ describe("createGame", () => {
       store.save.mockRejectedValue(error);
       const game = await createGame(storage, config);
 
-      game.tick({ ...timeStep(0), now: Date.now() / 1000 + 2 * interval });
+      game.tick({ ...timeStep(0), now: Date.now() / 1e3 + 2 * interval });
 
       await vi.waitFor(() => {
         expect(log).toHaveBeenCalledWith(error);

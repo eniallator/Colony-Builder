@@ -6,6 +6,7 @@ import {
 import { raise } from "niall-utils/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { forgetRoom, rememberRoom } from "./hosted-room.ts";
 import {
   closeRoom,
   getCurrentRoom,
@@ -23,6 +24,10 @@ import {
 import { showRoom } from "./ui/index.ts";
 
 vi.mock("./env.ts", () => ({ env: { dispatchUrl: "ws://dispatch" } }));
+vi.mock("./hosted-room.ts", () => ({
+  forgetRoom: vi.fn(),
+  rememberRoom: vi.fn(),
+}));
 vi.mock("./identity.ts", () => ({ hostSecret: () => "secret" }));
 vi.mock("./transport/index.ts", () => ({ hostRoom: vi.fn() }));
 vi.mock("./ui/index.ts", () => ({ showRoom: vi.fn() }));
@@ -31,6 +36,7 @@ const code = unsafeRoomCode("CODE");
 const fakeRoom = () => ({
   code,
   token: unsafeRawToken("token"),
+  isLocked: false,
   close: vi.fn<HostedRoom["close"]>(),
   setLocked: vi.fn<HostedRoom["setLocked"]>(),
   setPassword: vi.fn<HostedRoom["setPassword"]>(),
@@ -50,6 +56,7 @@ const stateOf = (partial: Partial<State>) => partial as State;
 
 const hostingState = () => {
   const hosting: Hosting = {
+    worldId: "world",
     addGuest: vi.fn(),
     kick: vi.fn(),
     rooms: [],
@@ -87,7 +94,7 @@ describe("openRoom", () => {
     expect(showRoom).toHaveBeenLastCalledWith(shownAs("token", false));
   });
 
-  it("shows the new token of the current room", async () => {
+  it("shows and remembers the new token of the current room", async () => {
     const { state } = hostingState();
     await openRoom(state, undefined);
     room.token = unsafeRawToken("new");
@@ -95,6 +102,52 @@ describe("openRoom", () => {
     events().invited(room);
 
     expect(showRoom).toHaveBeenLastCalledWith(shownAs("new", false));
+    expect(rememberRoom).toHaveBeenLastCalledWith({
+      worldId: "world",
+      code,
+      token: room.token,
+    });
+  });
+
+  it("remembers the room, for a reload", async () => {
+    const { state } = hostingState();
+
+    await openRoom(state, undefined);
+
+    expect(rememberRoom).toHaveBeenCalledExactlyOnceWith({
+      worldId: "world",
+      code,
+      token: room.token,
+    });
+  });
+
+  it("takes back a room, as locked as it was", async () => {
+    const { state, hosting } = hostingState();
+    const reclaim = { worldId: "world", code, token: room.token };
+    room.isLocked = true;
+
+    await openRoom(state, undefined, reclaim);
+
+    expect(hostRoom).toHaveBeenCalledExactlyOnceWith(
+      "ws://dispatch",
+      { password: undefined, secret: "secret", reclaim },
+      expect.anything()
+    );
+    expect(hosting.isLocked).toBe(true);
+    expect(showRoom).toHaveBeenLastCalledWith(shownAs("token", true));
+  });
+
+  it("forgets a room it can't take back", async () => {
+    const { state } = hostingState();
+    vi.mocked(hostRoom).mockResolvedValue("refused");
+
+    await openRoom(state, undefined, {
+      worldId: "world",
+      code,
+      token: room.token,
+    });
+
+    expect(forgetRoom).toHaveBeenCalledOnce();
   });
 
   it("says nothing of the token of another room", async () => {
@@ -227,6 +280,7 @@ describe("closeRoom", () => {
     expect(lost.close).toHaveBeenCalledOnce();
     expect(room.close).toHaveBeenCalledOnce();
     expect(hosting.rooms).toEqual([]);
+    expect(forgetRoom).toHaveBeenCalledOnce();
     expect(showRoom).toHaveBeenLastCalledWith({ type: "closed" });
   });
 

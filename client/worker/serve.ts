@@ -64,7 +64,7 @@ const startGame = async (
   const tick = () => {
     advanceTime(time, Date.now());
     game.tick(time);
-    timer = setTimeout(tick, 1000 / getWorldConfig().time.tps);
+    timer = setTimeout(tick, 1e3 / getWorldConfig().time.tps);
   };
   tick();
 

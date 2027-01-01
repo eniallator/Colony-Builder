@@ -20,10 +20,12 @@ export const ERROR_TEXT: Record<
   | JoinFailure
   | "disconnected"
   | "saveFailed"
-  | "roomLost",
+  | "roomLost"
+  | "reconnecting",
   string
 > = {
   disconnected: "Connection lost.",
+  reconnecting: "Reconnecting…",
   alreadyConnected: "Already playing in another tab. Close it first.",
   saveFailed: "The world could not be saved.",
   serverFull: "That game is full.",
@@ -36,6 +38,7 @@ export const ERROR_TEXT: Record<
   rateLimited: "Too many attempts. Wait a minute, then try again.",
   unreachable: "The connection could not be made.",
   alreadyInRoom: "The room server refused the request.",
+  hostAway: "The host is away. Try again shortly.",
   badMessage: "The room server refused the request.",
   failed: "The room server could not do that.",
 };

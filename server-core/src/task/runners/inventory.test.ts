@@ -28,7 +28,7 @@ const holding = (count: number): Inventory => ({
 const countOf = (inventory: Inventory) => inventory.items[itemType]?.count ?? 0;
 
 // An id no entity in these worlds is given.
-const nobody = unsafeEntityId(1000);
+const nobody = unsafeEntityId(1e3);
 
 describe("dropInventoryRunner.validate", () => {
   const validate = (target: Pos | undefined, repeat: boolean) =>

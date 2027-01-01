@@ -55,7 +55,7 @@ const time: Time = { start: 0, lastFrame: 0, now: 0, delta: 0 };
 const tick = () => {
   advanceTime(time, Date.now());
   game.tick(time);
-  setTimeout(tick, 1000 / getWorldConfig().time.tps);
+  setTimeout(tick, 1e3 / getWorldConfig().time.tps);
 };
 tick();
 

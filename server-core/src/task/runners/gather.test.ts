@@ -160,7 +160,7 @@ const actorAt = (
 ): EntityId => world.entities.spawn({ position: at, inventory: held });
 
 // An id no entity in these worlds is given.
-const nobody = unsafeEntityId(1000);
+const nobody = unsafeEntityId(1e3);
 
 // Whether an entity may queue the task for the first time.
 const asked = <T extends Task>(world: World, task: T, id: EntityId = nobody) =>

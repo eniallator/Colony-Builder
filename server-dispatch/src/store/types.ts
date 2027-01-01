@@ -16,11 +16,13 @@ export interface Room {
   inviteHash: HashedToken;
   // Whether nobody else is to be let in.
   isLocked: boolean;
+  // Whether the host has gone, and may yet come back.
+  isHostAway: boolean;
 }
 
-// What a host may change about their room.
+// What may change about a room once it is made.
 export type RoomChanges = Partial<
-  Pick<Room, "passwordHash" | "inviteHash" | "isLocked">
+  Omit<Room, "code" | "publicHostId" | "version">
 >;
 
 export interface RoomStore {
@@ -35,6 +37,7 @@ export interface RoomStore {
   delete: (code: RoomCode) => Promise<ConnectionId[]>;
   addGuest: (code: RoomCode, guestId: ConnectionId) => Promise<void>;
   removeGuest: (code: RoomCode, guestId: ConnectionId) => Promise<void>;
+  guestsOf: (code: RoomCode) => Promise<ConnectionId[]>;
   isGuest: (code: RoomCode, guestId: ConnectionId) => Promise<boolean>;
 }
 

@@ -63,10 +63,10 @@ describe("variantIndex", () => {
         }
       }
       const expected = 1 / count;
-      expect(right / 10000).toBeGreaterThan(expected * 0.85);
-      expect(right / 10000).toBeLessThan(expected * 1.15);
-      expect(below / 10000).toBeGreaterThan(expected * 0.85);
-      expect(below / 10000).toBeLessThan(expected * 1.15);
+      expect(right / 1e4).toBeGreaterThan(expected * 0.85);
+      expect(right / 1e4).toBeLessThan(expected * 1.15);
+      expect(below / 1e4).toBeGreaterThan(expected * 0.85);
+      expect(below / 1e4).toBeLessThan(expected * 1.15);
       expect(longestRun).toBeLessThan(12);
     }
   });

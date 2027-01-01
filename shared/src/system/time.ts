@@ -23,7 +23,7 @@ export type Time = EncodableWritableType<typeof encTime>;
  */
 export const advanceTime = (time: Time, nowMs: number): void => {
   time.lastFrame = time.now;
-  time.now = nowMs / 1000;
+  time.now = nowMs / 1e3;
   time.delta = clamp(
     time.now - time.lastFrame,
     0,

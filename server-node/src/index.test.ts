@@ -76,7 +76,7 @@ class FakeSocket extends EventEmitter {
 }
 
 const { maxDelta, tps } = defaultWorldConfig.time;
-const TICK_MS = 1000 / tps;
+const TICK_MS = 1e3 / tps;
 
 const load = async () => {
   // A fresh copy of the module is loaded, which has no config yet.
@@ -272,7 +272,7 @@ describe("ticking", () => {
 
   it("caps a long gap between ticks at the longest step", async () => {
     await load();
-    vi.setSystemTime(Date.now() + 10 * maxDelta * 1000);
+    vi.setSystemTime(Date.now() + 10 * maxDelta * 1e3);
 
     vi.advanceTimersByTime(TICK_MS);
 

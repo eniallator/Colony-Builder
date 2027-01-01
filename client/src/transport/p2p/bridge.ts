@@ -14,8 +14,15 @@ export interface BridgePort {
   close: () => void;
 }
 
-// Carries everything between a guest and the port the game worker serves them on.
-export const bridgeGuest = (link: Link, port: BridgePort): void => {
+/**
+ * Carries everything between a guest and the port the game worker serves them
+ * on. `removed` is called if the game puts them out.
+ */
+export const bridgeGuest = (
+  link: Link,
+  port: BridgePort,
+  removed: () => void
+): void => {
   link.onMessage(bytes => {
     port.postMessage(bytes, [bytes.buffer]);
   });
@@ -29,7 +36,10 @@ export const bridgeGuest = (link: Link, port: BridgePort): void => {
 
     const data: unknown = event.data;
     if (isBytes(data)) link.send(data);
-    else if (isGuestReply(data)) link.close();
+    else if (isGuestReply(data)) {
+      removed();
+      link.close();
+    }
   });
   port.start();
 };

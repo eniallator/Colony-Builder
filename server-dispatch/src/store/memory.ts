@@ -63,6 +63,7 @@ export const memoryRoomStore = (ttlMs: number): RoomStore => {
       find(code)?.guests.delete(guestId);
       return Promise.resolve();
     },
+    guestsOf: code => Promise.resolve([...(find(code)?.guests ?? [])]),
     isGuest: (code, guestId) =>
       Promise.resolve(find(code)?.guests.has(guestId) === true),
   };

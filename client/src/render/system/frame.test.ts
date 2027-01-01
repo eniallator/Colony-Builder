@@ -35,7 +35,7 @@ describe("frameOf", () => {
   });
 
   it("prefers a fixed frame time to the game's speed", () => {
-    const sprite = spriteOf({ frameSec: 1, stepPx: 1000 });
+    const sprite = spriteOf({ frameSec: 1, stepPx: 1e3 });
 
     expect(frameOf(sprite, items, TILE_SIZE, 1, 0.25)).toBe("b");
   });

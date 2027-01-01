@@ -4,7 +4,8 @@
   "type": "module",
   "version": "1.0.0",
   "imports": {
-    "#src/*": "./src/*.ts"
+    "#src/*": "./src/*.ts",
+    "#test/*": "./testing/*.ts"
   },
   "dependencies": {
     "@colony-builder/shared": "workspace:*",
@@ -17,7 +18,7 @@
   },
   "scripts": {
     "findissues": "pnpm typecheck && pnpm lint",
-    "lint": "oxlint -c ../.oxlintrc.json src",
+    "lint": "oxlint -c ../.oxlintrc.json src testing",
     "start": "node src/index.ts",
     "typecheck": "tsc",
     "watch": "node --watch --watch-preserve-output src/index.ts"

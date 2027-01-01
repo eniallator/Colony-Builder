@@ -3,7 +3,7 @@ import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HEARTBEAT_MS, MAX_SIGNAL_BYTES } from "./constants.ts";
-import type { Connection } from "./session.ts";
+import type { Connection } from "./room/index.ts";
 
 interface FakeServer extends EventEmitter {
   options: { port?: number; maxPayload?: number };

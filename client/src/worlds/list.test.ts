@@ -11,7 +11,7 @@ beforeEach(() => {
   deleteDatabase.mockReset();
   vi.stubGlobal("indexedDB", { deleteDatabase });
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(1000);
+  vi.setSystemTime(1e3);
 });
 
 afterEach(() => {
@@ -32,7 +32,7 @@ describe("listWorlds", () => {
 
   it("gives the most recently played first", () => {
     const older = createWorld("older", "seed");
-    vi.setSystemTime(2000);
+    vi.setSystemTime(2e3);
     const newer = createWorld("newer", "seed");
 
     expect(listWorlds()).toEqual([newer, older]);
@@ -46,7 +46,7 @@ describe("createWorld", () => {
     expect(world).toMatchObject({
       name: "Home",
       seed: "a seed",
-      lastPlayed: 1000,
+      lastPlayed: 1e3,
     });
     expect(listWorlds()).toEqual([world]);
   });

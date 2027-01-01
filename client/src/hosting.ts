@@ -2,6 +2,11 @@
 import type { EntityId, RawPassword } from "@colony-builder/shared";
 
 import { env } from "./env.ts";
+import {
+  forgetRoom,
+  rememberRoom,
+  type RememberedRoom,
+} from "./hosted-room.ts";
 import { hostSecret } from "./identity.ts";
 import { INVITE_PREFIX } from "./invite.ts";
 import type { State } from "./state.ts";
@@ -10,6 +15,7 @@ import { showRoom } from "./ui/index.ts";
 
 // What a game which can be hosted from here holds.
 export interface Hosting {
+  worldId: string;
   addGuest: (port: MessagePort) => void;
   kick: (id: EntityId) => void;
   // The last is the current one. A lost one still holds its guests.
@@ -36,12 +42,15 @@ export const closeRoom = ({ hosting }: State): void => {
 
   for (const room of hosting.rooms) room.close();
   hosting.rooms = [];
+  forgetRoom();
   showRoom({ type: "closed" });
 };
 
+// Opens a new room, or takes back the one given.
 export const openRoom = async (
   state: State,
-  password: RawPassword | undefined
+  password: RawPassword | undefined,
+  reclaim?: RememberedRoom
 ): Promise<void> => {
   const { hosting } = state;
   if (hosting == null || hosting.isOpening) return;
@@ -50,7 +59,7 @@ export const openRoom = async (
   showRoom({ type: "opening" });
   const room = await hostRoom(
     env.dispatchUrl,
-    { password, secret: hostSecret() },
+    { password, secret: hostSecret(), reclaim },
     {
       addGuest: hosting.addGuest,
       closed: () => {
@@ -63,6 +72,8 @@ export const openRoom = async (
           state.hosting === hosting &&
           getCurrentRoom(hosting) === invitedTo
         ) {
+          const { code, token } = invitedTo;
+          rememberRoom({ worldId: hosting.worldId, code, token });
           showOpenRoom(invitedTo, hosting.isLocked);
         }
       },
@@ -74,11 +85,15 @@ export const openRoom = async (
     // The game was left while the room was being made.
     if (typeof room !== "string") room.close();
   } else if (typeof room === "string") {
+    // One which could not be taken back is not asked for again.
+    if (reclaim != null) forgetRoom();
     showRoom({ type: "failed", error: room });
   } else {
     hosting.rooms.push(room);
-    hosting.isLocked = false;
-    showOpenRoom(room, false);
+    hosting.isLocked = room.isLocked;
+    const { code, token } = room;
+    rememberRoom({ worldId: hosting.worldId, code, token });
+    showOpenRoom(room, room.isLocked);
   }
 };
 

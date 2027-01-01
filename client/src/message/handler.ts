@@ -8,7 +8,7 @@ export const messageHandler = (state: State, message: ServerMessage): void => {
   switch (message.type) {
     case "init":
       state.playerId = message.id;
-      state.serverOffset = message.time.now - Date.now() / 1000;
+      state.serverOffset = message.time.now - Date.now() / 1e3;
       setWorldConfig(message.config);
       break;
 

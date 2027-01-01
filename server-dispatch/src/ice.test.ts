@@ -19,7 +19,7 @@ describe("sharedSecretIce", () => {
   });
 
   it("signs a TURN credential which expires", async () => {
-    vi.useFakeTimers({ now: 100_000 });
+    vi.useFakeTimers({ now: 1e5 });
     const turn = { urls: ["turn:a"], secret: "secret", ttlSec: 60 };
 
     const id = unsafeConnectionId("conn");

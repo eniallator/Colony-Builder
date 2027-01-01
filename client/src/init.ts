@@ -2,7 +2,7 @@ import { advanceTime } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { getElement } from "niall-utils/ui";
 
-import { frame, init, startGame } from "./index.ts";
+import { frame, init, resumeHosting, startGame } from "./index.ts";
 import { Keyboard, Mouse } from "./input/index.ts";
 import { takeInvite } from "./invite.ts";
 import { getAtlas } from "./render/atlas.ts";
@@ -22,7 +22,7 @@ const ctx =
   canvas.getContext("2d") ??
   raise(new Error(`Could not get a 2D rendering context for #${canvas.id}`));
 
-const now = Date.now() / 1000;
+const now = Date.now() / 1e3;
 const appCtx: AppContext = {
   time: { now, start: now, lastFrame: now, delta: 0 },
   mouse: new Mouse(canvas),
@@ -51,6 +51,8 @@ const animate = () => {
       showMenu();
       if (invite != null) {
         void startGame(state, { type: "invite", token: invite });
+      } else {
+        void resumeHosting(state);
       }
     }
 

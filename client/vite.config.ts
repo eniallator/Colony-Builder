@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => ({
         serving = true;
         browserSync.create().init({
           server: "public",
-          port: 3000,
+          port: 3e3,
           files: [
             "public/index.html",
             "public/styles.css",
@@ -59,5 +59,5 @@ export default defineConfig(({ mode }) => ({
   worker: {
     rolldownOptions: { output: { entryFileNames: "game-worker.js" } },
   },
-  preview: { port: 3000 },
+  preview: { port: 3e3 },
 }));

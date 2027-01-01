@@ -86,7 +86,7 @@ describe("messageHandler", () => {
       time: {
         start: 0,
         lastFrame: 0,
-        now: Date.now() / 1000 + ahead,
+        now: Date.now() / 1e3 + ahead,
         delta: 0,
       },
       config: defaultWorldConfig,

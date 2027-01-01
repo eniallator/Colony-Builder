@@ -98,6 +98,12 @@ export const encClientConfig = encObjectOf({
     bufferedBytes: encU32AtLeast(1),
     // The biggest message a host is allowed to send.
     maxReceivedBytes: encU32AtLeast(1),
+    // How long a guest who has lost the host waits before trying again.
+    reconnectDelayMs: encU32AtLeast(0),
+    // How long one try is given to connect.
+    reconnectAttemptMs: encU32AtLeast(1),
+    // How long a guest keeps trying before giving up.
+    reconnectForMs: encU32AtLeast(1),
   }),
 
   textures: encObjectOf({

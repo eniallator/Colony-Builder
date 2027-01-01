@@ -17,7 +17,8 @@ const bridge = () => {
     start: vi.fn(),
     close: vi.fn(),
   });
-  bridgeGuest(link, port);
+  const removed = vi.fn();
+  bridgeGuest(link, port, removed);
 
   const [onMessage] =
     link.onMessage.mock.lastCall ?? raise(new Error("Nothing is heard"));
@@ -26,7 +27,7 @@ const bridge = () => {
   const say = (data: unknown) => {
     port.dispatchEvent(new MessageEvent("message", { data }));
   };
-  return { link, port, say, onMessage, onClose };
+  return { link, port, removed, say, onMessage, onClose };
 };
 
 describe("bridgeGuest", () => {
@@ -58,10 +59,11 @@ describe("bridgeGuest", () => {
   });
 
   it("closes the link of a guest the worker drops", () => {
-    const { link, say } = bridge();
+    const { link, removed, say } = bridge();
 
     say({ type: "dropped", reason: "full" });
 
+    expect(removed).toHaveBeenCalledOnce();
     expect(link.close).toHaveBeenCalledOnce();
   });
 

@@ -237,8 +237,87 @@ describe("hostRoom", () => {
       channel,
       MAX_MESSAGE_BYTES
     );
-    expect(bridgeGuest).toHaveBeenCalledWith(link, "bridge end");
+    expect(bridgeGuest).toHaveBeenCalledWith(
+      link,
+      "bridge end",
+      expect.any(Function)
+    );
     expect(events.addGuest).toHaveBeenCalledWith("worker end");
+  });
+
+  it("has a guest the game puts out removed from the room", async () => {
+    await hosting();
+    connected();
+    const removed = bridgeGuest.mock.lastCall?.[2] as () => void;
+
+    removed();
+
+    expect(dispatch.send).toHaveBeenCalledExactlyOnceWith({
+      type: "remove",
+      guest: GUEST,
+    });
+  });
+
+  it.each([
+    ["had connected", () => connected().link.close],
+    ["was still connecting", () => welcomed().connection.close],
+  ])(
+    "lets go of what a guest who %s had, as they come again",
+    async (_, before) => {
+      await hosting();
+      const close = before();
+
+      welcomed();
+
+      expect(close).toHaveBeenCalledOnce();
+    }
+  );
+
+  it("keeps a guest who came again when their old link closes", async () => {
+    const room = await hosting();
+    const old = connected();
+    const { link } = connected();
+    const [onClose] = old.link.onClose.mock.lastCall ?? [];
+
+    onClose?.();
+    room.close();
+
+    expect(link.close).toHaveBeenCalledOnce();
+  });
+
+  it("takes a room back, as locked as it was", async () => {
+    const reclaim = { code: CODE, token: TOKEN };
+    const result = hostRoom(
+      "ws://dispatch",
+      { password: undefined, secret: SECRET, reclaim },
+      events
+    );
+
+    hear({ type: "reclaimed", isLocked: true });
+
+    expect(connectDispatch).toHaveBeenCalledWith(
+      "ws://dispatch",
+      {
+        type: "reclaim",
+        version: PROTOCOL_VERSION,
+        code: CODE,
+        secret: SECRET,
+      },
+      expect.anything()
+    );
+    await expect(result).resolves.toMatchObject({
+      ...reclaim,
+      isLocked: true,
+    });
+  });
+
+  it("is not taken back without being asked to be", () => {
+    const resolved = vi.fn();
+    void host().then(resolved);
+
+    hear({ type: "reclaimed", isLocked: false });
+
+    expect(resolved).not.toHaveBeenCalled();
   });
 
   it("gives up on a guest who leaves before connecting", async () => {
@@ -288,6 +367,8 @@ describe("hostRoom", () => {
     expect(link.send).toHaveBeenCalledBefore(link.close);
     expect(link.close).toHaveBeenCalledOnce();
     expect(waiting.connection.close).toHaveBeenCalledOnce();
+    expect(dispatch.send).toHaveBeenLastCalledWith({ type: "closeRoom" });
+    expect(dispatch.send).toHaveBeenCalledBefore(dispatch.close);
     expect(dispatch.close).toHaveBeenCalledOnce();
     expect(events.closed).not.toHaveBeenCalled();
   });

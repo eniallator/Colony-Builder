@@ -31,6 +31,7 @@ const {
   showMenu,
   startGame,
   takeInvite,
+  resumeHosting,
 } = vi.hoisted(
   (): {
     init: Mock<(ctx: AppContext) => State>;
@@ -41,8 +42,10 @@ const {
     showMenu: Mock<() => void>;
     startGame: Mock<(state: State, choice: object) => Promise<void>>;
     takeInvite: Mock<() => string | undefined>;
+    resumeHosting: Mock<(state: State) => Promise<void>>;
   } => ({
     startGame: vi.fn(),
+    resumeHosting: vi.fn(),
     takeInvite: vi.fn(),
     init: vi.fn(),
     frame: vi.fn(),
@@ -53,7 +56,7 @@ const {
   })
 );
 
-vi.mock("./index.ts", () => ({ init, frame, startGame }));
+vi.mock("./index.ts", () => ({ init, frame, startGame, resumeHosting }));
 vi.mock("./invite.ts", () => ({ takeInvite }));
 vi.mock("./render/atlas.ts", () => ({ getAtlas }));
 vi.mock("./ui/ui-textures.ts", () => ({ paintUiTextures }));
@@ -105,6 +108,7 @@ beforeEach(() => {
   showMenu.mockReset();
   startGame.mockReset();
   takeInvite.mockReset();
+  resumeHosting.mockReset();
   init.mockReset().mockReturnValue(createState());
   frame.mockReset();
   requestAnimationFrame.mockClear();
@@ -126,12 +130,16 @@ describe("an invite", () => {
       init.mock.results[0]?.value,
       { type: "invite", token: "token" }
     );
+    expect(resumeHosting).not.toHaveBeenCalled();
   });
 
-  it("starts nothing when the page was opened without one", async () => {
+  it("goes back to what was hosted when opened without one", async () => {
     await load();
 
     expect(startGame).not.toHaveBeenCalled();
+    expect(resumeHosting).toHaveBeenCalledExactlyOnceWith(
+      init.mock.results[0]?.value
+    );
   });
 });
 
@@ -178,9 +186,9 @@ describe("app context", () => {
     expect(ctx.canvas).toBe(canvas);
     expect(ctx.ctx).toBe(canvas.getContext("2d"));
     expect(ctx.time).toEqual({
-      now: NOW_MS / 1000,
-      start: NOW_MS / 1000,
-      lastFrame: NOW_MS / 1000,
+      now: NOW_MS / 1e3,
+      start: NOW_MS / 1e3,
+      lastFrame: NOW_MS / 1e3,
       delta: 0,
     });
   });
@@ -271,27 +279,27 @@ describe("animation loop", () => {
     await load();
 
     // Short enough not to be capped, and a whole number, as the clock counts.
-    const stepMs = Math.floor((defaultWorldConfig.time.maxDelta * 1000) / 2);
+    const stepMs = Math.floor((defaultWorldConfig.time.maxDelta * 1e3) / 2);
     vi.setSystemTime(NOW_MS + stepMs);
     nextFrame();
 
     const { time } = frameCtx();
     expect(frame).toHaveBeenCalledTimes(2);
-    expect(time.lastFrame).toBe(NOW_MS / 1000);
-    expect(time.now).toBe((NOW_MS + stepMs) / 1000);
-    expect(time.delta).toBeCloseTo(stepMs / 1000);
+    expect(time.lastFrame).toBe(NOW_MS / 1e3);
+    expect(time.now).toBe((NOW_MS + stepMs) / 1e3);
+    expect(time.delta).toBeCloseTo(stepMs / 1e3);
   });
 
   it("steps no further than MAX_DT at once", async () => {
     await load();
 
-    const gapMs = Math.ceil(10 * defaultWorldConfig.time.maxDelta * 1000);
+    const gapMs = Math.ceil(10 * defaultWorldConfig.time.maxDelta * 1e3);
     vi.setSystemTime(NOW_MS + gapMs);
     nextFrame();
 
     const { time } = frameCtx();
     expect(time.delta).toBe(defaultWorldConfig.time.maxDelta);
-    expect(time.now).toBe((NOW_MS + gapMs) / 1000);
+    expect(time.now).toBe((NOW_MS + gapMs) / 1e3);
   });
 
   it("clears the keyboard's per-frame state at the end of a frame", async () => {

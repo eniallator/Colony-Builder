@@ -105,7 +105,7 @@ const processOf = (world: World, id: EntityId) =>
 
 describe("workProcessRunner.validate", () => {
   // An id no entity in these worlds is given.
-  const nobody = unsafeEntityId(1000);
+  const nobody = unsafeEntityId(1e3);
 
   const validate = (action?: ProcessAction, repeat = false) =>
     workProcessRunner.validate({
@@ -168,7 +168,7 @@ describe("workProcessRunner.run", () => {
     });
 
     it("joins the workers already on it", () => {
-      const other = unsafeEntityId(1000);
+      const other = unsafeEntityId(1e3);
       const working: ActiveProcess = {
         ...active,
         pace: { at: 0, endsAt: duration, workers: new Set([other]) },

@@ -540,7 +540,7 @@ describe("renderHUD", () => {
         ["there is no player", () => undefined],
         [
           "the player is working something else",
-          () => spawnWorking(unsafeEntityId(1000)),
+          () => spawnWorking(unsafeEntityId(1e3)),
         ],
       ])("offers no Cancel when %s", (_, worker) => {
         const id = spawnSite();
@@ -904,7 +904,7 @@ describe("renderHUD", () => {
     it("dismisses for good when the structure moves off the screen", () => {
       click(target);
 
-      camera.center = vector.add(targetPos, [1000, 0]);
+      camera.center = vector.add(targetPos, [1e3, 0]);
       nextFrame();
 
       expect(popovers()).toHaveLength(0);

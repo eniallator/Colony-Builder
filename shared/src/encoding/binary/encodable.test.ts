@@ -199,10 +199,10 @@ describe("encNumber", () => {
   );
 
   it("only accepts integers up to the largest value for uChoose", () => {
-    const { guard } = encNumber("uChoose", 1000);
+    const { guard } = encNumber("uChoose", 1e3);
 
     expect(guard(0)).toBe(true);
-    expect(guard(1000)).toBe(true);
+    expect(guard(1e3)).toBe(true);
     expect(guard(1001)).toBe(false);
     expect(guard(-1)).toBe(false);
     expect(guard(1.5)).toBe(false);

@@ -43,7 +43,7 @@ describe("advanceTime", () => {
   it("moves the clock on to the time given, which is in milliseconds", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 1e4 + (maxDelta * 1000) / 2);
+    advanceTime(clock, 1e4 + (maxDelta * 1e3) / 2);
 
     expect(clock.now).toBeCloseTo(10 + maxDelta / 2);
     expect(clock.delta).toBeCloseTo(maxDelta / 2);
@@ -52,7 +52,7 @@ describe("advanceTime", () => {
   it("remembers where the clock was", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 1e4 + (maxDelta * 1000) / 2);
+    advanceTime(clock, 1e4 + (maxDelta * 1e3) / 2);
 
     expect(clock.lastFrame).toBe(10);
     expect(clock.start).toBe(10);
@@ -61,7 +61,7 @@ describe("advanceTime", () => {
   it("steps no further than the longest step at once", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 1e4 + 10 * maxDelta * 1000);
+    advanceTime(clock, 1e4 + 10 * maxDelta * 1e3);
 
     expect(clock.delta).toBe(maxDelta);
     expect(clock.now).toBeCloseTo(10 + 10 * maxDelta);
@@ -70,7 +70,7 @@ describe("advanceTime", () => {
   it("doesn't step backwards when the clock does", () => {
     const clock = startedAt(10);
 
-    advanceTime(clock, 5000);
+    advanceTime(clock, 5e3);
 
     expect(clock.delta).toBe(0);
   });
