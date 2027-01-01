@@ -1,4 +1,8 @@
-import type { EntityId } from "@colony-builder/shared";
+import {
+  worldConfigUpdateOf,
+  type EntityId,
+  type WorldConfigUpdate,
+} from "@colony-builder/shared";
 import { isInstance } from "deep-guards";
 
 import {
@@ -51,6 +55,8 @@ export interface LocalTransport extends ClientTransport {
   addGuest: (port: MessagePort) => void;
   // Removes another player from the game.
   kick: (id: EntityId) => void;
+  // Changes the config of the world being played.
+  configure: (update: WorldConfigUpdate) => void;
 }
 
 /**
@@ -80,6 +86,14 @@ export const claimGame = async (
     },
     kick: id => {
       const message: WorkerRequest = { type: "kick", id };
+      port.postMessage(message);
+    },
+    configure: update => {
+      // The worker takes the changeable values and nothing besides.
+      const message: WorkerRequest = {
+        type: "configure",
+        update: worldConfigUpdateOf(update),
+      };
       port.postMessage(message);
     },
     send: bytes => {

@@ -18,7 +18,6 @@ describe("createItem", () => {
     expect(world.entities.get(id, "inventory")).toEqual({
       items: { [itemType]: { count: item.count } },
     });
-    expect(world.entities.optGet(id, "speed")).toBeUndefined();
   });
 
   it("denies nobody picking it up unless somebody dropped it", () => {

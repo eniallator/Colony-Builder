@@ -37,15 +37,14 @@ export const defaultWorldConfig: WorldConfig = {
     simulatedSideLength: 12,
     spawnPos: [0, 0],
   },
-  player: { speed: 7, startingInventory: {} },
-  robot: { speed: 5 },
+  player: { startingInventory: {} },
   conveyor: {
     speed: 2,
     centerSnapDistance: 0.08,
     spacing: 0.6,
     portRuns: 3,
   },
-  items: { pickupSqrRadius: 1, dropJitterRadius: 0.4, buildingCapacity: 50 },
+  items: { pickupSqrRadius: 1, dropJitterRadius: 0.4 },
   entities: {
     bounds: {
       player: unsafeBounds([0.5, 0.5]),
@@ -58,6 +57,15 @@ export const defaultWorldConfig: WorldConfig = {
       smeltery: unsafeBounds([3, 3]),
       blacksmith: unsafeBounds([3, 3]),
       farm: unsafeBounds([3, 3]),
+    },
+    speeds: { player: 7, robot: 5 },
+    capacities: {
+      carpenter: 50,
+      loom: 50,
+      machinist: 50,
+      smeltery: 50,
+      blacksmith: 50,
+      farm: 50,
     },
   },
   tasks: { duration: 3, dismantleDuration: 10, radius: 0.5, maxTasks: 255 },

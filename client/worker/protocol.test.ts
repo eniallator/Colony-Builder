@@ -1,4 +1,7 @@
-import { defaultWorldConfig } from "@colony-builder/shared";
+import {
+  defaultWorldConfig,
+  worldConfigUpdateOf,
+} from "@colony-builder/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -16,6 +19,7 @@ describe("isWorkerRequest", () => {
     { type: "close" },
     { type: "query" },
     { type: "guest" },
+    { type: "configure", update: worldConfigUpdateOf(defaultWorldConfig) },
   ])("accepts %o", request => {
     expect(isWorkerRequest(request)).toBe(true);
   });
@@ -24,6 +28,9 @@ describe("isWorkerRequest", () => {
     { type: "other" },
     { type: "open", world: { id: "a" } },
     { type: "open", world: { id: "a", config: {} } },
+    { type: "configure", update: {} },
+    // It has values which can't be changed.
+    { type: "configure", update: defaultWorldConfig },
     "close",
   ])("rejects %o", request => {
     expect(isWorkerRequest(request)).toBe(false);

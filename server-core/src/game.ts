@@ -1,4 +1,5 @@
 import {
+  applyWorldConfigUpdate,
   createPlayer,
   defaultWorldConfig,
   encClientMessage,
@@ -9,6 +10,7 @@ import {
   setWorldConfig,
   THUMBNAIL_PATH,
   World,
+  worldConfigUpdateOf,
   worldToRegionPos,
   type EntityId,
   type FlatColours,
@@ -20,6 +22,7 @@ import {
   type ServerMessage,
   type Time,
   type WorldConfig,
+  type WorldConfigUpdate,
 } from "@colony-builder/shared";
 
 import { messageHandler, streamToPlayers } from "./network/index.ts";
@@ -28,6 +31,7 @@ import {
   drawThumbnail,
   memoryStorage,
   openSave,
+  saveConfig,
   type SaveStorage,
 } from "./save/index.ts";
 import type { State } from "./state.ts";
@@ -54,6 +58,8 @@ export interface Game {
   ) => PlayerSession | undefined;
   onlinePlayers: () => PlayerInfo[];
   kick: (id: EntityId) => void;
+  // Changes the config of the game as it runs, saving it and telling everyone.
+  configure: (update: WorldConfigUpdate) => Promise<void>;
   tick: (time: Time) => void;
   save: () => Promise<void>;
 }
@@ -114,7 +120,7 @@ export const createGame = async (
     );
 
   // The picture is of the regions around where players start.
-  const pictured = new Set(regionsAt(saved.config.world.spawnPos));
+  let pictured = new Set(regionsAt(saved.config.world.spawnPos));
   // Whether the save has one, and whether it is behind the world.
   let hasPicture = (await storage.read(THUMBNAIL_PATH)) != null;
   let isStale = !hasPicture;
@@ -171,6 +177,20 @@ export const createGame = async (
       drop();
     },
 
+    configure: async update => {
+      const config = applyWorldConfigUpdate(getWorldConfig(), update);
+      setWorldConfig(config);
+      // Where players now start may not be what is pictured.
+      pictured = new Set(regionsAt(config.world.spawnPos));
+      isStale = true;
+      // A message takes the changeable values and nothing besides.
+      const changed = worldConfigUpdateOf(update);
+      for (const { send } of state.players.values()) {
+        send({ type: "worldConfigUpdate", update: changed });
+      }
+      await saveConfig(storage, config);
+    },
+
     connect: (connectionSend, drop) => {
       if (connections >= MAX_PLAYERS) return undefined;
       connections++;
@@ -195,7 +215,7 @@ export const createGame = async (
         connected.add(joiner);
 
         const known = store.players.get(joiner);
-        const position = known?.pos ?? saved.config.world.spawnPos;
+        const position = known?.pos ?? getWorldConfig().world.spawnPos;
         joining.set(joiner, position);
         await store.load(regionsAt(position));
         // Whoever left while loading has been forgotten already.
@@ -229,7 +249,7 @@ export const createGame = async (
           type: "init",
           id: playerId,
           time: state.time,
-          config: saved.config,
+          config: getWorldConfig(),
         });
         if (drop != null) drops.set(playerId, drop);
         announce();

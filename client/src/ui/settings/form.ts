@@ -1,4 +1,5 @@
 import {
+  buildingTypes,
   defaultWorldConfig,
   encPlayerName,
   faceStyles,
@@ -45,7 +46,7 @@ const world = defaultWorldConfig;
 const { stone } = world.generation;
 
 // The least and most each number may be.
-const RANGES = {
+export const RANGES = {
   zoom: tuple(1, 7),
   moveSpeed: tuple(1, 30),
   beltSpeed: tuple(0.5, 10),
@@ -64,7 +65,7 @@ const RANGES = {
   startingCount: tuple(0, 999),
 };
 
-const numTupleParser = (
+export const numTupleParser = (
   label: string,
   initial: number,
   [min, max]: readonly [number, number],
@@ -165,6 +166,88 @@ export const createViewParsers = () => {
   });
 };
 
+// The rules which can be set both for a new world and one being played.
+export const ruleFields = (config: WorldConfig) => ({
+  "speeds-heading": headingContent({ text: "Speeds", level: 3 }),
+  "player-speed": numTupleParser(
+    "Player speed",
+    config.entities.speeds.player,
+    RANGES.moveSpeed,
+    0.5
+  ),
+  "robot-speed": numTupleParser(
+    "Robot speed",
+    config.entities.speeds.robot,
+    RANGES.moveSpeed,
+    0.5
+  ),
+  "belt-speed": numTupleParser(
+    "Belt speed",
+    config.conveyor.speed,
+    RANGES.beltSpeed,
+    0.5
+  ),
+  "times-heading": headingContent({ text: "Work and growth", level: 3 }),
+  "gather-seconds": numTupleParser(
+    "Seconds to gather",
+    config.tasks.duration,
+    RANGES.gatherSeconds,
+    0.5
+  ),
+  "dismantle-seconds": numTupleParser(
+    "Seconds to dismantle",
+    config.tasks.dismantleDuration,
+    RANGES.dismantleSeconds,
+    0.5
+  ),
+  "sprout-seconds": numTupleParser(
+    "Seconds between sprouting",
+    config.sprouting.interval,
+    RANGES.sproutSeconds,
+    5
+  ),
+  "reach-heading": headingContent({ text: "Reach and capacity", level: 3 }),
+  "work-radius": numTupleParser(
+    "Work reach",
+    config.tasks.radius,
+    RANGES.workRadius,
+    0.5
+  ),
+  "place-radius": numTupleParser(
+    "Placing reach",
+    config.placing.radius,
+    RANGES.placeRadius
+  ),
+  "farm-reach": numTupleParser(
+    "Farm field reach",
+    config.farming.reach,
+    RANGES.farmReach
+  ),
+  capacity: numTupleParser(
+    "Building storage",
+    // The one setting is what every building holds.
+    Math.max(...Object.values(config.entities.capacities)),
+    RANGES.capacity
+  ),
+  "max-tasks": numTupleParser(
+    "Task queue length",
+    config.tasks.maxTasks,
+    RANGES.maxTasks
+  ),
+  starting: listParser({
+    label: "Starting inventory",
+    initialCollapsed: true,
+    default: itemTypes.map(type => ({
+      type,
+      count: config.player.startingInventory[type] ?? 0,
+    })),
+    field: itemCountParser(RANGES.startingCount[1]),
+  }),
+});
+
+// The starting inventory goes last on a new world's form.
+const { starting, ...newRuleFields } = ruleFields(world);
+
 // The rules of a new world.
 export const worldParsers = createParsers({
   // Sends the form which names the world, so it can be entered from here.
@@ -177,71 +260,7 @@ export const worldParsers = createParsers({
       autocomplete: "off",
     },
   }),
-  "speeds-heading": headingContent({ text: "Speeds", level: 3 }),
-  "player-speed": numTupleParser(
-    "Player speed",
-    world.player.speed,
-    RANGES.moveSpeed,
-    0.5
-  ),
-  "robot-speed": numTupleParser(
-    "Robot speed",
-    world.robot.speed,
-    RANGES.moveSpeed,
-    0.5
-  ),
-  "belt-speed": numTupleParser(
-    "Belt speed",
-    world.conveyor.speed,
-    RANGES.beltSpeed,
-    0.5
-  ),
-  "times-heading": headingContent({ text: "Work and growth", level: 3 }),
-  "gather-seconds": numTupleParser(
-    "Seconds to gather",
-    world.tasks.duration,
-    RANGES.gatherSeconds,
-    0.5
-  ),
-  "dismantle-seconds": numTupleParser(
-    "Seconds to dismantle",
-    world.tasks.dismantleDuration,
-    RANGES.dismantleSeconds,
-    0.5
-  ),
-  "sprout-seconds": numTupleParser(
-    "Seconds between sprouting",
-    world.sprouting.interval,
-    RANGES.sproutSeconds,
-    5
-  ),
-  "reach-heading": headingContent({ text: "Reach and capacity", level: 3 }),
-  "work-radius": numTupleParser(
-    "Work reach",
-    world.tasks.radius,
-    RANGES.workRadius,
-    0.5
-  ),
-  "place-radius": numTupleParser(
-    "Placing reach",
-    world.placing.radius,
-    RANGES.placeRadius
-  ),
-  "farm-reach": numTupleParser(
-    "Farm field reach",
-    world.farming.reach,
-    RANGES.farmReach
-  ),
-  capacity: numTupleParser(
-    "Building storage",
-    world.items.buildingCapacity,
-    RANGES.capacity
-  ),
-  "max-tasks": numTupleParser(
-    "Task queue length",
-    world.tasks.maxTasks,
-    RANGES.maxTasks
-  ),
+  ...newRuleFields,
   "generation-heading": headingContent({ text: "Generation", level: 3 }),
   "biome-size": numTupleParser(
     "Biome size",
@@ -269,26 +288,26 @@ export const worldParsers = createParsers({
   ),
   "biomes-heading": headingContent({ text: "Biomes", level: 3 }),
   biomes: groupParser({ children: biomeFields }),
-  starting: listParser({
-    label: "Starting inventory",
-    initialCollapsed: true,
-    default: itemTypes.map(type => ({
-      type,
-      count: world.player.startingInventory[type] ?? 0,
-    })),
-    field: itemCountParser(RANGES.startingCount[1]),
-  }),
+  starting,
 });
 
 // no-named-type: seriform and this repo name no type for what these parsers hold
 export type ViewSettings = FieldsValue<ReturnType<typeof createViewParsers>>;
 export type WorldSettings = FieldsValue<typeof worldParsers>;
 
+// What the shared rules' fields hold.
+export type RuleSettings = FieldsValue<
+  // no-named-type: seriform and this repo name no type for what these parsers hold
+  ReturnType<typeof ruleFields>
+>;
+
 // What a typed number comes to, kept within its range.
-const within = (value: number, [min, max]: readonly [number, number]) =>
-  clamp(value, min, max);
-const whole = (value: number, range: readonly [number, number]) =>
-  Math.round(within(value, range));
+export const clampToRange = (
+  value: number,
+  [min, max]: readonly [number, number]
+) => clamp(value, min, max);
+export const roundToRange = (value: number, range: readonly [number, number]) =>
+  Math.round(clampToRange(value, range));
 
 const characterFrom = (chosen: ViewSettings["character"]): Character => {
   const { name, hair, face, hat, top, legs } = chosen;
@@ -318,7 +337,7 @@ const characterFrom = (chosen: ViewSettings["character"]): Character => {
 
 export const clientConfigFrom = (settings: ViewSettings): ClientConfig => {
   const zooms = [settings["min-zoom"], settings["max-zoom"]].map(zoom =>
-    whole(zoom, RANGES.zoom)
+    roundToRange(zoom, RANGES.zoom)
   );
   const minZoom = Math.min(...zooms);
   const maxZoom = Math.max(...zooms);
@@ -329,7 +348,7 @@ export const clientConfigFrom = (settings: ViewSettings): ClientConfig => {
     character: characterFrom(settings.character),
     camera: {
       initialZoom: clamp(
-        whole(settings["initial-zoom"], RANGES.zoom),
+        roundToRange(settings["initial-zoom"], RANGES.zoom),
         minZoom,
         maxZoom
       ),
@@ -339,6 +358,57 @@ export const clientConfigFrom = (settings: ViewSettings): ClientConfig => {
   };
 };
 
+// `base` with the shared rules as the settings have them.
+export const rulesFrom = (
+  settings: RuleSettings,
+  base: WorldConfig
+): WorldConfig => ({
+  ...base,
+  player: {
+    startingInventory: typedFromEntries(
+      settings.starting
+        .map(({ type, count }) =>
+          tuple(type, roundToRange(count, RANGES.startingCount))
+        )
+        .filter(([, count]) => count > 0)
+    ),
+  },
+  entities: {
+    ...base.entities,
+    speeds: {
+      player: clampToRange(settings["player-speed"], RANGES.moveSpeed),
+      robot: clampToRange(settings["robot-speed"], RANGES.moveSpeed),
+    },
+    capacities: typedFromEntries(
+      buildingTypes.map(type =>
+        tuple(type, roundToRange(settings.capacity, RANGES.capacity))
+      )
+    ),
+  },
+  conveyor: {
+    ...base.conveyor,
+    speed: clampToRange(settings["belt-speed"], RANGES.beltSpeed),
+  },
+  tasks: {
+    duration: clampToRange(settings["gather-seconds"], RANGES.gatherSeconds),
+    dismantleDuration: clampToRange(
+      settings["dismantle-seconds"],
+      RANGES.dismantleSeconds
+    ),
+    radius: clampToRange(settings["work-radius"], RANGES.workRadius),
+    maxTasks: roundToRange(settings["max-tasks"], RANGES.maxTasks),
+  },
+  sprouting: {
+    ...base.sprouting,
+    interval: clampToRange(settings["sprout-seconds"], RANGES.sproutSeconds),
+  },
+  farming: { reach: roundToRange(settings["farm-reach"], RANGES.farmReach) },
+  placing: {
+    ...base.placing,
+    radius: clampToRange(settings["place-radius"], RANGES.placeRadius),
+  },
+});
+
 // The config of a new world with `seed`.
 export const worldConfigFrom = (
   settings: WorldSettings,
@@ -347,57 +417,23 @@ export const worldConfigFrom = (
   const enabled = world.generation.biomes.enabled.filter(
     name => settings.biomes[name]
   );
-  const presenceStart = within(settings["stone-rarity"], RANGES.stoneRarity);
+  const presenceStart = clampToRange(
+    settings["stone-rarity"],
+    RANGES.stoneRarity
+  );
 
   return {
-    ...world,
-    player: {
-      speed: within(settings["player-speed"], RANGES.moveSpeed),
-      startingInventory: typedFromEntries(
-        settings.starting
-          .map(({ type, count }) =>
-            tuple(type, whole(count, RANGES.startingCount))
-          )
-          .filter(([, count]) => count > 0)
-      ),
-    },
-    robot: { speed: within(settings["robot-speed"], RANGES.moveSpeed) },
-    conveyor: {
-      ...world.conveyor,
-      speed: within(settings["belt-speed"], RANGES.beltSpeed),
-    },
-    items: {
-      ...world.items,
-      buildingCapacity: whole(settings.capacity, RANGES.capacity),
-    },
-    tasks: {
-      duration: within(settings["gather-seconds"], RANGES.gatherSeconds),
-      dismantleDuration: within(
-        settings["dismantle-seconds"],
-        RANGES.dismantleSeconds
-      ),
-      radius: within(settings["work-radius"], RANGES.workRadius),
-      maxTasks: whole(settings["max-tasks"], RANGES.maxTasks),
-    },
-    sprouting: {
-      ...world.sprouting,
-      interval: within(settings["sprout-seconds"], RANGES.sproutSeconds),
-    },
-    farming: { reach: whole(settings["farm-reach"], RANGES.farmReach) },
-    placing: {
-      ...world.placing,
-      radius: within(settings["place-radius"], RANGES.placeRadius),
-    },
+    ...rulesFrom(settings, world),
     generation: {
       ...world.generation,
       seed,
       lake: {
         ...world.generation.lake,
-        level: within(settings.water, RANGES.water),
+        level: clampToRange(settings.water, RANGES.water),
       },
       biomes: {
         ...world.generation.biomes,
-        cellSize: within(settings["biome-size"], RANGES.biomeSize),
+        cellSize: clampToRange(settings["biome-size"], RANGES.biomeSize),
         // A world has to be made of something.
         enabled: enabled.length > 0 ? enabled : world.generation.biomes.enabled,
       },
@@ -405,7 +441,7 @@ export const worldConfigFrom = (
         ...stone,
         presenceStart,
         presenceFull: presenceStart + stone.presenceFull - stone.presenceStart,
-        oreHeight: within(settings["ore-rarity"], RANGES.oreRarity),
+        oreHeight: clampToRange(settings["ore-rarity"], RANGES.oreRarity),
       },
     },
   };

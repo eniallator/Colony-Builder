@@ -59,6 +59,7 @@ const hostingState = () => {
     worldId: "world",
     addGuest: vi.fn(),
     kick: vi.fn(),
+    configure: vi.fn(),
     rooms: [],
     isOpening: false,
     isLocked: false,

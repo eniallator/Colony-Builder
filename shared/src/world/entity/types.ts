@@ -4,7 +4,6 @@ import { mapObject, typedKeys } from "niall-utils/data";
 
 import {
   encExact,
-  encNumber,
   encObjectOf,
   encOneOf,
   encOptional,
@@ -41,6 +40,12 @@ export const allEntityTypes = tuple(
 export const sizedEntityTypes = allEntityTypes.filter(type => type !== "site");
 export const encEntityType = encOneOf(allEntityTypes);
 export type EntityType = EncodableType<typeof encEntityType>;
+// The types of entity which walk about by themselves.
+export const movingEntityTypes = tuple(
+  "player",
+  "robot"
+) satisfies EntityType[];
+export const encMovingEntityType = encOneOf(movingEntityTypes);
 
 const componentEncs = {
   // What kind of entity this is.
@@ -57,8 +62,6 @@ const componentEncs = {
   facing: encOptional(encFacing),
   // Point the entity is walking towards.
   destination: encOptional(encPos),
-  // Movement speed towards the destination.
-  speed: encOptional(encNumber("f32")),
   // Marks an item entity that a nearby player can pick up.
   canPickup: encOptional(encOneOf([true])),
   // Who dropped an item entity: they can't pick it up until they've left it.

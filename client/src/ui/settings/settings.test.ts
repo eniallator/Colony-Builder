@@ -201,7 +201,7 @@ describe("newWorldConfig", () => {
 
     const config = newWorldConfig("a seed");
 
-    expect(config.player.speed).toBe(12);
+    expect(config.entities.speeds.player).toBe(12);
     expect(config.generation.seed).toBe("a seed");
   });
 

@@ -63,6 +63,21 @@ describe("messageHandler", () => {
     );
   });
 
+  it("takes up a change to the world config", () => {
+    const state = createState();
+    const { tasks } = getWorldConfig();
+
+    messageHandler(state, {
+      type: "worldConfigUpdate",
+      update: {
+        ...getWorldConfig(),
+        tasks: { ...tasks, maxTasks: tasks.maxTasks - 1 },
+      },
+    });
+
+    expect(getWorldConfig().tasks.maxTasks).toBe(tasks.maxTasks - 1);
+  });
+
   it("stores the player id from an init message", () => {
     const state = createState();
 

@@ -485,6 +485,18 @@ main[data-screen="error"] > section[data-screen="error"] {
     text-align: center;
   }
 
+  /* Stays in sight however far its page is scrolled. */
+  .page-alert {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: block;
+    padding: 0.25rem 0.5rem;
+    border: var(--art-px) solid var(--px-outline);
+    background-color: var(--px-panel-lo);
+    text-align: center;
+  }
+
   #room-code {
     display: block;
     font-size: 48px;
@@ -1006,6 +1018,7 @@ section[data-screen="player"] .menu {
 #game-settings,
 #game-controls,
 #new-world-settings,
+#world-rules,
 section[data-screen="join"] {
   h3 {
     margin: 2rem 0 0.5rem;

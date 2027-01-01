@@ -18,6 +18,7 @@ import {
   type ClientMessage,
   type PlayerId,
   type PlayerInfo,
+  type Pos,
   type RegionId,
   type ServerMessage,
   type WorldConfig,
@@ -42,6 +43,7 @@ import {
   drawThumbnail,
   memoryStorage,
   openSave,
+  saveConfig,
   type Ids,
   type SaveStorage,
   type SaveStore,
@@ -60,6 +62,7 @@ vi.mock("./save/index.ts", () => ({
   drawThumbnail: vi.fn(),
   memoryStorage: vi.fn(),
   openSave: vi.fn(),
+  saveConfig: vi.fn(),
 }));
 vi.mock("./system/index.ts", () => ({ serverSystems: [vi.fn(), vi.fn()] }));
 vi.mock("./terrain/worldGenerator.ts", () => ({
@@ -100,6 +103,7 @@ beforeEach(() => {
     );
   vi.mocked(createWorldGenerator).mockReset().mockReturnValue(flatGenerator);
   vi.mocked(drawThumbnail).mockReset();
+  vi.mocked(saveConfig).mockReset();
   for (const system of serverSystems) vi.mocked(system).mockReset();
 });
 
@@ -178,7 +182,7 @@ describe("createGame", () => {
 
     it("gives the config the game runs on", async () => {
       const saved = configWith({
-        player: { ...defaultWorldConfig.player, speed: 123 },
+        tasks: { ...defaultWorldConfig.tasks, maxTasks: 123 },
       });
       vi.mocked(openSave).mockResolvedValue({
         config: saved,
@@ -475,6 +479,61 @@ describe("createGame", () => {
       session.disconnect();
 
       expect(game.onlinePlayers()).toEqual([]);
+    });
+  });
+
+  describe("configure", () => {
+    const spawnPos: Pos = [40, 50];
+    const update: WorldConfig = configWith({
+      world: { ...defaultWorldConfig.world, spawnPos },
+    });
+
+    it("runs the game on the change, and saves it", async () => {
+      const game = await createGame(storage, defaultWorldConfig);
+
+      await game.configure(update);
+
+      expect(getWorldConfig().world.spawnPos).toStrictEqual(spawnPos);
+      expect(saveConfig).toHaveBeenCalledExactlyOnceWith(
+        storage,
+        getWorldConfig()
+      );
+    });
+
+    it("tells everyone who is here, and whoever joins later", async () => {
+      const game = await createGame();
+      const early = await join(game);
+
+      await game.configure(update);
+      const late = await join(game);
+
+      expect(early.received.at(-1)).toMatchObject({
+        type: "worldConfigUpdate",
+        update: { world: { spawnPos } },
+      });
+      expect(late.received[0]).toMatchObject({
+        type: "init",
+        config: { world: { spawnPos } },
+      });
+    });
+
+    it("draws the picture again, around where players now start", async () => {
+      vi.mocked(drawThumbnail).mockReturnValue(new Uint8Array());
+      const game = await createGame(storage, defaultWorldConfig, () => "");
+      await game.save();
+      vi.mocked(drawThumbnail).mockClear();
+
+      await game.configure(update);
+      await game.save();
+
+      expect(drawThumbnail).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        regionsAround(
+          worldToRegionPos(spawnPos),
+          defaultWorldConfig.world.loadedSideLength
+        ),
+        expect.anything()
+      );
     });
   });
 

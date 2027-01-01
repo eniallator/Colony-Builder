@@ -61,7 +61,7 @@ describe("encWorldSnapshot", () => {
           entities: new Map([
             [
               unsafeEntityId(1),
-              { type: "update", set: {}, unset: new Set(["speed"]) },
+              { type: "update", set: {}, unset: new Set(["facing"]) },
             ],
           ]),
         },

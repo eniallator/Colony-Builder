@@ -6,7 +6,7 @@ import { World } from "../../world.ts";
 import { createRobot } from "./robot.ts";
 
 describe("createRobot", () => {
-  const { entities, robot } = defaultWorldConfig;
+  const { entities } = defaultWorldConfig;
 
   it("spawns a robot with nothing to carry or do", () => {
     const world = new World();
@@ -18,7 +18,6 @@ describe("createRobot", () => {
       position: [0, 0],
       bounds: entities.bounds.robot,
       facing: "down",
-      speed: robot.speed,
       inventory: { items: {} },
       taskList: { tasks: new Map(), nextId: unsafeTaskId(0), mode: "loop" },
     });

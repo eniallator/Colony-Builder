@@ -1,16 +1,21 @@
 import { pipe } from "niall-utils/functional";
 import { vector } from "vectyped/functional";
 
+import { getWorldConfig } from "../../config/index.ts";
+import { encMovingEntityType } from "../../world/entity/types.ts";
 import type { System } from "../types.ts";
 
 export const selfMovementSystem: System = ({ world, time }) => {
   const { entities } = world;
-  for (const id of world.querySimulated("destination", "speed", "position")) {
+  const { speeds } = getWorldConfig().entities;
+  for (const id of world.querySimulated("destination", "type", "position")) {
+    const type = entities.get(id, "type");
+    if (!encMovingEntityType.guard(type)) continue;
+
     const des = entities.get(id, "destination");
-    const speed = entities.get(id, "speed");
     const pos = entities.get(id, "position");
 
-    const targetMag = speed * time.delta;
+    const targetMag = speeds[type] * time.delta;
     const diff = vector.sub(des, pos);
 
     if (vector.getSquaredMagnitude(diff) > targetMag ** 2) {

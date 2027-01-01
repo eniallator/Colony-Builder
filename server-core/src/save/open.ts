@@ -11,6 +11,12 @@ import type { SaveStorage } from "./storage.ts";
 
 export const CONFIG_PATH = "config.data";
 
+export const saveConfig = (
+  storage: SaveStorage,
+  config: WorldConfig
+): Promise<void> =>
+  storage.write(new Map([[CONFIG_PATH, encWorldConfig.encode(config)]]));
+
 // The saved config, or else `fallback`, which is then saved.
 const openConfig = async (
   storage: SaveStorage,
@@ -18,9 +24,7 @@ const openConfig = async (
 ): Promise<WorldConfig> => {
   const bytes = await storage.read(CONFIG_PATH);
   if (bytes == null) {
-    await storage.write(
-      new Map([[CONFIG_PATH, encWorldConfig.encode(fallback)]])
-    );
+    await saveConfig(storage, fallback);
     return fallback;
   }
 

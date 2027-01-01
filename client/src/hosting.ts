@@ -10,7 +10,11 @@ import {
 import { hostSecret } from "./identity.ts";
 import { INVITE_PREFIX } from "./invite.ts";
 import type { State } from "./state.ts";
-import { hostRoom, type HostedRoom } from "./transport/index.ts";
+import {
+  hostRoom,
+  type HostedRoom,
+  type LocalTransport,
+} from "./transport/index.ts";
 import { showRoom } from "./ui/index.ts";
 
 // What a game which can be hosted from here holds.
@@ -18,6 +22,7 @@ export interface Hosting {
   worldId: string;
   addGuest: (port: MessagePort) => void;
   kick: (id: EntityId) => void;
+  configure: LocalTransport["configure"];
   // The last is the current one. A lost one still holds its guests.
   rooms: HostedRoom[];
   isOpening: boolean;

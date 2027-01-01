@@ -164,13 +164,9 @@ describe("processSystem", () => {
     expect(world.entities.get(id, "type")).toBe(builtType);
     expect(world.entities.optGet(id, "result")).toBeUndefined();
     expect(processOf(world, id)).toBe(IDLE_PROCESS);
-    // What it held stays with it, under the building's limits.
-    expect(world.entities.get(id, "inventory")).toEqual({
+    // What it held stays with it, without the site's limits.
+    expect(world.entities.get(id, "inventory")).toStrictEqual({
       items: { [kept]: { count: 1 } },
-      limits: {
-        type: "total",
-        total: getWorldConfig().items.buildingCapacity,
-      },
     });
     expect(yieldItems).not.toHaveBeenCalled();
   });

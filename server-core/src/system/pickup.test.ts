@@ -213,7 +213,7 @@ describe("pickupSystem", () => {
     world.entities.add(player, "inventory", {
       items: {},
       types: [itemType],
-      limits: { type: "perItem", maxPerItem: new Map([[itemType, 1]]) },
+      limits: { maxPerItem: new Map([[itemType, 1]]) },
     });
     const item = spawnPickup(world, itemOf(3));
 

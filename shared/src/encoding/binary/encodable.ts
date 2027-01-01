@@ -84,6 +84,19 @@ export type EncodableWritableType<E extends BinaryEncodable> = DeepWritable<
   EncodableType<E>
 >;
 
+// `T` with every value, however deeply it is held, free to be left out.
+export type DeepPartial<T> = T extends Primitive
+  ? T
+  : T extends (...args: never[]) => unknown
+    ? T
+    : T extends Map<infer K, infer V>
+      ? Map<K, DeepPartial<V>>
+      : T extends Set<infer U>
+        ? Set<DeepPartial<U>>
+        : T extends object
+          ? { [K in keyof T]?: DeepPartial<T[K]> }
+          : T;
+
 export const binaryEncodable = <const T extends CodecValue>(
   guard: Guard<T>,
   codec: BinaryCodec<T>

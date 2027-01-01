@@ -18,7 +18,6 @@ export const createPlayer = (
     position,
     bounds: entities.bounds.player,
     facing: "down",
-    speed: player.speed,
     inventory: {
       items: typedFromEntries(
         typedToEntries(player.startingInventory).map(([type, count = 0]) =>

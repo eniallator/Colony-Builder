@@ -1,85 +1,83 @@
 import { describe, expect, it } from "vitest";
 
-import { World } from "../../world/index.ts";
+import { getWorldConfig } from "../../config/index.ts";
+import type { Pos } from "../../geometry/pos.ts";
+import { movingEntityTypes, World } from "../../world/index.ts";
 import { selfMovementSystem } from "./self.ts";
 import { timeStep } from "#test/time";
 
-const spawnMover = (
-  world: World,
-  position: [number, number],
-  destination: [number, number],
-  speed: number
-) =>
-  world.entities.spawn({
-    position: position,
-    destination: destination,
-    speed,
-  });
+const [type] = movingEntityTypes;
+
+const spawnMover = (world: World, position: Pos, destination: Pos) =>
+  world.entities.spawn({ type, position, destination });
+
+// Steps for as long as it takes to walk `distance` tiles.
+const walk = (world: World, distance: number) => {
+  const speed = getWorldConfig().entities.speeds[type];
+  selfMovementSystem({ world, time: timeStep(distance / speed) });
+};
 
 describe("selfMovementSystem", () => {
-  it("moves towards the destination by speed * the time step", () => {
+  it("moves towards the destination by its type's speed", () => {
     const world = new World();
-    const id = spawnMover(world, [0, 0], [10, 0], 2);
+    const id = spawnMover(world, [0, 0], [10, 0]);
 
-    selfMovementSystem({ world, time: timeStep(1.5) });
+    walk(world, 3);
 
-    expect(world.entities.get(id, "position")).toEqual([3, 0]);
+    expect(world.entities.get(id, "position")).toStrictEqual([
+      expect.closeTo(3),
+      0,
+    ]);
     expect(world.entities.optGet(id, "destination")).toBeDefined();
   });
 
   it("moves along a diagonal at the same speed", () => {
     const world = new World();
-    const id = spawnMover(world, [0, 0], [30, 40], 5);
+    const id = spawnMover(world, [0, 0], [30, 40]);
 
-    selfMovementSystem({ world, time: timeStep(1) });
+    walk(world, 5);
 
-    expect(world.entities.get(id, "position")).toEqual([3, 4]);
+    expect(world.entities.get(id, "position")).toStrictEqual([
+      expect.closeTo(3),
+      expect.closeTo(4),
+    ]);
   });
 
-  it("snaps to the destination and clears it when within reach", () => {
-    const world = new World();
-    const id = spawnMover(world, [0, 0], [1, 0], 2);
+  it.each([1, 2])(
+    "arrives at a destination %i tiles off when in reach of it",
+    distance => {
+      const world = new World();
+      const id = spawnMover(world, [0, 0], [distance, 0]);
 
-    selfMovementSystem({ world, time: timeStep(1) });
+      walk(world, 2);
 
-    expect(world.entities.get(id, "position")).toEqual([1, 0]);
-    expect(world.entities.optGet(id, "destination")).toBeUndefined();
-  });
-
-  it("arrives when exactly in reach", () => {
-    const world = new World();
-    const id = spawnMover(world, [0, 0], [2, 0], 2);
-
-    selfMovementSystem({ world, time: timeStep(1) });
-
-    expect(world.entities.get(id, "position")).toEqual([2, 0]);
-    expect(world.entities.optGet(id, "destination")).toBeUndefined();
-  });
+      expect(world.entities.get(id, "position")).toStrictEqual([distance, 0]);
+      expect(world.entities.optGet(id, "destination")).toBeUndefined();
+    }
+  );
 
   it("does not move an entity that has arrived", () => {
     const world = new World();
-    const id = spawnMover(world, [0, 0], [10, 0], 2);
+    const id = spawnMover(world, [0, 0], [10, 0]);
 
-    selfMovementSystem({ world, time: timeStep(10) });
-    selfMovementSystem({ world, time: timeStep(10) });
+    walk(world, 20);
+    walk(world, 20);
 
-    expect(world.entities.get(id, "position")).toEqual([10, 0]);
+    expect(world.entities.get(id, "position")).toStrictEqual([10, 0]);
   });
 
-  it("ignores entities without a destination or speed", () => {
+  it("ignores what has no destination, or doesn't walk", () => {
     const world = new World();
-    const noDestination = world.entities.spawn({
-      position: [1, 1],
-      speed: 5,
-    });
-    const noSpeed = world.entities.spawn({
+    const idle = world.entities.spawn({ type, position: [1, 1] });
+    const item = world.entities.spawn({
+      type: "item",
       position: [1, 1],
       destination: [9, 9],
     });
 
-    selfMovementSystem({ world, time: timeStep(1) });
+    walk(world, 3);
 
-    expect(world.entities.get(noDestination, "position")).toEqual([1, 1]);
-    expect(world.entities.get(noSpeed, "position")).toEqual([1, 1]);
+    expect(world.entities.get(idle, "position")).toStrictEqual([1, 1]);
+    expect(world.entities.get(item, "position")).toStrictEqual([1, 1]);
   });
 });

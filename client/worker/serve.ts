@@ -42,11 +42,8 @@ export interface WorkerScope {
   close: () => void;
 }
 
-interface RunningGame {
-  // Adds a player, if there is room.
-  connect: Game["connect"];
-  kick: Game["kick"];
-  save: Game["save"];
+interface RunningGame extends Game {
+  // Stops it ticking.
   stop: () => void;
 }
 
@@ -69,9 +66,7 @@ const startGame = async (
   tick();
 
   return {
-    connect: game.connect,
-    kick: game.kick,
-    save: game.save,
+    ...game,
     stop: () => {
       clearTimeout(timer);
     },
@@ -189,6 +184,15 @@ export const serveGame = (
         }
       } else if (data.type === "kick") {
         (await running)?.kick(data.id);
+      } else if (data.type === "configure") {
+        // The change stands, even if it could not be saved.
+        await (
+          await running
+        )
+          ?.configure(data.update)
+          .catch((error: unknown) => {
+            console.error(error);
+          });
       } else {
         const game = await running;
         if (game != null) {

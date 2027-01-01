@@ -110,7 +110,7 @@ describe("worldConfigFrom", () => {
     );
 
     expect(encWorldConfig.guard(config)).toBe(true);
-    expect(config.player.speed).toBeLessThan(999);
+    expect(config.entities.speeds.player).toBeLessThan(999);
     expect(config.tasks.maxTasks).toBe(2);
     expect(config.farming.reach).toBeGreaterThan(0);
   });

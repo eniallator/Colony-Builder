@@ -30,13 +30,7 @@ describe("getWorldConfig", () => {
 
   it("gives the config which was set", async () => {
     const { getWorldConfig, setWorldConfig } = await freshHolder();
-    const config: WorldConfig = {
-      ...defaultWorldConfig,
-      player: {
-        ...defaultWorldConfig.player,
-        speed: defaultWorldConfig.player.speed + 1,
-      },
-    };
+    const config: WorldConfig = { ...defaultWorldConfig };
 
     setWorldConfig(config);
 
@@ -45,10 +39,7 @@ describe("getWorldConfig", () => {
 
   it("gives the last config set", async () => {
     const { getWorldConfig, setWorldConfig } = await freshHolder();
-    const last: WorldConfig = {
-      ...defaultWorldConfig,
-      robot: { speed: defaultWorldConfig.robot.speed + 1 },
-    };
+    const last: WorldConfig = { ...defaultWorldConfig };
 
     setWorldConfig(defaultWorldConfig);
     setWorldConfig(last);

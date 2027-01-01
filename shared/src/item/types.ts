@@ -5,12 +5,10 @@ import {
   encArrayOf,
   encBoolean,
   encCount,
-  encExact,
   encMapOf,
   encObjectOf,
   encOneOf,
   encOptional,
-  encUnionOf,
   type EncodableType,
   type OptionalEncodable,
 } from "../encoding/index.ts";
@@ -55,21 +53,13 @@ export type Item = EncodableType<typeof encItem>;
 const encHeld = encObjectOf({ count: encCount });
 type Held = EncodableType<typeof encHeld>;
 
-// How much can be held: either so much of each type, or so much altogether.
-const encLimits = encUnionOf(
-  encObjectOf({
-    type: encExact("perItem"),
-    // The most of each type. One not named has no limit.
-    maxPerItem: encMapOf(encItemType, encCount),
-    // Whether each of the types it takes is listed even while none is held.
-    showEmpty: encOptional(encBoolean),
-  }),
-  encObjectOf({
-    type: encExact("total"),
-    // The most items, of all types together.
-    total: encCount,
-  })
-);
+// Limits of an inventory's own, which take the place of any its owner has.
+const encLimits = encObjectOf({
+  // The most of each type. One not named has no limit.
+  maxPerItem: encMapOf(encItemType, encCount),
+  // Whether each of the types it takes is listed even while none is held.
+  showEmpty: encOptional(encBoolean),
+});
 
 export const encInventory = encObjectOf({
   items: encObjectOf(

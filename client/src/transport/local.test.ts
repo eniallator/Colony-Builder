@@ -1,4 +1,8 @@
-import { defaultWorldConfig, unsafeEntityId } from "@colony-builder/shared";
+import {
+  defaultWorldConfig,
+  unsafeEntityId,
+  worldConfigUpdateOf,
+} from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -145,6 +149,17 @@ describe("claimGame", () => {
     expect(lastWorker().port.postMessage).toHaveBeenLastCalledWith({
       type: "kick",
       id,
+    });
+  });
+
+  it("asks the worker to change the config", async () => {
+    const transport = await claim();
+
+    transport.configure(defaultWorldConfig);
+
+    expect(lastWorker().port.postMessage).toHaveBeenLastCalledWith({
+      type: "configure",
+      update: worldConfigUpdateOf(defaultWorldConfig),
     });
   });
 

@@ -3,6 +3,7 @@ import {
   defaultWorldConfig,
   encServerMessage,
   setWorldConfig,
+  worldConfigUpdateOf,
   type Time,
 } from "@colony-builder/shared";
 import { raise } from "niall-utils/core";
@@ -32,6 +33,7 @@ const { game, session } = vi.hoisted(() => {
       ),
       tick: vi.fn((_time: Time) => undefined),
       kick: vi.fn(),
+      configure: vi.fn(() => Promise.resolve()),
       save: vi.fn(() => Promise.resolve()),
     },
   };
@@ -45,7 +47,7 @@ const world = {
   id: "world",
   config: {
     ...defaultWorldConfig,
-    player: { speed: 1, startingInventory: {} },
+    player: { startingInventory: {} },
   },
 };
 
@@ -144,6 +146,7 @@ beforeEach(() => {
   game.save.mockReset().mockResolvedValue(undefined);
   session.receive.mockClear();
   game.kick.mockClear();
+  game.configure.mockClear();
   createGame.mockReset().mockResolvedValue(game);
 });
 
@@ -312,6 +315,44 @@ describe("serveGame", () => {
       await tab.send({ type: "kick", id: 1 });
 
       expect(game.kick).not.toHaveBeenCalled();
+    });
+
+    it("changes the config for the tab with the game alone", async () => {
+      const { tab, connect } = await playing();
+      const update = worldConfigUpdateOf(defaultWorldConfig);
+      const message = { type: "configure", update };
+
+      await connect().send(message);
+      expect(game.configure).not.toHaveBeenCalled();
+
+      await tab.send(message);
+      expect(game.configure).toHaveBeenCalledExactlyOnceWith(update);
+    });
+
+    it("has nothing to configure without a game", async () => {
+      const tab = serve().connect();
+      await tab.send({ type: "open" });
+
+      await tab.send({ type: "configure", update: defaultWorldConfig });
+
+      expect(game.configure).not.toHaveBeenCalled();
+    });
+
+    it("logs a change which could not be saved", async () => {
+      const log = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const error = new Error("Disk full");
+      game.configure.mockRejectedValueOnce(error);
+      const { tab } = await playing();
+
+      await tab.send({
+        type: "configure",
+        update: worldConfigUpdateOf(defaultWorldConfig),
+      });
+
+      expect(log).toHaveBeenCalledWith(error);
+      log.mockRestore();
     });
 
     it("drops one the game kicks", async () => {

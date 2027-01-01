@@ -14,9 +14,9 @@ import { memoryStorage } from "./storage.ts";
 const [major, minor, patch] = defaultWorldConfig.version;
 const other: WorldConfig = {
   ...defaultWorldConfig,
-  player: {
-    ...defaultWorldConfig.player,
-    speed: defaultWorldConfig.player.speed + 1,
+  tasks: {
+    ...defaultWorldConfig.tasks,
+    maxTasks: defaultWorldConfig.tasks.maxTasks - 1,
   },
 };
 

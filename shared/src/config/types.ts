@@ -1,3 +1,5 @@
+import type { Guard } from "deep-guards";
+
 import {
   encArrayOf,
   encBoolean,
@@ -13,6 +15,7 @@ import {
   encTupleOf,
   encU32AtLeast,
   encUnionOf,
+  type DeepPartial,
   type EncodableType,
 } from "../encoding/index.ts";
 import { encBounds } from "../geometry/bounds/types.ts";
@@ -20,7 +23,11 @@ import { encPos } from "../geometry/pos.ts";
 import { encItemType } from "../item/types.ts";
 import { encConfigRecipeId, encRecipe } from "../process/recipes.ts";
 import { encPortKind } from "../process/types.ts";
-import { allEntityTypes, sizedEntityTypes } from "../world/entity/types.ts";
+import {
+  allEntityTypes,
+  encMovingEntityType,
+  sizedEntityTypes,
+} from "../world/entity/types.ts";
 import { encPlacedKind } from "../world/placed-kind.ts";
 import { encGrowingType, encSproutType } from "../world/structure/growing.ts";
 import { encStructureData, structureTypes } from "../world/structure/types.ts";
@@ -92,6 +99,50 @@ export const encSemver = encTupleOf(
 );
 export type Semver = EncodableType<typeof encSemver>;
 
+const encSave = encObjectOf({
+  // Seconds between saves.
+  interval: encFloat,
+  // Whether the world's picture is drawn again as it is saved.
+  thumbnailOnSave: encBoolean,
+});
+
+const encPlayerRules = encObjectOf({
+  // How many of each item a new player starts with.
+  startingInventory: encPartialRecordOf(encItemType, encCount),
+});
+
+const encItemRules = encObjectOf({
+  // How near, squared, an entity must be to pick an item up.
+  pickupSqrRadius: encFloat,
+  // How far, in tiles along each axis, a dropped item may scatter.
+  dropJitterRadius: encFloat,
+});
+
+const encTaskRules = encObjectOf({
+  // Seconds a gather takes.
+  duration: encFloat,
+  // Seconds taking a site or building apart takes.
+  dismantleDuration: encFloat,
+  // How near, in tiles, an entity must be to its target to work on it.
+  radius: encFloat,
+  // Most tasks an entity can hold, within the ids a task can have.
+  maxTasks: encNumber("u16"),
+});
+
+const encFarmingRules = encObjectOf({
+  // How far, in tiles, a farm's field reaches round it.
+  reach: encNumber("u8"),
+});
+
+const encDrops = encObjectOf({
+  tiles: encPartialRecordOf(encOneOf(tiles), encArrayOf(encDrop)),
+  // For a belt, what it gives is for each tile of it.
+  structures: encPartialRecordOf(encOneOf(structureTypes), encArrayOf(encDrop)),
+  // What picking an entity up gives, besides whatever it holds.
+  entities: encPartialRecordOf(encOneOf(allEntityTypes), encArrayOf(encDrop)),
+  ports: encPartialRecordOf(encPortKind, encArrayOf(encDrop)),
+});
+
 /**
  * Every tunable value of a world, by domain. The server owns it and sends it
  * to each client on connecting.
@@ -100,12 +151,7 @@ export const encWorldConfig = encObjectOf({
   // Kept first, so that it can be read from the start of an encoded config.
   version: encSemver,
 
-  save: encObjectOf({
-    // Seconds between saves.
-    interval: encFloat,
-    // Whether the world's picture is drawn again as it is saved.
-    thumbnailOnSave: encBoolean,
-  }),
+  save: encSave,
 
   time: encObjectOf({
     // Server ticks per second.
@@ -129,15 +175,7 @@ export const encWorldConfig = encObjectOf({
     spawnPos: encPos,
   }),
 
-  player: encObjectOf({
-    speed: encFloat,
-    // How many of each item a new player starts with.
-    startingInventory: encPartialRecordOf(encItemType, encCount),
-  }),
-
-  robot: encObjectOf({
-    speed: encFloat,
-  }),
+  player: encPlayerRules,
 
   conveyor: encObjectOf({
     speed: encFloat,
@@ -149,30 +187,18 @@ export const encWorldConfig = encObjectOf({
     portRuns: encCount,
   }),
 
-  items: encObjectOf({
-    // How near, squared, an entity must be to pick an item up.
-    pickupSqrRadius: encFloat,
-    // How far, in tiles along each axis, a dropped item may scatter.
-    dropJitterRadius: encFloat,
-    // How many items, of all types, a building holds before its work stops.
-    buildingCapacity: encCount,
-  }),
+  items: encItemRules,
 
   entities: encObjectOf({
     // How large, in tiles, each type of entity of a fixed size is.
     bounds: encRecordOf(encOneOf(sizedEntityTypes), encBounds),
+    // How fast, in tiles a second, each type of entity walks.
+    speeds: encRecordOf(encMovingEntityType, encFloat),
+    // How many total items each type of entity can hold, if it has a limit.
+    capacities: encPartialRecordOf(encOneOf(allEntityTypes), encCount),
   }),
 
-  tasks: encObjectOf({
-    // Seconds a gather takes.
-    duration: encFloat,
-    // Seconds taking a site or building apart takes.
-    dismantleDuration: encFloat,
-    // How near, in tiles, an entity must be to its target to work on it.
-    radius: encFloat,
-    // Most tasks an entity can hold, within the ids a task can have.
-    maxTasks: encNumber("u16"),
-  }),
+  tasks: encTaskRules,
 
   processing: encObjectOf({
     // Every recipe, each at the index which is its id.
@@ -233,10 +259,7 @@ export const encWorldConfig = encObjectOf({
     ),
   }),
 
-  farming: encObjectOf({
-    // How far, in tiles, a farm's field reaches round it.
-    reach: encNumber("u8"),
-  }),
+  farming: encFarmingRules,
 
   sprouting: encObjectOf({
     // Seconds between chances to sprout.
@@ -262,17 +285,7 @@ export const encWorldConfig = encObjectOf({
     tool: encItemType,
   }),
 
-  drops: encObjectOf({
-    tiles: encPartialRecordOf(encOneOf(tiles), encArrayOf(encDrop)),
-    // For a belt, what it gives is for each tile of it.
-    structures: encPartialRecordOf(
-      encOneOf(structureTypes),
-      encArrayOf(encDrop)
-    ),
-    // What picking an entity up gives, besides whatever it holds.
-    entities: encPartialRecordOf(encOneOf(allEntityTypes), encArrayOf(encDrop)),
-    ports: encPartialRecordOf(encPortKind, encArrayOf(encDrop)),
-  }),
+  drops: encDrops,
 
   generation: encObjectOf({
     seed: encString("u8"),
@@ -331,3 +344,51 @@ export const encWorldConfig = encObjectOf({
   }),
 });
 export type WorldConfig = EncodableType<typeof encWorldConfig>;
+
+// The values of a world which may change after it is made.
+export const encWorldConfigUpdate = encObjectOf({
+  save: encSave,
+  world: encObjectOf({ spawnPos: encPos }),
+  player: encPlayerRules,
+  entities: encObjectOf({
+    speeds: encRecordOf(encMovingEntityType, encFloat),
+    capacities: encPartialRecordOf(encOneOf(allEntityTypes), encCount),
+  }),
+  conveyor: encObjectOf({
+    speed: encFloat,
+    centerSnapDistance: encFloat,
+    portRuns: encCount,
+  }),
+  items: encItemRules,
+  tasks: encTaskRules,
+  processing: encObjectOf({
+    processors: encPartialRecordOf(
+      encOneOf(allEntityTypes),
+      encObjectOf({ duration: encFloat })
+    ),
+    construction: encPartialRecordOf(
+      encOneOf(allEntityTypes),
+      encObjectOf({ duration: encFloat })
+    ),
+  }),
+  structures: encObjectOf({
+    growth: encRecordOf(encGrowingType, encObjectOf({ duration: encFloat })),
+  }),
+  farming: encFarmingRules,
+  sprouting: encObjectOf({
+    interval: encFloat,
+    lakeside: encPartialRecordOf(
+      encOneOf(tiles),
+      encObjectOf({ sproutChance: encFloat })
+    ),
+  }),
+  placing: encObjectOf({
+    radius: encFloat,
+    placeables: encPartialRecordOf(
+      encItemType,
+      encObjectOf({ cost: encCount })
+    ),
+  }),
+  drops: encDrops,
+}) satisfies { guard: Guard<DeepPartial<WorldConfig>> };
+export type WorldConfigUpdate = EncodableType<typeof encWorldConfigUpdate>;

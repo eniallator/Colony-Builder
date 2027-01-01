@@ -241,7 +241,7 @@ describe("renderInventoryList", () => {
       renderInventoryList(list, "", {
         items: { [itemA]: stackOf(smallCount) },
         types: [itemA, itemB],
-        limits: { type: "perItem", maxPerItem: new Map(), showEmpty },
+        limits: { maxPerItem: new Map(), showEmpty },
       });
 
       expect(texts(list)).toEqual([

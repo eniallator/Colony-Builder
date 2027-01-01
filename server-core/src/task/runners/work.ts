@@ -2,10 +2,10 @@ import {
   canWork,
   encBuildingType,
   getRecipe,
-  heldIn,
   holdsMaterials,
   isWorkable,
   progressOf,
+  roomFor,
   takeFromInventory,
   type ActiveProcess,
   type DismantlingProcess,
@@ -57,8 +57,9 @@ export const workProcessRunner: TaskRunner<WorkProcess> = {
 
     const inventory = world.entities.optGet(processor, "inventory");
     const isFull =
-      inventory?.limits?.type === "total" &&
-      heldIn(inventory) >= inventory.limits.total;
+      inventory != null &&
+      inventory.limits == null &&
+      roomFor(inventory, world.entities.optGet(processor, "type")) <= 0;
 
     // With nothing to make yet, or no room for it, a building's worker waits, and
     // a pile's is done, as is one that was there to change it.

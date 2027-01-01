@@ -46,6 +46,7 @@ import {
   setupRoom,
   setupSettings,
   setupTooltip,
+  setupWorldMenu,
   showError,
   showMenu,
   showPlayers,
@@ -64,7 +65,7 @@ interface Connected {
   // Who the player is known as there.
   scope: PlayerScope;
   // There if others can be let into the game from here.
-  host?: Pick<LocalTransport, "addGuest" | "kick">;
+  host?: Pick<LocalTransport, "addGuest" | "kick" | "configure">;
 }
 
 // A game played elsewhere, which holds this browser's claim until closed.
@@ -151,17 +152,20 @@ export const startGame = async (
 
   delete state.hosting;
   if (choice.type === "world" && host != null) {
-    const { addGuest, kick } = host;
+    const { addGuest, kick, configure } = host;
     state.hosting = {
       worldId: choice.world.id,
       addGuest,
       kick,
+      configure,
       rooms: [],
       isOpening: false,
       isLocked: false,
     };
   }
   showRoom({ type: host != null ? "closed" : "unavailable" });
+  // Only whoever runs the world may change its rules.
+  getElement("#world-link").hidden = state.hosting == null;
 
   // Why the game has refused to carry on, if it has said.
   let isRefused = false;
@@ -296,6 +300,9 @@ export const init = ({ canvas, mouse, keyboard }: AppContext): State => {
   });
   setupPlayers(id => {
     state.hosting?.kick(id);
+  });
+  setupWorldMenu(config => {
+    state.hosting?.configure(config);
   });
 
   const leave = () => {

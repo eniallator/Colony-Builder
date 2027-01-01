@@ -12,9 +12,6 @@ describe("createPlayer", () => {
 
     expect(world.entities.get(id, "type")).toBe("player");
     expect(world.entities.get(id, "position")).toEqual([0, 0]);
-    expect(world.entities.get(id, "speed")).toBe(
-      defaultWorldConfig.player.speed
-    );
     expect(world.entities.optGet(id, "conveyable")).toBeUndefined();
   });
 

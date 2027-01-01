@@ -2,10 +2,11 @@ import { raise } from "niall-utils/core";
 import { vector } from "vectyped/functional";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultWorldConfig } from "../config/index.ts";
+import { defaultWorldConfig, setWorldConfig } from "../config/index.ts";
 import type { Pos } from "../geometry/pos.ts";
 import { createItem } from "../world/entity/create/item.ts";
 import { unsafeEntityId } from "../world/entity/id.ts";
+import { allEntityTypes } from "../world/entity/types.ts";
 import { World } from "../world/world.ts";
 import {
   addItemToInventory,
@@ -185,7 +186,7 @@ describe("moveItems", () => {
     const from = holdingBoth();
     const to: Inventory = {
       items: { [typeA]: { count: 1 } },
-      limits: { type: "perItem", maxPerItem: new Map([[typeA, 2]]) },
+      limits: { maxPerItem: new Map([[typeA, 2]]) },
     };
 
     // Asked for twice, the room is only filled once.
@@ -198,22 +199,49 @@ describe("moveItems", () => {
   it("moves none into an inventory already over its limit", () => {
     const to: Inventory = {
       items: { [typeA]: { count: 5 } },
-      limits: { type: "perItem", maxPerItem: new Map([[typeA, 2]]) },
+      limits: { maxPerItem: new Map([[typeA, 2]]) },
     };
 
     expect(moveItems(holdingBoth(), to, [itemOf(typeA, 1)])).toEqual([]);
     expect(to.items[typeA]).toEqual({ count: 5 });
   });
 
-  it("moves no more than the total leaves room for, whatever the type", () => {
-    const to: Inventory = {
-      items: { [typeA]: { count: 1 } },
-      limits: { type: "total", total: 3 },
-    };
+  describe("for an owner with a capacity", () => {
+    const [owner] = allEntityTypes;
+    const capacity = 5;
 
-    moveItems(holdingBoth(), to);
+    beforeEach(() => {
+      setWorldConfig({
+        ...defaultWorldConfig,
+        entities: {
+          ...defaultWorldConfig.entities,
+          capacities: { [owner]: capacity },
+        },
+      });
+    });
 
-    expect(heldIn(to)).toBe(3);
+    afterEach(() => {
+      setWorldConfig(defaultWorldConfig);
+    });
+
+    it("moves no more than the capacity, whatever the type", () => {
+      const to = inventoryOf({ [typeA]: { count: capacity - 2 } });
+
+      moveItems(holdingBoth(), to, undefined, owner);
+
+      expect(heldIn(to)).toBe(capacity);
+    });
+
+    it("puts the limits of the inventory itself first", () => {
+      const to: Inventory = {
+        items: { [typeA]: { count: capacity } },
+        limits: { maxPerItem: new Map() },
+      };
+
+      moveItems(holdingBoth(), to, undefined, owner);
+
+      expect(heldIn(to)).toBeGreaterThan(capacity);
+    });
   });
 
   it("leaves a type a per item limit doesn't name unlimited", () => {
@@ -221,7 +249,7 @@ describe("moveItems", () => {
     const held = heldIn(from);
     const to: Inventory = {
       items: {},
-      limits: { type: "perItem", maxPerItem: new Map() },
+      limits: { maxPerItem: new Map() },
     };
 
     moveItems(from, to);

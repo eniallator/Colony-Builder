@@ -67,6 +67,7 @@ import { setupPlayers } from "./ui/menu/players.ts";
 import { setupRoom, showRoom } from "./ui/menu/room.ts";
 import { setupGameMenu } from "./ui/settings/game-menu.ts";
 import { newWorldConfig, setupSettings } from "./ui/settings/settings.ts";
+import { setupWorldMenu } from "./ui/settings/world-menu.ts";
 import { createStateful } from "./ui/types.ts";
 import { listWorlds, updateWorld } from "./worlds/index.ts";
 import { addTestDialog } from "#test/dialog";
@@ -109,6 +110,7 @@ vi.mock("./input/controls.ts", () => ({
   zoomBy: vi.fn(),
 }));
 vi.mock("./ui/settings/game-menu.ts", () => ({ setupGameMenu: vi.fn() }));
+vi.mock("./ui/settings/world-menu.ts", () => ({ setupWorldMenu: vi.fn() }));
 vi.mock("./ui/settings/settings.ts", () => ({
   newWorldConfig: vi.fn(),
   newWorldSeed: vi.fn(),
@@ -135,6 +137,7 @@ const createTransport = () => {
   return {
     addGuest: vi.fn<(port: MessagePort) => void>(),
     kick: vi.fn<LocalTransport["kick"]>(),
+    configure: vi.fn<LocalTransport["configure"]>(),
     send: vi.fn<ClientTransport["send"]>(),
     close: vi.fn<ClientTransport["close"]>(() => Promise.resolve()),
     onMessage: vi.fn<ClientTransport["onMessage"]>(listener => {
@@ -729,6 +732,7 @@ describe("startGame", () => {
         worldId: "a",
         addGuest: transport.addGuest,
         kick: transport.kick,
+        configure: transport.configure,
         rooms: [],
         isOpening: false,
         isLocked: false,
@@ -775,6 +779,26 @@ describe("startGame", () => {
       expect(room.setPassword).toHaveBeenCalledExactlyOnceWith(password);
       expect(room.newInvite).toHaveBeenCalledOnce();
       expect(transport.kick).toHaveBeenCalledExactlyOnceWith(id);
+    });
+
+    it("offers the world's rules to whoever runs it", async () => {
+      await started();
+
+      expect(getElement("#world-link").hidden).toBe(false);
+
+      vi.mocked(setupWorldMenu).mock.calls[0]?.[0](defaultWorldConfig);
+
+      expect(transport.configure).toHaveBeenCalledExactlyOnceWith(
+        defaultWorldConfig
+      );
+    });
+
+    it("keeps the world's rules from a dedicated server's players", async () => {
+      vi.mocked(connectWebSocket).mockReturnValue(createTransport());
+
+      await started({ type: "server", host: "host.test" });
+
+      expect(getElement("#world-link").hidden).toBe(true);
     });
 
     it("ends as the game is left", async () => {

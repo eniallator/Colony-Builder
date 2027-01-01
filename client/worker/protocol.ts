@@ -1,4 +1,8 @@
-import { encEntityId, encWorldConfig } from "@colony-builder/shared";
+import {
+  encEntityId,
+  encWorldConfig,
+  encWorldConfigUpdate,
+} from "@colony-builder/shared";
 import {
   isAnyRecord,
   isDiscriminatedObjectOf,
@@ -29,7 +33,11 @@ export const isWorkerRequest = isUnionOf(
   // Comes with a port for someone to play over, from the tab which has the game.
   isDiscriminatedObjectOf("guest", isAnyRecord),
   // Also only from that tab.
-  isDiscriminatedObjectOf("kick", isObjectOf({ id: encEntityId.guard }))
+  isDiscriminatedObjectOf("kick", isObjectOf({ id: encEntityId.guard })),
+  isDiscriminatedObjectOf(
+    "configure",
+    isObjectOf({ update: encWorldConfigUpdate.guard })
+  )
 );
 export type WorkerRequest = TypeFromGuard<typeof isWorkerRequest>;
 

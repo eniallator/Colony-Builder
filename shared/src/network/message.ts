@@ -1,4 +1,4 @@
-import { encWorldConfig } from "../config/types.ts";
+import { encWorldConfig, encWorldConfigUpdate } from "../config/types.ts";
 import {
   encArrayOf,
   encExact,
@@ -107,10 +107,20 @@ export const encErrorMessage = encObjectOf({
 });
 export type ErrorMessage = EncodableType<typeof encErrorMessage>;
 
+// What has been changed about the world's config, sent as it is changed.
+export const encWorldConfigUpdateMessage = encObjectOf({
+  type: encExact("worldConfigUpdate"),
+  update: encWorldConfigUpdate,
+});
+export type WorldConfigUpdateMessage = EncodableType<
+  typeof encWorldConfigUpdateMessage
+>;
+
 export const encServerMessage = encUnionOf(
   encInitMessage,
   encRegionsMessage,
   encErrorMessage,
-  encPlayersMessage
+  encPlayersMessage,
+  encWorldConfigUpdateMessage
 );
 export type ServerMessage = EncodableType<typeof encServerMessage>;

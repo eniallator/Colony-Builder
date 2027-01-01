@@ -20,7 +20,6 @@ const player = entityComponents({
   position: [1.5, -2.25],
   facing: "left",
   destination: [4, 8],
-  speed: 3,
   inventory: { items: { [heldItem]: { count: 5 } } },
 });
 
@@ -28,7 +27,6 @@ const robot = entityComponents({
   type: "robot",
   position: [2, 3],
   facing: "up",
-  speed: 2,
   inventory: { items: {} },
   taskList: {
     tasks: new Map([
@@ -123,7 +121,10 @@ describe("encComponents", () => {
       ...item,
       position: [Number.NaN, 0],
     });
-    const infinite = encComponents.encode({ ...item, speed: Infinity });
+    const infinite = encComponents.encode({
+      ...item,
+      position: [Infinity, 0],
+    });
 
     expect(encComponents.decode(nan)).toBeUndefined();
     expect(encComponents.decode(infinite)).toBeUndefined();
@@ -158,7 +159,7 @@ describe("encEntityOp", () => {
     { type: "create", components: player },
     {
       type: "update",
-      set: { position: [1, 2], speed: 3 },
+      set: { position: [1, 2], facing: "down" },
       unset: new Set(["destination", "taskList"]),
     },
     { type: "update", set: {}, unset: new Set() },

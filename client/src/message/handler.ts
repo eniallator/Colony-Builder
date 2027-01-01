@@ -1,4 +1,9 @@
-import { setWorldConfig, type ServerMessage } from "@colony-builder/shared";
+import {
+  applyWorldConfigUpdate,
+  getWorldConfig,
+  setWorldConfig,
+  type ServerMessage,
+} from "@colony-builder/shared";
 import { checkExhausted } from "niall-utils/core";
 
 import type { State } from "../state.ts";
@@ -23,6 +28,10 @@ export const messageHandler = (state: State, message: ServerMessage): void => {
       }
       break;
     }
+
+    case "worldConfigUpdate":
+      setWorldConfig(applyWorldConfigUpdate(getWorldConfig(), message.update));
+      break;
 
     case "error":
       showError(message.error.type);

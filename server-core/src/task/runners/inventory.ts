@@ -59,11 +59,11 @@ export const transferInventoryRunner: TaskRunner<TransferInventory> = {
       return { done: false };
     }
 
-    const [from, to] =
+    const [from, to, owner] =
       task.direction === "give"
-        ? tuple(inventory, theirs)
-        : tuple(theirs, inventory);
-    moveItems(from, to, task.items);
+        ? tuple(inventory, theirs, task.targetId)
+        : tuple(theirs, inventory, entity.id);
+    moveItems(from, to, task.items, world.entities.optGet(owner, "type"));
     world.entities.add(task.targetId, "inventory", theirs);
     return { done: true };
   },

@@ -9,14 +9,13 @@ export const createRobot = (
   position: Pos = [0, 0],
   tasks: Task[] = []
 ): EntityId => {
-  const { entities, robot } = getWorldConfig();
+  const { entities } = getWorldConfig();
 
   return world.entities.spawn({
     type: "robot",
     position,
     bounds: entities.bounds.robot,
     facing: "down",
-    speed: robot.speed,
     inventory: { items: {} },
     taskList: {
       tasks: new Map(tasks.map((task, i) => [unsafeTaskId(i), task])),

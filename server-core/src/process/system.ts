@@ -66,13 +66,7 @@ export const processSystem: ServerSystem = ({ world, time }) => {
       world.entities.add(id, "process", IDLE_PROCESS);
       // The site's limits give way to the building's.
       const { items } = world.entities.get(id, "inventory");
-      world.entities.add(id, "inventory", {
-        items,
-        limits: {
-          type: "total",
-          total: getWorldConfig().items.buildingCapacity,
-        },
-      });
+      world.entities.add(id, "inventory", { items });
       continue;
     }
 
@@ -157,6 +151,7 @@ export const portSystem: ServerSystem = ({ world }) => {
 
     const { inputs } = getRecipe(process.recipe);
     const inventory = world.entities.get(id, "inventory");
+    const owner = world.entities.optGet(id, "type");
     const ports = portsOfEntity(world, id).filter(
       port => port.kind === "input"
     );
@@ -177,7 +172,8 @@ export const portSystem: ServerSystem = ({ world }) => {
           inputs.map(({ type, count }) => ({
             type: type,
             count: count * portRuns - (inventory.items[type]?.count ?? 0),
-          }))
+          })),
+          owner
         );
         if (moved.length === 0) continue;
 

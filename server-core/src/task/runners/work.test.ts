@@ -287,43 +287,49 @@ describe("workProcessRunner.run", () => {
   });
 
   describe("with a full inventory", () => {
-    const total = 3;
+    const [building] = buildingTypes;
+    const capacity =
+      getWorldConfig().entities.capacities[building] ??
+      raise(new Error(`A ${building} has no capacity`));
     const [type] = itemTypes;
     const holding = (count: number): Partial<Components> => ({
-      inventory: {
-        items: { [type]: { count } },
-        limits: { type: "total", total },
-      },
+      type: building,
+      inventory: { items: { [type]: { count } } },
     });
-    const full = holding(total);
+    const full = holding(capacity);
 
     it("waits, starting nothing, at a building", () => {
-      const { run } = scene(active, {
-        processor: { ...full, type: buildingTypes[0] },
-      });
+      const { run } = scene(active, { processor: full });
 
       expect(run()).toEqual({ done: false });
       expect(pacedBy).not.toHaveBeenCalled();
     });
 
-    it("carries on with room left", () => {
-      const { run } = scene(active, { processor: holding(total - 1) });
+    it.each<[string, Partial<Components>]>([
+      ["with room left", holding(capacity - 1)],
+      ["at what has no capacity", { ...full, type: "pile" }],
+      [
+        "where the inventory has limits of its own",
+        {
+          type: building,
+          inventory: {
+            items: { [type]: { count: capacity } },
+            limits: { maxPerItem: new Map() },
+          },
+        },
+      ],
+    ])("carries on %s", (_name, processor) => {
+      const { run } = scene(active, { processor });
 
       run();
 
       expect(pacedBy).toHaveBeenCalledOnce();
     });
 
-    it("is done for anything but a building", () => {
-      const { run } = scene(active, { processor: full });
-
-      expect(run()).toEqual({ done: true });
-    });
-
     it("still takes a building apart", () => {
       const { run } = scene(
         { type: "dismantling", progress: 0, previous: { type: "idle" } },
-        { processor: { ...full, type: buildingTypes[0] } }
+        { processor: full }
       );
 
       run();

@@ -104,13 +104,14 @@ describe("World", () => {
 
     it("queries what has no position, or one which is simulated", () => {
       const world = new World();
-      const near = world.entities.spawn({ position: [1, 1], speed: 1 });
-      world.entities.spawn({ position: away, speed: 1 });
-      const nowhere = world.entities.spawn({ speed: 1 });
+      const facing = "up";
+      const near = world.entities.spawn({ position: [1, 1], facing });
+      world.entities.spawn({ position: away, facing });
+      const nowhere = world.entities.spawn({ facing });
 
       world.simulateAround([[0, 0]], 2);
 
-      expect([...world.querySimulated("speed")]).toEqual([near, nowhere]);
+      expect([...world.querySimulated("facing")]).toEqual([near, nowhere]);
     });
   });
 

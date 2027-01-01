@@ -36,13 +36,9 @@ describe("encItem", () => {
 
 describe("encInventory", () => {
   it.each([
-    {
-      type: "perItem",
-      maxPerItem: new Map([[typeA, 3]]),
-      showEmpty: true,
-    },
-    { type: "total", total: 3 },
-  ] as const)("round-trips with $type limits", limits => {
+    { maxPerItem: new Map([[typeA, 3]]), showEmpty: true },
+    { maxPerItem: new Map([[typeA, 3]]) },
+  ])("round-trips with limits of %o", limits => {
     const inventory: Inventory = {
       items: { [typeA]: { count: 1 }, [typeB]: { count: 2 } },
       types: [typeA, typeB],

@@ -188,6 +188,9 @@
             <button type="button" id="hosting-link" data-to="hosting" hidden>
               Host
             </button>
+            <button type="button" id="world-link" data-to="world" hidden>
+              World rules
+            </button>
             <button type="button" data-to="settings">Settings</button>
             <button type="button" data-to="controls">Controls</button>
             <form method="dialog" class="button-row">
@@ -205,6 +208,17 @@
             <form id="open-room"></form>
             <button type="button" id="close-room">Close to others</button>
             <output id="room-message"></output>
+          </section>
+          <section data-page="world" hidden>
+            <header>
+              <button type="button" class="back" aria-label="Back">
+                <span class="px-icon"></span>
+              </button>
+              <h2>World rules</h2>
+            </header>
+            <output class="page-alert" hidden></output>
+            <div id="world-rules"></div>
+            <button type="button" id="world-apply" disabled>Apply</button>
           </section>
           <section data-page="settings" hidden>
             <header>

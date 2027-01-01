@@ -56,10 +56,7 @@ export const renderInventoryList = (
 ) => {
   const names = getClientConfig().localisation.items;
   const query = search.trim().toLowerCase();
-  const empty =
-    limits?.type === "perItem" && limits.showEmpty === true
-      ? { count: 0 }
-      : null;
+  const empty = limits?.showEmpty === true ? { count: 0 } : null;
   const listed = empty != null ? types : undefined;
   const held = mapFilter(listed ?? typedKeys(items), type => {
     const value = items[type] ?? empty;

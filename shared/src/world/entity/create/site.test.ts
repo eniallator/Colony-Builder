@@ -56,7 +56,6 @@ describe("createSite", () => {
       ),
       types: inputs.map(input => input.type),
       limits: {
-        type: "perItem",
         maxPerItem: new Map(inputs.map(input => [input.type, input.count])),
         showEmpty: true,
       },
