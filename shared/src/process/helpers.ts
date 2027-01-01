@@ -33,6 +33,17 @@ export const isActiveProcess = (
   process: Process | undefined
 ): process is ActiveProcess => isActiveType(process?.type);
 
+const isRecipeType = isOneOf("queued", "crafting");
+
+// A recipe's work, wanted or under way.
+export type RecipeProcess = Extract<
+  Process,
+  { type: TypeFromGuard<typeof isRecipeType> }
+>;
+
+export const isRecipeProcess = (process: Process): process is RecipeProcess =>
+  isRecipeType(process.type);
+
 /**
  * How much of the work of `process` is done at `now`, in server time, from 0
  * to 1. Work no one is doing is as far on as it was left.

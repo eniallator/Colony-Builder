@@ -1,3 +1,4 @@
+import { isOneOf } from "deep-guards";
 import { checkExhausted } from "niall-utils/core";
 import { typedToEntries } from "niall-utils/data";
 import { pipe } from "niall-utils/functional";
@@ -98,7 +99,9 @@ const ruleAllows = (rule: PlacementRule, tile: Tile): boolean => {
 };
 
 // The types of entity which don't stop anything being placed over them.
-const passable = new Set<EntityType>(["player", "robot", "item"]);
+const isPassable = isOneOf(
+  ...(["player", "robot", "item"] satisfies EntityType[])
+);
 
 /**
  * Where something placed at `point` goes, and the room it takes. What blocks
@@ -112,7 +115,7 @@ export const placedAt = (
     kind.domain === "entity"
       ? getWorldConfig().entities.bounds[kind.type]
       : TILE_BOUNDS;
-  if (kind.domain === "entity" && passable.has(kind.type)) {
+  if (kind.domain === "entity" && isPassable(kind.type)) {
     return { position: point, bounds };
   }
 
@@ -152,7 +155,7 @@ export const isClearAt = (
     .overlapping(centre, bounds)
     .every(occupant =>
       occupant.domain === "entity"
-        ? passable.has(world.entities.get(occupant.id, "type"))
+        ? isPassable(world.entities.get(occupant.id, "type"))
         : clearsPlants && holdsPlant(world, occupant)
     );
   const allowed = tilesCovered(centre, bounds).every(spot => {

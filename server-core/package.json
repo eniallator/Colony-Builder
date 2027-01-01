@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@colony-builder/shared": "workspace:*",
+    "deep-guards": "^2.0.0",
     "niall-utils": "^4.2.0",
     "vectyped": "^2.0.1",
     "simplex-noise": "4.0.3",

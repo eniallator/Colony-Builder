@@ -29,6 +29,7 @@ import { messageHandler, streamToPlayers } from "./network/index.ts";
 import {
   createSaveStore,
   drawThumbnail,
+  isPaintedType,
   memoryStorage,
   openSave,
   saveConfig,
@@ -325,9 +326,14 @@ export const createGame = async (
         terrain,
         store.isReady
       );
-      isStale ||= [...terrain, ...structures.keys()].some(id =>
-        pictured.has(id)
-      );
+      isStale ||=
+        [...terrain, ...structures.keys()].some(id => pictured.has(id)) ||
+        // Something pictured may have appeared, or gone.
+        entities
+          .values()
+          .some(({ set, unset }) =>
+            set.type != null ? isPaintedType(set.type) : unset.has("type")
+          );
       store.mark({
         regions: [...terrain, ...structures.keys()],
         previous: previous.values(),

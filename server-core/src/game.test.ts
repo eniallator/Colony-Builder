@@ -21,6 +21,7 @@ import {
   type Pos,
   type RegionId,
   type ServerMessage,
+  type World,
   type WorldConfig,
 } from "@colony-builder/shared";
 import {
@@ -41,6 +42,7 @@ import { messageHandler, streamToPlayers } from "./network/index.ts";
 import {
   createSaveStore,
   drawThumbnail,
+  isPaintedType,
   memoryStorage,
   openSave,
   saveConfig,
@@ -60,6 +62,7 @@ vi.mock("./network/index.ts", () => ({
 vi.mock("./save/index.ts", () => ({
   createSaveStore: vi.fn(),
   drawThumbnail: vi.fn(),
+  isPaintedType: vi.fn(),
   memoryStorage: vi.fn(),
   openSave: vi.fn(),
   saveConfig: vi.fn(),
@@ -913,6 +916,52 @@ describe("createGame", () => {
       await game.save();
 
       expect(drawThumbnail).toHaveBeenCalledOnce();
+    });
+
+    it.each<[string, (world: World) => unknown, number]>([
+      [
+        "something painted appears",
+        world => world.entities.spawn({ type: "pile", position: [0, 0] }),
+        1,
+      ],
+      [
+        "something else appears",
+        world => world.entities.spawn({ type: "item", position: [0, 0] }),
+        0,
+      ],
+      [
+        "an entity goes",
+        world => {
+          const [player] = world.entities.query("type");
+          world.entities.despawn(player ?? raise(new Error("No entity")));
+        },
+        1,
+      ],
+    ])("redraws on a save after %s, or not", async (_name, change, draws) => {
+      // Only piles are painted, as far as this goes.
+      vi.mocked(isPaintedType).mockImplementation(
+        (type): type is "pile" => type === "pile"
+      );
+      const game = await createGame(
+        pictureStorage(image),
+        configOnSave(true),
+        colours
+      );
+      await join(game);
+      game.tick(timeStep(0));
+      await game.save();
+      vi.mocked(drawThumbnail).mockClear();
+
+      const [system] = serverSystems;
+      vi.mocked(
+        system ?? raise(new Error("No systems"))
+      ).mockImplementationOnce(state => {
+        change(state.world);
+      });
+      game.tick(timeStep(0));
+      await game.save();
+
+      expect(drawThumbnail).toHaveBeenCalledTimes(draws);
     });
 
     it("is not drawn again on a save if the config says so", async () => {

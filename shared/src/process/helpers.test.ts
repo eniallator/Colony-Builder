@@ -11,6 +11,7 @@ import {
   holdsMaterials,
   isActiveProcess,
   isDismantlable,
+  isRecipeProcess,
   isWorkable,
   progressOf,
 } from "./helpers.ts";
@@ -58,6 +59,16 @@ describe("isActiveProcess", () => {
     [undefined, false],
   ])("says whether %o is work under way", (process, isActive) => {
     expect(isActiveProcess(process)).toBe(isActive);
+  });
+});
+
+describe("isRecipeProcess", () => {
+  it.each<[Process, boolean]>([
+    [{ type: "crafting", recipe: recipeId, progress: 0 }, true],
+    [{ type: "queued", recipe: recipeId }, true],
+    [IDLE_PROCESS, false],
+  ])("says whether %o is a recipe's work", (process, isRecipe) => {
+    expect(isRecipeProcess(process)).toBe(isRecipe);
   });
 });
 

@@ -1,13 +1,17 @@
 import {
+  buildingTiers,
+  buildingTypes,
   getWorldConfig,
   regionPosToId,
   setWorldConfig,
   tiles,
   tilesCovered,
   tileToId,
+  unsafeBounds,
   unsafeRegionPos,
   unsafeTilePos,
   World,
+  type Components,
   type Tile,
 } from "@colony-builder/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -120,6 +124,48 @@ describe("drawThumbnail", () => {
     ]);
     // Each kind is added to the palette once.
     expect(palette).toHaveLength(tiles.length + 2);
+  });
+
+  const [building] = buildingTypes;
+  const built = `${building}_${buildingTiers[0]}`;
+
+  it.each<[string, Partial<Components>, string]>([
+    ["a building", { type: building }, built],
+    ["a site", { type: "site", result: { type: building } }, built],
+    ["a pile", { type: "pile" }, "pile"],
+  ])("paints %s over the structures", (_name, components, sprite) => {
+    const world = worldOf();
+    world.structures.addStructureAt([0, 0], { type: "tree" });
+    world.entities.spawn({
+      ...components,
+      position: [0, 0],
+      bounds: unsafeBounds([1, 1]),
+    });
+    vi.mocked(tilesCovered).mockImplementation(([x, y]) => [
+      unsafeTilePos([x, y]),
+    ]);
+
+    drawThumbnail(world, [right], name =>
+      name === sprite ? "#000005" : colours(name)
+    );
+
+    const { palette, pixels } = encoded();
+    expect(palette?.[pixels[0] ?? 0]).toBe("#000005");
+  });
+
+  it("leaves out every other entity", () => {
+    const world = worldOf();
+    for (const type of ["item", "player", "robot"] as const) {
+      world.entities.spawn({
+        type,
+        position: [0, 0],
+        bounds: unsafeBounds([1, 1]),
+      });
+    }
+
+    drawThumbnail(world, [right], colours);
+
+    expect(tilesCovered).not.toHaveBeenCalled();
   });
 
   it("passes over a structure which has gone", () => {

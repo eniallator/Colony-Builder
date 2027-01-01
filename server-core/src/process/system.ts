@@ -4,6 +4,7 @@ import {
   getWorldConfig,
   IDLE_PROCESS,
   isActiveProcess,
+  isRecipeProcess,
   moveItems,
   outsideOf,
   plantTypes,
@@ -112,7 +113,7 @@ export const outputSystem: ServerSystem = ({ world }) => {
     const type = world.entities.get(id, "type");
     const process = world.entities.get(id, "process");
     const taken = new Set(
-      process.type === "queued" || process.type === "crafting"
+      isRecipeProcess(process)
         ? getRecipe(process.recipe).inputs.map(input => input.type)
         : []
     );
@@ -147,7 +148,7 @@ export const portSystem: ServerSystem = ({ world }) => {
   for (const id of world.querySimulated("process", "inventory")) {
     const process = world.entities.get(id, "process");
     // Only a recipe takes anything in.
-    if (process.type !== "queued" && process.type !== "crafting") continue;
+    if (!isRecipeProcess(process)) continue;
 
     const { inputs } = getRecipe(process.recipe);
     const inventory = world.entities.get(id, "inventory");

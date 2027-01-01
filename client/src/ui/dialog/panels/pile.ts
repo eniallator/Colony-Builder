@@ -2,6 +2,7 @@ import {
   getRecipe,
   getWorldConfig,
   isActiveProcess,
+  isRecipeProcess,
   itemTypes,
   plantTypes,
   progressOf,
@@ -108,10 +109,7 @@ const renderRecipes = (
     return;
   }
 
-  const chosen =
-    working.type === "queued" || working.type === "crafting"
-      ? working.recipe
-      : undefined;
+  const chosen = isRecipeProcess(working) ? working.recipe : undefined;
   const offered =
     result != null && chosen != null
       ? [chosen]

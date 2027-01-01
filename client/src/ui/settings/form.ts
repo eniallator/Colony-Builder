@@ -14,6 +14,7 @@ import {
   type ColouredPart,
   type WorldConfig,
 } from "@colony-builder/shared";
+import { isOneOf } from "deep-guards";
 import { tuple } from "niall-utils/core";
 import { typedFromEntries } from "niall-utils/data";
 import { clamp } from "niall-utils/math";
@@ -35,6 +36,7 @@ import {
 import {
   controlNames,
   editableControlNames,
+  fixedControlNames,
   fixedControls,
   getClientConfig,
   type ClientConfig,
@@ -86,6 +88,8 @@ const biomeFields: Record<Biome, InitParser<Required<Parser<boolean>>>> = {
   red_mesa: biome("Red mesa"),
 };
 
+const isFixedControl = isOneOf(...fixedControlNames);
+
 const controlFields = (): Record<
   ControlName,
   InitParser<Required<Parser<KeyBinding>>>
@@ -99,7 +103,7 @@ const controlFields = (): Record<
         keyBindingParser(
           localisation.controls[name],
           bindings[name],
-          Object.hasOwn(fixedControls, name)
+          isFixedControl(name)
         )
       )
     )
