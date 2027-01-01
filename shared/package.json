@@ -17,7 +17,7 @@
     "vectyped": "^2.0.1"
   },
   "devDependencies": {
-    "jsdom": "^31.2.0"
+    "jsdom": "^31.3.0"
   },
   "scripts": {
     "findissues": "pnpm typecheck && pnpm lint",

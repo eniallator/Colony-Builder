@@ -4,7 +4,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.29.0",
+      "version": "12.31.0",
       "onFail": "download"
     }
   },
@@ -13,7 +13,7 @@
   },
   "license": "MIT",
   "name": "colony-builder",
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.31.0",
   "private": true,
   "type": "module",
   "version": "1.0.0",
@@ -34,10 +34,10 @@
     "@vitest/coverage-v8": "^5.1.2",
     "deep-guards": "^2.0.0",
     "niall-utils": "^4.2.0",
-    "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^7.0.2009",
-    "prettier": "^3.10.2",
-    "typescript": "^7.0.2",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
     "vectyped": "^2.0.1",
     "vitest": "^5.1.2",
     "vitest-canvas-mock": "^1.2.0"
