@@ -31,10 +31,20 @@ const worldSettings = (): SeriForm<WorldSettings> =>
 
 // Each style's option reads as its name rather than its ID.
 const nameOptions = (element: Element): void => {
-  const { hairStyles, topStyles, legStyles } = getClientConfig().localisation;
-  const names = { ...hairStyles, ...topStyles, ...legStyles };
+  const { hairStyles, faceStyles, hatStyles, topStyles, legStyles } =
+    getClientConfig().localisation;
+  const names = {
+    ...hairStyles,
+    ...faceStyles,
+    ...hatStyles,
+    ...topStyles,
+    ...legStyles,
+  };
   for (const [style, name] of Object.entries(names)) {
-    getElement(`option[value="${style}"]`, element).textContent = name;
+    // Several selects may offer the same style.
+    for (const option of element.querySelectorAll(`option[value="${style}"]`)) {
+      option.textContent = name;
+    }
   }
 };
 

@@ -7,6 +7,8 @@ export const defaultClientConfig: ClientConfig = {
     name: "Player",
     appearance: {
       hair: "short",
+      face: "none",
+      hat: "none",
       top: "overalls",
       legs: "trousers",
       colours: {
@@ -52,12 +54,30 @@ export const defaultClientConfig: ClientConfig = {
       ponytail: "Ponytail",
       bun: "Bun",
       mohawk: "Mohawk",
+      pigtails: "Pigtails",
+      afro: "Afro",
+    },
+    hatStyles: {
+      none: "None",
+      straw: "Straw hat",
+      hard_hat: "Hard hat",
+      beanie: "Beanie",
+      cap: "Cap",
+    },
+    faceStyles: {
+      none: "None",
+      glasses: "Glasses",
+      goggles: "Goggles",
+      beard: "Beard",
+      moustache: "Moustache",
     },
     topStyles: {
       apron: "Leather apron",
       overalls: "Overalls",
       coat: "Long coat",
       waistcoat: "Waistcoat",
+      hi_vis: "Hi-vis vest",
+      scarf: "Scarf",
     },
     legStyles: {
       trousers: "Trousers",

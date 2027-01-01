@@ -12,7 +12,9 @@ import {
   encRecordOf,
   encString,
   encU32AtLeast,
+  faceStyles,
   hairStyles,
+  hatStyles,
   itemTypes,
   legStyles,
   structureTypes,
@@ -64,6 +66,8 @@ export const encClientConfig = encObjectOf({
   localisation: encObjectOf({
     controls: encRecordOf(encOneOf(controlNames), encName),
     hairStyles: encRecordOf(encOneOf(hairStyles), encName),
+    faceStyles: encRecordOf(encOneOf(faceStyles), encName),
+    hatStyles: encRecordOf(encOneOf(hatStyles), encName),
     topStyles: encRecordOf(encOneOf(topStyles), encName),
     legStyles: encRecordOf(encOneOf(legStyles), encName),
     colouredParts: encRecordOf(encOneOf(colouredParts), encName),

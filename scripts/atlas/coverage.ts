@@ -13,6 +13,7 @@ import {
   buildingTiers,
   defaultWorldConfig,
   hairStyles,
+  hatStyles,
   itemTypes,
   legStyles,
   tiles,
@@ -34,6 +35,14 @@ const PLAYER_PARTS = [
   ...hairStyles
     .filter(style => style !== "bald")
     .map(style => `hair_${style}_hair`),
+  // What colours each thing on a face.
+  "face_glasses_fixed",
+  "face_goggles_fixed",
+  "face_beard_hair",
+  "face_moustache_hair",
+  ...hatStyles
+    .filter(style => style !== "none")
+    .map(style => `hat_${style}_fixed`),
   ...topStyles.map(style => `top_${style}_top`),
   ...legStyles.map(style => `legs_${style}_legs`),
 ].map(part => `player_part_${part}_down`);

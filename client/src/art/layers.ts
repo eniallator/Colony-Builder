@@ -43,12 +43,20 @@ export const tinted = (
   });
 };
 
-// Copies the visible pixels of `layer` over `image`.
-const overlay = (image: Uint8ClampedArray, layer: Rgba): void => {
+/**
+ * Copies the visible pixels of `layer` over `image`, clearing it instead
+ * wherever they are the `cut` colour.
+ */
+const overlay = (
+  image: Uint8ClampedArray,
+  layer: Rgba,
+  cut?: Uint8ClampedArray
+): void => {
   for (let i = 0; i < layer.length / 4; i++) {
-    if (alphaAt(layer, i) > 0) {
-      image.set(layer.subarray(i * 4, i * 4 + 4), i * 4);
-    }
+    if (alphaAt(layer, i) === 0) continue;
+    if (cut?.every((channel, c) => layer[i * 4 + c] === channel) === true) {
+      image.fill(0, i * 4, i * 4 + 4);
+    } else image.set(layer.subarray(i * 4, i * 4 + 4), i * 4);
   }
 };
 
@@ -78,16 +86,19 @@ const drawOutlined = (
 /**
  * One picture of `size` from its layers, each part of the stack outlined: the
  * body's outline covers what is behind it, and the front's only clear pixels.
+ * A pixel in the `cut` colour clears the layers of its part which are under it.
  */
 export const composeLayers = (
   size: Pos,
   { behind, body, front }: Stack,
-  outline: string
+  outline: string,
+  cut: string
 ): Uint8ClampedArray => {
   const blank = () => new Uint8ClampedArray(size[0] * size[1] * 4);
+  const cutChannels = Uint8ClampedArray.from(parseHexChannels(cut));
   const merged = (layers: readonly Rgba[]) => {
     const image = blank();
-    for (const layer of layers) overlay(image, layer);
+    for (const layer of layers) overlay(image, layer, cutChannels);
     return image;
   };
 

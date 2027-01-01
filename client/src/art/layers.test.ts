@@ -14,7 +14,8 @@ const composed = (stack: Partial<Stack>, width = 5) =>
   composeLayers(
     [width, 1],
     { behind: [], body: [], front: [], ...stack },
-    "#0000ff"
+    "#0000ff",
+    "#ff00ff"
   );
 
 describe("tinted", () => {
@@ -86,7 +87,24 @@ describe("composeLayers", () => {
     const body = [row(CLEAR, RED, CLEAR, CLEAR)];
 
     expect(
-      composeLayers([2, 2], { behind: [], body, front: [] }, "#0000ff")
+      composeLayers(
+        [2, 2],
+        { behind: [], body, front: [] },
+        "#0000ff",
+        "#ff00ff"
+      )
     ).toEqual(row(INK, RED, CLEAR, INK));
+  });
+
+  it("clears what is under a pixel of the cut colour", () => {
+    const body = [row(RED, GREEN), row([255, 0, 255, 255], CLEAR)];
+
+    expect(composed({ body }, 2)).toEqual(row(INK, GREEN));
+  });
+
+  it("draws over a cut from a later layer", () => {
+    const body = [row([255, 0, 255, 255]), row(GREEN)];
+
+    expect(composed({ body }, 1)).toEqual(row(GREEN));
   });
 });

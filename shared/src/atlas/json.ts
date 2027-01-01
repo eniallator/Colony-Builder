@@ -49,8 +49,9 @@ export type SpriteJson = TypeFromGuard<typeof isSpriteJson>;
 export const isAtlasJson = isObjectOf({
   tileSize: isInteger,
   columns: isInteger,
-  // The grey which tints to exactly the chosen colour, and the outline colour.
-  ink: isObjectOf({ tintBase: isInteger, outline: isString }),
+  // The grey which tints to exactly the chosen colour, the outline colour, and
+  // the colour which clears what is under it.
+  ink: isObjectOf({ tintBase: isInteger, outline: isString, cut: isString }),
   sprites: isRecordOf(isString, isSpriteJson),
 });
 export type AtlasJson = TypeFromGuard<typeof isAtlasJson>;

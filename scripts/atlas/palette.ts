@@ -164,11 +164,23 @@ export const PALETTE = {
   // What a player chooses the colour of is drawn in these greys: the mid one
   // becomes the colour itself.
   tint: { light: "#9c9c9c", mid: "#808080", dark: "#5a5a5a" },
+  // Never seen: a pixel of it clears whatever is drawn under it.
+  cut: "#ff00ff",
   // The parts of a player which keep their colour.
   player: {
     boot: "#5a3a22",
     leather: { light: "#bb8f6a", mid: "#a87040", dark: "#764e2d" },
     sleeve: { light: "#ede7d7", mid: "#e8e0cc", dark: "#a29d8f" },
+    hiVis: { light: "#f5a04c", mid: "#f0801e", dark: "#a85a14" },
+    reflective: "#e6e6e0",
+    scarf: { light: "#c8706c", mid: "#b5433f", dark: "#7a2a2a" },
+    lens: { light: "#c4ecf6", mid: "#8fd4e8", dark: "#5c96a6" },
+    straw: { light: "#ecd08a", mid: "#d9b45a", dark: "#a8863c" },
+    strawBand: "#8a3b2a",
+    hardHat: { light: "#f6d35a", mid: "#e8b620", dark: "#a87f14" },
+    lamp: "#fff6c8",
+    bobble: "#f4ecd8",
+    cap: { light: "#7089c0", mid: "#3f64a8", dark: "#2a4478" },
   },
 
   // --- UI (panels and buttons, drawn as 9-slice boxes) ---

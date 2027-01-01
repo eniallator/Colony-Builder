@@ -209,8 +209,12 @@ export const writeAtlas = (
   const json: AtlasJson = {
     tileSize: TILE,
     columns,
-    // How the client tints and outlines the art it composes.
-    ink: { tintBase: hex(PALETTE.tint.mid)[0], outline: PALETTE.outline },
+    // How the client tints, outlines and cuts the art it composes.
+    ink: {
+      tintBase: hex(PALETTE.tint.mid)[0],
+      outline: PALETTE.outline,
+      cut: PALETTE.cut,
+    },
     sprites: Object.fromEntries(
       sprites.map(sprite => [
         sprite.name,

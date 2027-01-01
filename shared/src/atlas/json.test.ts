@@ -6,7 +6,7 @@ import { flatColoursOf, isAtlasJson } from "./json.ts";
 const validJson = {
   tileSize: 16,
   columns: 16,
-  ink: { tintBase: 100, outline: "#101010" },
+  ink: { tintBase: 100, outline: "#101010", cut: "#ff00ff" },
   sprites: {
     variants: {
       mode: "variants",

@@ -941,7 +941,7 @@ section[data-screen="player"] .menu {
     flex-basis: auto;
   }
 
-  > .config-item:has(select) + .config-item {
+  > .config-item:has(select) + .config-item:not(:has(select)) {
     grid-column: 2;
 
     /* The style's name serves for both, so this one is only read out. */

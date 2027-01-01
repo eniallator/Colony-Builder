@@ -37,8 +37,8 @@ export const characterFrame = (
   ink: Atlas["ink"],
   size: Pos
 ): Uint8ClampedArray => {
-  const { hair, top, legs, colours } = appearance;
-  const { tintBase, outline } = ink;
+  const { hair, face, hat, top, legs, colours } = appearance;
+  const { tintBase, outline, cut } = ink;
   const layersOf = (piece: string, index: number): Rgba[] =>
     layerTints.flatMap(tint => {
       const layer = layerOf(partName(piece, tint, dir), index);
@@ -55,11 +55,17 @@ export const characterFrame = (
     size,
     {
       behind: overlayOf("behind"),
-      body: [`legs_${legs}`, `top_${top}`, "head", `hair_${hair}`].flatMap(
-        piece => layersOf(piece, pose)
-      ),
+      body: [
+        `legs_${legs}`,
+        `top_${top}`,
+        "head",
+        `hair_${hair}`,
+        `face_${face}`,
+        `hat_${hat}`,
+      ].flatMap(piece => layersOf(piece, pose)),
       front: overlayOf("front"),
     },
-    outline
+    outline,
+    cut
   );
 };

@@ -286,8 +286,10 @@ A tile is built in three layers, in this order:
 ### Player pieces
 
 - A player has no sprite of their own. `sprites/character.ts` draws their
-  pieces (legs, top, head, hair, and what they hold or reach with), and the
-  client stacks the ones they chose, in that order.
+  pieces (legs, top, head, hair, face, hat, and what they hold or reach with),
+  and the client stacks the ones they chose, in that order.
+- A pixel in `PALETTE.cut`, in a `fixed` layer, clears whatever the pieces
+  under it drew there. Hats use it to hide the hair above their brim.
 - Each piece is split into layers by what colours it: `skin`, `eyes`, `hair`,
   `top`, `legs`, or `fixed` for what keeps its colour. Their sprites are
   `player_part_<piece>_<layer>_<facing>`.

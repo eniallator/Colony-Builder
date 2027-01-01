@@ -1,7 +1,9 @@
 import {
   defaultWorldConfig,
   encPlayerName,
+  faceStyles,
   hairStyles,
+  hatStyles,
   itemTypes,
   legStyles,
   MAX_NAME_LENGTH,
@@ -120,6 +122,16 @@ const characterFields = () => {
       default: appearance.hair,
     }),
     "hair-colour": colourParser("hair"),
+    face: selectParser({
+      label: "Face",
+      options: faceStyles,
+      default: appearance.face,
+    }),
+    hat: selectParser({
+      label: "Hat",
+      options: hatStyles,
+      default: appearance.hat,
+    }),
     top: selectParser({
       label: "Top",
       options: topStyles,
@@ -279,7 +291,7 @@ const whole = (value: number, range: readonly [number, number]) =>
   Math.round(within(value, range));
 
 const characterFrom = (chosen: ViewSettings["character"]): Character => {
-  const { name, hair, top, legs } = chosen;
+  const { name, hair, face, hat, top, legs } = chosen;
   const spaced = name.trim().replace(/\s+/g, " ");
 
   return {
@@ -289,6 +301,8 @@ const characterFrom = (chosen: ViewSettings["character"]): Character => {
       : getClientConfig().character.name,
     appearance: {
       hair,
+      face,
+      hat,
       top,
       legs,
       colours: {

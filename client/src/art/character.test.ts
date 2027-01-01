@@ -16,7 +16,7 @@ vi.mock("./layers.ts", () => ({
 }));
 
 const { appearance } = testCharacter;
-const ink = { tintBase: 7, outline: "#010203" };
+const ink = { tintBase: 7, outline: "#010203", cut: "#040506" };
 
 // A layer for every sprite name, which says which it is.
 const layers = new Map<string, Uint8ClampedArray>();
@@ -33,9 +33,9 @@ const composed = (
   look: Appearance = appearance
 ) => {
   characterFrame(layerOf, look, animation, "up", 3, 1, ink, [1, 1]);
-  const [size, stack, outline] =
+  const [size, stack, outline, cut] =
     vi.mocked(composeLayers).mock.lastCall ?? expect.fail("Nothing composed");
-  return { size, stack, outline };
+  return { size, stack, outline, cut };
 };
 
 const layersFor = (piece: string, frame: number) =>
@@ -56,22 +56,28 @@ describe("partName", () => {
 });
 
 describe("characterFrame", () => {
-  it("composes at the size and with the outline given", () => {
-    const { size, outline } = composed("walk");
+  it("composes at the size and with the colours given", () => {
+    const { size, outline, cut } = composed("walk");
 
     expect(size).toEqual([1, 1]);
     expect(outline).toBe(ink.outline);
+    expect(cut).toBe(ink.cut);
   });
 
-  it("stacks the chosen legs, top, head and hair on their pose", () => {
-    const { legs, top, hair } = appearance;
+  it("stacks the chosen legs, top, head, hair, face and hat on their pose", () => {
+    const { legs, top, hair, face, hat } = appearance;
 
     const { stack } = composed("walk");
 
     expect(stack.body).toEqual(
-      [`legs_${legs}`, `top_${top}`, "head", `hair_${hair}`].flatMap(piece =>
-        layersFor(piece, 1)
-      )
+      [
+        `legs_${legs}`,
+        `top_${top}`,
+        "head",
+        `hair_${hair}`,
+        `face_${face}`,
+        `hat_${hat}`,
+      ].flatMap(piece => layersFor(piece, 1))
     );
   });
 

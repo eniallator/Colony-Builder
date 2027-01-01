@@ -6,11 +6,15 @@ import { typedFromEntries, typedKeys } from "niall-utils/data";
 import type { Facing } from "../../../shared/src/geometry/facing.ts";
 import type { Pos } from "../../../shared/src/geometry/pos.ts";
 import {
+  faceStyles,
   hairStyles,
+  hatStyles,
   legStyles,
   topStyles,
   type ColouredPart,
+  type FaceStyle,
   type HairStyle,
+  type HatStyle,
   type LegStyle,
   type TopStyle,
 } from "../../../shared/src/world/entity/character.ts";
@@ -38,7 +42,12 @@ interface Pen {
   fill: (tint: Tint, pos: Pos, size: Pos, colour?: string) => void;
   // Single pixels.
   dots: (tint: Tint, colour: string, at: readonly Pos[]) => void;
+  // One solid shape, lit along its top and left and shaded along the rest.
+  shape: (tint: Tint, spans: readonly Span[]) => void;
 }
+
+// A run of columns on one row: the row, then the first and last column.
+type Span = readonly [row: number, first: number, last: number];
 
 /**
  * The layers which `draw` paints, facing `dir`, `dy` pixels down. A pixel is
@@ -80,8 +89,24 @@ const piece = (dir: Facing, dy: number, draw: (pen: Pen) => void): Layers => {
     for (const pos of at) fill(tint, pos, [1, 1], colour);
   };
 
+  const shape: Pen["shape"] = (tint, spans) => {
+    const cells = spans.flatMap(([y, first, last]) =>
+      Array.from({ length: last - first + 1 }, (_, i): Pos => [first + i, y])
+    );
+    const filled = new Set(cells.map(String));
+    // Lit after mirroring, so the edges swap sides.
+    const leftward = dir === "left" ? 1 : -1;
+    for (const [x, y] of cells) {
+      const has = (pos: Pos) => filled.has(String(pos));
+      const shaded = !has([x, y + 1]) || !has([x - leftward, y]);
+      const lit = !has([x, y - 1]) || !has([x + leftward, y]);
+      const { light, mid, dark } = PALETTE.tint;
+      dots(tint, shaded ? dark : lit ? light : mid, [[x, y]]);
+    }
+  };
+
   const view = dir === "down" || dir === "up" ? dir : "side";
-  draw({ view, box, fill, dots });
+  draw({ view, box, fill, dots, shape });
   return layers;
 };
 
@@ -90,7 +115,41 @@ const shortHair = ({ view, box }: Pen) => {
   if (view === "side") box("hair", [5, 4], [3, 4]);
 };
 
-// Nothing reaches above row 2, so a bob never cuts into it.
+const AFRO: Record<View, readonly Span[]> = {
+  down: [
+    [1, 5, 10],
+    [2, 3, 12],
+    [3, 2, 13],
+    [4, 2, 13],
+    [5, 2, 4],
+    [5, 11, 13],
+    [6, 2, 4],
+    [6, 11, 13],
+    [7, 3, 4],
+    [7, 11, 12],
+  ],
+  side: [
+    [1, 4, 9],
+    [2, 3, 11],
+    [3, 2, 11],
+    [4, 2, 11],
+    [5, 2, 6],
+    [6, 2, 6],
+    [7, 3, 6],
+  ],
+  up: [
+    [1, 5, 10],
+    [2, 3, 12],
+    [3, 2, 13],
+    [4, 2, 13],
+    [5, 2, 13],
+    [6, 2, 13],
+    [7, 3, 12],
+    [8, 5, 10],
+  ],
+};
+
+// Nothing reaches above row 1, so a bob never cuts into it.
 const HAIR: Record<HairStyle, (pen: Pen) => void> = {
   short: shortHair,
   bald: () => {
@@ -117,6 +176,109 @@ const HAIR: Record<HairStyle, (pen: Pen) => void> = {
       box("hair", [4, 2], [7, 2]);
       box("hair", [4, 3], [2, 4]);
     } else box("hair", [7, 2], [2, view === "up" ? 7 : 3]);
+  },
+  pigtails: pen => {
+    const { view, box } = pen;
+    shortHair(pen);
+    if (view === "side") box("hair", [4, 6], [2, 5]);
+    else for (const x of [3, 11]) box("hair", [x, 6], [2, 5]);
+  },
+  afro: ({ view, shape }) => {
+    shape("hair", AFRO[view]);
+  },
+};
+
+// A hat clears the hair from its brim up, wherever the hat itself is not.
+const hat =
+  (draw: (pen: Pen) => void) =>
+  (pen: Pen): void => {
+    pen.fill("fixed", [0, 0], [TILE, 5], PALETTE.cut);
+    draw(pen);
+  };
+
+const HATS: Record<HatStyle, (pen: Pen) => void> = {
+  none: () => {
+    // Nothing to draw.
+  },
+  straw: hat(({ box, fill }) => {
+    const { straw, strawBand } = PALETTE.player;
+    box("fixed", [5, 1], [6, 3], straw);
+    fill("fixed", [5, 3], [6, 1], strawBand);
+    box("fixed", [3, 4], [10, 1], straw);
+  }),
+  hard_hat: hat(({ view, box, fill }) => {
+    const { hardHat, lamp } = PALETTE.player;
+    box("fixed", [5, 2], [6, 3], hardHat);
+    box("fixed", [4, 4], [8, 1], hardHat);
+    if (view === "down") fill("fixed", [7, 2], [2, 2], lamp);
+    if (view === "side") fill("fixed", [10, 2], [1, 2], lamp);
+  }),
+  beanie: hat(({ box, fill }) => {
+    const { scarf, bobble } = PALETTE.player;
+    box("fixed", [5, 2], [6, 3], scarf);
+    fill("fixed", [5, 4], [6, 1], scarf.dark);
+    fill("fixed", [7, 0], [2, 2], bobble);
+  }),
+  cap: hat(({ view, box, fill }) => {
+    const { cap, bobble } = PALETTE.player;
+    box("fixed", [5, 2], [6, 3], cap);
+    const trim: Record<View, [pos: Pos, width: number, colour: string]> = {
+      down: [[4, 4], 8, cap.dark],
+      side: [[9, 4], 4, cap.dark],
+      up: [[7, 4], 2, bobble],
+    };
+    const [pos, width, colour] = trim[view];
+    fill("fixed", pos, [width, 1], colour);
+  }),
+};
+
+// Drawn over the hair, and nothing of it shows from behind.
+const FACES: Record<FaceStyle, (pen: Pen) => void> = {
+  none: () => {
+    // Nothing to draw.
+  },
+  glasses: ({ view, dots }) => {
+    const frames: Record<View, Pos[]> = {
+      down: [
+        [5, 6],
+        [7, 6],
+        [8, 6],
+        [10, 6],
+        [6, 7],
+        [9, 7],
+      ],
+      side: [
+        [7, 6],
+        [8, 6],
+        [10, 6],
+        [9, 7],
+      ],
+      up: [],
+    };
+    dots("fixed", PALETTE.outline, frames[view]);
+  },
+  goggles: ({ view, box, fill }) => {
+    if (view === "up") return;
+    const { leather, lens } = PALETTE.player;
+    fill("fixed", [5, 4], [6, 1], leather.dark);
+    for (const x of view === "side" ? [9] : [5, 9])
+      box("fixed", [x, 4], [2, 2], lens);
+  },
+  beard: ({ view, box, fill }) => {
+    if (view === "side") box("hair", [8, 7], [3, 3]);
+    if (view !== "down") return;
+    box("hair", [5, 7], [6, 3]);
+    // The mouth.
+    fill("hair", [7, 8], [2, 1], PALETTE.tint.dark);
+  },
+  moustache: ({ view, fill, dots }) => {
+    if (view === "side") fill("hair", [9, 7], [2, 1]);
+    if (view !== "down") return;
+    fill("hair", [6, 7], [4, 1]);
+    dots("hair", PALETTE.tint.mid, [
+      [5, 8],
+      [10, 8],
+    ]);
   },
 };
 
@@ -168,6 +330,26 @@ const TOPS: Record<TopStyle, (pen: Pen) => void> = {
     if (view === "side") box("top", [6, 9], [4, 4]);
     else box("top", [5, 9], [6, 4]);
     if (view === "down") fill("fixed", [7, 9], [2, 2], sleeve.mid);
+  },
+  hi_vis: ({ view, box, fill }) => {
+    const { hiVis, reflective } = PALETTE.player;
+    box("top", [4, 9], [8, 4]);
+    box("fixed", [5, 9], [6, 4], hiVis);
+    fill("fixed", [5, 11], [6, 1], reflective);
+    // Open down the front.
+    if (view === "down") fill("top", [7, 9], [2, 4]);
+  },
+  scarf: ({ view, box }) => {
+    const { scarf } = PALETTE.player;
+    box("top", [4, 9], [8, 4]);
+    box("fixed", [4, 9], [8, 1], scarf);
+    // The end which hangs down.
+    const tail: Record<View, Pos> = {
+      down: [9, 10],
+      side: [3, 9],
+      up: [6, 10],
+    };
+    box("fixed", tail[view], [2, 3], scarf);
   },
 };
 
@@ -258,7 +440,12 @@ const stackPieces = (under: Layers, over: Layers): Layers => {
 };
 
 export type PieceName =
-  "head" | `hair_${HairStyle}` | `top_${TopStyle}` | `legs_${LegStyle}`;
+  | "head"
+  | `hair_${HairStyle}`
+  | `face_${FaceStyle}`
+  | `hat_${HatStyle}`
+  | `top_${TopStyle}`
+  | `legs_${LegStyle}`;
 
 /**
  * Every piece of a player facing `dir`, on walk frame `frame`. The second
@@ -272,6 +459,8 @@ export const characterPieces = (
   return Object.fromEntries([
     ["head", piece(dir, dy, head)],
     ...hairStyles.map(style => [`hair_${style}`, piece(dir, dy, HAIR[style])]),
+    ...faceStyles.map(style => [`face_${style}`, piece(dir, dy, FACES[style])]),
+    ...hatStyles.map(style => [`hat_${style}`, piece(dir, dy, HATS[style])]),
     ...topStyles.map(style => [`top_${style}`, piece(dir, dy, TOPS[style])]),
     ...legStyles.map(style => [`legs_${style}`, legPieces(style, dir, frame)]),
   ]) as Record<PieceName, Layers>;

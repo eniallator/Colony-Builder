@@ -94,7 +94,7 @@ const playerFrames = (sprites: readonly Sprite[]): [string, Pixels[]][] => {
   const byName = new Map(sprites.map(sprite => [sprite.name, sprite]));
   const { appearance } = defaultClientConfig.character;
   const [tintBase] = hex(PALETTE.tint.mid);
-  const ink = { tintBase, outline: PALETTE.outline };
+  const ink = { tintBase, outline: PALETTE.outline, cut: PALETTE.cut };
 
   return (["walk", "gather"] as const).flatMap(animation =>
     FACINGS.map((dir): [string, Pixels[]] => {

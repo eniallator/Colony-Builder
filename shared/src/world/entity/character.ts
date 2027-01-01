@@ -8,10 +8,39 @@ import {
   type EncodableType,
 } from "../../encoding/index.ts";
 
-export const hairStyles = tuple("short", "bald", "ponytail", "bun", "mohawk");
+export const hairStyles = tuple(
+  "short",
+  "bald",
+  "ponytail",
+  "bun",
+  "mohawk",
+  "pigtails",
+  "afro"
+);
 export type HairStyle = (typeof hairStyles)[number];
 
-export const topStyles = tuple("apron", "overalls", "coat", "waistcoat");
+// What is worn on the head, if anything.
+export const hatStyles = tuple("none", "straw", "hard_hat", "beanie", "cap");
+export type HatStyle = (typeof hatStyles)[number];
+
+// What is worn or grown on the face, if anything.
+export const faceStyles = tuple(
+  "none",
+  "glasses",
+  "goggles",
+  "beard",
+  "moustache"
+);
+export type FaceStyle = (typeof faceStyles)[number];
+
+export const topStyles = tuple(
+  "apron",
+  "overalls",
+  "coat",
+  "waistcoat",
+  "hi_vis",
+  "scarf"
+);
 export type TopStyle = (typeof topStyles)[number];
 
 export const legStyles = tuple("trousers", "shorts", "skirt", "long_skirt");
@@ -36,6 +65,8 @@ export const encPlayerName = encMatch(
 
 export const encAppearance = encObjectOf({
   hair: encOneOf(hairStyles),
+  face: encOneOf(faceStyles),
+  hat: encOneOf(hatStyles),
   top: encOneOf(topStyles),
   legs: encOneOf(legStyles),
   colours: encRecordOf(encOneOf(colouredParts), encColour),
